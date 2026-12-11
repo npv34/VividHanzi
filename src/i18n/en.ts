@@ -12,7 +12,6 @@ export const en = {
   'app.mainNavigation': 'Main navigation',
 
   'nav.dashboard': 'Home',
-  'nav.progress': 'Progress',
   'nav.settings': 'Settings',
 
   'dashboard.startSession': 'Start session',
@@ -183,7 +182,6 @@ export const en = {
   'status.learning': 'Learning',
   'status.mastered': 'Mastered',
   'status.excluded': 'Not learning',
-  'progress.description': 'Statistics about your studying.',
   'settings.description': 'Study preferences and saved data.',
   'settings.practice': 'Practice',
   'settings.sessionSize': 'Exercises per session',
@@ -406,7 +404,9 @@ export const en = {
   'profile.manageSets': 'Manage sets',
   'profile.recent': 'Recently studied',
   'profile.noRecent': 'No study sessions with a set yet.',
-  'profile.statistics': 'Detailed statistics',
+  'profile.tabs': 'Profile sections',
+  'profile.overviewTab': 'Overview',
+  'profile.statsTab': 'Statistics',
   'profile.localNote': 'There are no accounts: your profile and progress are saved only in this browser.',
   'account.title': 'Account',
   'account.description': 'Optional. Sign in to keep your progress, sets and settings in sync across your devices. Without an account, everything stays in this browser.',

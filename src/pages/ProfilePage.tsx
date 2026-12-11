@@ -4,7 +4,6 @@ import { ClassesCard } from '../features/classes/components/ClassesCard.tsx'
 import { useAccount } from '../features/account/accountContext.ts'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
 import { Card } from '../components/ui/Card.tsx'
-import { PageHeader } from '../components/ui/PageHeader.tsx'
 import { StatCard } from '../components/ui/StatCard.tsx'
 import { hskCharacterItems, hskWordItems } from '../features/dictionary/hskDictionary.ts'
 import { getRecentlyStudied } from '../features/myStudies/myStudies.ts'
@@ -42,7 +41,6 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader title={t('nav.profile')} description={t('profile.description')} />
       <div className="flex flex-col gap-4 sm:gap-6">
         <section aria-labelledby="profile-overview">
           <h2 id="profile-overview" className="mb-3 text-lg font-semibold">
@@ -123,9 +121,6 @@ export function ProfilePage() {
 
 
         <div className="flex flex-wrap gap-2">
-          <ButtonLink to="/progress" variant="secondary">
-            {t('profile.statistics')}
-          </ButtonLink>
           <ButtonLink to="/settings" variant="secondary">
             {t('nav.settings')}
           </ButtonLink>

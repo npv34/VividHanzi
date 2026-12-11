@@ -5,6 +5,7 @@ import { EntryDetailPage } from '../pages/EntryDetailPage.tsx'
 import { NotFoundPage } from '../pages/NotFoundPage.tsx'
 import { PracticePage } from '../pages/PracticePage.tsx'
 import { ProfilePage } from '../pages/ProfilePage.tsx'
+import { ProfileLayout } from '../pages/ProfileLayout.tsx'
 import { ProgressPage } from '../pages/ProgressPage.tsx'
 import { ReadingPage } from '../pages/readings/ReadingPage.tsx'
 import { ReadingsPage } from '../pages/readings/ReadingsPage.tsx'
@@ -50,13 +51,16 @@ export function AppRoutes() {
         <Route path="dictionary" element={<DictionaryPage />} />
         <Route path="vocabulary/:id" element={<EntryDetailPage kind="word" />} />
         <Route path="characters/:id" element={<EntryDetailPage kind="character" />} />
-        <Route path="profile" element={<ProfilePage />} />
-        <Route path="progress" element={<ProgressPage />} />
+        <Route path="profile" element={<ProfileLayout />}>
+          <Route index element={<ProfilePage />} />
+          <Route path="stats" element={<ProgressPage />} />
+        </Route>
         <Route path="settings" element={<SettingsPage />} />
         <Route path="readings" element={<ReadingsPage />} />
         <Route path="readings/:readingId" element={<ReadingPage />} />
         {/* Old URLs: they still work */}
         <Route path="practice" element={<Navigate to="/study/practice" replace />} />
+        <Route path="progress" element={<Navigate to="/profile/stats" replace />} />
         <Route path="vocabulary" element={<Navigate to="/dictionary?kind=word" replace />} />
         <Route path="characters" element={<Navigate to="/dictionary?kind=character" replace />} />
         <Route path="*" element={<NotFoundPage />} />
