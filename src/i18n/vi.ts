@@ -87,6 +87,8 @@ export const vi: Record<MessageKey, string> = {
   'lesson.dialogueLines': 'Nghe từng câu',
   'lesson.listenDialogue': 'Nghe cả hội thoại',
   'lesson.stopListening': 'Dừng nghe',
+  'lesson.showTranslations': 'Hiện dịch',
+  'lesson.hideTranslations': 'Ẩn dịch',
   'lesson.noVoice': 'Máy của bạn chưa có giọng đọc tiếng Trung, nên bài học không có âm thanh và bỏ qua các bài tập nghe.',
   'lesson.noVoiceHow': 'Cách cài giọng đọc tiếng Trung',
   'lesson.noVoiceSteps': 'iPhone, iPad: Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Trung. Mac: Cài đặt hệ thống › Trợ năng › Nội dung được đọc › Giọng hệ thống. Windows: Cài đặt › Thời gian và ngôn ngữ › Ngôn ngữ và vùng › Thêm ngôn ngữ › Tiếng Trung (giản thể), chọn có giọng nói. Android: Cài đặt › Hệ thống › Ngôn ngữ › Chuyển văn bản thành giọng nói, tải dữ liệu giọng tiếng Trung. Cài xong, tải lại trang.',

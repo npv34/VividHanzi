@@ -93,7 +93,11 @@ function utterance(text: string, voice: SpeechSynthesisVoice | undefined, rate =
  * device has enough Chinese voices; `onEnd` runs once when all are read or reading stops.
  */
 /** `onEnd(true)` once the last line was read; `onEnd(false)` when cut short (stopped, another voice, an error) or nothing could be read. */
-export function speakLines(lines: readonly { text: string; speaker: string }[], onEnd: (completed: boolean) => void): void {
+export function speakLines(
+  lines: readonly { text: string; speaker: string }[],
+  onEnd: (completed: boolean) => void,
+  options: { rate?: number; onLine?: (index: number) => void; onBoundary?: (index: number, charIndex: number) => void } = {},
+): void {
   const s = current();
   const pool = chineseVoices();
   if (!s || pool.length === 0 || lines.length === 0) return onEnd(false);
@@ -106,7 +110,10 @@ export function speakLines(lines: readonly { text: string; speaker: string }[], 
   };
   const utterances = lines.map((line, i) => {
     if (!bySpeaker.has(line.speaker)) bySpeaker.set(line.speaker, pool[bySpeaker.size % pool.length]!);
-    const u = utterance(line.text, bySpeaker.get(line.speaker));
+    const u = utterance(line.text, bySpeaker.get(line.speaker), options.rate);
+    // Set before queue(): it wraps the first line's onstart to notice a stalled start
+    u.onstart = () => options.onLine?.(i);
+    u.onboundary = (event) => options.onBoundary?.(i, event.charIndex);
     if (i === lines.length - 1) u.onend = () => end(true);
     // A cancel to unstick Chrome interrupts the lines too, but they are queued again
     u.onerror = (event) => {

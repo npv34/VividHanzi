@@ -36,6 +36,26 @@ afterEach(() => {
 });
 
 describe('speakLines', () => {
+  it('reports the line being read and where, at the asked rate', () => {
+    const { fake } = install([voice('zh-CN')]);
+    const onLine = vi.fn();
+    const onBoundary = vi.fn();
+    speakLines(
+      [
+        { text: '你好', speaker: 'A' },
+        { text: '再见', speaker: 'B' },
+      ],
+      () => {},
+      { rate: 0.6, onLine, onBoundary },
+    );
+    const spoken = fake.speak.mock.calls.map(([u]) => u as FakeUtterance & { onstart?: (e: unknown) => void; onboundary?: (e: { charIndex: number }) => void });
+    expect(spoken.map((u) => u.rate)).toEqual([0.6, 0.6]);
+    spoken[1]!.onstart!({});
+    expect(onLine).toHaveBeenCalledWith(1);
+    spoken[0]!.onboundary!({ charIndex: 3 });
+    expect(onBoundary).toHaveBeenCalledWith(0, 3);
+  });
+
   it('queues every line, one voice per speaker while there are voices, and ends once', () => {
     const cn = voice('zh-CN', 'a');
     const tw = voice('zh-TW', 'b');
