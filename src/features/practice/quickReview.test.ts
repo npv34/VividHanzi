@@ -47,13 +47,14 @@ describe('selectQuickReview', () => {
       progress = withReview(progress, id, daysAgo(i + 1))
     })
     // A due item that is also difficult is listed once
-    for (let i = 0; i < 4; i++) progress = recordAnswer(progress, ids[11], false, daysAgo(20))
-    progress = withReview(progress, ids[11], daysAgo(30))
+    const last = ids[11]!
+    for (let i = 0; i < 4; i++) progress = recordAnswer(progress, last, false, daysAgo(20))
+    progress = withReview(progress, last, daysAgo(30))
 
     const picked = selectQuickReview(progress, now)
     expect(picked).toHaveLength(10)
     expect(new Set(picked).size).toBe(10)
-    expect(picked[0]).toBe(ids[11])
+    expect(picked[0]).toBe(last)
   })
 
   it('skips excluded items', () => {
