@@ -177,8 +177,11 @@ describe('Lesson page', () => {
     await waitFor(() => expect(listeners).not.toHaveLength(0))
     expect(screen.getByRole('status')).toHaveTextContent('Loading lesson…')
     voices = [{ lang: 'zh-CN' }]
-    listeners.forEach((fn) => fn())
-    expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+    // The player's own listener may register after the first one seen above: fire until it shows
+    await waitFor(() => {
+      listeners.forEach((fn) => fn())
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+    })
   })
 
   it('an unknown course shows the not found page', async () => {

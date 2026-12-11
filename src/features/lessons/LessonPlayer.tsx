@@ -74,6 +74,8 @@ export function WaitForVoices({ children }: { children: ReactNode }) {
     const synth = globalThis.speechSynthesis
     const done = () => setReady(true)
     synth.addEventListener('voiceschanged', done, { once: true })
+    // The voices may have arrived between the first render and this effect: that event is gone
+    if (voicesSettled()) done()
     const timer = window.setTimeout(done, VOICES_WAIT_MS)
     return () => {
       synth.removeEventListener('voiceschanged', done)
