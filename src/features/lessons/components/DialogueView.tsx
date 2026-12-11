@@ -33,6 +33,8 @@ export function DialogueView({ content }: { content: ReadingContent }) {
   const [selected, setSelected] = useState<{ turn: number; word: number } | null>(null)
   const [reading, setReading] = useState<Reading>(null)
   const [playingAll, setPlayingAll] = useState(false)
+  // Lines appear as they are spoken (or with Next line): the newest one is always the one being said
+  const [visible, setVisible] = useState(0)
   const bubbles = useRef<(HTMLLIElement | null)[]>([])
   // Each read() gets a number: callbacks of an earlier reading (late cancel events) are ignored
   const generation = useRef(0)
@@ -60,7 +62,11 @@ export function DialogueView({ content }: { content: ReadingContent }) {
       },
       {
         rate,
-        onLine: (i) => live() && setReading({ turn: first + i, word: -1 }),
+        onLine: (i) => {
+          if (!live()) return
+          setVisible((v) => Math.max(v, first + i + 1))
+          setReading({ turn: first + i, word: -1 })
+        },
         onBoundary: (i, charIndex) => live() && setReading({ turn: first + i, word: wordAt(turns[first + i]!.sentence.words, charIndex) }),
       },
     )
@@ -73,7 +79,17 @@ export function DialogueView({ content }: { content: ReadingContent }) {
       setReading(null)
       return
     }
+    setVisible(0)
     read(0, turns.length)
+  }
+  const nextLine = () => {
+    const index = visible
+    setVisible(index + 1)
+    if (canSpeak) read(index, 1)
+    else {
+      generation.current++
+      setReading(null)
+    }
   }
 
   const selectedWord = selected && sentences[selected.turn]?.words[selected.word]
@@ -88,8 +104,18 @@ export function DialogueView({ content }: { content: ReadingContent }) {
       <div className="flex flex-wrap gap-2">
         {canSpeak && turns.length > 1 && (
           <Button variant="secondary" onClick={toggleAll}>
-            <span aria-hidden="true">{playingAll ? '⏹' : '🔊'}</span> {t(playingAll ? 'lesson.stopListening' : 'lesson.listenDialogue')}
+            <span aria-hidden="true">{playingAll ? '⏹' : '🔊'}</span> {t(playingAll ? 'lesson.stopListening' : 'lesson.listenFromStart')}
           </Button>
+        )}
+        {visible < turns.length && (
+          <>
+            <Button variant="secondary" onClick={nextLine}>
+              {t('lesson.nextLine')} <span aria-hidden="true">›</span>
+            </Button>
+            <Button variant="secondary" onClick={() => setVisible(turns.length)}>
+              {t('lesson.showAllLines')}
+            </Button>
+          </>
         )}
         <Button variant="secondary" onClick={() => setShowTranslations((shown) => !shown)}>
           {t(showTranslations ? 'lesson.hideTranslations' : 'lesson.showTranslations')}
@@ -99,8 +125,9 @@ export function DialogueView({ content }: { content: ReadingContent }) {
           {t('readings.showAllPinyin')}
         </label>
       </div>
-      <ol aria-label={t('lesson.dialogueLines')} className="flex flex-col gap-2">
-        {turns.map((turn, index) => {
+      {visible === 0 && <p className="text-ink-muted">{t('lesson.revealHint')}</p>}
+      <ol aria-label={t('lesson.dialogueLines')} aria-live="polite" className="flex flex-col gap-2">
+        {turns.slice(0, visible).map((turn, index) => {
           const current = reading?.turn === index
           const sentence = sentences[index]!
           const colors = turn.speakerIndex >= 0 ? SPEAKER_CLASSES[turn.speakerIndex % SPEAKER_CLASSES.length] : 'border-line bg-surface'
@@ -168,6 +195,7 @@ export function DialogueView({ content }: { content: ReadingContent }) {
           )
         })}
       </ol>
+      {visible < turns.length && <p className="text-sm text-ink-muted">{t('lesson.linesLeft', { n: turns.length - visible })}</p>}
     </div>
   )
 }
