@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeSupabase } from '../test/fakeSupabase.ts'
-import { AiFillError, callAiFill, callCourseLesson, callCourseOutline, deleteAiProvider, saveAiProvider, setActiveAiProvider } from './aiApi.ts'
+import { AiFillError, callAiFill, callCourseLesson, callGrammarReview, callCourseOutline, deleteAiProvider, saveAiProvider, setActiveAiProvider } from './aiApi.ts'
 
 const items = [{ id: 'a', zh: '我' }]
 
@@ -29,6 +29,22 @@ describe('callAiFill', () => {
   it('reports a failed fetch as network', async () => {
     await expect(callAiFill(failing(null), 'topic_set', items)).rejects.toBeInstanceOf(AiFillError)
     await expect(callAiFill(failing(null), 'topic_set', items)).rejects.toMatchObject({ code: 'network' })
+  })
+})
+
+describe('callGrammarReview', () => {
+  const notes = [{ id: 'g1', word: '是', pinyin: 'shi', title: 'T', pattern: 'P', explanation: 'E', examples: [] }]
+
+  it('sends the notes and returns well-formed results only', async () => {
+    const results = [{ id: 'g1', ok: false, issues: ['Sai'] }, { id: 'g2', ok: 'x', issues: [] }, { id: 'g3', ok: true }]
+    const fake = createFakeSupabase({ functions: { 'ai-fill': () => ({ data: { results } }) } })
+    expect(await callGrammarReview(fake, notes)).toEqual([{ id: 'g1', ok: false, issues: ['Sai'] }])
+    expect(fake.calls).toEqual([{ type: 'invoke', name: 'ai-fill', args: { kind: 'grammar_review', notes } }])
+  })
+
+  it('rejects a reply without results as provider_error', async () => {
+    const fake = createFakeSupabase({ functions: { 'ai-fill': () => ({ data: {} }) } })
+    await expect(callGrammarReview(fake, notes)).rejects.toMatchObject({ code: 'provider_error' })
   })
 })
 

@@ -1,10 +1,13 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { Button } from '../../../src/components/ui/Button.tsx'
 import { ButtonLink } from '../../../src/components/ui/ButtonLink.tsx'
 import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
 import type { ContentKind, ContentStatus } from '../../../src/features/content/types.ts'
+import { aiErrorMessage, callGrammarReview } from '../ai/aiApi.ts'
+import { labelFor, loadReviews, runReview, saveReviews, type ReviewLabel, type StoredReview } from '../ai/grammarReview.ts'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
+import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
 import { BulkSubmitDialog } from './BulkSubmitDialog.tsx'
 import { contentTitle, listContent, listStaffNames, type ContentRow } from './contentApi.ts'
@@ -62,6 +65,12 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
   const [reload, setReload] = useState(0)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [bulkOpen, setBulkOpen] = useState(false)
+  const toast = useToast()
+  const [reviews, setReviews] = useState<Record<string, StoredReview>>(() => loadReviews())
+  const [reviewing, setReviewing] = useState<{ done: number; total: number; stopping: boolean } | null>(null)
+  const stopReview = useRef<AbortController | null>(null)
+  // Leaving the page stops the review: no more paid calls nobody will see
+  useEffect(() => () => stopReview.current?.abort(), [])
 
   const client = auth.status === 'ready' ? auth.client : null
   useEffect(() => {
@@ -115,6 +124,32 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
   const canBulk = publish || (kind === 'grammar' && !!fixedKind)
   const pickable = publish ? rows : canBulk ? rows.filter((row) => (row.status === 'draft' || row.status === 'changes_requested') && (auth.role === 'admin' || row.authorId === auth.userId)) : []
   const chosen = pickable.filter((row) => selected.has(row.id))
+  // Review queue, admins: AI reads the grammar notes shown and flags the ones to look at
+  const reviewable = publish && auth.role === 'admin' ? rows.filter((row) => row.kind === 'grammar') : []
+  const labels = new Map<string, ReviewLabel>(reviewable.map((row) => [row.id, labelFor(row, reviews)]))
+  const pendingRows = reviewable.filter((row) => labels.get(row.id)?.state === 'pending')
+  const okRows = reviewable.filter((row) => labels.get(row.id)?.state === 'ok')
+  const flaggedCount = reviewable.filter((row) => labels.get(row.id)?.state === 'flagged').length
+  const startReview = async () => {
+    if (!client || reviewing || pendingRows.length === 0) return
+    const controller = new AbortController()
+    stopReview.current = controller
+    const total = pendingRows.length
+    setReviewing({ done: 0, total, stopping: false })
+    const { error } = await runReview(pendingRows, (notes) => callGrammarReview(client, notes), {
+      signal: controller.signal,
+      onBatch: (batch, done) => {
+        // Saved here, not in a state updater: the results are paid for even if the page is gone
+        const next = { ...loadReviews(), ...batch }
+        saveReviews(next)
+        setReviews(next)
+        setReviewing((prev) => prev && { ...prev, done })
+      },
+    })
+    if (error) toast.error(aiErrorMessage(error))
+    stopReview.current = null
+    setReviewing(null)
+  }
   const toggle = (rowId: string) =>
     setSelected((prev) => {
       const next = new Set(prev)
@@ -201,6 +236,35 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
           {text.loading}
         </p>
       )}
+      {reviewable.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {reviewing ? (
+            <>
+              <span role="status">{text.aiReview.progress(reviewing.done, reviewing.total)}</span>
+              <Button
+                variant="secondary"
+                disabled={reviewing.stopping}
+                onClick={() => {
+                  stopReview.current?.abort()
+                  setReviewing((prev) => prev && { ...prev, stopping: true })
+                }}
+              >
+                {reviewing.stopping ? text.aiReview.stopping : text.aiReview.stop}
+              </Button>
+            </>
+          ) : (
+            <Button variant="secondary" disabled={pendingRows.length === 0} onClick={() => void startReview()}>
+              {text.aiReview.run(pendingRows.length)}
+            </Button>
+          )}
+          <span className="text-sm text-ink-muted">{text.aiReview.summary(reviewable.length - pendingRows.length, reviewable.length, flaggedCount)}</span>
+          {okRows.length > 0 && (
+            <Button variant="secondary" onClick={() => setSelected(new Set(okRows.map((row) => row.id)))}>
+              {text.aiReview.selectOk(okRows.length)}
+            </Button>
+          )}
+        </div>
+      )}
       {canBulk && pickable.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <Button variant="secondary" onClick={() => setSelected(new Set(pickable.map((row) => row.id)))}>
@@ -250,6 +314,7 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
                       {contentTitle(row.kind, row.draft)}
                     </Link>
                     <span className="block text-sm text-ink-muted">{row.slug}</span>
+                    {labels.has(row.id) && <ReviewBadge label={labels.get(row.id)!} />}
                   </td>
                   <td className="px-4 py-2">{text.kindNames[row.kind]}</td>
                   <td className="px-4 py-2">
@@ -286,5 +351,35 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
         />
       )}
     </>
+  )
+}
+
+function ReviewBadge({ label }: { label: ReviewLabel }) {
+  if (label.state === 'ok') {
+    return (
+      <span className="mt-1 block text-sm text-success">
+        <span aria-hidden="true">✓ </span>
+        <span>{text.aiReview.ok}</span>
+      </span>
+    )
+  }
+  if (label.state === 'pending') {
+    return (
+      <span className="mt-1 block text-sm text-ink-muted">
+        <span aria-hidden="true">· </span>
+        <span>{text.aiReview.pending}</span>
+      </span>
+    )
+  }
+  return (
+    <div className="mt-1 text-sm text-danger">
+      <span aria-hidden="true">⚠ </span>
+      <span>{text.aiReview.flagged}</span>
+      <ul className="ml-5 list-disc">
+        {label.issues.map((issue, i) => (
+          <li key={i}>{issue}</li>
+        ))}
+      </ul>
+    </div>
   )
 }

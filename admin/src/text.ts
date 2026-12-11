@@ -526,6 +526,18 @@ export const text = {
     tatoebaMissing: (levels: readonly number[]) => `Chưa tải được câu ví dụ HSK ${levels.join(', ')}.`,
     tatoebaNone: 'Không tìm thấy câu nào chứa từ này.',
   },
+  aiReview: {
+    run: (n: number) => `AI soát ghi chú ngữ pháp (${n})`,
+    progress: (done: number, total: number) => `Đang soát ${done}/${total}`,
+    stop: 'Dừng',
+    summary: (reviewed: number, total: number, flagged: number) => `Đã soát ${reviewed}/${total} · ${flagged} mục nên xem lại`,
+    stopping: 'Đang dừng…',
+    ok: 'AI thấy ổn',
+    flagged: 'Nên xem lại',
+    pending: 'Chưa soát',
+    noReason: 'AI không nêu lý do',
+    selectOk: (k: number) => `Chọn các mục AI thấy ổn (${k})`,
+  },
   bulk: {
     selectAll: 'Chọn mọi bản nháp',
     clear: 'Bỏ chọn',

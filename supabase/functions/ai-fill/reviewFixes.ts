@@ -7,9 +7,9 @@ const bad = { ok: false, status: 400, error: 'bad_request' } as const
 const HAN = /\p{Script=Han}/gu
 const SYLLABLE = /^[\p{Script=Latin}\p{M}]+$/u
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
-const contentOf = (body: unknown) => (body as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content
-const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-const withJsonMode = (request: ChatRequest, opts: { jsonMode?: boolean }): ChatRequest =>
+export const contentOf = (body: unknown) => (body as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content
+export const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+export const withJsonMode = (request: ChatRequest, opts: { jsonMode?: boolean }): ChatRequest =>
   opts.jsonMode === false ? request : { ...request, response_format: { type: 'json_object' as const } }
 
 /** Same as the provider batch: more items can overflow max_tokens and a truncated reply stays charged. */
