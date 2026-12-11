@@ -60,8 +60,8 @@ Data belongs to the account (devices can be shared, e.g. at the centre):
 - Any tab that sees the account change (signed out in another tab, or another
   account) reloads, so its in-memory data can't be written back.
 - Signing in on a browser that holds another account's data (switching
-  without signing out) replaces it with this account's copy (`pull`), or
-  starts empty if the account has none yet (`reset`). It is never merged.
+  without signing out) replaces it with this account's copy, or
+  starts empty if the account has none yet. It is never merged.
   The swap happens in one go without waiting on the network; the upload
   comes with the next sync, after the app reloaded the new account's data.
   The previous account's unsynced changes are kept aside under

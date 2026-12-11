@@ -13,7 +13,6 @@ describe('planSync', () => {
     expect(planSync(null, 'T1')).toBe('merge')
   })
 
-
   it('downloads if another device uploaded and nothing changed here', () => {
     expect(planSync(state, 'T2')).toBe('pull')
   })
