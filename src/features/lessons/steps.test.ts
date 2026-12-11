@@ -118,6 +118,19 @@ describe('buildLessonSteps', () => {
     expect(steps.filter((s) => s.kind === 'grammar')).toHaveLength(1)
     expect(steps.filter((s) => s.kind === 'intro')).toHaveLength(2)
   })
+  it('a grammar part still has its blank exercise when no note resolves', () => {
+    const lesson = { ...full, id: 'l1~g', grammar: ['missing'], sentences: [sentence(['他', '爱', '吃', '。'], 1)] }
+    const steps = buildLessonSteps(lesson, {
+      items: (id) => items.get(id),
+      grammar: () => undefined,
+      pool,
+      canSpeak: true,
+      canRecord: false,
+      random: seededRandom(1),
+      meanings: dictionaryMeanings,
+    })
+    expect(steps.some((s) => s.kind === 'lesson' && s.exercise.type === 'fill-blank')).toBe(true)
+  })
   it('keeps the writing step when exercises are cut', () => {
     const steps = run({ ...full, words: ids(9) })
     expect(steps).toHaveLength(9 + 9)

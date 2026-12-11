@@ -64,7 +64,7 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
       <h1 className="text-2xl font-semibold">{t('lessonOverview.title', { n: number, title })}</h1>
       <div className="flex items-center gap-3">
         <div className="flex-1">
-          <ProgressBar value={doneCount} max={required.length} label={t('courses.progressLabel')} />
+          <ProgressBar value={doneCount} max={required.length} label={t('lessonOverview.progressLabel')} />
         </div>
         <span className="text-sm text-ink-muted">{t('lessonOverview.progress', { done: doneCount, total: required.length })}</span>
       </div>

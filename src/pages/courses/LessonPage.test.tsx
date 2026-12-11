@@ -263,6 +263,15 @@ describe('Lesson page', () => {
       expect(screen.getByText('New words').parentElement).toHaveTextContent('0')
     })
 
+    it('a required part with no steps is marked done once and offers Next', async () => {
+      const onNext = vi.fn()
+      const storage = memoryStorage()
+      renderWithProviders(<LessonPlayer lesson={{ ...base, id: 'l1~g', questions: [] }} courseSlug="hsk1" persist onExit={() => {}} onNext={onNext} />, { storage })
+      await userEvent.setup().click(await screen.findByRole('button', { name: 'Next part' }))
+      expect(onNext).toHaveBeenCalled()
+      expect(loadCourseProgress(storage).hsk1?.lessons['l1~g']?.score).toBe(1)
+    })
+
     it('a part with no steps says so, leaves by the exit button and is not marked done', async () => {
       const onExit = vi.fn()
       const storage = memoryStorage()
@@ -276,6 +285,11 @@ describe('Lesson page', () => {
 })
 
 describe('Lesson navigation', () => {
+  it('an old numbered part URL opens the lesson page', async () => {
+    open(memoryStorage(), '/courses/hsk1/lessons/l1~2')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 1 · Bài' })).toBeInTheDocument()
+  })
+
   it('Next part goes to the next lesson page, Back to course to this lesson page', async () => {
     const two = { ...course, chapters: [{ ...course.chapters[0]!, lessons: [course.chapters[0]!.lessons[0]!, { ...course.chapters[0]!.lessons[0]!, id: 'l2' }] }] }
     const fetchFn = createFakeFetch([

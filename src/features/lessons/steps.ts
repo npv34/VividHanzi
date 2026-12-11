@@ -111,8 +111,8 @@ function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps
   const usedBlank = new Set<number>()
   for (const slug of has('grammar') ? lesson.grammar : []) {
     const note = deps.grammar(slug)
-    if (!note) continue
-    add({ kind: 'grammar', note }, RANK.grammar, 'grammar')
+    // A blank sentence needs no note: unpublished notes must not leave the part empty
+    if (note) add({ kind: 'grammar', note }, RANK.grammar, 'grammar')
     for (const [i, sentence] of lesson.sentences.entries()) {
       if (sentence.blank === undefined || usedBlank.has(i)) continue
       const exercise = buildFillBlank(sentence, hanzi, random)

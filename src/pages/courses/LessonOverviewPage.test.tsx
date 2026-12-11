@@ -62,6 +62,11 @@ describe('Lesson page', () => {
     vi.mocked(canRecord).mockReturnValue(false)
   })
 
+  it('the progress bar is labelled as the lesson progress', async () => {
+    open('/courses/k/lessons/l1')
+    expect(await screen.findByRole('progressbar', { name: 'Lesson progress' })).toBeInTheDocument()
+  })
+
   it('lists the parts with the required count', async () => {
     open('/courses/k/lessons/l1')
     expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 1 · Bài một' })).toBeInTheDocument()

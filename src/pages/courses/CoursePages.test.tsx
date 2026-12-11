@@ -162,6 +162,14 @@ describe('Course page', () => {
     expect(screen.getByText('0/1 lessons')).toBeInTheDocument()
   })
 
+  it('partial legacy progress does not offer placement again', async () => {
+    const storage = memoryStorage()
+    saveCourseProgress({ hsk1: doneState('l1~1') }, storage)
+    open('/courses/hsk1', storage)
+    await screen.findByRole('link', { name: 'Continue' })
+    expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
+  })
+
   it('finished: no Continue, finished text, no placement', async () => {
     const storage = memoryStorage()
     saveCourseProgress({ hsk1: doneState(...req('l1', 'l2', 'l3', 'l4')) }, storage)
@@ -191,6 +199,13 @@ describe('Test-out', () => {
     await user.click(screen.getByRole('link', { name: 'Back to the lesson' }))
     expect(Object.keys(loadCourseProgress(storage).hsk1!.lessons).sort()).toEqual(req('l1'))
     expect(await screen.findByText('2/2 parts')).toBeInTheDocument()
+  })
+
+  it('an old part link /lessons/l1~1/test tests out the whole lesson', async () => {
+    const storage = memoryStorage()
+    open('/courses/hsk1/lessons/l1~1/test', storage)
+    await answer(userEvent.setup(), () => screen.queryByText(/You passed/) !== null)
+    expect(Object.keys(loadCourseProgress(storage).hsk1!.lessons).sort()).toEqual(req('l1'))
   })
 
   it('failing marks nothing', async () => {

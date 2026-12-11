@@ -3,7 +3,7 @@ import { seededRandom } from '../../lib/random.ts'
 import { t, type MessageKey } from '../../i18n/index.ts'
 import type { LessonContent } from '../content/course.ts'
 import { useCourseProgress } from '../courses/courseProgressContext.ts'
-import { partKind } from '../courses/lessonParts.ts'
+import { isRequiredPart, partKind } from '../courses/lessonParts.ts'
 import { LoadEntries } from '../dictionary/components/LoadEntries.tsx'
 import { useDictionary } from '../dictionary/dictionaryContext.ts'
 import { getStudyItem, listStudyItems } from '../dictionary/studyItem.ts'
@@ -160,13 +160,14 @@ function LessonSessionBody({
     })
   }
 
-  // A part without steps is not finished: nothing was done
-  const finished = setup.steps.length > 0 && isFinished(state)
+  // A saved required part with nothing to play counts as done (else it would block the lesson); an optional or unsaved one is not finished
+  const finished = (setup.steps.length > 0 || (course !== undefined && isRequiredPart(lesson.id))) && isFinished(state)
+  const finalScore = () => (setup.steps.length === 0 ? 1 : lessonScore(state))
   const finishedOnce = useRef(false)
   useEffect(() => {
     if (!finished || finishedOnce.current) return
     finishedOnce.current = true
-    const score = lessonScore(state)
+    const score = finalScore()
     if (course !== undefined) {
       if (score >= PASS_SCORE) {
         markLessonDone(course, lesson.id, score)
@@ -181,7 +182,7 @@ function LessonSessionBody({
   if (finished) {
     return (
       <LessonSummary
-        score={lessonScore(state)}
+        score={finalScore()}
         newWords={teaches ? lesson.words.length : 0}
         missed={state.missed}
         onRetry={onRetry}

@@ -592,6 +592,7 @@ export const vi: Record<MessageKey, string> = {
   'lessonOverview.back': '← {course}',
   'lessonOverview.title': 'Bài {n} · {title}',
   'lessonOverview.progress': '{done}/{total} phần',
+  'lessonOverview.progressLabel': 'Tiến độ bài học',
   'lessonOverview.continue': 'Học tiếp: {part}',
   'lessonOverview.locked': 'Học xong bài trước để mở bài này.',
   'lessonOverview.partLabel': '{name}, {status}',

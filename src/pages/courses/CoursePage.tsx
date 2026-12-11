@@ -41,7 +41,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
   const { done, total } = courseProgress(course, state)
   const description = pickLocalized(course.description, language)
   const streak = getCurrentStreak(studyProgress.activity, new Date())
-  const noProgress = courseLessons(course).every((l) => state?.lessons[l.id] === undefined)
+  const noProgress = courseLessons(course).every((l) => state?.lessons[l.id] === undefined) && Object.keys(progress[slug]?.lessons ?? {}).length === 0
   return (
     <>
       <header className="mb-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">

@@ -594,6 +594,7 @@ export const en = {
   'lessonOverview.back': '← {course}',
   'lessonOverview.title': 'Lesson {n} · {title}',
   'lessonOverview.progress': '{done}/{total} parts',
+  'lessonOverview.progressLabel': 'Lesson progress',
   'lessonOverview.continue': 'Continue: {part}',
   'lessonOverview.locked': 'Finish the previous lesson to open this one.',
   'lessonOverview.partLabel': '{name}, {status}',

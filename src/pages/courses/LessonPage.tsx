@@ -2,7 +2,7 @@ import { useNavigate, useParams } from 'react-router'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { lessonIdOf } from '../../features/courses/lessonParts.ts'
-import { courseLessons, nextPart, withLegacyParts } from '../../features/courses/path.ts'
+import { courseLessons, findGroup, nextPart, withLegacyParts } from '../../features/courses/path.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { LessonPlayer } from '../../features/lessons/LessonPlayer.tsx'
 import { useSettings } from '../../features/settings/settingsContext.ts'
@@ -32,9 +32,9 @@ function LessonPartPage() {
         </p>
       )
     }
-    return <NotFoundPage />
+    // An old numbered part (l1~2) still opens its lesson
+    return course && findGroup(course, lessonIdOf(lessonId)) ? <LessonOverviewPage lessonId={lessonIdOf(lessonId)} /> : <NotFoundPage />
   }
-  // key: another lesson is a new session
   const after = nextPart(course, withLegacyParts(course, progress[courseSlug]), lesson.id)
   const nextId = after && ('part' in after ? after.part.id : after.group.id)
   const lessonPage = `/courses/${courseSlug}/lessons/${lessonIdOf(lesson.id)}`
@@ -42,6 +42,7 @@ function LessonPartPage() {
     <>
       <title>{`${pickLocalized(lesson.title, meaningLanguage)} · ${t('app.name')}`}</title>
       <LessonPlayer
+        // another lesson is a new session
         key={`${courseSlug}/${lesson.id}`}
         lesson={lesson}
         courseSlug={courseSlug}
