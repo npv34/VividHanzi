@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeSupabase } from '../test/fakeSupabase.ts'
 import { renderAdmin } from '../test/renderAdmin.tsx'
 import { text } from '../text.ts'
+import { AdminApiError } from '../lib/apiError.ts'
 import * as api from './classesApi.ts'
 
 vi.mock('./classesApi.ts', async (original) => ({
@@ -110,6 +111,61 @@ describe('ClassDetailPage', () => {
     await userEvent.clear(input)
     await userEvent.type(input, 'Lớp Z{Enter}')
     await waitFor(() => expect(api.renameClass).toHaveBeenCalledWith(expect.anything(), 'c1', 'Lớp Z'))
+  })
+
+  it('shows a Vietnamese message, not the database code', async () => {
+    vi.mocked(api.setJoinCode).mockRejectedValue(new AdminApiError('invalid', 'PT422', 'class_archived'))
+    setup()
+    await screen.findByText('ABC123')
+    await userEvent.click(screen.getByRole('button', { name: text.classes.newCode }))
+    expect(await screen.findByText(text.classes.actionError(text.classes.errors.class_archived))).toBeInTheDocument()
+    expect(screen.queryByText(/class_archived/)).not.toBeInTheDocument()
+  })
+
+  it('falls back to a generic message by kind', async () => {
+    vi.mocked(api.setJoinCode).mockRejectedValue(new AdminApiError('network', '', 'Failed to fetch'))
+    setup()
+    await screen.findByText('ABC123')
+    await userEvent.click(screen.getByRole('button', { name: text.classes.newCode }))
+    expect(await screen.findByText(text.classes.actionError(text.classes.errors.network))).toBeInTheDocument()
+  })
+
+  it('ignores a second click while the first is running', async () => {
+    let finish!: (v: string) => void
+    vi.mocked(api.setJoinCode).mockReturnValue(new Promise((r) => (finish = r)))
+    setup()
+    await screen.findByText('ABC123')
+    const button = screen.getByRole('button', { name: text.classes.newCode })
+    await userEvent.dblClick(button)
+    expect(api.setJoinCode).toHaveBeenCalledTimes(1)
+    finish('X')
+  })
+
+  it('shows a message when copying fails', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    setup()
+    await screen.findByText('ABC123')
+    await userEvent.click(screen.getByRole('button', { name: text.classes.copy }))
+    expect(await screen.findByText(text.classes.copyFailed)).toBeInTheDocument()
+  })
+
+  it('limits the name to 80 characters and restores it when renaming fails', async () => {
+    vi.mocked(api.renameClass).mockRejectedValue(new AdminApiError('invalid', 'PT422', 'invalid_name'))
+    setup()
+    const input = await screen.findByLabelText(text.classes.nameLabel)
+    expect(input).toHaveAttribute('maxlength', '80')
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Lớp Z{Enter}')
+    await waitFor(() => expect(input).toHaveValue('Lớp A'))
+  })
+
+  it('keeps the page when reloading after an action fails', async () => {
+    setup()
+    await screen.findByText('ABC123')
+    vi.mocked(api.listClasses).mockRejectedValue(new AdminApiError('network', '', 'x'))
+    await userEvent.click(screen.getByRole('button', { name: text.classes.newCode }))
+    expect(await screen.findByText(text.classes.actionError(text.classes.errors.network))).toBeInTheDocument()
+    expect(screen.getByText('mem@x.com')).toBeInTheDocument()
   })
 
   it('hides invite, code and approval for an archived class', async () => {

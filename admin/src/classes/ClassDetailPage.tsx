@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { Button } from '../../../src/components/ui/Button.tsx'
 import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
@@ -7,6 +7,7 @@ import { Dialog } from '../components/Dialog.tsx'
 import { MoreMenu } from '../components/MoreMenu.tsx'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
+import { classErrorText } from './classError.ts'
 import {
   decideRequest,
   getRoster,
@@ -31,9 +32,13 @@ export function ClassDetailPage() {
   const [klass, setKlass] = useState<TeacherClass | null>(null)
   const [roster, setRoster] = useState<RosterEntry[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading')
+  const loaded = useRef(false)
+  const busyRef = useRef(false) // sync guard: state would lag behind a fast double click
+  const klassName = useRef('')
   const [reload, setReload] = useState(0)
   const [name, setName] = useState('')
   const [invites, setInvites] = useState('')
+  const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
 
   const client = auth.status === 'ready' ? auth.client : null
@@ -46,27 +51,39 @@ export function ClassDetailPage() {
         const found = list.find((c) => c.id === classId)
         setKlass(found ?? null)
         setName(found?.name ?? '')
+        klassName.current = found?.name ?? ''
         setRoster(entries)
+        loaded.current = true
         setState(found ? 'ready' : 'missing')
       },
-      () => {
-        if (!cancelled) setState('failed')
+      (error) => {
+        if (cancelled) return
+        // After an action the page stays as it was; only the first load is a page-level failure
+        if (loaded.current) toast.error(text.classes.actionError(classErrorText(error)))
+        else setState('failed')
       },
     )
     return () => {
       cancelled = true
     }
-  }, [client, classId, reload])
+  }, [client, classId, reload, toast])
 
   // Runs one change, then reloads; a failure is shown as a toast with the database's message
   const act = useCallback(
     async (task: () => Promise<unknown>, done?: (result: unknown) => void) => {
+      if (busyRef.current) return
+      busyRef.current = true
+      setBusy(true)
       try {
         const result = await task()
         done?.(result)
         setReload((n) => n + 1)
       } catch (error) {
-        toast.error(text.classes.actionError(error instanceof Error ? error.message : ''))
+        toast.error(text.classes.actionError(classErrorText(error)))
+        setName(klassName.current)
+      } finally {
+        busyRef.current = false
+        setBusy(false)
       }
     },
     [toast],
@@ -150,7 +167,7 @@ export function ClassDetailPage() {
         {text.classes.nameLabel}
         <input
           value={name}
-          maxLength={100}
+          maxLength={80}
           onChange={(e) => setName(e.target.value)}
           onBlur={save}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
@@ -168,15 +185,20 @@ export function ClassDetailPage() {
               {klass.joinCode && (
                 <Button
                   variant="secondary"
-                  onClick={() => void navigator.clipboard.writeText(klass.joinCode!).then(() => toast.success(text.classes.copied))}
+                  onClick={() =>
+                    void navigator.clipboard.writeText(klass.joinCode!).then(
+                      () => toast.success(text.classes.copied),
+                      () => toast.error(text.classes.copyFailed),
+                    )
+                  }
                 >
                   {text.classes.copy}
                 </Button>
               )}
-              <Button variant="secondary" onClick={() => void code(true)}>
+              <Button variant="secondary" disabled={busy} onClick={() => void code(true)}>
                 {text.classes.newCode}
               </Button>
-              <Button variant="secondary" onClick={() => void code(!klass.joinCode)}>
+              <Button variant="secondary" disabled={busy} onClick={() => void code(!klass.joinCode)}>
                 {klass.joinCode ? text.classes.turnOff : text.classes.turnOn}
               </Button>
             </div>
@@ -186,8 +208,8 @@ export function ClassDetailPage() {
             by('requested'),
             (r) => (
               <>
-                <Button onClick={() => void act(() => decideRequest(client, classId, r.email, true))}>{text.classes.approve}</Button>
-                <Button variant="secondary" onClick={() => void act(() => decideRequest(client, classId, r.email, false))}>
+                <Button disabled={busy} onClick={() => void act(() => decideRequest(client, classId, r.email, true))}>{text.classes.approve}</Button>
+                <Button variant="secondary" disabled={busy} onClick={() => void act(() => decideRequest(client, classId, r.email, false))}>
                   {text.classes.reject}
                 </Button>
               </>
@@ -205,7 +227,7 @@ export function ClassDetailPage() {
               />
             </label>
             <p className="text-sm text-ink-muted">{text.classes.inviteHint}</p>
-            <Button className="self-start" disabled={parseEmails(invites).length === 0} onClick={sendInvites}>
+            <Button className="self-start" disabled={busy || parseEmails(invites).length === 0} onClick={sendInvites}>
               {text.classes.inviteSend}
             </Button>
           </section>
@@ -216,13 +238,11 @@ export function ClassDetailPage() {
           {text.classes.remove}
         </Button>
       ))}
-      {section(text.classInvited, by('invited'), (r) =>
-        archived ? null : (
-          <Button variant="secondary" onClick={() => void act(() => removeMember(client, classId, r.email))}>
-            {text.classes.withdraw}
-          </Button>
-        ),
-      )}
+      {section(text.classInvited, by('invited'), (r) => (
+        <Button variant="secondary" disabled={busy} onClick={() => void act(() => removeMember(client, classId, r.email))}>
+          {text.classes.withdraw}
+        </Button>
+      ))}
       <Dialog title={text.classes.removeTitle} open={removing !== null} onClose={() => setRemoving(null)}>
         <p className="mb-4">{removing && text.classes.removeConfirm(removing)}</p>
         <div className="flex justify-end gap-2">
@@ -231,6 +251,7 @@ export function ClassDetailPage() {
           </Button>
           <Button
             variant="danger-quiet"
+            disabled={busy}
             onClick={() => {
               const email = removing!
               setRemoving(null)

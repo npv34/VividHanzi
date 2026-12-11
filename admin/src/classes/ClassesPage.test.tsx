@@ -5,6 +5,7 @@ import type { Role } from '../auth/roles.ts'
 import { createFakeSupabase } from '../test/fakeSupabase.ts'
 import { renderAdmin } from '../test/renderAdmin.tsx'
 import { text } from '../text.ts'
+import { AdminApiError } from '../lib/apiError.ts'
 import * as api from './classesApi.ts'
 
 vi.mock('./classesApi.ts', async (original) => ({
@@ -74,5 +75,28 @@ describe('ClassesPage', () => {
     await waitFor(() => expect(api.createClass).toHaveBeenCalledWith(expect.anything(), 'Lớp B'))
     // Opened the detail page: it looks the class up in the list
     expect(await screen.findByRole('link', { name: text.classes.back })).toBeInTheDocument()
+  })
+
+  it('shows a Vietnamese message when creating fails, and limits the name to 80', async () => {
+    vi.mocked(api.createClass).mockRejectedValue(new AdminApiError('invalid', 'PT422', 'invalid_name'))
+    setup()
+    await screen.findByRole('link', { name: 'Lớp A' })
+    await userEvent.click(screen.getByRole('button', { name: text.classCreate }))
+    const dialog = screen.getByRole('dialog')
+    const input = within(dialog).getByLabelText(text.classes.nameLabel)
+    expect(input).toHaveAttribute('maxlength', '80')
+    await userEvent.type(input, 'x')
+    await userEvent.click(within(dialog).getByRole('button', { name: text.classCreate }))
+    expect(await screen.findByText(text.classes.createError(text.classes.errors.invalid_name))).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: text.classes.cancel }))
+    await userEvent.click(screen.getByRole('button', { name: text.classCreate }))
+    expect(screen.getByLabelText(text.classes.nameLabel)).toHaveValue('')
+  })
+
+  it('shows a loading message first', async () => {
+    vi.mocked(api.listClasses).mockReturnValue(new Promise(() => {}))
+    setup()
+    // The app's own "loading" shows while signing in; wait for the page's one inside the tab panel
+    expect(await within(await screen.findByRole('tabpanel')).findByText(text.loading)).toBeInTheDocument()
   })
 })
