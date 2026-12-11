@@ -15,7 +15,7 @@ const content = {
   level: null,
   tags: [],
   paragraphs: [
-    { speaker: line([word('王')], 'Vương'), sentences: [line([word('你好', 'nǐhǎo')], 'Xin chào'), line([word('我', 'wǒ'), word('姓', 'xìng'), word('王', 'wáng')], 'Tôi họ Vương')] },
+    { speaker: line([word('王', 'wáng')], 'Vương'), sentences: [line([word('你好', 'nǐhǎo')], 'Xin chào'), line([word('我', 'wǒ'), word('姓', 'xìng'), word('王', 'wáng')], 'Tôi họ Vương')] },
     { speaker: line([word('李')], 'Lý'), sentences: [line([word('老师', 'lǎoshī'), word('好', 'hǎo'), word('！')], 'Chào cô')] },
   ],
   questions: [],
@@ -115,5 +115,38 @@ describe('DialogueStep', () => {
     const view = render()
     view.unmount()
     expect(speech.stopSpeaking).toHaveBeenCalled()
+  })
+
+  it('a late end of the previous reading does not clear the new line, and the whole-dialogue button resets', async () => {
+    const user = userEvent.setup()
+    render()
+    await user.click(screen.getByRole('button', { name: /Listen to the whole dialogue/ }))
+    const oldEnd = lastOnEnd()
+    await user.click(within(items()[2]!).getByRole('button', { name: 'Listen again' }))
+    expect(screen.getByRole('button', { name: /Listen to the whole dialogue/ })).toBeInTheDocument()
+    act(() => lastOptions().onLine!(0))
+    act(() => oldEnd(false))
+    expect(items()[2]).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('the word being read stands out from the bubble colour', async () => {
+    const user = userEvent.setup()
+    render()
+    await user.click(screen.getByRole('button', { name: /Listen to the whole dialogue/ }))
+    act(() => lastOptions().onLine!(0))
+    act(() => lastOptions().onBoundary!(0, 0))
+    const reading = document.querySelector('[data-reading="true"]')!
+    expect(reading.className).toContain('bg-accent ')
+    expect(reading.className).not.toContain('bg-accent-soft')
+  })
+
+  it('shows the speaker pinyin, and all pinyin on request', async () => {
+    const user = userEvent.setup()
+    render()
+    expect(within(items()[0]!).getByText('wáng')).toBeInTheDocument()
+    const pinyin = within(items()[1]!).getByText('xìng')
+    expect(pinyin.className).toContain('invisible')
+    await user.click(screen.getByRole('checkbox', { name: 'Show pinyin for every word' }))
+    expect(within(items()[1]!).getByText('xìng').className).not.toContain('invisible')
   })
 })

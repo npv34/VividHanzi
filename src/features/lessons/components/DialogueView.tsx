@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { t } from '../../../i18n/index.ts'
 import { toReading, type ReadingContent } from '../../content/reading.ts'
-import { useLoadText } from '../../dictionary/dictionaryContext.ts'
-import { readingText } from '../../readings/reading.ts'
+import { useDictionaryStore, useLoadText } from '../../dictionary/dictionaryContext.ts'
+import { displayPinyin, readingText } from '../../readings/reading.ts'
+import { getWordHskLevel } from '../../readings/wordEntry.ts'
 import { WordButton, WordDetails } from '../../readings/components/ReadingView.tsx'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { SLOW_RATE, speakLines, stopSpeaking } from '../../speech/speech.ts'
@@ -22,13 +23,18 @@ export function DialogueView({ content }: { content: ReadingContent }) {
   const { meaningLanguage } = useSettings().settings
   const canSpeak = useCanSpeak()
   const turns = dialogueTurns(content)
-  const sentences = toReading(content, meaningLanguage).paragraphs.flatMap((p) => p.sentences)
-  useLoadText(readingText(toReading(content, meaningLanguage)))
+  const asReading = toReading(content, meaningLanguage)
+  const sentences = asReading.paragraphs.flatMap((p) => p.sentences)
+  useLoadText(readingText(asReading))
+  const store = useDictionaryStore()
+  const [allPinyin, setAllPinyin] = useState(false)
   const [showTranslations, setShowTranslations] = useState(false)
   const [selected, setSelected] = useState<{ turn: number; word: number } | null>(null)
   const [reading, setReading] = useState<Reading>(null)
   const [playingAll, setPlayingAll] = useState(false)
   const bubbles = useRef<(HTMLLIElement | null)[]>([])
+  // Each read() gets a number: callbacks of an earlier reading (late cancel events) are ignored
+  const generation = useRef(0)
 
   // Leaving stops the reading
   useEffect(() => () => stopSpeaking(), [])
@@ -40,28 +46,32 @@ export function DialogueView({ content }: { content: ReadingContent }) {
 
   /** Reads turns from `first` on; `count` of them. */
   const read = (first: number, count: number, rate?: number) => {
+    const mine = ++generation.current
+    const live = () => generation.current === mine
     setReading(null)
+    setPlayingAll(count > 1)
     speakLines(
       turns.slice(first, first + count).map((turn) => ({ text: turn.text, speaker: turn.speakerName })),
       () => {
+        if (!live()) return
         setReading(null)
         setPlayingAll(false)
       },
       {
         rate,
-        onLine: (i) => setReading({ turn: first + i, word: -1 }),
-        onBoundary: (i, charIndex) => setReading({ turn: first + i, word: wordAt(turns[first + i]!.sentence.words, charIndex) }),
+        onLine: (i) => live() && setReading({ turn: first + i, word: -1 }),
+        onBoundary: (i, charIndex) => live() && setReading({ turn: first + i, word: wordAt(turns[first + i]!.sentence.words, charIndex) }),
       },
     )
   }
   const toggleAll = () => {
     if (playingAll) {
+      generation.current++
       stopSpeaking()
       setPlayingAll(false)
       setReading(null)
       return
     }
-    setPlayingAll(true)
     read(0, turns.length)
   }
 
@@ -83,6 +93,10 @@ export function DialogueView({ content }: { content: ReadingContent }) {
         <Button variant="secondary" onClick={() => setShowTranslations((shown) => !shown)}>
           {t(showTranslations ? 'lesson.hideTranslations' : 'lesson.showTranslations')}
         </Button>
+        <label className="flex min-h-11 items-center gap-2 text-sm text-ink-muted">
+          <input type="checkbox" checked={allPinyin} onChange={(event) => setAllPinyin(event.target.checked)} />
+          {t('readings.showAllPinyin')}
+        </label>
       </div>
       <ol aria-label={t('lesson.dialogueLines')} className="flex flex-col gap-2">
         {turns.map((turn, index) => {
@@ -96,11 +110,20 @@ export function DialogueView({ content }: { content: ReadingContent }) {
                 bubbles.current[index] = el
               }}
               aria-current={current ? 'true' : undefined}
-              className={`flex max-w-[85%] flex-col gap-1 rounded-2xl border px-3 py-2 ${colors} ${turn.side === 'end' ? 'self-end' : 'self-start'} ${current ? 'ring-2 ring-accent' : ''}`}
+              className={`flex max-w-[85%] scroll-my-24 flex-col gap-1 rounded-2xl border px-3 py-2 ${colors} ${turn.side === 'end' ? 'self-end' : 'self-start'} ${current ? 'ring-2 ring-accent' : ''}`}
             >
-              {turn.showSpeaker && (
+              {turn.showSpeaker && turn.speaker && (
                 <span data-speaker lang="zh-Hans" className="font-hanzi text-sm font-semibold text-ink-muted">
-                  {turn.speakerName}
+                  {turn.speaker.words.map((word, w) =>
+                    word.pinyin ? (
+                      <ruby key={w}>
+                        {word.text}
+                        <rt className="font-sans text-xs font-normal">{displayPinyin(word.pinyin)}</rt>
+                      </ruby>
+                    ) : (
+                      <span key={w}>{word.text}</span>
+                    ),
+                  )}
                   <span className="sr-only">:</span>
                 </span>
               )}
@@ -108,20 +131,22 @@ export function DialogueView({ content }: { content: ReadingContent }) {
                 <p lang="zh-Hans" className="font-hanzi text-xl leading-[2.4]">
                   {sentence.words.map((word, w) => {
                     const highlighted = current && reading.word === w
-                    const content = word.pinyin ? (
+                    const active = selected?.turn === index && selected.word === w
+                    const shown = word.pinyin ? (
                       <WordButton
                         word={word}
-                        level={undefined}
-                        active={selected?.turn === index && selected.word === w}
-                        showPinyin={selected?.turn === index && selected.word === w}
+                        level={getWordHskLevel(store.wordIndex, word, [])}
+                        active={active}
+                        showPinyin={allPinyin || active}
                         onSelect={() => setSelected({ turn: index, word: w })}
                       />
                     ) : (
                       word.text
                     )
+                    // Strong colour: the bubbles already use the soft ones
                     return (
-                      <span key={w} data-reading={highlighted ? 'true' : undefined} className={highlighted ? 'rounded-sm bg-accent-soft' : undefined}>
-                        {content}
+                      <span key={w} data-reading={highlighted ? 'true' : undefined} className={highlighted ? 'rounded-sm bg-accent text-on-accent' : undefined}>
+                        {shown}
                       </span>
                     )
                   })}

@@ -43,4 +43,7 @@ describe('wordAt', () => {
     expect(wordAt(words, 99)).toBe(-1)
     expect(wordAt(words, -1)).toBe(-1)
   })
+  it('counts UTF-16 units like the speech boundary event', () => {
+    expect(wordAt([{ text: '𠮷' }, { text: '好' }], 2)).toBe(1)
+  })
 })

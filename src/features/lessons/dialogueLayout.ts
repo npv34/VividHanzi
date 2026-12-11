@@ -46,7 +46,7 @@ export function wordAt(words: readonly { text: string }[], charIndex: number): n
   if (charIndex < 0) return -1
   let start = 0
   for (const [index, word] of words.entries()) {
-    const length = Array.from(word.text).length
+    const length = word.text.length // UTF-16 units, like the boundary event's charIndex
     if (charIndex < start + length) return HAN.test(word.text) ? index : -1
     start += length
   }
