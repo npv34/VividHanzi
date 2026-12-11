@@ -1,10 +1,11 @@
 import { shuffle, type RandomFn } from '../../lib/random.ts'
 import { hasDuplicateOptions, type LessonContent, type LessonSentence } from '../content/course.ts'
+import { partKind, type PartKind } from '../courses/lessonParts.ts'
 import type { ReadingContent } from '../content/reading.ts'
 import type { StudyItem, StudyItemId } from '../dictionary/studyItem.ts'
 import type { GrammarNote } from '../grammar/types.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
-import { hanziChoiceDefinition, meaningChoiceDefinition, pinyinChoiceDefinition } from '../practice/choiceExercises.ts'
+import { meaningChoiceDefinition } from '../practice/choiceExercises.ts'
 import { matchMeaningDefinition } from '../practice/matchExercises.ts'
 import type { Exercise } from '../practice/types.ts'
 import { buildFillBlank, buildListenChoice, buildPictureChoice, buildSentenceOrder } from './exercises.ts'
@@ -44,11 +45,24 @@ const MAX_LISTEN_ORDERS = 2
 const HAN = /\p{Script=Han}/u
 
 /** Lower is kept first. Intros are never dropped; teacher-written content outranks per-word drills. */
-const RANK = { intro: 0, teacher: 1, grammar: 2, check: 3, speak: 4, writing: 5, order: 6, drill: 7 } as const
-/** Questions closing each part, on its words, the other way round (meaning → hanzi). */
-export const CHECK_QUESTIONS = 3
+const RANK = { intro: 0, teacher: 1, grammar: 2, speak: 4, writing: 5, order: 6, drill: 7 } as const
 
+const MAX_SPEAK_STEPS = 5
+
+/** Steps of one part, by the kind in its id. An id without a suffix gets every kind of step but the check. */
 export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps = MAX_STEPS): LessonStep[] {
+  const kind = partKind(lesson.id)
+  if (kind === 'review') return quizSteps(lesson, deps, TEST_OUT_QUESTIONS).map((step) => ({ ...step, section: 'check' }))
+  if (kind === 'speak') {
+    const spoken = deps.canRecord ? lesson.sentences.filter((s) => s.words.some((w) => HAN.test(w.text))) : []
+    return spoken.slice(0, MAX_SPEAK_STEPS).map((sentence) => ({ kind: 'speak', sentence, section: 'sentences' }))
+  }
+  return buildContentSteps(lesson, deps, maxSteps, kind)
+}
+
+function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps: number, kind: PartKind | null): LessonStep[] {
+  const all = kind === null
+  const has = (...kinds: PartKind[]) => all || kinds.includes(kind)
   const { pool, canSpeak, random, meanings } = deps
   const words = lesson.words.flatMap((id) => deps.items(id) ?? [])
   const hanzi = words.map((item) => item.entry.hanzi)
@@ -65,7 +79,8 @@ export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, ma
   // Options come from the lesson's own words (in its language) when there are enough, else from the whole pool
   const poolFor = (canBuild: (from: readonly StudyItem[]) => boolean) => (canBuild(words) ? words : pool)
 
-  words.forEach((item, index) => {
+  const wordsToTeach = has('vocab') ? words : []
+  wordsToTeach.forEach((item, index) => {
     add({ kind: 'intro', item }, RANK.intro, 'vocab')
     const practice = (): StepBody | null => {
       const from = poolFor((p) => meaningChoiceDefinition.canBuild(item, p))
@@ -94,10 +109,10 @@ export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, ma
   })
 
   const usedBlank = new Set<number>()
-  for (const slug of lesson.grammar) {
+  for (const slug of has('grammar') ? lesson.grammar : []) {
     const note = deps.grammar(slug)
-    if (!note) continue
-    add({ kind: 'grammar', note }, RANK.grammar, 'grammar')
+    // A blank sentence needs no note: unpublished notes must not leave the part empty
+    if (note) add({ kind: 'grammar', note }, RANK.grammar, 'grammar')
     for (const [i, sentence] of lesson.sentences.entries()) {
       if (sentence.blank === undefined || usedBlank.has(i)) continue
       const exercise = buildFillBlank(sentence, hanzi, random)
@@ -109,7 +124,7 @@ export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, ma
   }
 
   let hasRead = false
-  lesson.sentences.forEach((sentence, i) => {
+  ;(has('vocab') ? lesson.sentences : []).forEach((sentence, i) => {
     const read = buildSentenceOrder(sentence, hanzi, random, false)
     lessonStep(read, read && !hasRead ? RANK.writing : RANK.order, 'sentences')
     if (read) hasRead = true
@@ -117,24 +132,15 @@ export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, ma
     if (canSpeak && i < MAX_LISTEN_ORDERS) lessonStep(buildSentenceOrder(sentence, [], random, true), RANK.order, 'sentences')
   })
 
-  const writing = words.find((item) => HAN.test(item.entry.hanzi))
+  const writing = has('vocab') ? words.find((item) => HAN.test(item.entry.hanzi)) : undefined
   if (writing) add({ kind: 'writing', item: writing }, RANK.writing, 'sentences')
-  const spoken = deps.canRecord ? lesson.sentences.find((s) => s.words.some((w) => HAN.test(w.text))) : undefined
+  const spoken = all && deps.canRecord ? lesson.sentences.find((s) => s.words.some((w) => HAN.test(w.text))) : undefined
   if (spoken) add({ kind: 'speak', sentence: spoken }, RANK.speak, 'sentences')
-  if (lesson.dialogue) add({ kind: 'dialogue', reading: lesson.dialogue }, RANK.teacher, 'dialogue')
+  if (has('text') && lesson.dialogue) add({ kind: 'dialogue', reading: lesson.dialogue }, RANK.teacher, 'dialogue')
   // Questions are about the dialogue: without one there is nothing to read
-  for (const question of lesson.dialogue ? lesson.questions : []) {
+  for (const question of has('text') && lesson.dialogue ? lesson.questions : []) {
     // Two identical options would both be right
     if (!hasDuplicateOptions(question)) lessonStep({ type: 'comprehension', question }, RANK.teacher, 'dialogue')
-  }
-
-  let checks = 0
-  for (const item of shuffle(words, random)) {
-    if (checks === CHECK_QUESTIONS) break
-    const definition = [hanziChoiceDefinition, pinyinChoiceDefinition].find((d) => d.canBuild(item, poolFor((p) => d.canBuild(item, p))))
-    if (!definition) continue
-    add({ kind: 'practice', exercise: definition.build(item, poolFor((p) => definition.canBuild(item, p)), random, meanings) }, RANK.check, 'check')
-    checks++
   }
 
   // Keep by priority (stable, so later exercises go first), then show in generated order.
@@ -151,16 +157,11 @@ export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, ma
 }
 
 export const TEST_OUT_QUESTIONS = 10
-export const MIN_QUIZ_QUESTIONS = 5
 
 /** Only the graded question steps (no intro, grammar, dialogue, writing), shuffled. */
 export function quizSteps(lesson: LessonContent, deps: LessonStepDeps, count: number): LessonStep[] {
-  const questions = buildLessonSteps(lesson, deps, Infinity).filter(
-    (step) => (step.kind === 'practice' || step.kind === 'lesson') && step.section !== 'check',
-  )
+  const questions = buildContentSteps(lesson, deps, Infinity, null).filter((step) => step.kind === 'practice' || step.kind === 'lesson')
   return shuffle(questions, deps.random).slice(0, count)
 }
 
-/** A cheap estimate to show the button; the quiz page still checks the real count. */
-export const canTestOut = (lesson: LessonContent): boolean =>
-  lesson.words.length + lesson.sentences.length + (lesson.dialogue ? lesson.questions.length : 0) >= MIN_QUIZ_QUESTIONS
+export { canTestOut, MIN_QUIZ_QUESTIONS } from '../courses/lessonParts.ts'

@@ -3,6 +3,7 @@ import { seededRandom } from '../../lib/random.ts'
 import { t, type MessageKey } from '../../i18n/index.ts'
 import type { LessonContent } from '../content/course.ts'
 import { useCourseProgress } from '../courses/courseProgressContext.ts'
+import { isRequiredPart, partKind } from '../courses/lessonParts.ts'
 import { LoadEntries } from '../dictionary/components/LoadEntries.tsx'
 import { useDictionary } from '../dictionary/dictionaryContext.ts'
 import { getStudyItem, listStudyItems } from '../dictionary/studyItem.ts'
@@ -107,6 +108,8 @@ function LessonSessionBody({
   const { progress: courseProgress, setCurrent, markLessonDone, clearCurrent } = useCourseProgress()
   const { recordResult, introduceItem } = useProgress()
   const course = persist ? courseSlug : undefined
+  // Only vocabulary parts teach their words
+  const teaches = partKind(lesson.id) === 'vocab'
 
   // Built once: resumes the saved position when the lesson comes out the same, else starts over
   const [setup] = useState(() => {
@@ -157,28 +160,30 @@ function LessonSessionBody({
     })
   }
 
-  const finished = isFinished(state)
+  // A saved required part with nothing to play counts as done (else it would block the lesson); an optional or unsaved one is not finished
+  const finished = (setup.steps.length > 0 || (course !== undefined && isRequiredPart(lesson.id))) && isFinished(state)
+  const finalScore = () => (setup.steps.length === 0 ? 1 : lessonScore(state))
   const finishedOnce = useRef(false)
   useEffect(() => {
     if (!finished || finishedOnce.current) return
     finishedOnce.current = true
-    const score = lessonScore(state)
+    const score = finalScore()
     if (course !== undefined) {
       if (score >= PASS_SCORE) {
         markLessonDone(course, lesson.id, score)
-        lesson.words.forEach(introduceItem)
+        if (teaches) lesson.words.forEach(introduceItem)
       } else {
         clearCurrent(course)
       }
     }
     onFinished?.(score)
-  }, [finished, state, course, lesson, markLessonDone, clearCurrent, introduceItem, onFinished])
+  }, [finished, state, course, lesson, teaches, markLessonDone, clearCurrent, introduceItem, onFinished])
 
   if (finished) {
     return (
       <LessonSummary
-        score={lessonScore(state)}
-        newWords={lesson.words.length}
+        score={finalScore()}
+        newWords={teaches ? lesson.words.length : 0}
         missed={state.missed}
         onRetry={onRetry}
         onExit={onExit}
@@ -187,6 +192,14 @@ function LessonSessionBody({
     )
   }
 
+  if (setup.steps.length === 0) {
+    return (
+      <div className="space-y-3">
+        <p>{t('lesson.noSteps')}</p>
+        <button type="button" onClick={onExit} className="rounded-xl border border-line px-4 py-2">{t('lesson.exit')}</button>
+      </div>
+    )
+  }
   const step = state.queue[state.index]!
   const next = () => once(() => advance(continueStep(state)))
   const answer = (correct: boolean, record?: () => void) =>

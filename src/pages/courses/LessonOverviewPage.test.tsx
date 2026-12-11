@@ -1,0 +1,130 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { canRecord } from '../../features/speech/recorder.ts'
+import { AppRoutes } from '../../app/AppRoutes.tsx'
+import { saveCourseProgress } from '../../features/courses/progress.ts'
+import { createFakeFetch, jsonResponse } from '../../test/fakeFetch.ts'
+import { memoryStorage } from '../../test/memoryStorage.ts'
+import { renderWithProviders } from '../../test/renderWithProviders.tsx'
+
+vi.mock('../../features/speech/recorder.ts', () => ({ canRecord: vi.fn(() => false) }))
+
+const config = { url: 'https://x.supabase.co', publishableKey: 'k' }
+const sentence = { words: [{ text: '你好' }], translation: { vi: 'Xin chào' } }
+const questions = Array.from({ length: 6 }, () => ({ prompt: { vi: 'Hỏi' }, options: [{ vi: 'Đúng' }, { vi: 'Sai' }], answer: 0 }))
+const dialogue = { title: sentence, level: null, tags: [], paragraphs: [{ sentences: [sentence, sentence] }, { sentences: [sentence] }], questions: [], vocabulary: [] }
+const course = {
+  title: { vi: 'Khoá K' },
+  description: { vi: '' },
+  level: 1,
+  chapters: [
+    {
+      id: 'c1',
+      title: { vi: 'Chương' },
+      lessons: [
+        {
+          id: 'l1',
+          title: { vi: 'Bài một' },
+          words: Array.from('一二三四五六七八九十', (h) => `word:${h}`),
+          grammar: ['le-completed'],
+          sentences: [sentence],
+          dialogue,
+          questions,
+        },
+        { id: 'l2', title: { vi: 'Bài hai' }, words: [], grammar: [], sentences: [], dialogue, questions },
+      ],
+    },
+  ],
+}
+const fetchFn = createFakeFetch([
+  [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'k', version: 1 }])],
+  [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: course }])],
+]).fetch
+const done = (...ids: string[]) => ({
+  lessons: Object.fromEntries(ids.map((id) => [id, { status: 'done' as const, score: id === 'l1~v1' ? 0.88 : 1, at: '2026-01-01T00:00:00.000Z' }])),
+})
+const open = (path: string, storage = memoryStorage()) => renderWithProviders(<AppRoutes />, { path, storage, contentConfig: config, fetchFn })
+
+describe('Lesson page', () => {
+  it('hides the optional speaking part when the device cannot record', async () => {
+    open('/courses/k/lessons/l1')
+    await screen.findByText('0/5 parts')
+    expect(screen.queryByText('Luyện nói')).not.toBeInTheDocument()
+  })
+
+  it('shows the speaking part when it can record, without counting it', async () => {
+    vi.mocked(canRecord).mockReturnValueOnce(true).mockReturnValue(true)
+    open('/courses/k/lessons/l1')
+    expect(await screen.findByRole('link', { name: 'Luyện nói, not started' })).toBeInTheDocument()
+    expect(screen.getByText("Doesn't count towards progress")).toBeInTheDocument()
+    expect(screen.getByText('0/5 parts')).toBeInTheDocument()
+    vi.mocked(canRecord).mockReturnValue(false)
+  })
+
+  it('the progress bar is labelled as the lesson progress', async () => {
+    open('/courses/k/lessons/l1')
+    expect(await screen.findByRole('progressbar', { name: 'Lesson progress' })).toBeInTheDocument()
+  })
+
+  it('lists the parts with the required count', async () => {
+    open('/courses/k/lessons/l1')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 1 · Bài một' })).toBeInTheDocument()
+    for (const name of ['Từ vựng 1', 'Từ vựng 2', 'Ngữ pháp', 'Bài khoá', 'Kiểm tra']) {
+      expect(screen.getByRole('link', { name: `${name}, not started` })).toBeInTheDocument()
+    }
+    expect(screen.getByText('0/5 parts')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Khoá K' })).toHaveAttribute('href', '/courses/k')
+    expect(screen.getByText('Dialogue · 3 lines')).toBeInTheDocument()
+    expect(screen.getByText('一, 二, 三, 四, 五')).toBeInTheDocument()
+  })
+
+  it('shows a done part with its score and continues at the first unfinished part', async () => {
+    const storage = memoryStorage()
+    saveCourseProgress({ k: done('l1~v1') }, storage)
+    open('/courses/k/lessons/l1', storage)
+    expect(await screen.findByRole('link', { name: 'Từ vựng 1, done, 88%' })).toBeInTheDocument()
+    expect(screen.getByText('1/5 parts')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Continue: Từ vựng 2' })).toHaveAttribute('href', '/courses/k/lessons/l1~v2')
+  })
+
+  it('a locked lesson says so and has no part links', async () => {
+    open('/courses/k/lessons/l2')
+    expect(await screen.findByText('Finish the previous lesson to open this one.')).toBeInTheDocument()
+    expect(screen.getByText('Bài khoá')).toBeInTheDocument()
+    expect(screen.queryAllByRole('link', { name: /not started/ })).toHaveLength(0)
+  })
+
+  it('an unknown lesson is not found', async () => {
+    open('/courses/k/lessons/zz')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
+  })
+
+  it('the course page node links to the lesson page', async () => {
+    open('/courses/k')
+    expect(await screen.findByRole('link', { name: /Bài một/ })).toHaveAttribute('href', '/courses/k/lessons/l1')
+  })
+
+  it('old progress (l1~1, l1~2) shows lesson 1 done and lesson 2 open', async () => {
+    const storage = memoryStorage()
+    saveCourseProgress({ k: done('l1~1', 'l1~2') }, storage)
+    open('/courses/k', storage)
+    expect(await screen.findByRole('link', { name: /Bài một/ })).toHaveTextContent('Done')
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/k/lessons/l2~d')
+    expect(screen.getByText('1/2 lessons')).toBeInTheDocument()
+  })
+
+  it('finishing the last required part offers the next lesson', async () => {
+    const storage = memoryStorage()
+    saveCourseProgress({ k: done('l1~v1', 'l1~v2', 'l1~g', 'l1~t') }, storage)
+    open('/courses/k/lessons/l1~d', storage)
+    const user = userEvent.setup()
+    // dialogue of 3 lines, then its questions: Continue / Đúng until the summary
+    for (let i = 0; i < 40 && !screen.queryByRole('button', { name: 'Next part' }); i++) {
+      const b = await screen.findByRole('button', { name: /^(Continue|Đúng|Next part)$/ })
+      if (b.textContent !== 'Next part') await user.click(b)
+    }
+    await user.click(await screen.findByRole('button', { name: 'Next part' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 2 · Bài hai' })).toBeInTheDocument()
+  })
+})

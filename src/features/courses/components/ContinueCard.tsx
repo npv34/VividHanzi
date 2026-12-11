@@ -3,9 +3,9 @@ import { t } from '../../../i18n/index.ts'
 import { useClassCourses } from '../../classes/useClassCourses.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
-import { courseProgress, groupParts } from '../coursePath.ts'
+import { courseProgress, groupParts, partName, requiredParts } from '../coursePath.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
-import { activeCourseSlug, continueLesson } from '../path.ts'
+import { activeCourseSlug, continueLesson, withLegacyParts } from '../path.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
 
 /** Home's first card: the lesson to pick up in the course studied last. Nothing before any progress. */
@@ -19,11 +19,12 @@ export function ContinueCard() {
   // Before any progress, the first class course is suggested
   const suggested = slug === undefined ? fromClasses[0] : undefined
   const active = suggested ?? courses.find((c) => c.slug === slug)
-  const next = active && continueLesson(active.course, progress[active.slug])
+  const state = active && withLegacyParts(active.course, progress[active.slug])
+  const next = active && continueLesson(active.course, state)
   if (!active || !next) return null
 
   const group = active.course.chapters.flatMap(groupParts).find((g) => g.parts.some((p) => p.id === next.id))!
-  const { done, total } = courseProgress(active.course, progress[active.slug])
+  const { done, total } = courseProgress(active.course, state)
   return (
     <section className="rounded-2xl bg-accent p-4 text-on-accent shadow-sm sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -34,11 +35,9 @@ export function ContinueCard() {
               : t('today.continueCourse', { course: pickLocalized(active.course.title, language) })}
           </p>
           <h2 className="mt-1 text-2xl font-semibold">{pickLocalized(group.title, language)}</h2>
-          {group.parts.length > 1 && (
-            <p className="text-sm opacity-80">
-              {t('courses.partOf', { k: group.parts.findIndex((p) => p.id === next.id) + 1, n: group.parts.length })}
-            </p>
-          )}
+          <p className="text-sm opacity-80">
+            {`${partName(next, language)} · ${t('lessonOverview.progress', { done: requiredParts(group).filter((p) => state?.lessons[p.id]).length, total: requiredParts(group).length })}`}
+          </p>
         </div>
       </div>
       <div

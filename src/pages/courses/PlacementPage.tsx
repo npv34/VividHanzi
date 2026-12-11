@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
-import { continueLesson, PLACEMENT_MAX_WRONG, placementChunks, placementPassedChapters } from '../../features/courses/path.ts'
+import { groupParts, requiredParts } from '../../features/courses/coursePath.ts'
+import { continueLesson, withLegacyParts, PLACEMENT_MAX_WRONG, placementChunks, placementPassedChapters } from '../../features/courses/path.ts'
 import { PASS_SCORE } from '../../features/lessons/LessonSummary.tsx'
 import { QuizPlayer } from '../../features/lessons/QuizPlayer.tsx'
 import { useSettings } from '../../features/settings/settingsContext.ts'
@@ -32,7 +33,7 @@ function Placement({ slug, course }: { slug: string; course: Parameters<typeof p
   const [finished, setFinished] = useState(false)
   const back = `/courses/${slug}`
   if (finished) {
-    const next = continueLesson(course, progress[slug])
+    const next = continueLesson(course, withLegacyParts(course, progress[slug]))
     return (
       <div className="flex flex-col gap-4">
         <p>
@@ -55,7 +56,7 @@ function Placement({ slug, course }: { slug: string; course: Parameters<typeof p
         const passed = placementPassedChapters(results)
         if (passed > 0) {
           const last = chunks[passed - 1]!.chapterIndex
-          markLessonsDone(slug, course.chapters.slice(0, last + 1).flatMap((c) => c.lessons.map((l) => l.id)), PASS_SCORE)
+          markLessonsDone(slug, course.chapters.slice(0, last + 1).flatMap((c) => groupParts(c).flatMap((g) => requiredParts(g).map((p) => p.id))), PASS_SCORE)
         }
         startCourse(slug)
         setFinished(true)

@@ -2,10 +2,9 @@ import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { ProgressBar } from '../../components/ui/ProgressBar.tsx'
 import { pickLocalized } from '../../features/content/localized.ts'
-import { courseProgress, groupParts } from '../../features/courses/coursePath.ts'
+import { courseProgress, groupParts, partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
-import { continueLesson, courseLessons, lessonStatus } from '../../features/courses/path.ts'
-import { canTestOut } from '../../features/lessons/steps.ts'
+import { continueLesson, courseLessons, groupStatus, withLegacyParts } from '../../features/courses/path.ts'
 import { useProgress } from '../../features/progress/progressContext.ts'
 import { StreakChip } from '../../features/courses/components/StreakChip.tsx'
 import { DailyGoal } from '../../features/progress/components/DailyGoal.tsx'
@@ -36,13 +35,13 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
   const { progress: studyProgress } = useProgress()
   const { settings } = useSettings()
   const language = settings.meaningLanguage
-  const state = progress[slug]
+  const state = withLegacyParts(course, progress[slug])
   const next = continueLesson(course, state)
   const base = `/courses/${slug}`
   const { done, total } = courseProgress(course, state)
   const description = pickLocalized(course.description, language)
   const streak = getCurrentStreak(studyProgress.activity, new Date())
-  const noProgress = courseLessons(course).every((l) => state?.lessons[l.id] === undefined)
+  const noProgress = courseLessons(course).every((l) => state?.lessons[l.id] === undefined) && Object.keys(progress[slug]?.lessons ?? {}).length === 0
   return (
     <>
       <header className="mb-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
@@ -95,11 +94,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                 {groups.map((group) => {
                   const title = pickLocalized(group.title, language)
                   const isCurrent = group.parts.some((p) => p.id === next?.id)
-                  const status = group.parts.every((p) => lessonStatus(course, state, p.id) === 'done')
-                    ? 'done'
-                    : lessonStatus(course, state, group.parts[0]!.id) === 'locked' && !isCurrent
-                      ? 'locked'
-                      : 'open'
+                  const status = groupStatus(course, state, group.id)
                   const first = group.parts[0]!
                   const nodeClass = `flex items-center justify-center rounded-full ${
                     status === 'done'
@@ -111,7 +106,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                           : 'size-16 border-2 border-accent bg-surface text-accent-strong'
                   }`
                   const label = isCurrent ? [...first.title.vi].find((ch) => /\p{Script=Han}/u.test(ch)) : undefined
-                  const partIndex = isCurrent ? group.parts.findIndex((p) => p.id === next?.id) : -1
+                  const required = requiredParts(group)
                   const inner =
                     status === 'done' ? <CheckIcon /> : status === 'locked' ? <LockIcon /> : <span className="text-2xl font-bold">{label ?? before + groups.indexOf(group) + 1}</span>
                   return (
@@ -120,18 +115,18 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                         <div className="w-full rounded-2xl border border-line bg-surface p-4 shadow-md">
                           <p className="font-semibold">{title}</p>
                           <div className="my-2 flex gap-1" aria-hidden="true">
-                            {group.parts.map((p, k) => (
-                              <span key={p.id} className={`h-1.5 flex-1 rounded-full ${k < partIndex ? 'bg-success' : k === partIndex ? 'bg-accent' : 'bg-line'}`} />
+                            {required.map((p) => (
+                              <span key={p.id} className={`h-1.5 flex-1 rounded-full ${state?.lessons[p.id] ? 'bg-success' : p.id === next.id ? 'bg-accent' : 'bg-line'}`} />
                             ))}
                           </div>
                           <p className="mb-3 text-sm text-ink-muted">
-                            {t('courses.part', { k: partIndex + 1, n: group.parts.length, words: next.words.length })}
+                            {`${partName(next, language)} · ${t('lessonOverview.progress', { done: required.filter((p) => state?.lessons[p.id]).length, total: required.length })}`}
                           </p>
                           <ButtonLink to={`${base}/lessons/${next.id}`} className="w-full">
                             {t('courses.continue')}
                           </ButtonLink>
-                          {canTestOut(next) && (
-                            <Link to={`${base}/lessons/${next.id}/test`} className="mt-1 flex min-h-11 items-center justify-center text-sm text-ink-muted hover:underline">
+                          {testOutPart(group) && (
+                            <Link to={`${base}/lessons/${group.id}/test`} className="mt-1 flex min-h-11 items-center justify-center text-sm text-ink-muted hover:underline">
                               {t('courses.testOut')}
                             </Link>
                           )}
@@ -144,7 +139,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                           <span className="sr-only">{t('courses.locked')}</span>
                         </div>
                       ) : (
-                        <Link to={`${base}/lessons/${isCurrent && next ? next.id : first.id}`} className="flex min-h-11 flex-col items-center gap-2 text-center">
+                        <Link to={`${base}/lessons/${group.id}`} className="flex min-h-11 flex-col items-center gap-2 text-center">
                           <span className={nodeClass}>{inner}</span>
                           <span className="font-medium">{title}</span>
                           {status === 'done' && <span className="sr-only">{t('courses.done')}</span>}

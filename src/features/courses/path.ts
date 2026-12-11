@@ -1,5 +1,7 @@
 import type { CourseContent, LessonContent } from '../content/course.ts'
-import type { CourseProgress, CourseState } from './progress.ts'
+import { groupParts, isGroupDone, requiredParts, type LessonGroup } from './coursePath.ts'
+import { isRequiredPart, lessonIdOf, PART_SIZE, partKind } from './lessonParts.ts'
+import type { CourseProgress, CourseState, LessonDone } from './progress.ts'
 
 export type LessonStatus = 'done' | 'open' | 'locked'
 
@@ -11,27 +13,72 @@ export function courseLessons(course: CourseContent): LessonContent[] {
   return course.chapters.flatMap((chapter) => chapter.lessons)
 }
 
+export const groupsOf = (course: CourseContent) => course.chapters.flatMap(groupParts)
+
+export const findGroup = (course: CourseContent, groupId: string): LessonGroup | undefined =>
+  groupsOf(course).find((g) => g.id === groupId)
+
 /** Open when first, after a done lesson, or before a later done one (placement can skip ahead). */
-export function lessonStatus(course: CourseContent, state: CourseState | undefined, lessonId: string): LessonStatus {
-  const lessons = courseLessons(course)
-  const isDone = (lesson: LessonContent | undefined) => lesson !== undefined && state?.lessons[lesson.id] !== undefined
-  const index = lessons.findIndex((lesson) => lesson.id === lessonId)
+export function groupStatus(course: CourseContent, state: CourseState | undefined, groupId: string): LessonStatus {
+  const groups = groupsOf(course)
+  const index = groups.findIndex((g) => g.id === groupId)
   if (index < 0) return 'locked'
-  if (isDone(lessons[index])) return 'done'
-  return index === 0 || isDone(lessons[index - 1]) || lessons.slice(index + 1).some(isDone) ? 'open' : 'locked'
+  const isDone = (g: LessonGroup | undefined) => g !== undefined && isGroupDone(g, state)
+  if (isDone(groups[index])) return 'done'
+  return index === 0 || isDone(groups[index - 1]) || groups.slice(index + 1).some(isDone) ? 'open' : 'locked'
 }
+
+export const firstUndone = (group: LessonGroup, state: CourseState | undefined) =>
+  requiredParts(group).find((p) => state?.lessons[p.id] === undefined)
 
 export function continueLesson(course: CourseContent, state: CourseState | undefined): LessonContent | undefined {
-  const lessons = courseLessons(course)
-  const saved = lessons.find((lesson) => lesson.id === state?.current?.lessonId)
-  if (saved && lessonStatus(course, state, saved.id) !== 'done') return saved
-  return lessons.find((lesson) => lessonStatus(course, state, lesson.id) === 'open')
+  const groups = groupsOf(course)
+  const saved = groups.flatMap((g) => g.parts).find((p) => p.id === state?.current?.lessonId)
+  if (saved && isRequiredPart(saved.id) && state?.lessons[saved.id] === undefined && groupStatus(course, state, lessonIdOf(saved.id)) !== 'locked') {
+    return saved
+  }
+  const open = groups.find((g) => groupStatus(course, state, g.id) === 'open')
+  return open && firstUndone(open, state)
 }
 
-export function lessonAfter(course: CourseContent, lessonId: string): LessonContent | undefined {
-  const lessons = courseLessons(course)
-  const index = lessons.findIndex((lesson) => lesson.id === lessonId)
-  return index < 0 ? undefined : lessons[index + 1]
+/** The next unfinished required part of the same lesson (wrapping), else the next lesson once this one is done. */
+export function nextPart(
+  course: CourseContent,
+  state: CourseState | undefined,
+  partId: string,
+): { part: LessonContent } | { group: LessonGroup } | undefined {
+  const groups = groupsOf(course)
+  const index = groups.findIndex((g) => g.id === lessonIdOf(partId))
+  const group = groups[index]
+  if (!group) return undefined
+  const at = group.parts.findIndex((p) => p.id === partId)
+  const part = [...group.parts.slice(at + 1), ...group.parts.slice(0, at)].find(
+    (p) => isRequiredPart(p.id) && state?.lessons[p.id] === undefined,
+  )
+  if (part) return { part }
+  const after = groups[index + 1]
+  return after && isGroupDone(group, state) ? { group: after } : undefined
+}
+
+/**
+ * Progress saved before lessons were split by type: `<id>~1..n` (or `<id>` for a short lesson).
+ * A lesson whose old ids are all done gets every required part done, with the lowest score and latest time.
+ * The old ids stay, so a sync with an older device still merges.
+ */
+export function withLegacyParts(course: CourseContent, state: CourseState | undefined): CourseState | undefined {
+  if (!state) return state
+  const lessons = { ...state.lessons }
+  for (const group of groupsOf(course)) {
+    const words = group.parts.filter((p) => partKind(p.id) === 'vocab').reduce((n, p) => n + p.words.length, 0)
+    const oldIds = words > PART_SIZE ? Array.from({ length: Math.ceil(words / PART_SIZE) }, (_, k) => `${group.id}~${k + 1}`) : [group.id]
+    const old = oldIds.map((id) => state.lessons[id])
+    if (old.some((d) => d === undefined)) continue
+    const done = old as LessonDone[]
+    const score = Math.min(...done.map((d) => d.score))
+    const at = done.map((d) => d.at).reduce((a, b) => (a > b ? a : b))
+    for (const p of requiredParts(group)) lessons[p.id] ??= { status: 'done', at, score }
+  }
+  return { ...state, lessons }
 }
 
 /** By level ascending, no level last; `sort` is stable so ties keep their order. */

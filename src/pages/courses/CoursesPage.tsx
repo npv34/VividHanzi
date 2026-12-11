@@ -4,8 +4,9 @@ import { PageHeader } from '../../components/ui/PageHeader.tsx'
 import { useClassCourses } from '../../features/classes/useClassCourses.ts'
 import type { CourseContent } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
-import { courseLessons } from '../../features/courses/path.ts'
+import { courseProgress } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
+import { withLegacyParts } from '../../features/courses/path.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { useSettings } from '../../features/settings/settingsContext.ts'
 import { t } from '../../i18n/index.ts'
@@ -48,8 +49,7 @@ function CourseCard({ slug, course, classNames, nested = false }: { slug: string
   const { progress } = useCourseProgress()
   const { settings } = useSettings()
   const language = settings.meaningLanguage
-  const lessons = courseLessons(course)
-  const done = lessons.filter((l) => progress[slug]?.lessons[l.id] !== undefined).length
+  const { done, total } = courseProgress(course, withLegacyParts(course, progress[slug]))
   return (
     <Card className="flex flex-col gap-2">
       <Heading className="text-lg font-semibold">
@@ -60,7 +60,7 @@ function CourseCard({ slug, course, classNames, nested = false }: { slug: string
       {classNames && <p className="text-sm font-medium text-accent-strong">{t('courses.fromClass', { names: classNames.join(', ') })}</p>}
       {course.level !== null && <p className="text-sm text-ink-muted">{t('courses.level', { level: course.level })}</p>}
       <p>{pickLocalized(course.description, language)}</p>
-      <p className="text-sm text-ink-muted">{t('courses.lessonsDone', { done, total: lessons.length })}</p>
+      <p className="text-sm text-ink-muted">{t('courses.lessonsDone', { done, total })}</p>
     </Card>
   )
 }

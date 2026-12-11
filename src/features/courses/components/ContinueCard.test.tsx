@@ -21,7 +21,7 @@ const course = {
   title: { vi: 'Khoá 1' },
   description: { vi: 'Mô tả' },
   level: 1,
-  chapters: [{ id: 'c', title: { vi: 'Chương' }, lessons: [lesson('l1', 'Chào hỏi'), lesson('l2~1', 'Số đếm · Phần 1/2'), lesson('l2~2', 'Số đếm · Phần 2/2')] }],
+  chapters: [{ id: 'c', title: { vi: 'Chương' }, lessons: [lesson('l1', 'Chào hỏi'), { ...lesson('l2', 'Số đếm'), words: Array.from('一二三四五六七八九十百千', (h) => `word:${h}`) }] }],
 }
 const fetchFn = createFakeFetch([
   [/select=content_id,kind/, jsonResponse([{ content_id: 'b', kind: 'course', slug: 'hsk1', version: 1 }])],
@@ -39,12 +39,29 @@ describe('ContinueCard', () => {
 
   it('shows course, lesson without part suffix, part k/n, progress and a link', async () => {
     const storage = memoryStorage()
-    saveCourseProgress({ hsk1: done('l1', 'l2~1') }, storage)
+    saveCourseProgress({ hsk1: done('l1~d', 'l2~v1') }, storage)
     renderWithProviders(<ContinueCard />, { storage, contentConfig: config, fetchFn })
     expect(await screen.findByText('Số đếm')).toBeInTheDocument()
     expect(screen.getByText(/Continue · Khoá 1/)).toBeInTheDocument()
-    expect(screen.getByText('Part 2/2')).toBeInTheDocument()
+    expect(screen.getByText('Từ vựng 2 · 1/4 parts')).toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2~2')
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2~v2')
+  })
+
+  it('names a non-vocabulary part and counts required parts only (no speaking)', async () => {
+    const sentence = { words: [{ text: '你好' }], translation: { vi: 'Xin chào' } }
+    const rich = {
+      ...course,
+      chapters: [{ id: 'c', title: { vi: 'Chương' }, lessons: [{ ...lesson('l1', 'Chào hỏi'), grammar: ['le'], sentences: [sentence], dialogue: emptyReading(), questions: Array.from({ length: 6 }, () => ({ prompt: { vi: 'H' }, options: [{ vi: 'a' }, { vi: 'b' }], answer: 0 })) }] }],
+    }
+    const richFetch = createFakeFetch([
+      [/select=content_id,kind/, jsonResponse([{ content_id: 'b', kind: 'course', slug: 'hsk1', version: 1 }])],
+      [/select=content_id,data/, jsonResponse([{ content_id: 'b', data: rich }])],
+    ]).fetch
+    const storage = memoryStorage()
+    saveCourseProgress({ hsk1: done() }, storage)
+    renderWithProviders(<ContinueCard />, { storage, contentConfig: config, fetchFn: richFetch })
+    expect(await screen.findByText('Ngữ pháp · 0/3 parts')).toBeInTheDocument()
+    expect(screen.queryByText(/words/)).not.toBeInTheDocument()
   })
 })
