@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AiFillItem, AiFillKind } from '../../../supabase/functions/ai-fill/request.ts'
 import type { DraftQuestion, GrammarNoteReply, GrammarNoteRequest, PinyinItem, QuestionsRequest } from '../../../supabase/functions/ai-fill/reviewFixes.ts'
 import type { GrammarChoice, ImportLesson, ImportOutline } from '../../../supabase/functions/ai-fill/courseImport.ts'
+import type { ReviewNote, ReviewResult } from '../../../supabase/functions/ai-fill/grammarReview.ts'
 import type { AiFillResult } from './aiFill.ts'
 import { toAdminApiError } from '../lib/apiError.ts'
 import { text } from '../text.ts'
@@ -68,6 +69,16 @@ export async function callGrammarNote(client: SupabaseClient, req: GrammarNoteRe
   const note = typeof data === 'object' && data !== null ? (data as { note?: GrammarNoteReply }).note : undefined
   if (typeof note !== 'object' || note === null) throw new AiFillError('provider_error')
   return note
+}
+
+export async function callGrammarReview(client: SupabaseClient, notes: ReviewNote[]): Promise<ReviewResult[]> {
+  const data = await invokeAiFill(client, { kind: 'grammar_review', notes })
+  const list = typeof data === 'object' && data !== null ? (data as { results?: unknown }).results : undefined
+  if (!Array.isArray(list)) throw new AiFillError('provider_error')
+  return list.filter(
+    (r): r is ReviewResult =>
+      typeof r?.id === 'string' && typeof r?.ok === 'boolean' && Array.isArray(r?.issues) && r.issues.every((i: unknown) => typeof i === 'string'),
+  )
 }
 
 export async function callQuestions(client: SupabaseClient, req: QuestionsRequest): Promise<DraftQuestion[]> {
