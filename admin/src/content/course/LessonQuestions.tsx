@@ -7,7 +7,7 @@ import { aiErrorMessage, callQuestions } from '../../ai/aiApi.ts'
 import { useAdminAuth } from '../../auth/adminAuthContext.ts'
 import { useToast } from '../../components/toastContext.ts'
 import { text } from '../../text.ts'
-import { questionsRequest } from './questionsRequest.ts'
+import { appendQuestions, questionsRequest } from './questionsRequest.ts'
 
 const inputClasses = 'min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2'
 const MAX_OPTIONS = 4
@@ -56,10 +56,9 @@ export function LessonQuestions({ questions, dialogue, onChange }: Props) {
     try {
       const made = await callQuestions(auth.client, request)
       if (!mounted.current) return
-      const seen = new Set(latest.current.map((q) => q.prompt.vi.trim().toLowerCase()))
-      const fresh = made.filter((q) => !seen.has(q.prompt.trim().toLowerCase()))
-      onChange([...latest.current, ...fresh.map((q) => ({ prompt: { vi: q.prompt }, options: q.options.map((vi) => ({ vi })), answer: q.answer }))])
-      toast.success(t.aiQuestionsDone(fresh.length))
+      const next = appendQuestions(latest.current, made)
+      onChange(next)
+      toast.success(t.aiQuestionsDone(next.length - latest.current.length))
     } catch (e) {
       if (mounted.current) toast.error(aiErrorMessage(e))
     } finally {

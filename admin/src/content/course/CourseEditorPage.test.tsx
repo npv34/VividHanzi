@@ -741,3 +741,70 @@ describe('CourseEditorPage delete', () => {
     expect(within(screen.getByRole('menu')).queryByRole('menuitem', { name: text.deleteContent.menuItem })).not.toBeInTheDocument()
   })
 })
+
+describe('CourseEditorPage AI completes the course', () => {
+  afterEach(() => localStorage.clear())
+  const t = text.course.complete
+  const noteRow = { ...baseRow, id: 'n1', kind: 'grammar', slug: 'ma-hoi', draft: { word: '吗', title: { vi: 'Câu hỏi 吗' } } as Record<string, unknown> }
+  const sentence = { words: [{ text: '你好' }], translation: { vi: '' } }
+  const draft = { ...liveDraft, chapters: [{ ...liveDraft.chapters[0]!, lessons: [{ ...lesson('l1', 'Một'), grammar: ['ma-hoi'], sentences: [sentence] }] }] }
+  const course = { ...baseRow, draft, source: 'Sách A' }
+  const rowOf = (id: unknown) => (id === 'n1' ? noteRow : course)
+  const start = () => {
+    const fake = createFakeSupabase({
+      session: { userId: 'me', email: 'me@example.com' },
+      role: 'teacher',
+      tables: { content: [course, noteRow], content_published: [], content_revisions: [] },
+      rpc: {
+        save_content: (args) => {
+          const a = args as { p_id: string; p_draft: unknown; p_source: string; p_source_confirmed: boolean }
+          return { data: { ...rowOf(a.p_id), draft: a.p_draft, source: a.p_source, source_confirmed: a.p_source_confirmed, updated_at: SAVED_AT } }
+        },
+        submit_content: (args) => ({ data: { ...rowOf((args as { p_id: string }).p_id), status: 'in_review' } }),
+        create_content: () => ({ data: noteRow }),
+      },
+    })
+    renderAdmin('/content/c1', fake)
+    return fake
+  }
+  const go = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: t.button }))
+    await user.click(await screen.findByRole('checkbox', { name: t.confirm }))
+    await user.click(screen.getByRole('button', { name: t.start }))
+  }
+
+  it('fills the blanks, then confirms and sends the course and its draft note for review', async () => {
+    const user = userEvent.setup()
+    const fake = start()
+    const kinds: string[] = []
+    fake.functions.invoke = (async (_n: string, o: { body: { kind: string; items?: { id: string }[]; notes?: { id: string }[] } }) => {
+      kinds.push(o.body.kind)
+      if (o.body.kind === 'grammar_review') return { data: { results: o.body.notes!.map((n) => ({ id: n.id, ok: true, issues: [] })) } }
+      return { data: { items: o.body.items!.map((i) => ({ id: i.id, vi: 'Xin chào' })) } }
+    }) as typeof fake.functions.invoke
+    await go(user)
+    expect(await screen.findByText(new RegExp(`✓ ${t.steps.submit}`))).toBeInTheDocument()
+    expect(kinds).toEqual(['reading', 'grammar_review'])
+    const noteSave = rpcCalls(fake.calls, 'save_content').find((c) => (c.args as { p_id: string }).p_id === 'n1')!
+    expect(noteSave.args).toMatchObject({ p_source: text.bulk.defaultSource, p_source_confirmed: true })
+    const courseSaves = rpcCalls(fake.calls, 'save_content').filter((c) => (c.args as { p_id: string }).p_id === 'c1')
+    expect(courseSaves.at(-1)!.args).toMatchObject({ p_source: 'Sách A', p_source_confirmed: true })
+    expect(rpcCalls(fake.calls, 'submit_content').map((c) => (c.args as { p_id: string }).p_id)).toEqual(['c1', 'n1'])
+  })
+
+  it('stops on the daily limit while writing notes and sends nothing', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(
+      'vividhanzi-admin:pdf-import:c1:f.pdf:1:1',
+      JSON.stringify({ fingerprint: 'f.pdf:1:1', outline: { chapters: [], skipped: [], pageCount: 1 }, built: {}, chapters: {}, review: [{ lessonId: 'l1', kind: 'unmatched_grammar', detail: 'A' }], seen: [] }),
+    )
+    const fake = start()
+    fake.functions.invoke = (async (_n: string, o: { body: { kind: string; items?: { id: string }[] } }) =>
+      o.body.kind === 'grammar_note'
+        ? { error: { context: new Response(JSON.stringify({ error: 'daily_limit' }), { status: 429 }) } }
+        : { data: { items: o.body.items!.map((i) => ({ id: i.id, vi: 'Xin chào' })) } }) as unknown as typeof fake.functions.invoke
+    await go(user)
+    expect(await screen.findByText(/Hết lượt AI hôm nay/)).toBeInTheDocument()
+    expect(rpcCalls(fake.calls, 'submit_content')).toHaveLength(0)
+  })
+})

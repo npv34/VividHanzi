@@ -22,7 +22,7 @@ export interface CompletionReport {
   missingDialogue: { lessonId: string; title: string }[]
 }
 
-const ORDER: StepId[] = ['fill', 'pinyin', 'grammar', 'questions', 'review', 'submit']
+export const ORDER: StepId[] = ['fill', 'pinyin', 'grammar', 'questions', 'review', 'submit']
 
 export async function runCompletion(
   steps: CompletionSteps,

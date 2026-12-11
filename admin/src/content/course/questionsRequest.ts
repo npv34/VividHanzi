@@ -1,6 +1,6 @@
-import type { LessonContent } from '../../../../src/features/content/course.ts'
+import type { LessonContent, LessonQuestion } from '../../../../src/features/content/course.ts'
 import type { ReadingContent, ReadingContentSentence } from '../../../../src/features/content/reading.ts'
-import type { QuestionsRequest } from '../../../../supabase/functions/ai-fill/reviewFixes.ts'
+import type { DraftQuestion, QuestionsRequest } from '../../../../supabase/functions/ai-fill/reviewFixes.ts'
 
 export const QUESTIONS_TARGET = 4
 const textOf = (s: ReadingContentSentence) => s.words.map((w) => w.text).join('')
@@ -29,4 +29,11 @@ export function questionsRequest(lesson: LessonContent): QuestionsRequest | null
   const turns = lesson.dialogue ? turnsOf(lesson.dialogue, 20000 - existing.join('').length) : []
   if (turns.length === 0 || lesson.questions.length >= QUESTIONS_TARGET) return null
   return { dialogue: turns, existing, count: QUESTIONS_TARGET - lesson.questions.length }
+}
+
+/** The AI's questions added after the existing ones, leaving out any whose prompt is already there. */
+export function appendQuestions(questions: LessonQuestion[], made: DraftQuestion[]): LessonQuestion[] {
+  const seen = new Set(questions.map((q) => q.prompt.vi.trim().toLowerCase()))
+  const fresh = made.filter((q) => !seen.has(q.prompt.trim().toLowerCase()))
+  return [...questions, ...fresh.map((q) => ({ prompt: { vi: q.prompt }, options: q.options.map((vi) => ({ vi })), answer: q.answer }))]
 }
