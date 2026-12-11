@@ -54,7 +54,7 @@ export async function callGrammarReview(client: SupabaseClient, notes: ReviewNot
 - **Giới hạn trong `parse…Request`:**
   - `notes` có 1 đến 10 phần tử;
   - `id` là chuỗi khác rỗng, không trùng nhau;
-  - các chuỗi dài tối đa theo `LIMITS` của `reviewFixes.ts`: `zh` như `LIMITS.zh`, các chuỗi tiếng Việt như `LIMITS.context`;
+  - giới hạn độ dài riêng, export `REVIEW_LIMITS = { word: 100, pinyin: 200, title: 200, pattern: 300, explanation: 4000, zh: 300, translation: 500 }`. Không dùng `LIMITS` của `request.ts`: `context` = 300 quá ngắn cho phần giải thích;
   - `examples` tối đa 8 câu;
   - trường thiếu hoặc sai kiểu thì `bad_request`.
 - **Câu lệnh** (system prompt, tiếng Việt như `GRAMMAR_PROMPT`):
