@@ -8,10 +8,16 @@ import { hskStudyItems } from '../../features/dictionary/hskDictionary.ts'
 import { getStudyItemId } from '../../features/dictionary/studyItem.ts'
 import { getMeaningLabel } from '../../features/practice/choiceExercises.ts'
 import { loadCourseProgress } from '../../features/courses/progress.ts'
+import { introduceItem } from '../../features/progress/progress.ts'
 import { loadProgress } from '../../features/progress/storage.ts'
 import { createFakeFetch, jsonResponse } from '../../test/fakeFetch.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
+
+vi.mock('../../features/progress/progress.ts', async (importActual) => {
+  const actual = await importActual<typeof import('../../features/progress/progress.ts')>()
+  return { ...actual, introduceItem: vi.fn(actual.introduceItem) }
+})
 
 const config = { url: 'https://x.supabase.co', publishableKey: 'k' }
 const MEANINGS: Record<string, string> = { 水: 'nước', 茶: 'trà' }
@@ -83,7 +89,10 @@ async function play(user: User, wrong = false, seen: string[] = []) {
   }
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.mocked(introduceItem).mockClear()
+})
 
 describe('Lesson page', () => {
   it('names the lesson in the tab title', async () => {
@@ -235,19 +244,22 @@ describe('Lesson page', () => {
       renderWithProviders(<LessonPlayer lesson={lesson} courseSlug="hsk1" persist onExit={() => {}} />, { storage })
       return storage
     }
-    const seen = (storage: ReturnType<typeof memoryStorage>) => Object.keys(loadProgress(storage).items)
+
+    const introducedIds = () => vi.mocked(introduceItem).mock.calls.map((call) => call[1])
 
     it('finishing a vocabulary part introduces its words', async () => {
-      const storage = render({ ...base, id: 'l1~v1', questions: [] })
+      render({ ...base, id: 'l1~v1', questions: [] })
       await play(userEvent.setup())
-      expect(seen(storage)).toEqual(expect.arrayContaining(['word:水', 'word:茶']))
+      expect(introducedIds().sort()).toEqual(['word:水', 'word:茶'])
       expect(screen.getByText('New words').parentElement).toHaveTextContent('2')
     })
 
-    it('finishing a review part introduces no word', async () => {
-      const storage = render({ ...base, id: 'l1~t' })
+    it.each(['t', 'd'])('finishing the ~%s part introduces no word', async (suffix) => {
+      const dialogue = { title: { words: [], translation: { vi: '' } }, level: null, tags: [], paragraphs: [], questions: [], vocabulary: [] }
+      const storage = render({ ...base, id: `l1~${suffix}`, ...(suffix === 'd' ? { dialogue } : {}) })
       await play(userEvent.setup())
-      expect(loadCourseProgress(storage).hsk1?.lessons['l1~t']?.score).toBe(1)
+      expect(loadCourseProgress(storage).hsk1?.lessons[`l1~${suffix}`]?.score).toBe(1)
+      expect(introduceItem).not.toHaveBeenCalled()
       expect(screen.getByText('New words').parentElement).toHaveTextContent('0')
     })
 
