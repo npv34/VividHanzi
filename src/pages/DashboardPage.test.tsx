@@ -1,5 +1,7 @@
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { AccountContext } from '../features/account/accountContext.ts'
+import * as classesApi from '../features/classes/classesApi.ts'
 import { emptyReading } from '../features/content/reading.ts'
 import { saveCourseProgress } from '../features/courses/progress.ts'
 import { createFakeFetch, jsonResponse } from '../test/fakeFetch.ts'
@@ -16,6 +18,13 @@ function renderDashboard(progress: ProgressData = createEmptyProgress()) {
   renderWithProviders(<DashboardPage />, { storage })
 }
 
+vi.mock('../features/account/supabase.ts', async (original) => ({
+  ...(await original<typeof import('../features/account/supabase.ts')>()),
+  getSupabaseConfig: () => ({ url: 'u', publishableKey: 'k' }),
+  loadSupabaseClient: () => Promise.resolve({}),
+}))
+vi.mock('../features/classes/classesApi.ts', () => ({ myClasses: vi.fn(() => Promise.resolve([])) }))
+
 const contentConfig = { url: 'https://x.supabase.co', publishableKey: 'k' }
 
 /** One published course "hsk1" with lessons l1 and l2. */
@@ -31,6 +40,46 @@ function oneCourseFetch() {
 }
 
 describe('DashboardPage', () => {
+  it('shows no reminder for a member row, and does not load classes when signed out', async () => {
+    vi.mocked(classesApi.myClasses).mockClear()
+    renderDashboard()
+    expect(classesApi.myClasses).not.toHaveBeenCalled()
+
+    vi.mocked(classesApi.myClasses).mockResolvedValueOnce([{ classId: 'c', name: 'N', teacherName: 'T', status: 'member', archived: false }])
+    const noop = () => Promise.resolve()
+    renderWithProviders(
+      <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
+        <DashboardPage />
+      </AccountContext>,
+    )
+    await vi.waitFor(() => expect(classesApi.myClasses).toHaveBeenCalled())
+    expect(screen.queryByRole('link', { name: /invited you/ })).not.toBeInTheDocument()
+  })
+
+  it('reminds a signed-in user of a class invitation', async () => {
+    vi.mocked(classesApi.myClasses).mockResolvedValueOnce([{ classId: 'c', name: 'N', teacherName: 'T', status: 'invited', archived: false }])
+    const noop = () => Promise.resolve()
+    renderWithProviders(
+      <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
+        <DashboardPage />
+      </AccountContext>,
+    )
+
+    expect(await screen.findByRole('link', { name: 'A teacher invited you to a class. See your invitation.' })).toHaveAttribute('href', '/profile')
+  })
+
+  it('shows no reminder when the only invitation is to an archived class', async () => {
+    vi.mocked(classesApi.myClasses).mockClear().mockResolvedValueOnce([{ classId: 'c', name: 'N', teacherName: 'T', status: 'invited', archived: true }])
+    const noop = () => Promise.resolve()
+    renderWithProviders(
+      <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
+        <DashboardPage />
+      </AccountContext>,
+    )
+    await vi.waitFor(() => expect(classesApi.myClasses).toHaveBeenCalled())
+    expect(screen.queryByRole('link', { name: /invited you/ })).not.toBeInTheDocument()
+  })
+
   it("shows only Today and Today's Word to a new user with no course", async () => {
     renderDashboard()
 

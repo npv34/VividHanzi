@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { AccountCard } from '../features/account/components/AccountCard.tsx'
+import { ClassesCard } from '../features/classes/components/ClassesCard.tsx'
 import { useAccount } from '../features/account/accountContext.ts'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
 import { Card } from '../components/ui/Card.tsx'
@@ -71,6 +72,8 @@ export function ProfilePage() {
         </section>
 
         <AccountCard />
+
+        <ClassesCard />
 
         <HskLevelCard />
 

@@ -1,6 +1,8 @@
+import { Link } from 'react-router'
 import { Card } from '../components/ui/Card.tsx'
 import { PageHeader } from '../components/ui/PageHeader.tsx'
 import { hskWordItems } from '../features/dictionary/hskDictionary.ts'
+import { useMyClasses } from '../features/classes/useMyClasses.ts'
 import { ContinueCard } from '../features/courses/components/ContinueCard.tsx'
 import { StreakChip } from '../features/courses/components/StreakChip.tsx'
 import { CourseToday } from '../features/courses/components/CourseToday.tsx'
@@ -16,6 +18,7 @@ export function DashboardPage() {
   const { progress } = useProgress()
   const now = new Date()
   const due = summarizeItems(hskWordItems, progress, now).due
+  const hasInvite = useMyClasses().classes.some((c) => c.status === 'invited' && !c.archived)
   const streak = getCurrentStreak(progress.activity, now)
 
   return (
@@ -23,6 +26,12 @@ export function DashboardPage() {
       <PageHeader title={t('nav.dashboard')} actions={streak > 0 && <StreakChip days={streak} />} />
 
       <div className="flex flex-col gap-4 sm:gap-6">
+        {hasInvite && (
+          <Link to="/profile" className="text-accent-strong underline underline-offset-2">
+            {t('classes.inviteBanner')}
+          </Link>
+        )}
+
         <ContinueCard />
 
         <Card>

@@ -1,0 +1,102 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { toAdminApiError } from '../lib/apiError.ts'
+
+export interface TeacherClass {
+  id: string
+  name: string
+  teacherId: string
+  teacherEmail: string
+  joinCode: string | null
+  archivedAt: string | null
+  memberCount: number
+  pendingCount: number
+  createdAt: string
+}
+export type MemberStatus = 'invited' | 'requested' | 'member'
+export interface RosterEntry {
+  email: string
+  userId: string | null
+  displayName: string | null
+  status: MemberStatus
+  createdAt: string
+}
+export type InviteResult = 'invited' | 'already_member' | 'already_invited' | 'joined' | 'invalid'
+
+interface ClassRow {
+  id: string
+  name: string
+  teacher_id: string
+  teacher_email: string
+  join_code: string | null
+  archived_at: string | null
+  member_count: number
+  pending_count: number
+  created_at: string
+}
+interface RosterRow {
+  email: string
+  user_id: string | null
+  display_name: string | null
+  status: MemberStatus
+  created_at: string
+}
+
+async function rpc<T>(client: SupabaseClient, name: string, args: Record<string, unknown>): Promise<T> {
+  try {
+    const { data, error } = await client.rpc(name, args)
+    if (error) throw error
+    return data as T
+  } catch (error) {
+    throw toAdminApiError(error)
+  }
+}
+
+export async function listClasses(client: SupabaseClient, includeArchived: boolean): Promise<TeacherClass[]> {
+  const rows = (await rpc<ClassRow[] | null>(client, 'teacher_classes', { p_include_archived: includeArchived })) ?? []
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    teacherId: r.teacher_id,
+    teacherEmail: r.teacher_email,
+    joinCode: r.join_code,
+    archivedAt: r.archived_at,
+    memberCount: r.member_count,
+    pendingCount: r.pending_count,
+    createdAt: r.created_at,
+  }))
+}
+
+export const createClass = (client: SupabaseClient, name: string) => rpc<string>(client, 'class_create', { p_name: name })
+
+export async function renameClass(client: SupabaseClient, id: string, name: string): Promise<void> {
+  await rpc(client, 'class_rename', { p_class: id, p_name: name })
+}
+
+export async function setArchived(client: SupabaseClient, id: string, archived: boolean): Promise<void> {
+  await rpc(client, 'class_set_archived', { p_class: id, p_archived: archived })
+}
+
+export async function setJoinCode(client: SupabaseClient, id: string, enabled: boolean): Promise<string | null> {
+  return (await rpc<string | null>(client, 'class_set_code', { p_class: id, p_enabled: enabled })) ?? null
+}
+
+export async function getRoster(client: SupabaseClient, id: string): Promise<RosterEntry[]> {
+  const rows = (await rpc<RosterRow[] | null>(client, 'class_roster', { p_class: id })) ?? []
+  return rows.map((r) => ({ email: r.email, userId: r.user_id, displayName: r.display_name, status: r.status, createdAt: r.created_at }))
+}
+
+export async function inviteEmails(client: SupabaseClient, id: string, emails: string[]): Promise<{ email: string; result: InviteResult }[]> {
+  return (await rpc<{ email: string; result: InviteResult }[] | null>(client, 'class_invite', { p_class: id, p_emails: emails })) ?? []
+}
+
+export async function decideRequest(client: SupabaseClient, id: string, email: string, approve: boolean): Promise<void> {
+  await rpc(client, 'class_decide', { p_class: id, p_email: email, p_approve: approve })
+}
+
+export async function removeMember(client: SupabaseClient, id: string, email: string): Promise<void> {
+  await rpc(client, 'class_remove', { p_class: id, p_email: email })
+}
+
+export function parseEmails(text: string): string[] {
+  return [...new Set(text.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))]
+}

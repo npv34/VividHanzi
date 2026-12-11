@@ -1,6 +1,8 @@
 import { Route, Routes } from 'react-router'
 import { useAdminAuth } from './auth/adminAuthContext.ts'
 import { RequireAdmin } from './auth/RequireAdmin.tsx'
+import { ClassDetailPage } from './classes/ClassDetailPage.tsx'
+import { ClassesPage } from './classes/ClassesPage.tsx'
 import { AiProvidersPage } from './ai/AiProvidersPage.tsx'
 import { ContentEditorRoute } from './content/ContentEditorRoute.tsx'
 import { ContentListPage } from './content/ContentListPage.tsx'
@@ -62,6 +64,8 @@ export function AdminRoutes() {
                   </RequireAdmin>
                 }
               />
+              <Route path="classes" element={<ClassesPage />} />
+              <Route path="classes/:classId" element={<ClassDetailPage />} />
               <Route
                 path="users"
                 element={

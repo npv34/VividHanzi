@@ -36,6 +36,7 @@ describe('admin app', () => {
     renderAdmin('/', signedInAs('teacher'))
     expect(await screen.findByRole('link', { name: text.navDashboard })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: text.navUsers })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: text.navClasses })).toBeInTheDocument()
     expect(screen.getByText(text.greeting('staff@example.com'))).toBeInTheDocument()
     expect(screen.getByText(text.roleNames.teacher)).toBeInTheDocument()
   })
@@ -48,6 +49,7 @@ describe('admin app', () => {
   it('shows the users link to an admin', async () => {
     renderAdmin('/', signedInAs('admin'))
     expect(await screen.findByRole('link', { name: text.navUsers })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: text.navClasses })).toBeInTheDocument()
     expect(screen.getByText(text.roleNames.admin)).toBeInTheDocument()
   })
 
