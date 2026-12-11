@@ -81,7 +81,7 @@ describe('syncUserData', () => {
     expect(storage.getItem('hanzivocab.courses')).toBeNull()
   })
 
-  it('a new account on a device holding another account\'s data starts empty, and the other data is not uploaded to it', async () => {
+  it('a new account on a device holding another account\'s data starts empty, and nothing is uploaded to it yet', async () => {
     const storage = storageWithAnswer('char:你', tuesday)
     saveSyncState({ userId: 'user-A', syncedAt: 'T9', dirty: false }, storage)
     const cloud = fakeCloud()
@@ -90,7 +90,27 @@ describe('syncUserData', () => {
 
     expect(localChanged).toBe(true)
     expect(readSnapshot(storage)).toEqual({})
-    expect(cloud.copy?.data).toEqual({})
+    expect(cloud.saves).toBe(0)
+    expect(loadSyncState(storage)?.userId).toBe('user-B')
+    // The next sync uploads what B has by then (after the app reloaded B's empty data)
+    await syncUserData({ cloud, userId: 'user-B', storage, changeCount: noChanges })
+    expect(cloud.saves).toBe(1)
+  })
+
+  it("keeps another account's unsynced changes aside, and gives them back when that account signs in here again", async () => {
+    const storage = storageWithAnswer('char:你', tuesday)
+    saveSyncState({ userId: 'user-A', syncedAt: 'T9', dirty: true }, storage)
+    const cloudB = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt: 'T1' })
+
+    await syncUserData({ cloud: cloudB, userId: 'user-B', storage, changeCount: noChanges })
+    expect(Object.keys(loadProgress(storage).items)).toEqual(['char:好'])
+    expect(JSON.stringify(cloudB.copy?.data)).not.toContain('char:你')
+
+    const cloudA = fakeCloud({ data: {}, updatedAt: 'T9' })
+    await syncUserData({ cloud: cloudA, userId: 'user-A', storage, changeCount: noChanges })
+    expect(Object.keys(loadProgress(storage).items)).toEqual(['char:你'])
+    expect(JSON.stringify(cloudA.copy?.data)).toContain('char:你')
+    expect(storage.getItem('hanzivocab.pending.user-A')).toBeNull()
   })
 
   it("downloads another device's changes without uploading", async () => {

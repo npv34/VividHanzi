@@ -52,12 +52,19 @@ still had it and both changed before syncing.
 
 Data belongs to the account (devices can be shared, e.g. at the centre):
 
-- Signing out uploads anything pending, then clears the learning data
-  (`SYNCED_KEYS`) from the browser, so the next person starts clean. If the
-  upload fails (offline), the user stays signed in and nothing is cleared.
+- Signing out uploads anything pending (syncing once more if a change came in
+  meanwhile), then clears the learning data (`SYNCED_KEYS`) from the browser,
+  signs out and reloads the page, so the next person starts clean and nothing
+  old stays in memory. If the upload fails (offline), the user stays signed in
+  and nothing is cleared.
+- Any tab that sees the account change (signed out in another tab, or another
+  account) reloads, so its in-memory data can't be written back.
 - Signing in on a browser that holds another account's data (switching
   without signing out) replaces it with this account's copy (`pull`), or
   starts empty if the account has none yet (`reset`). It is never merged.
+  That account's unsynced changes are kept aside under
+  `hanzivocab.pending.<userId>` and merged back the next time it signs in on
+  this browser.
 - What was learnt signed out (no account yet on this browser) is still merged
   into the first account that signs in.
 

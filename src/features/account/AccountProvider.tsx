@@ -6,7 +6,7 @@ import { loadSettings } from '../settings/settings.ts'
 import { observeStorage } from '../sync/observeStorage.ts'
 import { clearSnapshot, isSyncedKey } from '../sync/snapshot.ts'
 import { syncUserData } from '../sync/sync.ts'
-import { clearSyncState, markSyncDirty } from '../sync/syncState.ts'
+import { clearSyncState, loadSyncState, markSyncDirty } from '../sync/syncState.ts'
 import { AccountContext, type AccountContextValue, type AccountUser, type SyncStatus } from './accountContext.ts'
 import { createSupabaseCloud, getSupabaseConfig, loadSupabaseClient, type SupabaseConfig } from './supabase.ts'
 
@@ -125,8 +125,16 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
       .then((loaded) => {
         if (cancelled) return
         setClient(loaded)
+        let seenUserId: string | null = null
         const { data } = loaded.auth.onAuthStateChange((_event, authSession) => {
           const authUser = authSession?.user
+          // Signed out (here or in another tab) or another account: the data in memory is someone
+          // else's now. A reload drops it before it can be written back or uploaded
+          if (seenUserId !== null && authUser?.id !== seenUserId) {
+            window.location.reload()
+            return
+          }
+          seenUserId = authUser?.id ?? null
           setUser((previous) => {
             if (!authUser) return null
             return previous?.id === authUser.id ? previous : { id: authUser.id, email: authUser.email ?? null }
@@ -186,12 +194,17 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
         // Upload anything pending first: the learning data is then cleared from this
         // browser, so the next account starts clean. Not uploaded: stay signed in, lose nothing.
         clearTimeout(pushTimer.current)
-        if (!(await sync())) throw new Error('sync_failed')
-        const { error } = await client.auth.signOut()
-        if (error) throw error
+        // A change made during the upload is still pending: one more sync, then give up
+        let settled = false
+        for (let attempt = 0; attempt < 2 && !settled; attempt++) {
+          settled = (await sync()) && !loadSyncState(baseStorage)?.dirty
+        }
+        if (!settled) throw new Error('sync_failed')
+        // Cleared before signing out: the sign-out event reloads the page (here and in other tabs)
         clearSnapshot(baseStorage)
         clearSyncState(baseStorage)
-        setDataVersion((version) => version + 1)
+        await client.auth.signOut()
+        window.location.reload()
       },
     }),
     [config, loading, user, syncStatus, client, sync, baseStorage],

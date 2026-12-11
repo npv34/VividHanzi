@@ -1,6 +1,9 @@
-import type { KeyValueStorage } from '../../lib/storage.ts'
-import { clearSnapshot, mergeSnapshots, normalizeSnapshot, readSnapshot, writeSnapshot, type Snapshot } from './snapshot.ts'
+import { readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
+import { clearSnapshot, mergeSnapshots, normalizeSnapshot, parseSnapshot, readSnapshot, writeSnapshot, type Snapshot } from './snapshot.ts'
 import { loadSyncState, planSync, saveSyncState } from './syncState.ts'
+
+/** Where an account's unsynced changes wait when another account takes over this browser (not a synced key: never cleared or uploaded as such). */
+const pendingKey = (userId: string) => `hanzivocab.pending.${userId}`
 
 /** The cloud copy of the user's data. */
 export interface CloudCopy {
@@ -37,16 +40,22 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
   const countAfterLoad = changeCount()
   const state = loadSyncState(storage)
   const dirty = (state?.dirty ?? false) || countAfterLoad !== countAtStart
+  // Changes of this account kept aside when another account took over this browser
+  const pending = parseSnapshot(readJson(pendingKey(userId), storage))
+  const hasPending = Object.keys(pending).length > 0
   const action = planSync(state && { ...state, dirty }, userId, remote?.updatedAt ?? null)
-  if (action === 'none') return false
+  if (action === 'none' && !hasPending) return false
 
-  // Data of another account is never kept: it goes before anything of this account comes in
-  if (state && state.userId !== userId) clearSnapshot(storage)
+  // Data of another account is never kept here; its unsynced changes are set aside for it
+  if (state && state.userId !== userId) {
+    if (dirty) writeJson(pendingKey(state.userId), readSnapshot(storage), storage)
+    clearSnapshot(storage)
+  }
   const local = readSnapshot(storage)
   let upload: Snapshot | null = null
   let localChanged = false
   if (action === 'reset') {
-    upload = {}
+    // Nothing uploaded yet: the next sync pushes what this account has once the app reloaded
     localChanged = true
   } else if (action === 'pull' && remote) {
     writeSnapshot(normalizeSnapshot(remote.data), storage)
@@ -55,11 +64,17 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
     upload = mergeSnapshots(local, remote.data)
     writeSnapshot(upload, storage)
     localChanged = true
-  } else {
+  } else if (action !== 'none') {
     upload = local
+  }
+  if (hasPending) {
+    upload = mergeSnapshots(readSnapshot(storage), pending)
+    writeSnapshot(upload, storage)
+    localChanged = true
   }
 
   const syncedAt = upload ? await cloud.save(userId, upload) : (remote?.updatedAt ?? '')
+  if (hasPending) storage?.removeItem(pendingKey(userId))
   saveSyncState({ userId, syncedAt, dirty: changeCount() !== countAfterLoad }, storage)
   return localChanged
 }
