@@ -289,8 +289,8 @@ function DifficultPractice() {
           empty={
             <>
               <p className="text-lg">{t('practice.difficultEmpty')}</p>
-              <ButtonLink to="/progress" variant="secondary">
-                {t('nav.progress')}
+              <ButtonLink to="/profile/stats" variant="secondary">
+                {t('profile.statsTab')}
               </ButtonLink>
             </>
           }

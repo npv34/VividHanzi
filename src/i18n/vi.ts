@@ -11,7 +11,6 @@ export const vi: Record<MessageKey, string> = {
   'app.mainNavigation': 'Điều hướng chính',
 
   'nav.dashboard': 'Trang chủ',
-  'nav.progress': 'Tiến độ',
   'nav.settings': 'Cài đặt',
 
   'dashboard.startSession': 'Bắt đầu buổi học',
@@ -182,7 +181,6 @@ export const vi: Record<MessageKey, string> = {
   'status.learning': 'Đang học',
   'status.mastered': 'Thành thạo',
   'status.excluded': 'Không học',
-  'progress.description': 'Thống kê về việc học của bạn.',
   'settings.description': 'Tuỳ chọn học tập và dữ liệu đã lưu.',
   'settings.practice': 'Luyện tập',
   'settings.sessionSize': 'Số bài tập mỗi buổi học',
@@ -405,7 +403,9 @@ export const vi: Record<MessageKey, string> = {
   'profile.manageSets': 'Quản lý bộ từ',
   'profile.recent': 'Đã học gần đây',
   'profile.noRecent': 'Chưa có buổi học nào với một bộ từ.',
-  'profile.statistics': 'Thống kê chi tiết',
+  'profile.tabs': 'Phần của hồ sơ',
+  'profile.overviewTab': 'Tổng quan',
+  'profile.statsTab': 'Thống kê',
   'profile.localNote': 'Không có tài khoản: hồ sơ và tiến độ của bạn chỉ được lưu trong trình duyệt này.',
   'account.title': 'Tài khoản',
   'account.description': 'Không bắt buộc. Đăng nhập để đồng bộ tiến độ, bộ từ và cài đặt giữa các thiết bị của bạn. Nếu không có tài khoản, mọi thứ chỉ nằm trong trình duyệt này.',

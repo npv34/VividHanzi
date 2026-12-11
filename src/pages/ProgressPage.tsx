@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
 import { Card } from '../components/ui/Card.tsx'
 import { DataTable } from '../components/ui/DataTable.tsx'
-import { PageHeader } from '../components/ui/PageHeader.tsx'
 import { StatCard } from '../components/ui/StatCard.tsx'
 import { EntryLabel } from '../features/dictionary/components/EntryLabel.tsx'
 import { useDictionary, useLoadItems } from '../features/dictionary/dictionaryContext.ts'
@@ -23,7 +22,7 @@ import {
   summarizeWriting,
   type AnswerTotals,
 } from '../features/progress/stats.ts'
-import { getCurrentStreak, getLongestStreak } from '../features/progress/streak.ts'
+import { getLongestStreak } from '../features/progress/streak.ts'
 import type { ProgressData } from '../features/progress/types.ts'
 import { formatPercent, formatShortDay, t, type MessageKey } from '../i18n/index.ts'
 import { fromDateKey } from '../lib/dates.ts'
@@ -47,7 +46,6 @@ export function ProgressPage() {
 
   return (
     <>
-      <PageHeader title={t('nav.progress')} description={t('progress.description')} />
       {totals.answers === 0 ? (
         <Card className="flex flex-col items-start gap-4">
           <p className="text-ink-muted">{t('stats.empty')}</p>
@@ -84,10 +82,8 @@ function Statistics({ progress, totals, now }: StatisticsProps) {
         <h2 id="stats-overview" className="sr-only">
           {t('stats.overview')}
         </h2>
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label={t('stats.answers')} value={totals.answers} />
+        <dl className="grid grid-cols-2 gap-3">
           <StatCard label={t('stats.accuracy')} value={formatPercent(totals.accuracy ?? 0)} />
-          <StatCard label={t('stats.streak')} value={getCurrentStreak(progress.activity, now)} />
           <StatCard label={t('stats.longestStreak')} value={getLongestStreak(progress.activity)} />
         </dl>
       </section>

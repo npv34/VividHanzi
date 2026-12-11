@@ -26,7 +26,7 @@ describe('ProgressPage', () => {
     expect(screen.getByRole('link', { name: 'Start session' })).toHaveAttribute('href', '/study/practice')
   })
 
-  it('shows totals, streaks, recent activity and states', () => {
+  it('shows accuracy, longest streak, recent activity and states', () => {
     const today = new Date()
     const yesterday = addDays(today, -1)
     let progress = createEmptyProgress()
@@ -37,9 +37,8 @@ describe('ProgressPage', () => {
 
     renderProgressPage(progress)
 
-    expect(getStat('Answers')).toBe('4')
+    // Answers and Day streak are on the Overview tab
     expect(getStat('Accuracy')).toBe('50%')
-    expect(getStat('Day streak')).toBe('2')
     expect(getStat('Longest streak')).toBe('2')
 
     const lastDays = screen.getByRole('table', { name: 'Last 30 days' })
