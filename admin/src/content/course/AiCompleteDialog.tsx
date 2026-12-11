@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import { chunkItems } from '../../ai/aiFill.ts'
 import { Dialog } from '../../components/Dialog.tsx'
@@ -17,6 +17,8 @@ type Props = {
   plan: CompletionPlan
   notes: ContentRow[]
   estimate: number
+  /** Notes AI has not reviewed yet, plus the notes it is about to write. */
+  pendingReviews: number
   limit: number | null
   source: string
   phase: CompletePhase
@@ -29,7 +31,7 @@ const t = text.course.complete
 const inputClasses = 'rounded-xl border border-line bg-surface px-3 py-2'
 
 /** Confirm, follow and report "AI completes the course". The rights box is the person's own tick. */
-export function AiCompleteDialog({ courseTitle, plan, notes, estimate, limit, source, phase, onStart, onStop, onClose }: Props) {
+export function AiCompleteDialog({ courseTitle, plan, notes, estimate, pendingReviews, limit, source, phase, onStart, onStop, onClose }: Props) {
   const id = useId()
   const [courseSource, setCourseSource] = useState(source)
   const [noteSource, setNoteSource] = useState<string>(text.bulk.defaultSource)
@@ -44,9 +46,16 @@ export function AiCompleteDialog({ courseTitle, plan, notes, estimate, limit, so
     submit: null,
   }
   const needed = (s: StepId) => amount[s] !== 0
-  const countOf = (s: StepId) => t.counts[s](amount[s] ?? (s === 'review' ? notes.length + plan.grammarPoints.length : notes.length))
+  const countOf = (s: StepId) => t.counts[s](amount[s] ?? (s === 'review' ? pendingReviews : notes.length))
 
   const running = phase.state === 'running'
+  // The button that had focus goes away when the phase changes: keep focus in the dialog
+  const stopButton = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (phase.state === 'running') stopButton.current?.focus()
+    else if (phase.state === 'done') closeButton.current?.focus()
+  }, [phase.state])
   const at = running && phase.step ? ORDER.indexOf(phase.step) : -1
   const runningList = (
     <ul className="flex flex-col gap-1 font-mono text-sm">
@@ -60,7 +69,7 @@ export function AiCompleteDialog({ courseTitle, plan, notes, estimate, limit, so
 
   const report = phase.state === 'done' ? phase.report : null
   const resultOf = (step: CompletionReport['steps'][number]) =>
-    step.state === 'done' ? t.stepDone(step.result?.done ?? 0) : step.state === 'skipped' ? t.notNeeded : step.state === 'stopped' ? t.stepStopped : t.stepNotRun
+    step.state === 'done' ? t.stepDone(step.result?.done ?? 0) : step.state === 'skipped' ? t.notNeeded : step.state === 'stopped' ? (step.result ? `${t.stepStopped}, ${t.stepDone(step.result.done)}` : t.stepStopped) : t.stepNotRun
   const stopText = report?.stoppedBy === 'daily_limit' ? t.dailyLimit : report?.stoppedBy === 'stop' ? t.stopped : report?.stoppedBy === 'ai' ? t.aiStopped(report.error ?? '') : report?.stoppedBy === 'error' ? t.error : null
 
   return (
@@ -97,14 +106,14 @@ export function AiCompleteDialog({ courseTitle, plan, notes, estimate, limit, so
             </>
           )}
           <div className="flex justify-end">
-            <Button onClick={onClose}>{t.close}</Button>
+            <Button ref={closeButton} onClick={onClose}>{t.close}</Button>
           </div>
         </div>
       ) : running ? (
         <div className="flex flex-col gap-3" role="status">
           {runningList}
           <div className="flex justify-end">
-            <Button variant="secondary" onClick={onStop}>
+            <Button ref={stopButton} variant="secondary" onClick={onStop}>
               {t.stop}
             </Button>
           </div>
@@ -116,6 +125,7 @@ export function AiCompleteDialog({ courseTitle, plan, notes, estimate, limit, so
             {t.estimate(estimate)}
             {limit !== null && ` ${t.limitNote(limit)}.`}
           </p>
+          {limit !== null && estimate > limit && <p className="text-danger">{t.overLimit}</p>}
           <details>
             <summary>{t.notesSummary(notes.length)}</summary>
             <ul className="max-h-60 list-disc overflow-y-auto pl-5 text-sm">

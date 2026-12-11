@@ -5,6 +5,8 @@ export type StepId = 'fill' | 'pinyin' | 'grammar' | 'questions' | 'review' | 's
 export interface StepResult {
   done: number
   failed: { name: string; reason: string }[]
+  /** Stop ended the step before it went through everything. */
+  stopped?: boolean
 }
 /** Each function saves what it did itself; it throws to stop the whole run. */
 export interface CompletionSteps {
@@ -55,9 +57,12 @@ export async function runCompletion(
     }
     opts.onStep(id)
     try {
-      report.steps.push({ id, state: 'done', result: await steps[id]() })
+      const result = await steps[id]()
+      report.steps.push({ id, state: result.stopped ? 'stopped' : 'done', result })
+      if (result.stopped) report.stoppedBy = 'stop'
     } catch (e) {
-      report.steps.push({ id, state: 'stopped' })
+      // A step that throws attaches what it did so far to the error
+      report.steps.push({ id, state: 'stopped', result: (e as { partial?: StepResult } | null)?.partial })
       if (e instanceof AiFillError && e.code === 'daily_limit') report.stoppedBy = 'daily_limit'
       else if (e instanceof AiFillError) {
         report.stoppedBy = 'ai'

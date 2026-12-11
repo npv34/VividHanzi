@@ -334,9 +334,11 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
   const writing = aiGrammarProgress !== null
   const [pinyinRunning, setPinyinRunning] = useState(false)
   const [fillRunning, setFillRunning] = useState(false)
-  const [complete, setComplete] = useState<{ plan: CompletionPlan; notes: ContentRow[]; estimate: number; limit: number | null; phase: CompletePhase } | null>(null)
+  const [complete, setComplete] = useState<{ plan: CompletionPlan; notes: ContentRow[]; estimate: number; pendingReviews: number; limit: number | null; phase: CompletePhase } | null>(null)
   const completing = complete?.phase.state === 'running'
   const stopComplete = useRef<AbortController | null>(null)
+  // Leaving the page (in-app navigation) must not leave a hidden run saving and submitting
+  useEffect(() => () => stopComplete.current?.abort(), [])
   const aiBusy = writing || pinyinRunning || fillRunning || completing
   const warnOnLeave = writing || completing
   useEffect(() => {
@@ -444,8 +446,9 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
       const notes = notesToSubmit(latest.current, await listContent(client, { kind: 'grammar' }))
       const limit = await getAiDailyLimit(client).catch(() => null) // admins only: others see the estimate alone
       const stored = loadReviews()
-      const estimate = estimateCalls(plan, notes.filter((n) => labelFor(n, stored).state === 'pending').length)
-      setComplete({ plan, notes, estimate, limit, phase: { state: 'confirm' } })
+      const pendingNotes = notes.filter((n) => labelFor(n, stored).state === 'pending').length
+      const estimate = estimateCalls(plan, pendingNotes)
+      setComplete({ plan, notes, estimate, pendingReviews: pendingNotes + plan.grammarPoints.length, limit, phase: { state: 'confirm' } })
     } catch {
       toast.error(text.error)
     }
@@ -695,6 +698,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
           plan={complete.plan}
           notes={complete.notes}
           estimate={complete.estimate}
+          pendingReviews={complete.pendingReviews}
           limit={complete.limit}
           source={source}
           phase={complete.phase}

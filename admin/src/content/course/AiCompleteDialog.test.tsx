@@ -21,12 +21,13 @@ const note = { id: 'n1', kind: 'grammar', slug: 'ma-hoi', draft: { word: '吗', 
 
 const renderDialog = (over: Partial<Parameters<typeof AiCompleteDialog>[0]> = {}) => {
   const onStart = vi.fn()
-  render(
+  const element = (extra: Partial<Parameters<typeof AiCompleteDialog>[0]>) => (
     <AiCompleteDialog
       courseTitle="Khoá một"
       plan={plan}
       notes={[note]}
       estimate={3}
+      pendingReviews={2}
       limit={50}
       source="Sách A"
       phase={{ state: 'confirm' }}
@@ -34,9 +35,11 @@ const renderDialog = (over: Partial<Parameters<typeof AiCompleteDialog>[0]> = {}
       onStop={() => {}}
       onClose={() => {}}
       {...over}
-    />,
+      {...extra}
+    />
   )
-  return { onStart }
+  const view = render(element({}))
+  return { onStart, rerender: (extra: Partial<Parameters<typeof AiCompleteDialog>[0]>) => view.rerender(element(extra)) }
 }
 
 describe('AiCompleteDialog', () => {
@@ -105,6 +108,30 @@ describe('AiCompleteDialog', () => {
     })
     expect(screen.getByText(t.dailyLimit)).toBeInTheDocument()
     expect(screen.getByText(t.missingDialogue('Bài 13'))).toBeInTheDocument()
+  })
+
+  it('counts only the notes still to review', () => {
+    renderDialog({ pendingReviews: 5 })
+    expect(screen.getByText(new RegExp(t.counts.review(5)))).toBeInTheDocument()
+  })
+
+  it('warns once when the estimate is over the daily limit', () => {
+    renderDialog({ estimate: 51, limit: 50 })
+    expect(screen.getAllByText(t.overLimit)).toHaveLength(1)
+  })
+
+  it('does not warn within the limit or when the limit is unknown', () => {
+    renderDialog({ estimate: 50, limit: 50 })
+    renderDialog({ estimate: 99, limit: null })
+    expect(screen.queryByText(t.overLimit)).not.toBeInTheDocument()
+  })
+
+  it('moves focus to Stop while running, then to Close in the report', () => {
+    const view = renderDialog()
+    view.rerender({ phase: { state: 'running', step: 'fill', progress: null } })
+    expect(screen.getByRole('button', { name: t.stop })).toHaveFocus()
+    view.rerender({ phase: { state: 'done', report: { steps: [], stoppedBy: null, missingDialogue: [] } } })
+    expect(screen.getByRole('button', { name: t.close })).toHaveFocus()
   })
 
   it('names the AI problem that stopped the run', () => {

@@ -855,6 +855,22 @@ describe('CourseEditorPage AI completes the course', () => {
     expect(kinds).toEqual(['pinyin'])
   })
 
+  it('stops the run when the page is left: no more AI calls and nothing submitted', async () => {
+    const user = userEvent.setup()
+    seedReview(hanzi.map((detail) => ({ lessonId: 'l1', kind: 'uncertain_pinyin', detail })))
+    const fake = start({ courseRow: pinyinCourse })
+    let release: () => void = () => {}
+    const kinds = onInvoke(fake, (body) => (body.kind === 'pinyin' && kinds.length === 1 ? new Promise((r) => (release = () => r(answer(body)))) : answer(body)))
+    await go(user)
+    await screen.findByRole('button', { name: t.stop })
+    await waitFor(() => expect(kinds).toEqual(['pinyin']))
+    cleanup() // unmounts the page, as in-app navigation does
+    release()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(kinds).toEqual(['pinyin'])
+    expect(submitted(fake)).toEqual([])
+  })
+
   it('stops the run when saving the pinyin fails, before any note or submit', async () => {
     const user = userEvent.setup()
     seedReview([...hanzi.slice(0, 1).map((detail) => ({ lessonId: 'l1', kind: 'uncertain_pinyin', detail })), { lessonId: 'l1', kind: 'unmatched_grammar', detail: 'A' }])

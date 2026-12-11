@@ -284,6 +284,7 @@ export const text = {
       },
       estimate: (n: number) => `Ước tính ~${n} lượt AI.`,
       limitNote: (limit: number) => `Giới hạn: ${limit} lượt/người/ngày, đổi ở trang AI`,
+      overLimit: 'Ước tính vượt giới hạn hôm nay: lượt chạy sẽ dừng giữa chừng và chạy tiếp được vào ngày mai.',
       notesSummary: (n: number) => `Sẽ gửi duyệt: khoá này và ${n} ghi chú ngữ pháp đang ở bản nháp, có gắn vào bài của khoá`,
       notesList: 'Xem danh sách',
       courseSource: 'Nguồn của khoá',

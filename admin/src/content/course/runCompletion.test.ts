@@ -82,6 +82,22 @@ describe('runCompletion', () => {
     expect(r.stoppedBy).toBeNull()
   })
 
+  it('keeps the partial result of a step the daily limit stopped', async () => {
+    const partial = { done: 2, failed: [{ name: 'B', reason: 'x' }] }
+    const { steps } = fakeSteps({ grammar: async () => { throw Object.assign(new AiFillError('daily_limit'), { partial }) } })
+    const r = await run(steps)
+    expect(r.steps[2]).toEqual({ id: 'grammar', state: 'stopped', result: partial })
+  })
+
+  it('shows a step Stop ended early as stopped, with its result, and runs no later step', async () => {
+    const result = { done: 1, failed: [], stopped: true }
+    const { steps, calls } = fakeSteps({ grammar: async () => result })
+    const r = await run(steps)
+    expect(r.steps[2]).toEqual({ id: 'grammar', state: 'stopped', result })
+    expect(r.stoppedBy).toBe('stop')
+    expect(calls).not.toContain('questions')
+  })
+
   it('includes missingDialogue', async () => {
     const { steps } = fakeSteps()
     expect((await run(steps)).missingDialogue).toEqual(missing)

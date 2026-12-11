@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
+import * as api from '../contentApi.ts'
+import { AdminApiError } from '../../lib/apiError.ts'
+import { text } from '../../text.ts'
+import { AiFillError } from '../../ai/aiApi.ts'
 import { createFakeSupabase } from '../../test/fakeSupabase.ts'
 import type { CourseContent } from '../../../../src/features/content/course.ts'
 import type { ContentRow } from '../contentApi.ts'
 import type { CompletionPlan } from './aiComplete.ts'
+vi.mock('../contentApi.ts', async (orig) => ({ ...(await orig<typeof import('../contentApi.ts')>()), listContent: vi.fn(), saveContent: vi.fn(), submitContent: vi.fn() }))
 import { completionSteps, type StepDeps } from './completionSteps.ts'
 
 // 201 blank translations: two fill batches (the server takes 200 items at most)
@@ -50,5 +55,80 @@ describe('completionSteps fill', () => {
     const fake = createFakeSupabase()
     fake.functions.invoke = (async () => ({ error: { context: new Response(JSON.stringify({ error: 'daily_limit' }), { status: 429 }) } })) as unknown as typeof fake.functions.invoke
     await expect(completionSteps(deps(fake)).fill()).rejects.toMatchObject({ code: 'daily_limit' })
+  })
+})
+
+describe('completionSteps fill when stopped', () => {
+  it('marks the step stopped when Stop ended it early', async () => {
+    const ctl = new AbortController()
+    ctl.abort()
+    const result = await completionSteps(deps(createFakeSupabase(), { signal: ctl.signal })).fill()
+    expect(result.stopped).toBe(true)
+  })
+})
+
+describe('completionSteps submit', () => {
+  const lessonCourse = { ...course, chapters: [{ ...course.chapters[0]!, lessons: [{ ...course.chapters[0]!.lessons[0]!, grammar: ['a', 'b'] }] }] } as unknown as CourseContent
+  const row = (slug: string, source = '', draft: unknown = { word: slug, pinyin: 'p', pattern: 'x', title: { vi: `T ${slug}` }, explanation: { vi: 'e' } }) =>
+    ({ id: slug, kind: 'grammar', slug, status: 'draft', draft, source, updatedAt: 'u' }) as unknown as ContentRow
+  const setupSubmit = (rows: ContentRow[], failSlug?: string) => {
+    const sent: string[] = []
+    const saved: { slug: string; source: string }[] = []
+    vi.mocked(api.listContent).mockResolvedValue(rows)
+    vi.mocked(api.saveContent).mockImplementation((async (_c: unknown, r: ContentRow, _d: unknown, source: string) => (saved.push({ slug: r.slug, source }), r)) as never)
+    vi.mocked(api.submitContent).mockImplementation((async (_c: unknown, r: ContentRow) => {
+      if (r.slug === failSlug) throw new AdminApiError('invalid', 'PT422', 'missing_vi')
+      sent.push(r.slug)
+      return r
+    }) as never)
+    return { sent, saved }
+  }
+  const run = (over: Partial<StepDeps> = {}) =>
+    completionSteps(deps(createFakeSupabase(), { course: () => lessonCourse, courseRow: () => ({ slug: 'k' }) as ContentRow, listed: new Set(['a', 'b']), ...over })).submit()
+
+  it('goes on after a note is refused and names it with its title and a reason', async () => {
+    const { sent } = setupSubmit([row('a'), row('b')], 'a')
+    const result = await run()
+    expect(sent).toEqual(['k', 'b'])
+    expect(result.done).toBe(2)
+    expect(result.failed).toHaveLength(1)
+    expect(result.failed[0]!.name).toBe('a · T a')
+    expect(result.failed[0]!.reason).toBe(text.contentError.missing_vi)
+  })
+
+  it('falls back to the slug when the note has no title', async () => {
+    setupSubmit([row('a', '', {})], 'a')
+    expect((await run({ listed: new Set(['a']) })).failed[0]!.name).toBe('a')
+  })
+
+  it('keeps a source a note already has and fills only empty ones', async () => {
+    const { saved } = setupSubmit([row('a', 'Mine'), row('b', '  ')])
+    await run()
+    expect(saved.filter((s) => s.slug !== 'k')).toEqual([{ slug: 'a', source: 'Mine' }, { slug: 'b', source: 'N' }])
+  })
+
+  it('sends nothing more once Stop is pressed', async () => {
+    const ctl = new AbortController()
+    const { sent } = setupSubmit([row('a'), row('b')])
+    vi.mocked(api.submitContent).mockImplementationOnce((async (_c: unknown, r: ContentRow) => (ctl.abort(), sent.push(r.slug), r)) as never)
+    const result = await run({ signal: ctl.signal })
+    expect(sent).toEqual(['k'])
+    expect(result.stopped).toBe(true)
+  })
+})
+
+describe('completionSteps partial results', () => {
+  it('attaches what was done to the error that stops a step', async () => {
+    const plan = { ...deps(createFakeSupabase()).plan, grammarPoints: [{ detail: 'A', items: [] }, { detail: 'B', items: [] }, { detail: 'C', items: [] }] } as CompletionPlan
+    let n = 0
+    const writeNote = async () => {
+      if (n++ === 0) return 'one'
+      if (n === 2) throw new AiFillError('provider_error')
+      throw new AiFillError('daily_limit')
+    }
+    const error = await completionSteps(deps(createFakeSupabase(), { plan, writeNote })).grammar().catch((e) => e)
+    expect(error.code).toBe('daily_limit')
+    expect(error.partial.done).toBe(1)
+    expect(error.partial.failed.map((f: { name: string }) => f.name)).toEqual(['B'])
   })
 })
