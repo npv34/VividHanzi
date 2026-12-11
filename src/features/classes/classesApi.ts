@@ -7,6 +7,8 @@ export interface MyClass {
   teacherName: string
   status: MyClassStatus
   archived: boolean
+  /** Courses given to the class; empty unless the learner is a member. */
+  courseIds: string[]
 }
 
 export type ClassesErrorKind = 'invalid_code' | 'email_unconfirmed' | 'own_class' | 'class_archived' | 'not_found' | 'network' | 'unknown'
@@ -29,12 +31,13 @@ function fail(error: { message: string }): never {
 export async function myClasses(client: SupabaseClient): Promise<MyClass[]> {
   const { data, error } = await client.rpc('my_classes')
   if (error) fail(error)
-  return ((data ?? []) as { class_id: string; name: string; teacher_name: string; status: MyClassStatus; archived: boolean }[]).map((row) => ({
+  return ((data ?? []) as { class_id: string; name: string; teacher_name: string; status: MyClassStatus; archived: boolean; course_ids?: string[] | null }[]).map((row) => ({
     classId: row.class_id,
     name: row.name,
     teacherName: row.teacher_name,
     status: row.status,
     archived: row.archived,
+    courseIds: row.course_ids ?? [],
   }))
 }
 

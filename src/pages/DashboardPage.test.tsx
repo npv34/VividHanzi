@@ -45,7 +45,7 @@ describe('DashboardPage', () => {
     renderDashboard()
     expect(classesApi.myClasses).not.toHaveBeenCalled()
 
-    vi.mocked(classesApi.myClasses).mockResolvedValueOnce([{ classId: 'c', name: 'N', teacherName: 'T', status: 'member', archived: false }])
+    vi.mocked(classesApi.myClasses).mockResolvedValue([{ classId: 'c', name: 'N', teacherName: 'T', status: 'member', archived: false, courseIds: [] }])
     const noop = () => Promise.resolve()
     renderWithProviders(
       <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
@@ -57,7 +57,7 @@ describe('DashboardPage', () => {
   })
 
   it('reminds a signed-in user of a class invitation', async () => {
-    vi.mocked(classesApi.myClasses).mockResolvedValueOnce([{ classId: 'c', name: 'N', teacherName: 'T', status: 'invited', archived: false }])
+    vi.mocked(classesApi.myClasses).mockResolvedValue([{ classId: 'c', name: 'N', teacherName: 'T', status: 'invited', archived: false, courseIds: [] }])
     const noop = () => Promise.resolve()
     renderWithProviders(
       <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
@@ -69,7 +69,7 @@ describe('DashboardPage', () => {
   })
 
   it('shows no reminder when the only invitation is to an archived class', async () => {
-    vi.mocked(classesApi.myClasses).mockClear().mockResolvedValueOnce([{ classId: 'c', name: 'N', teacherName: 'T', status: 'invited', archived: true }])
+    vi.mocked(classesApi.myClasses).mockClear().mockResolvedValue([{ classId: 'c', name: 'N', teacherName: 'T', status: 'invited', archived: true, courseIds: [] }])
     const noop = () => Promise.resolve()
     renderWithProviders(
       <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>

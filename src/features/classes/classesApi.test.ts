@@ -7,7 +7,12 @@ const clientWith = (result: unknown) => ({ rpc: vi.fn(() => Promise.resolve(resu
 describe('classesApi', () => {
   it('maps my_classes rows', async () => {
     const client = clientWith({ data: [{ class_id: 'c1', name: 'A', teacher_name: 'T', status: 'invited', archived: false }], error: null })
-    expect(await myClasses(client)).toEqual([{ classId: 'c1', name: 'A', teacherName: 'T', status: 'invited', archived: false }])
+    expect(await myClasses(client)).toEqual([{ classId: 'c1', name: 'A', teacherName: 'T', status: 'invited', archived: false, courseIds: [] }])
+  })
+
+  it('maps course_ids', async () => {
+    const client = clientWith({ data: [{ class_id: 'c1', name: 'A', teacher_name: 'T', status: 'member', archived: true, course_ids: ['k1', 'k2'] }], error: null })
+    expect((await myClasses(client))[0]?.courseIds).toEqual(['k1', 'k2'])
   })
 
   it('maps errors to kinds', async () => {

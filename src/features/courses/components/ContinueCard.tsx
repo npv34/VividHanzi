@@ -1,5 +1,6 @@
 import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { t } from '../../../i18n/index.ts'
+import { useClassCourses } from '../../classes/useClassCourses.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { courseProgress, groupParts } from '../coursePath.ts'
@@ -13,8 +14,11 @@ export function ContinueCard() {
   const { progress } = useCourseProgress()
   const { settings } = useSettings()
   const language = settings.meaningLanguage
+  const fromClasses = useClassCourses()
   const slug = activeCourseSlug(progress, courses.map((c) => c.slug))
-  const active = courses.find((c) => c.slug === slug)
+  // Before any progress, the first class course is suggested
+  const suggested = slug === undefined ? fromClasses[0] : undefined
+  const active = suggested ?? courses.find((c) => c.slug === slug)
   const next = active && continueLesson(active.course, progress[active.slug])
   if (!active || !next) return null
 
@@ -25,7 +29,9 @@ export function ContinueCard() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide opacity-80">
-            {t('today.continueCourse', { course: pickLocalized(active.course.title, language) })}
+            {suggested
+              ? t('today.classCourse', { name: suggested.classNames[0] ?? '' })
+              : t('today.continueCourse', { course: pickLocalized(active.course.title, language) })}
           </p>
           <h2 className="mt-1 text-2xl font-semibold">{pickLocalized(group.title, language)}</h2>
           {group.parts.length > 1 && (
