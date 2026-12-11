@@ -17,6 +17,10 @@ vi.mock('./classesApi.ts', async (original) => ({
   removeMember: vi.fn(),
   setArchived: vi.fn(),
   renameClass: vi.fn(),
+  listClassCourses: vi.fn(),
+  listPublishedCourses: vi.fn(),
+  addClassCourse: vi.fn(),
+  removeClassCourse: vi.fn(),
 }))
 
 const klass = (over: Partial<api.TeacherClass> = {}): api.TeacherClass => ({
@@ -42,6 +46,15 @@ beforeEach(() => {
   for (const f of [api.decideRequest, api.removeMember, api.setArchived, api.renameClass]) vi.mocked(f).mockReset().mockResolvedValue(undefined)
   vi.mocked(api.setJoinCode).mockReset().mockResolvedValue('NEW999')
   vi.mocked(api.inviteEmails).mockReset().mockResolvedValue([])
+  vi.mocked(api.listClassCourses).mockReset().mockResolvedValue([
+    { contentId: 'k1', slug: 'k-1', title: 'Khoá Một', published: true, addedAt: 'd' },
+    { contentId: 'k9', slug: 'k-9', title: 'Khoá Cũ', published: false, addedAt: 'd' },
+  ])
+  vi.mocked(api.listPublishedCourses).mockReset().mockResolvedValue([
+    { contentId: 'k1', slug: 'k-1', title: 'Khoá Một' },
+    { contentId: 'k2', slug: 'k-2', title: 'Khoá Hai' },
+  ])
+  for (const f of [api.addClassCourse, api.removeClassCourse]) vi.mocked(f).mockReset().mockResolvedValue(undefined)
 })
 
 describe('ClassDetailPage', () => {
@@ -176,5 +189,46 @@ describe('ClassDetailPage', () => {
     expect(screen.queryByRole('button', { name: text.classes.newCode })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: text.classes.approve })).not.toBeInTheDocument()
     expect(screen.getByText('mem@x.com')).toBeInTheDocument()
+  })
+
+  describe('class courses', () => {
+    it('lists attached courses and marks unpublished ones', async () => {
+      setup()
+      const section = (await screen.findByRole('heading', { name: text.classes.courses })).closest('section')!
+      expect(within(section).getByText('Khoá Một')).toBeInTheDocument()
+      const old = within(section).getByText('Khoá Cũ').closest('li')!
+      expect(within(old).getByText(text.classes.courseUnpublished)).toBeInTheDocument()
+    })
+
+    it('offers only courses not yet attached, and adds one once even on a double click', async () => {
+      let finish!: () => void
+      vi.mocked(api.addClassCourse).mockReturnValue(new Promise<void>((r) => (finish = r)))
+      setup()
+      const select = await screen.findByLabelText(text.classes.coursePick)
+      const options = within(select).getAllByRole('option').map((o) => o.textContent)
+      expect(options).toContain('Khoá Hai')
+      expect(options).not.toContain('Khoá Một')
+      await userEvent.selectOptions(select, 'k2')
+      await userEvent.dblClick(screen.getByRole('button', { name: text.classes.courseAdd }))
+      expect(api.addClassCourse).toHaveBeenCalledTimes(1)
+      expect(api.addClassCourse).toHaveBeenCalledWith(expect.anything(), 'c1', 'k2')
+      finish()
+      await waitFor(() => expect(api.listClassCourses).toHaveBeenCalledTimes(2))
+    })
+
+    it('removes a course', async () => {
+      setup()
+      const row = (await screen.findByText('Khoá Một')).closest('li')!
+      await userEvent.click(within(row).getByRole('button', { name: text.classes.courseRemove }))
+      await waitFor(() => expect(api.removeClassCourse).toHaveBeenCalledWith(expect.anything(), 'c1', 'k1'))
+    })
+
+    it('is read-only for an archived class', async () => {
+      vi.mocked(api.listClasses).mockResolvedValue([klass({ archivedAt: '2026-02-01T00:00:00Z' })])
+      setup()
+      expect(await screen.findByText('Khoá Một')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: text.classes.courseRemove })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText(text.classes.coursePick)).not.toBeInTheDocument()
+    })
   })
 })

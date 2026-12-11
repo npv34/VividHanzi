@@ -17,7 +17,7 @@ vi.mock('../classesApi.ts', async (original) => ({
   leaveClass: vi.fn(),
 }))
 
-const cls = (status: api.MyClassStatus, id = 'c1'): api.MyClass => ({ classId: id, name: `Lớp ${id}`, teacherName: 'Cô Lan', status, archived: false })
+const cls = (status: api.MyClassStatus, id = 'c1'): api.MyClass => ({ classId: id, name: `Lớp ${id}`, teacherName: 'Cô Lan', status, archived: false, courseIds: [] })
 
 function renderCard(signedIn = true) {
   const value: AccountContextValue = {

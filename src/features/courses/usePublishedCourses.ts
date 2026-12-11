@@ -5,7 +5,7 @@ import { splitCourse } from './lessonParts.ts'
 import { sortCourses } from './path.ts'
 
 /** The published courses (retired ones included, so they still open by URL); broken data is skipped. */
-export function usePublishedCourses(): { courses: { slug: string; course: CourseContent; retired: boolean }[]; status: PublishedContentState['status'] } {
+export function usePublishedCourses(): { courses: { contentId: string; slug: string; course: CourseContent; retired: boolean }[]; status: PublishedContentState['status'] } {
   const { items, status } = usePublishedContent()
   const courses = useMemo(
     () =>
@@ -14,7 +14,7 @@ export function usePublishedCourses(): { courses: { slug: string; course: Course
           const parsed = item.kind === 'course' ? parseCourseContent(item.data) : null
           // Long (textbook) lessons play as parts: every course page sees the parts as lessons
           const course = parsed && splitCourse(parsed)
-          return course ? [{ slug: item.slug, course, retired: item.retired }] : []
+          return course ? [{ contentId: item.contentId, slug: item.slug, course, retired: item.retired }] : []
         }),
       ),
     [items],
