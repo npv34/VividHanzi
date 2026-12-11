@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeSupabase } from '../test/fakeSupabase.ts'
 import {
+  addClassCourse,
   createClass,
+  listClassCourses,
+  listPublishedCourses,
+  removeClassCourse,
   decideRequest,
   getRoster,
   inviteEmails,
@@ -79,6 +83,58 @@ describe('classesApi', () => {
     const fake = createFakeSupabase({ rpc: { teacher_classes: () => ({ error: { code: '42501', message: 'forbidden' } }), class_invite: () => ({ error: { code: 'PT422', message: 'too_many' } }) } })
     await expect(listClasses(fake, false)).rejects.toMatchObject({ kind: 'forbidden' })
     await expect(inviteEmails(fake, 'c', [])).rejects.toMatchObject({ kind: 'invalid', message: 'too_many' })
+  })
+})
+
+describe('class courses', () => {
+  it('listClassCourses maps rows; a missing title falls back to the slug', async () => {
+    const fake = createFakeSupabase({
+      rpc: {
+        class_courses_of: () => ({
+          data: [
+            { content_id: 'k1', slug: 'k-1', title: { vi: 'Khoá 1' }, published: true, added_at: 'd1' },
+            { content_id: 'k2', slug: 'k-2', title: null, published: false, added_at: 'd2' },
+          ],
+        }),
+      },
+    })
+    expect(await listClassCourses(fake, 'c')).toEqual([
+      { contentId: 'k1', slug: 'k-1', title: 'Khoá 1', published: true, addedAt: 'd1' },
+      { contentId: 'k2', slug: 'k-2', title: 'k-2', published: false, addedAt: 'd2' },
+    ])
+    expect(fake.calls).toEqual(call('class_courses_of', { p_class: 'c' }))
+  })
+
+  it('addClassCourse and removeClassCourse send p_class and p_content', async () => {
+    const ok = () => ({})
+    const fake = createFakeSupabase({ rpc: { class_add_course: ok, class_remove_course: ok } })
+    await addClassCourse(fake, 'c', 'k1')
+    await removeClassCourse(fake, 'c', 'k1')
+    expect(fake.calls.map((c) => [c.name, c.args])).toEqual([
+      ['class_add_course', { p_class: 'c', p_content: 'k1' }],
+      ['class_remove_course', { p_class: 'c', p_content: 'k1' }],
+    ])
+  })
+
+  it('listPublishedCourses lists published courses by title', async () => {
+    const fake = createFakeSupabase({
+      tables: {
+        content_published: [
+          { content_id: 'k2', kind: 'course', slug: 'b', title: { vi: 'Bê' } },
+          { content_id: 'g', kind: 'grammar', slug: 'g', title: { vi: 'Ngữ pháp' } },
+          { content_id: 'k1', kind: 'course', slug: 'a', title: { vi: 'An' } },
+        ],
+      },
+    })
+    expect(await listPublishedCourses(fake)).toEqual([
+      { contentId: 'k1', slug: 'a', title: 'An' },
+      { contentId: 'k2', slug: 'b', title: 'Bê' },
+    ])
+  })
+
+  it('maps course_not_published', async () => {
+    const fake = createFakeSupabase({ rpc: { class_add_course: () => ({ error: { code: 'PT422', message: 'course_not_published' } }) } })
+    await expect(addClassCourse(fake, 'c', 'x')).rejects.toMatchObject({ kind: 'invalid', message: 'course_not_published' })
   })
 })
 

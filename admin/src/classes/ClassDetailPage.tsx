@@ -9,16 +9,22 @@ import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
 import { classErrorText } from './classError.ts'
 import {
+  addClassCourse,
   decideRequest,
   getRoster,
   inviteEmails,
+  listClassCourses,
   listClasses,
+  listPublishedCourses,
   parseEmails,
+  removeClassCourse,
   removeMember,
   renameClass,
   setArchived,
   setJoinCode,
+  type ClassCourse,
   type MemberStatus,
+  type PublishedCourseOption,
   type RosterEntry,
   type TeacherClass,
 } from './classesApi.ts'
@@ -40,19 +46,24 @@ export function ClassDetailPage() {
   const [invites, setInvites] = useState('')
   const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
+  const [courses, setCourses] = useState<ClassCourse[]>([])
+  const [published, setPublished] = useState<PublishedCourseOption[]>([])
+  const [pick, setPick] = useState('')
 
   const client = auth.status === 'ready' ? auth.client : null
   useEffect(() => {
     if (!client) return
     let cancelled = false
-    Promise.all([listClasses(client, true), getRoster(client, classId)]).then(
-      ([list, entries]) => {
+    Promise.all([listClasses(client, true), getRoster(client, classId), listClassCourses(client, classId), listPublishedCourses(client)]).then(
+      ([list, entries, attached, options]) => {
         if (cancelled) return
         const found = list.find((c) => c.id === classId)
         setKlass(found ?? null)
         setName(found?.name ?? '')
         klassName.current = found?.name ?? ''
         setRoster(entries)
+        setCourses(attached)
+        setPublished(options)
         loaded.current = true
         setState(found ? 'ready' : 'missing')
       },
@@ -125,6 +136,62 @@ export function ClassDetailPage() {
     )
   }
 
+  const attachable = published.filter((p) => !courses.some((c) => c.contentId === p.contentId))
+  const addCourse = () => {
+    if (!pick) return
+    void act(
+      () => addClassCourse(client, classId, pick),
+      () => {
+        toast.success(text.classes.courseAdded)
+        setPick('')
+      },
+    )
+  }
+  const coursesSection = (
+    <section className="mb-6">
+      <h2 className="mb-2 text-lg font-semibold">{text.classes.courses}</h2>
+      {courses.length === 0 ? (
+        <p className="text-ink-muted">{text.classes.coursesEmpty}</p>
+      ) : (
+        <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+          {courses.map((c) => (
+            <li key={c.contentId} className="flex items-center gap-3 px-3 py-2">
+              <div className="min-w-0 flex-1 truncate">{c.title}</div>
+              {!c.published && <span className="text-sm text-ink-muted">{text.classes.courseUnpublished}</span>}
+              {!archived && (
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void act(() => removeClassCourse(client, classId, c.contentId), () => toast.success(text.classes.courseRemoved))}
+                >
+                  {text.classes.courseRemove}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!archived && attachable.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1">
+            {text.classes.coursePick}
+            <select value={pick} onChange={(e) => setPick(e.target.value)} className="min-h-11 rounded-xl border border-line bg-surface px-3 py-2">
+              <option value="" />
+              {attachable.map((p) => (
+                <option key={p.contentId} value={p.contentId}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button disabled={busy || !pick} onClick={addCourse}>
+            {text.classes.courseAdd}
+          </Button>
+        </div>
+      )}
+    </section>
+  )
+
   const person = (r: RosterEntry) => (
     <div className="min-w-0 flex-1">
       <div className="truncate">{r.email}</div>
@@ -174,9 +241,9 @@ export function ClassDetailPage() {
           className="min-h-11 rounded-xl border border-line bg-surface px-3 py-2"
         />
       </label>
-      {archived ? (
-        <p className="mb-6 rounded-xl bg-paper p-3 text-ink-muted">{text.classArchived}</p>
-      ) : (
+      {archived && <p className="mb-6 rounded-xl bg-paper p-3 text-ink-muted">{text.classArchived}</p>}
+      {coursesSection}
+      {!archived && (
         <>
           <section className="mb-6">
             <h2 className="mb-2 text-lg font-semibold">{text.classCode}</h2>

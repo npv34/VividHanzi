@@ -100,3 +100,49 @@ export async function removeMember(client: SupabaseClient, id: string, email: st
 export function parseEmails(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))]
 }
+
+export interface ClassCourse {
+  contentId: string
+  slug: string
+  title: string
+  published: boolean
+  addedAt: string
+}
+export interface PublishedCourseOption {
+  contentId: string
+  slug: string
+  title: string
+}
+
+const courseTitle = (title: unknown, slug: string) => {
+  const vi = (title as { vi?: unknown } | null)?.vi
+  return typeof vi === 'string' && vi.trim() ? vi : slug
+}
+
+export async function listClassCourses(client: SupabaseClient, classId: string): Promise<ClassCourse[]> {
+  const rows =
+    (await rpc<{ content_id: string; slug: string; title: unknown; published: boolean; added_at: string }[] | null>(client, 'class_courses_of', {
+      p_class: classId,
+    })) ?? []
+  return rows.map((r) => ({ contentId: r.content_id, slug: r.slug, title: courseTitle(r.title, r.slug), published: r.published, addedAt: r.added_at }))
+}
+
+export async function addClassCourse(client: SupabaseClient, classId: string, contentId: string): Promise<void> {
+  await rpc(client, 'class_add_course', { p_class: classId, p_content: contentId })
+}
+
+export async function removeClassCourse(client: SupabaseClient, classId: string, contentId: string): Promise<void> {
+  await rpc(client, 'class_remove_course', { p_class: classId, p_content: contentId })
+}
+
+export async function listPublishedCourses(client: SupabaseClient): Promise<PublishedCourseOption[]> {
+  try {
+    const { data, error } = await client.from('content_published').select('content_id,slug,title:data->title').eq('kind', 'course')
+    if (error) throw error
+    return ((data ?? []) as { content_id: string; slug: string; title: unknown }[])
+      .map((r) => ({ contentId: r.content_id, slug: r.slug, title: courseTitle(r.title, r.slug) }))
+      .sort((a, b) => a.title.localeCompare(b.title, 'vi'))
+  } catch (error) {
+    throw toAdminApiError(error)
+  }
+}
