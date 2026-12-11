@@ -1,0 +1,24 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { describe, expect, it, vi } from 'vitest'
+import { joinByCode, myClasses, normalizeCode } from './classesApi.ts'
+
+const clientWith = (result: unknown) => ({ rpc: vi.fn(() => Promise.resolve(result)) }) as unknown as SupabaseClient
+
+describe('classesApi', () => {
+  it('maps my_classes rows', async () => {
+    const client = clientWith({ data: [{ class_id: 'c1', name: 'A', teacher_name: 'T', status: 'invited', archived: false }], error: null })
+    expect(await myClasses(client)).toEqual([{ classId: 'c1', name: 'A', teacherName: 'T', status: 'invited', archived: false }])
+  })
+
+  it('maps errors to kinds', async () => {
+    await expect(joinByCode(clientWith({ data: null, error: { code: 'PT422', message: 'invalid_code' } }), 'X')).rejects.toMatchObject({ kind: 'invalid_code' })
+    await expect(joinByCode(clientWith({ data: null, error: { message: 'TypeError: Failed to fetch' } }), 'X')).rejects.toMatchObject({ kind: 'network' })
+    await expect(joinByCode(clientWith({ data: null, error: { message: 'boom' } }), 'X')).rejects.toMatchObject({ kind: 'unknown' })
+  })
+
+  it('normalizes codes', () => {
+    expect(normalizeCode('abcd efgh')).toBe('ABCD-EFGH')
+    expect(normalizeCode('abcd-efgh')).toBe('ABCD-EFGH')
+    expect(normalizeCode('ab')).toBe('AB')
+  })
+})
