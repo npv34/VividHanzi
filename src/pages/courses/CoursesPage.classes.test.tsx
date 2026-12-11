@@ -67,13 +67,13 @@ describe('ContinueCard with classes', () => {
     classes([member('Lớp A', ['k2'])])
     renderWithProviders(<ContinueCard />, { contentConfig: config, fetchFn })
     expect(await screen.findByText('Course of class Lớp A')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/school/lessons/l1')
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/school/lessons/l1~d')
   })
 
   it('keeps the course being studied', async () => {
     classes([member('Lớp A', ['k2'])])
     const storage = memoryStorage()
-    saveCourseProgress({ hsk1: { lessons: { l1: { status: 'done', score: 1, at: '2026-01-01T00:00:00.000Z' } } } }, storage)
+    saveCourseProgress({ hsk1: { lessons: { 'l1~d': { status: 'done', score: 1, at: '2026-01-01T00:00:00.000Z' } } } }, storage)
     renderWithProviders(<ContinueCard />, { storage, contentConfig: config, fetchFn })
     expect(await screen.findByText(/Continue · Khoá HSK 1/)).toBeInTheDocument()
     expect(screen.queryByText('Course of class Lớp A')).not.toBeInTheDocument()

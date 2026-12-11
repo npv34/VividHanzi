@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { CourseContent, LessonContent, LessonSentence } from '../content/course.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
-import { splitCourse, splitLesson } from './lessonParts.ts'
+import { groupParts } from './coursePath.ts'
+import { isRequiredPart, lessonIdOf, partKind, splitCourse, splitLesson } from './lessonParts.ts'
 
 const HANZI = '一二三四五六七八九十百千万亿甲乙丙丁戊己庚辛壬癸'
 const ids = (n: number) => Array.from(HANZI.slice(0, n), (h) => `word:${h}` as StudyItemId)
@@ -23,61 +24,67 @@ const lesson = (n: number, patch: Partial<LessonContent> = {}): LessonContent =>
 })
 
 describe('splitLesson', () => {
-  it('keeps a lesson of 8 words as it is', () => {
-    const l8 = lesson(8)
-    expect(splitLesson(l8)).toEqual([l8])
-    expect(splitLesson(l8)[0]).toBe(l8)
-  })
+  const blank = sentence('一二', 0)
+  const full = lesson(20, { sentences: [blank, sentence('甲。'), sentence('好'), sentence('一二')] , grammar: ['g1', 'g2'],
+    questions: Array.from({ length: 5 }, () => ({ prompt: { vi: 'q' }, options: [{ vi: 'a' }, { vi: 'b' }], answer: 0 })) })
+  const parts = splitLesson({ ...full, id: 'l' })
+  const byId = (id: string) => parts.find((p) => p.id === id)!
 
-  it('splits 23 words into 8, 8, 7 with ids and titles', () => {
-    const parts = splitLesson(lesson(23))
-    expect(parts.map((p) => p.id)).toEqual(['L~1', 'L~2', 'L~3'])
-    expect(parts.map((p) => p.words.length)).toEqual([8, 8, 7])
-    expect(parts.flatMap((p) => p.words)).toEqual(ids(23))
-    expect(parts[1]!.title).toEqual({ vi: 'Chào · Phần 2/3', en: 'Hi · Part 2/3' })
-    expect(splitLesson(lesson(9, { title: { vi: 'Chào' } }))[0]!.title).toEqual({ vi: 'Chào · Phần 1/2' })
+  it('splits by type in order', () => {
+    expect(parts.map((p) => p.id)).toEqual(['l~v1', 'l~v2', 'l~v3', 'l~g', 'l~d', 'l~t', 'l~s'])
+    expect(['l~v1', 'l~v2', 'l~v3'].map((id) => byId(id).words.length)).toEqual([7, 7, 6])
+    expect(parts.slice(0, 3).flatMap((p) => p.words)).toEqual(ids(20))
   })
-
-  it('puts a plain sentence in the part where its last lesson word is introduced', () => {
-    // 一 is in part 1, 九 in part 2 (9 words: 5 + 4)
-    const parts = splitLesson(lesson(9, { sentences: [sentence('一九。'), sentence('一二')] }))
-    expect(parts[0]!.sentences.map((s) => s.translation.vi)).toEqual(['一二'])
-    expect(parts[1]!.sentences.map((s) => s.translation.vi)).toEqual(['一九。'])
+  it('puts sentences in the right part', () => {
+    expect(byId('l~v3').sentences.map((s) => s.translation.vi)).toEqual(['甲。'])
+    expect(byId('l~v1').sentences.map((s) => s.translation.vi)).toEqual(['好', '一二'])
+    expect(byId('l~g').sentences).toEqual([blank])
+    expect(byId('l~d').sentences).toEqual([])
   })
-
-  it('puts a sentence without lesson words in the last part', () => {
-    const parts = splitLesson(lesson(9, { sentences: [sentence('好')] }))
-    expect(parts[0]!.sentences).toEqual([])
-    expect(parts[1]!.sentences).toHaveLength(1)
+  it('gives each kind only its own content', () => {
+    expect(byId('l~v1')).toMatchObject({ grammar: [], dialogue: null, questions: [] })
+    expect(byId('l~g')).toMatchObject({ grammar: ['g1', 'g2'], dialogue: null, questions: [] })
+    expect(byId('l~g').words).toEqual(ids(20))
+    expect(byId('l~d')).toMatchObject({ grammar: [], dialogue, words: ids(20) })
+    expect(byId('l~d').questions).toHaveLength(5)
+    expect(byId('l~t')).toEqual({ ...full, id: 'l~t', title: byId('l~t').title })
+    expect(byId('l~s')).toEqual({ ...full, id: 'l~s', title: byId('l~s').title })
   })
-
-  it('puts blank sentences, grammar, dialogue and questions in the last part only', () => {
-    const blank = sentence('一二', 0)
-    const parts = splitLesson(lesson(17, { sentences: [blank] }))
-    for (const p of parts.slice(0, -1)) expect(p).toMatchObject({ grammar: [], dialogue: null, questions: [], sentences: [] })
-    expect(parts.at(-1)).toMatchObject({ grammar: ['g1'], dialogue, sentences: [blank] })
-    expect(parts.at(-1)!.questions).toHaveLength(1)
+  // 3 words + 1 sentence is 4 items, under canTestOut's 5
+  it('splits a short lesson too', () => {
+    const p = splitLesson({ ...lesson(3, { grammar: [], dialogue: null, questions: [], sentences: [sentence('一二')] }), id: 's' })
+    expect(p.map((x) => x.id)).toEqual(['s~v1', 's~s'])
   })
-
-  it('copies meanings into every part', () => {
-    const meanings = { 'word:一': { vi: 'một' } }
-    for (const p of splitLesson(lesson(9, { meanings }))) expect(p.meanings).toEqual(meanings)
+  it('has no ~d without dialogue, no ~s without Han sentences', () => {
+    expect(splitLesson(lesson(9, { dialogue: null })).map((p) => p.id)).toEqual(['L~v1', 'L~v2', 'L~g', 'L~t'])
+  })
+  it('names parts', () => {
+    expect(splitLesson(lesson(4))[0]!.title).toEqual({ vi: 'Chào · Từ vựng 1', en: 'Hi · Vocabulary 1' })
+    const g = groupParts({ id: 'c', title: { vi: 'c' }, lessons: splitLesson(lesson(4)) })
+    expect(g).toHaveLength(1)
+    expect(g[0]!.title).toEqual({ vi: 'Chào', en: 'Hi' })
+  })
+  it('classifies ids', () => {
+    expect(partKind('x~v2')).toBe('vocab')
+    expect(partKind('x~g')).toBe('grammar')
+    expect(partKind('x~d')).toBe('text')
+    expect(partKind('x~t')).toBe('review')
+    expect(partKind('x~s')).toBe('speak')
+    expect(partKind('x')).toBeNull()
+    expect(lessonIdOf('x~v2')).toBe('x')
+    expect(isRequiredPart('x~s')).toBe(false)
+    expect(isRequiredPart('x~g')).toBe(true)
   })
 })
 
 describe('splitCourse', () => {
-  const course = (lessons: LessonContent[]): CourseContent => ({
-    title: { vi: 'K' },
-    description: { vi: '' },
-    level: null,
-    chapters: [{ id: 'c', title: { vi: 'C' }, lessons }],
-  })
-  it('returns the same course when nothing is long', () => {
-    const c = course([lesson(3)])
-    expect(splitCourse(c)).toBe(c)
-  })
-  it('replaces a long lesson with its parts in its chapter', () => {
-    const short = { ...lesson(2), id: 'S' }
-    expect(splitCourse(course([short, lesson(9)])).chapters[0]!.lessons.map((l) => l.id)).toEqual(['S', 'L~1', 'L~2'])
+  it('always splits every lesson in its chapter', () => {
+    const c: CourseContent = {
+      title: { vi: 'K' },
+      description: { vi: '' },
+      level: null,
+      chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [{ ...lesson(2, { grammar: [], dialogue: null }), id: 'S' }, lesson(9, { dialogue: null })] }],
+    }
+    expect(splitCourse(c).chapters[0]!.lessons.map((l) => l.id)).toEqual(['S~v1', 'L~v1', 'L~v2', 'L~g', 'L~t'])
   })
 })

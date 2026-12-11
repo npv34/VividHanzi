@@ -1,45 +1,74 @@
 import type { CourseContent, LessonContent } from '../content/course.ts'
 
-/** Most words a lesson plays at once; a textbook lesson (20-30 words) plays as several parts. */
+/** Most words a vocabulary part teaches; a textbook lesson (20-30 words) has several. */
 export const PART_SIZE = 8
+
+export const MIN_QUIZ_QUESTIONS = 5
+
+/** A cheap estimate to show the button; the quiz page still checks the real count. */
+export const canTestOut = (lesson: LessonContent): boolean =>
+  lesson.words.length + lesson.sentences.length + (lesson.dialogue ? lesson.questions.length : 0) >= MIN_QUIZ_QUESTIONS
+
+export type PartKind = 'vocab' | 'grammar' | 'text' | 'review' | 'speak'
+
+const KINDS: Record<string, PartKind> = { v: 'vocab', g: 'grammar', d: 'text', t: 'review', s: 'speak' }
+
+/** The kind of a part id `<id>~v1`, `~g`, `~d`, `~t`, `~s`; null for an id without a suffix. */
+export function partKind(id: string): PartKind | null {
+  const i = id.indexOf('~')
+  return i < 0 ? null : (KINDS[id[i + 1] ?? ''] ?? null)
+}
+
+export const lessonIdOf = (id: string): string => id.split('~')[0]!
+
+/** Speaking is the one optional part. */
+export const isRequiredPart = (id: string): boolean => partKind(id) !== 'speak'
+
+const NAMES = {
+  vocab: (k: number) => ({ vi: `Từ vựng ${k}`, en: `Vocabulary ${k}` }),
+  grammar: () => ({ vi: 'Ngữ pháp', en: 'Grammar' }),
+  text: () => ({ vi: 'Bài khoá', en: 'Text' }),
+  review: () => ({ vi: 'Kiểm tra', en: 'Review' }),
+  speak: () => ({ vi: 'Luyện nói', en: 'Speaking' }),
+}
 
 const hanziOf = (id: string) => id.slice(id.indexOf(':') + 1)
 
-/** A lesson of more than PART_SIZE words as parts `<id>~k`; shorter lessons as they are. */
+/** Every part of a lesson, in order: vocabulary 1..n, grammar, text, review, speaking. */
 export function splitLesson(lesson: LessonContent): LessonContent[] {
   const total = lesson.words.length
-  if (total <= PART_SIZE) return [lesson]
   const n = Math.ceil(total / PART_SIZE)
   // Even sizes, the larger ones first: 23 → 8, 8, 7
   const sizes = Array.from({ length: n }, (_, k) => Math.floor(total / n) + (k < total % n ? 1 : 0))
-  const words = sizes.map((size, k) => {
-    const start = sizes.slice(0, k).reduce((a, b) => a + b, 0)
-    return lesson.words.slice(start, start + size)
-  })
-  const last = n - 1
-  // A sentence comes once every lesson word in it has been introduced; blanks go with the grammar, at the end
+  const start = (k: number) => sizes.slice(0, k).reduce((a, b) => a + b, 0)
+  const words = sizes.map((_, k) => lesson.words.slice(start(k), start(k + 1)))
+  // A model sentence goes with the last vocabulary part whose word it uses; none → the first
   const partOf = (sentence: LessonContent['sentences'][number]) => {
-    if (sentence.blank !== undefined) return last
     const text = sentence.words.map((w) => w.text).join('')
-    const parts = words.flatMap((ids, k) => (ids.some((id) => text.includes(hanziOf(id))) ? [k] : []))
-    return parts.length > 0 ? Math.max(...parts) : last
+    return Math.max(0, ...words.flatMap((ids, k) => (ids.some((id) => text.includes(hanziOf(id))) ? [k] : [])))
   }
-  const sentenceParts = lesson.sentences.map(partOf)
-  return words.map((ids, k) => ({
+  const make = (suffix: string, name: { vi: string; en: string }, patch: Partial<LessonContent>): LessonContent => ({
     ...lesson,
-    id: `${lesson.id}~${k + 1}`,
-    title: {
-      vi: `${lesson.title.vi} · Phần ${k + 1}/${n}`,
-      ...(lesson.title.en !== undefined ? { en: `${lesson.title.en} · Part ${k + 1}/${n}` } : {}),
-    },
-    words: ids,
-    sentences: lesson.sentences.filter((_, i) => sentenceParts[i] === k),
-    ...(k === last ? {} : { grammar: [], dialogue: null, questions: [] }),
-  }))
+    id: `${lesson.id}~${suffix}`,
+    title: { vi: `${lesson.title.vi} · ${name.vi}`, ...(lesson.title.en !== undefined ? { en: `${lesson.title.en} · ${name.en}` } : {}) },
+    ...patch,
+  })
+  const models = lesson.sentences.filter((s) => s.blank === undefined)
+  const none = { grammar: [], dialogue: null, questions: [] }
+  return [
+    ...words.map((ids, k) =>
+      make(`v${k + 1}`, NAMES.vocab(k + 1), { ...none, words: ids, sentences: models.filter((s) => partOf(s) === k) }),
+    ),
+    ...(lesson.grammar.length > 0
+      ? [make('g', NAMES.grammar(), { dialogue: null, questions: [], sentences: lesson.sentences.filter((s) => s.blank !== undefined) })]
+      : []),
+    ...(lesson.dialogue ? [make('d', NAMES.text(), { grammar: [], sentences: [] })] : []),
+    ...(canTestOut(lesson) ? [make('t', NAMES.review(), {})] : []),
+    ...(models.some((s) => s.words.some((w) => /\p{Script=Han}/u.test(w.text))) ? [make('s', NAMES.speak(), {})] : []),
+  ]
 }
 
-/** The course with every long lesson replaced by its parts; the same object when none is long. */
+/** The course with every lesson replaced by its parts. */
 export function splitCourse(course: CourseContent): CourseContent {
-  if (!course.chapters.some((c) => c.lessons.some((l) => l.words.length > PART_SIZE))) return course
   return { ...course, chapters: course.chapters.map((c) => ({ ...c, lessons: c.lessons.flatMap(splitLesson) })) }
 }

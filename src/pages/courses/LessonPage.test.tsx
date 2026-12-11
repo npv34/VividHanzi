@@ -43,7 +43,7 @@ const publishedFetch = createFakeFetch([
   [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: course }])],
 ]).fetch
 
-const open = (storage: ReturnType<typeof memoryStorage>, path = '/courses/hsk1/lessons/l1', fetchFn = publishedFetch) =>
+const open = (storage: ReturnType<typeof memoryStorage>, path = '/courses/hsk1/lessons/l1~v1', fetchFn = publishedFetch) =>
   renderWithProviders(<AppRoutes />, { path, storage, contentConfig: config, fetchFn })
 
 type User = ReturnType<typeof userEvent.setup>
@@ -88,7 +88,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('Lesson page', () => {
   it('names the lesson in the tab title', async () => {
     open(memoryStorage())
-    await waitFor(() => expect(document.title).toBe('Bài · VividHanzi'))
+    await waitFor(() => expect(document.title).toBe('Bài · Từ vựng 1 · VividHanzi'))
   })
   it('plays every step, shows the summary and saves the lesson as done with its words introduced', async () => {
     const storage = memoryStorage()
@@ -97,7 +97,7 @@ describe('Lesson page', () => {
 
     expect(screen.getByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
     expect(screen.getByText('100%')).toBeInTheDocument()
-    expect(loadCourseProgress(storage).hsk1?.lessons.l1?.score).toBe(1)
+    expect(loadCourseProgress(storage).hsk1?.lessons['l1~v1']?.score).toBe(1)
     expect(loadCourseProgress(storage).hsk1?.current).toBeUndefined()
     expect(Object.keys(loadProgress(storage).items)).toEqual(expect.arrayContaining(['word:水', 'word:茶']))
   })
@@ -119,7 +119,7 @@ describe('Lesson page', () => {
     await play(user, true)
 
     expect(screen.getByRole('heading', { name: 'Not quite there yet' })).toBeInTheDocument()
-    expect(loadCourseProgress(storage).hsk1?.lessons.l1).toBeUndefined()
+    expect(loadCourseProgress(storage).hsk1?.lessons['l1~v1']).toBeUndefined()
     expect(loadCourseProgress(storage).hsk1?.current).toBeUndefined()
     await user.click(screen.getByRole('button', { name: 'Redo lesson' }))
     expect(await screen.findAllByText(/ · Step 1 of \d+$/)).not.toHaveLength(0)
@@ -185,12 +185,12 @@ describe('Lesson page', () => {
   })
 
   it('an unknown course shows the not found page', async () => {
-    open(memoryStorage(), '/courses/nope/lessons/l1')
+    open(memoryStorage(), '/courses/nope/lessons/l1~v1')
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
   })
 
   it('shows loading while the content is still syncing', () => {
-    open(memoryStorage(), '/courses/hsk1/lessons/l1', (() => new Promise(() => {})) as unknown as typeof fetch)
+    open(memoryStorage(), '/courses/hsk1/lessons/l1~v1', (() => new Promise(() => {})) as unknown as typeof fetch)
     expect(screen.getByRole('status')).toHaveTextContent('Loading lesson…')
   })
 
@@ -239,13 +239,13 @@ describe('Lesson navigation', () => {
       [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: two }])],
     ]).fetch
     const user = userEvent.setup()
-    const first = open(memoryStorage(), '/courses/hsk1/lessons/l1', fetchFn)
+    const first = open(memoryStorage(), '/courses/hsk1/lessons/l1~v1', fetchFn)
     await play(user)
     await user.click(screen.getByRole('button', { name: 'Next part' }))
     expect(await screen.findAllByText(/ · Step 1 of \d+$/)).not.toHaveLength(0)
     first.unmount()
 
-    open(memoryStorage(), '/courses/hsk1/lessons/l1', fetchFn)
+    open(memoryStorage(), '/courses/hsk1/lessons/l1~v1', fetchFn)
     await play(user)
     await user.click(screen.getByRole('button', { name: 'Back to course' }))
     expect(await screen.findByRole('link', { name: 'Continue' })).toBeInTheDocument()

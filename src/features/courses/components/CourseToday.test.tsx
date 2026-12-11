@@ -91,7 +91,7 @@ describe('CourseToday', () => {
 
   it('says finished once every lesson is done', async () => {
     const storage = memoryStorage()
-    saveCourseProgress({ hsk1: done('l1', 'l2') }, storage)
+    saveCourseProgress({ hsk1: done('l1~d', 'l1~t', 'l2~d', 'l2~t') }, storage)
     open(storage)
     expect(await screen.findByText("You've finished this course.")).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Courses' }).find((l) => l.getAttribute('href') === '/courses')).toBeDefined()

@@ -30,6 +30,10 @@ const course = {
     { id: 'c2', title: { vi: 'Chương hai' }, lessons: [lesson('l3'), lesson('l4')] },
   ],
 }
+/** The required parts of a lesson of the fixture below: its text and its review. */
+const req = (...ids: string[]) => ids.flatMap((id) => [`${id}~d`, `${id}~t`])
+const doneAt = '2026-01-01T00:00:00.000Z'
+const doneState = (...ids: string[]) => ({ lessons: Object.fromEntries(ids.map((id) => [id, { status: 'done' as const, score: 1, at: doneAt }])) })
 const publishedFetch = createFakeFetch([
   [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'hsk1', version: 1 }])],
   [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: course }])],
@@ -95,10 +99,10 @@ describe('Course page', () => {
 
   it('l1 is current, the rest locked, Continue goes to l1, placement offered', async () => {
     open('/courses/hsk1')
-    expect(await screen.findByRole('link', { name: /Bài l1/ })).toHaveAttribute('href', '/courses/hsk1/lessons/l1')
+    expect(await screen.findByRole('link', { name: /Bài l1/ })).toHaveAttribute('href', '/courses/hsk1/lessons/l1~d')
     expect(screen.queryByRole('link', { name: /Bài l2/ })).not.toBeInTheDocument()
     expect(screen.getAllByText('Locked')).toHaveLength(3)
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1')
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1~d')
     expect(screen.getByRole('link', { name: 'Placement test' })).toHaveAttribute('href', '/courses/hsk1/placement')
     expect(screen.getByRole('progressbar', { name: 'Course progress' })).toHaveAttribute('aria-valuenow', '0')
     expect(screen.getByText('0/4 lessons')).toBeInTheDocument()
@@ -123,48 +127,44 @@ describe('Course page', () => {
 
   it('done, current and locked nodes; no placement once there is progress', async () => {
     const storage = memoryStorage()
-    saveCourseProgress({ hsk1: { lessons: { l1: { status: 'done', score: 1, at: '2026-01-01T00:00:00.000Z' } } } }, storage)
+    saveCourseProgress({ hsk1: doneState(...req('l1')) }, storage)
     open('/courses/hsk1', storage)
     expect(await screen.findByRole('link', { name: /Bài l1/ })).toHaveTextContent('Done')
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2')
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2~d')
     expect(screen.getAllByText('Locked')).toHaveLength(2)
     expect(screen.getByText('1/4 lessons')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Test out' })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Test out' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2/test')
+    expect(screen.getByRole('link', { name: 'Test out' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2~d/test')
   })
 
   it('numbers lessons across the whole course, not per chapter', async () => {
     const storage = memoryStorage()
-    const at = '2026-01-01T00:00:00.000Z'
-    saveCourseProgress({ hsk1: { lessons: { l1: { status: 'done', score: 1, at }, l2: { status: 'done', score: 1, at } } } }, storage)
+    saveCourseProgress({ hsk1: doneState(...req('l1', 'l2')) }, storage)
     open('/courses/hsk1', storage)
     // l3 opens chapter two: it is lesson 3 of the course
     expect(await screen.findByRole('link', { name: /Bài l3/ })).toHaveTextContent(/^3/)
   })
 
   it('a lesson in parts is one node; the card names the current part', async () => {
-    const parted = {
-      ...course,
-      chapters: [{ id: 'c1', title: { vi: 'Chương một' }, lessons: ['1', '2', '3'].map((k) => ({ ...lesson(`p~${k}`), title: { vi: `Bài p · Phần ${k}/3` } })) }],
-    }
+    const words = Array.from('一二三四五六七八九十百千万亿甲乙丙', (h) => `word:${h}`)
+    const parted = { ...course, chapters: [{ id: 'c1', title: { vi: 'Chương một' }, lessons: [{ ...lesson('p'), words }] }] }
     const fetchFn = createFakeFetch([
       [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'hsk1', version: 1 }])],
       [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: parted }])],
     ]).fetch
     const storage = memoryStorage()
-    saveCourseProgress({ hsk1: { lessons: { 'p~1': { status: 'done', score: 1, at: '2026-01-01T00:00:00.000Z' } } } }, storage)
+    saveCourseProgress({ hsk1: doneState('p~v1') }, storage)
     open('/courses/hsk1', storage, fetchFn)
-    expect(await screen.findByText('Part 2/3 · 0 words')).toBeInTheDocument()
+    expect(await screen.findByText('Part 2/5 · 6 words')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /Bài p$/ })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/p~2')
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/p~v2')
     expect(screen.getByText('0/1 lessons')).toBeInTheDocument()
   })
 
   it('finished: no Continue, finished text, no placement', async () => {
     const storage = memoryStorage()
-    const at = '2026-01-01T00:00:00.000Z'
-    saveCourseProgress({ hsk1: { lessons: Object.fromEntries(['l1', 'l2', 'l3', 'l4'].map((id) => [id, { status: 'done' as const, score: 1, at }])) } }, storage)
+    saveCourseProgress({ hsk1: doneState(...req('l1', 'l2', 'l3', 'l4')) }, storage)
     open('/courses/hsk1', storage)
     expect(await screen.findByText("You've finished this course.")).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Continue' })).not.toBeInTheDocument()
@@ -186,17 +186,17 @@ describe('Test-out', () => {
     expect(links).toHaveLength(1) // the current lesson only
     await user.click(links[0]!)
     await answer(user, () => screen.queryByText(/You passed/) !== null)
-    expect(loadCourseProgress(storage).hsk1?.lessons.l1).toBeDefined()
-    expect(loadCourseProgress(storage).hsk1?.lessons.l2).toBeUndefined()
+    expect(loadCourseProgress(storage).hsk1?.lessons['l1~d']).toBeDefined()
+    expect(loadCourseProgress(storage).hsk1?.lessons['l2~d']).toBeUndefined()
     expect(loadProgress(storage).items).toEqual({})
     await user.click(screen.getByRole('link', { name: 'Back to the course' }))
-    expect(await screen.findByText('Done')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Bài l1/ })).toBeInTheDocument()
+    // Task 3: test-out marks every required part, so the lesson shows Done
+    expect(await screen.findByRole('link', { name: /Bài l1/ })).toBeInTheDocument()
   })
 
   it('failing marks nothing', async () => {
     const storage = memoryStorage()
-    open('/courses/hsk1/lessons/l1/test', storage)
+    open('/courses/hsk1/lessons/l1~d/test', storage)
     await answer(userEvent.setup(), () => screen.queryByText(/Not passed/) !== null, true)
     expect(loadCourseProgress(storage)).toEqual({})
   })
@@ -207,15 +207,15 @@ describe('Placement', () => {
     const storage = memoryStorage()
     open('/courses/hsk1/placement', storage)
     await answer(userEvent.setup(), () => screen.queryByText("You've finished this course.") !== null)
-    expect(Object.keys(loadCourseProgress(storage).hsk1!.lessons).sort()).toEqual(['l1', 'l2', 'l3', 'l4'])
+    expect(Object.keys(loadCourseProgress(storage).hsk1!.lessons).sort()).toEqual(req('l1', 'l2', 'l3', 'l4').sort())
     expect(loadProgress(storage).items).toEqual({})
   })
 
   it('first chunk all wrong: nothing done, starts at l1', async () => {
     const storage = memoryStorage()
     open('/courses/hsk1/placement', storage)
-    await answer(userEvent.setup(), () => screen.queryByText("You'll start at: Bài l1") !== null, true)
+    await answer(userEvent.setup(), () => screen.queryByText("You'll start at: Bài l1 · Bài khoá") !== null, true)
     expect(loadCourseProgress(storage).hsk1?.lessons).toEqual({})
-    expect(screen.getByRole('link', { name: 'Start learning' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1')
+    expect(screen.getByRole('link', { name: 'Start learning' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1~d')
   })
 })

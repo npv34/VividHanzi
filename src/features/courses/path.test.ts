@@ -3,14 +3,19 @@ import type { CourseContent, LessonContent } from '../content/course.ts'
 import {
   activeCourseSlug,
   continueLesson,
-  lessonAfter,
-  lessonStatus,
+  findGroup,
+  groupStatus,
+  nextPart,
+  withLegacyParts,
   placementChunks,
   placementPassedChapters,
   sortCourses,
 } from './path.ts'
+import type { StudyItemId } from '../dictionary/studyItem.ts'
+import { splitCourse } from './lessonParts.ts'
 import type { CourseState } from './progress.ts'
 
+const IDS = ['v1', 'v2', 'g', 'd', 't', 's']
 const lesson = (id: string): LessonContent => ({
   id,
   title: { vi: id },
@@ -26,49 +31,102 @@ const course = (chapters: string[][], level: number | null = null): CourseConten
   level,
   chapters: chapters.map((ids, i) => ({ id: `c${i + 1}`, title: { vi: `c${i + 1}` }, lessons: ids.map(lesson) })),
 })
-const c = course([['l1', 'l2'], ['l3', 'l4']])
-const doneAt = (at = '2026-01-01') => ({ status: 'done' as const, at, score: 80 })
+const lessonParts = (id: string) => IDS.map((k) => `${id}~${k}`)
+const c = course([[...lessonParts('l1'), ...lessonParts('l2')], [...lessonParts('l3'), ...lessonParts('l4')]])
+const doneAt = (at = '2026-01-01', score = 80) => ({ status: 'done' as const, at, score })
 const state = (...ids: string[]): CourseState => ({ lessons: Object.fromEntries(ids.map((id) => [id, doneAt()])) })
-const statuses = (s?: CourseState) => ['l1', 'l2', 'l3', 'l4'].map((id) => lessonStatus(c, s, id))
+const required = (id: string) => lessonParts(id).filter((p) => !p.endsWith('~s'))
+const statuses = (s?: CourseState) => ['l1', 'l2', 'l3', 'l4'].map((id) => groupStatus(c, s, id))
 
-describe('lessonStatus', () => {
+describe('groupStatus', () => {
   it('opens the first lesson without state', () => {
     expect(statuses(undefined)).toEqual(['open', 'locked', 'locked', 'locked'])
   })
-  it('opens the lesson after a done one', () => {
-    expect(statuses(state('l1'))).toEqual(['done', 'open', 'locked', 'locked'])
+  it('is done without the optional speaking part, and opens the next', () => {
+    expect(statuses(state(...required('l1')))).toEqual(['done', 'open', 'locked', 'locked'])
+  })
+  it('stays open and locks the next when a required part is missing', () => {
+    expect(statuses(state('l1~v1', 'l1~v2', 'l1~g', 'l1~t'))).toEqual(['open', 'locked', 'locked', 'locked'])
   })
   it('opens lessons before a later done one', () => {
-    expect(statuses(state('l3'))).toEqual(['open', 'open', 'done', 'open'])
+    expect(statuses(state(...required('l3')))).toEqual(['open', 'open', 'done', 'open'])
   })
-  it('ignores unknown done ids', () => {
-    expect(statuses(state('zz'))).toEqual(['open', 'locked', 'locked', 'locked'])
+  it('ignores unknown ids', () => {
+    expect(groupStatus(c, undefined, 'zz')).toBe('locked')
   })
 })
 
 describe('continueLesson', () => {
   const current = (lessonId: string) => ({ lessonId, step: 0, seed: 1, fingerprint: 'f', firstTry: { correct: 0, graded: 0 }, updatedAt: '2026-01-02' })
-  it('starts at the first lesson', () => {
-    expect(continueLesson(c, undefined)?.id).toBe('l1')
+  it('starts at the first part', () => {
+    expect(continueLesson(c, undefined)?.id).toBe('l1~v1')
   })
-  it('uses current while not done', () => {
-    expect(continueLesson(c, { lessons: {}, current: current('l2') })?.id).toBe('l2')
+  it('uses an unfinished required current part', () => {
+    expect(continueLesson(c, { ...state(...required('l1')), current: current('l2~g') })?.id).toBe('l2~g')
   })
-  it('skips a current that is done', () => {
-    expect(continueLesson(c, { ...state('l1'), current: current('l1') })?.id).toBe('l2')
+  it('skips speaking and unknown or locked current', () => {
+    expect(continueLesson(c, { ...state('l1~v1'), current: current('l1~s') })?.id).toBe('l1~v2')
+    expect(continueLesson(c, { lessons: {}, current: current('zz') })?.id).toBe('l1~v1')
+    expect(continueLesson(c, { lessons: {}, current: current('l3~g') })?.id).toBe('l1~v1')
   })
-  it('ignores an unknown current', () => {
-    expect(continueLesson(c, { lessons: {}, current: current('zz') })?.id).toBe('l1')
+  it('skips a done current part', () => {
+    expect(continueLesson(c, { ...state('l1~v1'), current: current('l1~v1') })?.id).toBe('l1~v2')
   })
   it('returns undefined when all are done', () => {
-    expect(continueLesson(c, state('l1', 'l2', 'l3', 'l4'))).toBeUndefined()
+    expect(continueLesson(c, state(...['l1', 'l2', 'l3', 'l4'].flatMap(required)))).toBeUndefined()
   })
 })
 
-describe('lessonAfter', () => {
-  it('goes across chapters and ends', () => {
-    expect(lessonAfter(c, 'l2')?.id).toBe('l3')
-    expect(lessonAfter(c, 'l4')).toBeUndefined()
+describe('nextPart', () => {
+  it('goes to the next unfinished required part of the lesson, wrapping', () => {
+    expect(nextPart(c, state('l1~v2'), 'l1~v1')).toEqual({ part: expect.objectContaining({ id: 'l1~g' }) })
+    expect(nextPart(c, state('l1~v1', 'l1~g', 'l1~d', 'l1~t'), 'l1~t')).toEqual({ part: expect.objectContaining({ id: 'l1~v2' }) })
+  })
+  it('goes to the next lesson when this one is done', () => {
+    const r = nextPart(c, state(...required('l1')), 'l1~t')
+    expect(r).toEqual({ group: expect.objectContaining({ id: 'l2' }) })
+  })
+  it('ends with the course', () => {
+    expect(nextPart(c, state(...required('l4')), 'l4~t')).toBeUndefined()
+  })
+})
+
+describe('findGroup', () => {
+  it('finds by lesson id', () => {
+    expect(findGroup(c, 'l2')?.parts).toHaveLength(6)
+    expect(findGroup(c, 'zz')).toBeUndefined()
+  })
+})
+
+describe('withLegacyParts', () => {
+  const words = (n: number) => Array.from({ length: n }, (_, i) => `word:${i}` as StudyItemId)
+  const legacy = splitCourse({
+    title: { vi: 't' },
+    description: { vi: '' },
+    level: null,
+    chapters: [{ id: 'c', title: { vi: 'c' }, lessons: [{ ...lesson('l1'), words: words(20) }, { ...lesson('s'), words: words(4) }] }],
+  })
+  const old = (entries: Record<string, [number, string]>): CourseState => ({
+    lessons: Object.fromEntries(Object.entries(entries).map(([id, [score, at]]) => [id, doneAt(at, score)])),
+  })
+  it('marks a fully done old lesson done with the lowest score and latest time', () => {
+    const before = old({ 'l1~1': [0.9, '2026-01-01'], 'l1~2': [0.8, '2026-01-03'], 'l1~3': [1, '2026-01-02'] })
+    const copy = structuredClone(before)
+    const after = withLegacyParts(legacy, before)!
+    expect(groupStatus(legacy, after, 'l1')).toBe('done')
+    expect(after.lessons['l1~v1']).toEqual({ status: 'done', at: '2026-01-03', score: 0.8 })
+    expect(after.lessons['l1~s']).toBeUndefined()
+    expect(after.lessons['l1~1']).toBeDefined()
+    expect(before).toEqual(copy)
+  })
+  it('ignores a partly done old lesson', () => {
+    expect(groupStatus(legacy, withLegacyParts(legacy, old({ 'l1~1': [1, '2026-01-01'] })), 'l1')).toBe('open')
+  })
+  it('uses the plain id for a short lesson', () => {
+    expect(groupStatus(legacy, withLegacyParts(legacy, old({ s: [1, '2026-01-01'] })), 's')).toBe('done')
+  })
+  it('keeps undefined', () => {
+    expect(withLegacyParts(legacy, undefined)).toBeUndefined()
   })
 })
 
@@ -101,7 +159,7 @@ describe('placementChunks', () => {
   it('splits 15 across 2 chapters', () => {
     const chunks = placementChunks(c)
     expect(chunks.map((k) => k.count)).toEqual([7, 7])
-    expect(chunks.map((k) => k.lesson.id)).toEqual(['l1', 'l3'])
+    expect(chunks.map((k) => k.lesson.id)).toEqual(['l1~v1', 'l3~v1'])
     expect(chunks.map((k) => k.chapterIndex)).toEqual([0, 1])
   })
   it('takes 5 chunks of 3 from 6 chapters', () => {

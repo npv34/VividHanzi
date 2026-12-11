@@ -4,7 +4,7 @@ import { ProgressBar } from '../../components/ui/ProgressBar.tsx'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { courseProgress, groupParts } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
-import { continueLesson, courseLessons, lessonStatus } from '../../features/courses/path.ts'
+import { continueLesson, courseLessons, groupStatus } from '../../features/courses/path.ts'
 import { canTestOut } from '../../features/lessons/steps.ts'
 import { useProgress } from '../../features/progress/progressContext.ts'
 import { StreakChip } from '../../features/courses/components/StreakChip.tsx'
@@ -95,11 +95,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                 {groups.map((group) => {
                   const title = pickLocalized(group.title, language)
                   const isCurrent = group.parts.some((p) => p.id === next?.id)
-                  const status = group.parts.every((p) => lessonStatus(course, state, p.id) === 'done')
-                    ? 'done'
-                    : lessonStatus(course, state, group.parts[0]!.id) === 'locked' && !isCurrent
-                      ? 'locked'
-                      : 'open'
+                  const status = groupStatus(course, state, group.id)
                   const first = group.parts[0]!
                   const nodeClass = `flex items-center justify-center rounded-full ${
                     status === 'done'

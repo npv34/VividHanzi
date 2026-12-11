@@ -151,7 +151,6 @@ export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, ma
 }
 
 export const TEST_OUT_QUESTIONS = 10
-export const MIN_QUIZ_QUESTIONS = 5
 
 /** Only the graded question steps (no intro, grammar, dialogue, writing), shuffled. */
 export function quizSteps(lesson: LessonContent, deps: LessonStepDeps, count: number): LessonStep[] {
@@ -161,6 +160,4 @@ export function quizSteps(lesson: LessonContent, deps: LessonStepDeps, count: nu
   return shuffle(questions, deps.random).slice(0, count)
 }
 
-/** A cheap estimate to show the button; the quiz page still checks the real count. */
-export const canTestOut = (lesson: LessonContent): boolean =>
-  lesson.words.length + lesson.sentences.length + (lesson.dialogue ? lesson.questions.length : 0) >= MIN_QUIZ_QUESTIONS
+export { canTestOut, MIN_QUIZ_QUESTIONS } from '../courses/lessonParts.ts'
