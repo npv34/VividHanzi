@@ -2,7 +2,7 @@
 create schema if not exists tests;
 grant usage on schema tests to anon, authenticated;
 
-create or replace function tests.create_user(p_email text, p_role text default 'user')
+create or replace function tests.create_user(p_email text, p_role text default 'user', p_confirmed boolean default true)
 returns uuid
 language plpgsql
 security definer
@@ -12,10 +12,11 @@ declare
   v_id uuid := gen_random_uuid();
 begin
   insert into auth.users (
-    id, instance_id, aud, role, email,
+    id, instance_id, aud, role, email, email_confirmed_at,
     raw_app_meta_data, raw_user_meta_data, created_at, updated_at
   ) values (
     v_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p_email,
+    case when p_confirmed then now() end,
     '{"provider":"email","providers":["email"]}', '{}', now(), now()
   );
   if to_regclass('public.profiles') is not null then
