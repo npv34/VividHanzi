@@ -26,14 +26,22 @@
       Mỗi câu đọc <b>2 lần</b>: một lần đọc đúng, một lần <b>cố ý sai thanh điệu</b> của một từ (ví dụ đọc 妈 mā thành mà).
       Xong thì bấm "Chép kết quả" và dán lại cho Claude.
     </p>
+    <p>
+      <b>Máy đọc mẫu:</b> bật loa (không dùng tai nghe), bấm "🔊 Máy đọc mẫu": trang vừa nghe vừa để giọng máy đọc câu.
+      Ở lần 2, máy đọc bản đã đổi thanh. Nếu máy không nghe được gì, có thể Chrome đã tự lọc tiếng loa của chính nó:
+      khi đó mở trang này trên điện thoại, bấm "Chỉ phát" ở đó, và bấm "🎤" trên máy tính.
+    </p>
     <div class="env" id="env"></div>
 
     <div class="card">
       <div>Câu <span id="index"></span>/<span id="total"></span> · <span id="mode"></span></div>
       <div class="hanzi" id="target"></div>
       <div id="pinyin"></div>
+      <div id="variant" style="color:#555"></div>
       <p>
         <button class="primary" id="speak">🎤 Bấm rồi đọc</button>
+        <button id="machine">🔊 Máy đọc mẫu</button>
+        <button id="playOnly">Chỉ phát</button>
         <button id="next">Câu tiếp ›</button>
       </p>
       <div>Máy nghe được: <span id="heard">—</span></div>
@@ -48,17 +56,18 @@
     </table>
 
     <script>
+      // [sentence, pinyin, wrong-tone variant the machine reads, what changed]
       const SENTENCES = [
-        ['你好。', 'nǐ hǎo'],
-        ['我是学生。', 'wǒ shì xuésheng'],
-        ['他是我的老师。', 'tā shì wǒ de lǎoshī'],
-        ['我喜欢喝茶。', 'wǒ xǐhuan hē chá'],
-        ['你叫什么名字？', 'nǐ jiào shénme míngzi'],
-        ['我妈妈在家。', 'wǒ māma zài jiā'],
-        ['今天天气很好。', 'jīntiān tiānqì hěn hǎo'],
-        ['我想买一本书。', 'wǒ xiǎng mǎi yì běn shū'],
-        ['他们去学校了。', 'tāmen qù xuéxiào le'],
-        ['这个苹果多少钱？', 'zhège píngguǒ duōshao qián'],
+        ['你好。', 'nǐ hǎo', '你号。', 'hǎo → hào'],
+        ['我是学生。', 'wǒ shì xuésheng', '我诗学生。', 'shì → shī'],
+        ['他是我的老师。', 'tā shì wǒ de lǎoshī', '他是我的老时。', 'shī → shí'],
+        ['我喜欢喝茶。', 'wǒ xǐhuan hē chá', '我喜欢和茶。', 'hē → hé'],
+        ['你叫什么名字？', 'nǐ jiào shénme míngzi', '你交什么名字？', 'jiào → jiāo'],
+        ['我妈妈在家。', 'wǒ māma zài jiā', '我骂骂在家。', 'māma → màma'],
+        ['今天天气很好。', 'jīntiān tiānqì hěn hǎo', '今天天其很好。', 'qì → qí'],
+        ['我想买一本书。', 'wǒ xiǎng mǎi yì běn shū', '我想卖一本书。', 'mǎi → mài (thành “bán”)'],
+        ['他们去学校了。', 'tāmen qù xuéxiào le', '他们曲学校了。', 'qù → qǔ'],
+        ['这个苹果多少钱？', 'zhège píngguǒ duōshao qián', '这个苹果多少浅？', 'qián → qiǎn'],
       ]
       const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
       const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
@@ -96,6 +105,8 @@
         $('mode').textContent = attempt === 0 ? 'Lần 1: đọc ĐÚNG' : 'Lần 2: cố ý SAI thanh một từ'
         $('target').textContent = hanzi
         $('pinyin').textContent = pinyin
+        const [, , variant, change] = SENTENCES[index]
+        $('variant').textContent = attempt === 0 ? '' : `Bản máy đọc khi sai thanh: ${variant} (${change})`
         $('heard').textContent = '—'
         $('marked').textContent = ''
         $('status').textContent = ''
@@ -112,7 +123,22 @@
         $('log').prepend(tr)
       }
 
-      $('speak').addEventListener('click', () => {
+      /** Reads the sentence (or its wrong-tone variant on the 2nd attempt) with the device's Chinese voice. */
+      function playSample() {
+        const [hanzi, , variant] = SENTENCES[index]
+        const utterance = new SpeechSynthesisUtterance(attempt === 0 ? hanzi : variant)
+        utterance.lang = 'zh-CN'
+        const voice = speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-').startsWith('zh-CN'))
+        if (voice) utterance.voice = voice
+        utterance.rate = 0.9
+        speechSynthesis.cancel()
+        speechSynthesis.speak(utterance)
+      }
+      $('playOnly').addEventListener('click', playSample)
+      $('machine').addEventListener('click', () => listen(true))
+      $('speak').addEventListener('click', () => listen(false))
+
+      function listen(machine) {
         if (!Recognition) { $('status').textContent = 'Trình duyệt này không hỗ trợ nhận dạng giọng nói.'; return }
         const recognition = new Recognition()
         recognition.lang = 'zh-CN'
@@ -120,7 +146,7 @@
         recognition.maxAlternatives = 3
         const started = performance.now()
         const [hanzi] = SENTENCES[index]
-        const mode = attempt === 0 ? 'đúng' : 'sai thanh'
+        const mode = `${machine ? 'MÁY ' : ''}${attempt === 0 ? 'đúng' : 'sai thanh'}`
         $('speak').disabled = true
         $('status').textContent = 'Đang nghe…'
         recognition.onresult = (event) => {
@@ -140,8 +166,10 @@
           $('speak').disabled = false
           if ($('status').textContent === 'Đang nghe…') $('status').textContent = ''
         }
+        // The voice starts once the recognizer is listening
+        if (machine) recognition.onaudiostart = () => setTimeout(playSample, 300)
         try { recognition.start() } catch (error) { $('status').textContent = `Lỗi khi bắt đầu: ${error}`; $('speak').disabled = false }
-      })
+      }
 
       $('next').addEventListener('click', () => {
         if (attempt === 0) attempt = 1
