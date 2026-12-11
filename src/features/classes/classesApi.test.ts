@@ -12,6 +12,8 @@ describe('classesApi', () => {
 
   it('maps errors to kinds', async () => {
     await expect(joinByCode(clientWith({ data: null, error: { code: 'PT422', message: 'invalid_code' } }), 'X')).rejects.toMatchObject({ kind: 'invalid_code' })
+    await expect(joinByCode(clientWith({ data: null, error: { message: 'class_archived' } }), 'X')).rejects.toMatchObject({ kind: 'class_archived' })
+    await expect(joinByCode(clientWith({ data: null, error: { message: 'not_found' } }), 'X')).rejects.toMatchObject({ kind: 'not_found' })
     await expect(joinByCode(clientWith({ data: null, error: { message: 'TypeError: Failed to fetch' } }), 'X')).rejects.toMatchObject({ kind: 'network' })
     await expect(joinByCode(clientWith({ data: null, error: { message: 'boom' } }), 'X')).rejects.toMatchObject({ kind: 'unknown' })
   })

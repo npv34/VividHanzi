@@ -9,7 +9,7 @@ export interface MyClass {
   archived: boolean
 }
 
-export type ClassesErrorKind = 'invalid_code' | 'email_unconfirmed' | 'own_class' | 'network' | 'unknown'
+export type ClassesErrorKind = 'invalid_code' | 'email_unconfirmed' | 'own_class' | 'class_archived' | 'not_found' | 'network' | 'unknown'
 
 export class ClassesError extends Error {
   readonly kind: ClassesErrorKind
@@ -20,7 +20,7 @@ export class ClassesError extends Error {
 }
 
 function fail(error: { message: string }): never {
-  const known: ClassesErrorKind[] = ['invalid_code', 'email_unconfirmed', 'own_class']
+  const known: ClassesErrorKind[] = ['invalid_code', 'email_unconfirmed', 'own_class', 'class_archived', 'not_found']
   const kind = known.find((k) => k === error.message)
   throw new ClassesError(kind ?? (/fetch|network/i.test(error.message) ? 'network' : 'unknown'))
 }

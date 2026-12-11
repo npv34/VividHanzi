@@ -72,6 +72,41 @@ describe('ClassesCard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The class code is wrong or has expired.')
   })
 
+  it('shows email_unconfirmed and own_class texts', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.joinByCode).mockRejectedValueOnce(new api.ClassesError('email_unconfirmed')).mockRejectedValueOnce(new api.ClassesError('own_class'))
+    renderCard()
+
+    await user.type(await screen.findByLabelText('Class code'), 'abcd-efgh')
+    await user.click(screen.getByRole('button', { name: 'Request to join' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Confirm your email address first, then try again.')
+    await user.click(screen.getByRole('button', { name: 'Request to join' }))
+    expect(await screen.findByText('This is your own class.')).toBeInTheDocument()
+  })
+
+  it('shows a load error with a retry', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.myClasses).mockRejectedValueOnce(new api.ClassesError('network')).mockResolvedValue([cls('member')])
+    renderCard()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No connection. Please try again.')
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('button', { name: 'Leave class' })).toBeInTheDocument()
+  })
+
+  it("'already' does not claim membership when the request is only pending", async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.joinByCode).mockResolvedValue('already')
+    vi.mocked(api.myClasses).mockResolvedValueOnce([]).mockResolvedValue([cls('requested')])
+    renderCard()
+
+    await user.type(await screen.findByLabelText('Class code'), 'abcd-efgh')
+    await user.click(screen.getByRole('button', { name: 'Request to join' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Request sent. Waiting for the teacher to approve.')
+    expect(screen.queryByText('You are in the class.')).not.toBeInTheDocument()
+  })
+
   it('accepting an invite reloads the list', async () => {
     const user = userEvent.setup()
     vi.mocked(api.myClasses).mockResolvedValueOnce([cls('invited')]).mockResolvedValue([cls('member')])

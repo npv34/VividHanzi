@@ -621,6 +621,10 @@ export const en = {
   'classes.error.network': 'No connection. Please try again.',
   'classes.error.unknown': 'Something went wrong. Please try again.',
   'classes.inviteBanner': 'A teacher invited you to a class. See your invitation.',
+  'classes.already': 'You already asked to join this class.',
+  'classes.retry': 'Try again',
+  'classes.error.archived': 'This class is closed.',
+  'classes.error.notFound': 'Invite or class not found.',
 } as const
 
 export type MessageKey = keyof typeof en

@@ -619,4 +619,8 @@ export const vi: Record<MessageKey, string> = {
   'classes.error.network': 'Không có kết nối. Vui lòng thử lại.',
   'classes.error.unknown': 'Có lỗi xảy ra. Vui lòng thử lại.',
   'classes.inviteBanner': 'Giáo viên đã mời bạn vào lớp. Xem lời mời.',
+  'classes.already': 'Bạn đã xin vào lớp này rồi.',
+  'classes.retry': 'Thử lại',
+  'classes.error.archived': 'Lớp này đã đóng.',
+  'classes.error.notFound': 'Không tìm thấy lời mời hoặc lớp.',
 }

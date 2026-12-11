@@ -40,6 +40,22 @@ function oneCourseFetch() {
 }
 
 describe('DashboardPage', () => {
+  it('shows no reminder for a member row, and does not load classes when signed out', async () => {
+    vi.mocked(classesApi.myClasses).mockClear()
+    renderDashboard()
+    expect(classesApi.myClasses).not.toHaveBeenCalled()
+
+    vi.mocked(classesApi.myClasses).mockResolvedValueOnce([{ classId: 'c', name: 'N', teacherName: 'T', status: 'member', archived: false }])
+    const noop = () => Promise.resolve()
+    renderWithProviders(
+      <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
+        <DashboardPage />
+      </AccountContext>,
+    )
+    await vi.waitFor(() => expect(classesApi.myClasses).toHaveBeenCalled())
+    expect(screen.queryByRole('link', { name: /invited you/ })).not.toBeInTheDocument()
+  })
+
   it('reminds a signed-in user of a class invitation', async () => {
     vi.mocked(classesApi.myClasses).mockResolvedValueOnce([{ classId: 'c', name: 'N', teacherName: 'T', status: 'invited', archived: false }])
     const noop = () => Promise.resolve()

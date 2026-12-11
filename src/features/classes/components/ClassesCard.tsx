@@ -11,6 +11,8 @@ const ERROR_TEXT: Record<ClassesErrorKind, MessageKey> = {
   invalid_code: 'classes.error.invalidCode',
   email_unconfirmed: 'classes.error.unconfirmed',
   own_class: 'classes.error.ownClass',
+  class_archived: 'classes.error.archived',
+  not_found: 'classes.error.notFound',
   network: 'classes.error.network',
   unknown: 'classes.error.unknown',
 }
@@ -24,7 +26,7 @@ const GROUPS: { status: MyClassStatus; title: MessageKey }[] = [
 /** Join a class by code, answer invitations, leave. Hidden when no Supabase project is configured. */
 export function ClassesCard() {
   const { enabled, loading, user } = useAccount()
-  const { classes, reload } = useMyClasses()
+  const { classes, error: loadError, reload } = useMyClasses()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<MessageKey | null>(null)
@@ -66,8 +68,14 @@ export function ClassesCard() {
     if (code.trim() === '') return
     void run(async (client) => {
       const outcome = await joinByCode(client, normalizeCode(code))
-      setResult(outcome === 'requested' ? 'classes.requested' : 'classes.joined')
       setCode('')
+      if (outcome === 'member') return setResult('classes.joined')
+      if (outcome === 'requested') return setResult('classes.requested')
+      // 'already' covers a member, a pending request and a stale email: say only what the list shows
+      const list = (await reload()) ?? []
+      const requested = list.some((c) => c.status === 'requested')
+      const member = list.some((c) => c.status === 'member')
+      setResult(requested && !member ? 'classes.requested' : member && !requested ? 'classes.joined' : 'classes.already')
     })
   }
 
@@ -137,6 +145,16 @@ export function ClassesCard() {
           </p>
         )}
       </form>
+      {loadError && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-sm text-danger">
+            {t(ERROR_TEXT[loadError])}
+          </p>
+          <Button variant="secondary" onClick={() => void reload()}>
+            {t('classes.retry')}
+          </Button>
+        </div>
+      )}
       {GROUPS.map(({ status, title }) => {
         const rows = classes.filter((c) => c.status === status)
         if (rows.length === 0) return null
