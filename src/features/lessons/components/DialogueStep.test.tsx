@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
@@ -7,18 +7,24 @@ import { DialogueStep } from './DialogueStep.tsx'
 const speech = vi.hoisted(() => ({ canSpeak: vi.fn(() => true), speak: vi.fn(), speakLines: vi.fn(), stopSpeaking: vi.fn() }))
 vi.mock('../../speech/speech.ts', () => ({ ...speech, SLOW_RATE: 0.6 }))
 
-const w = (text: string) => ({ words: [{ text }], translation: { vi: 'x' } })
+type Options = { rate?: number; onLine?: (i: number) => void; onBoundary?: (i: number, c: number) => void }
+const word = (text: string, pinyin?: string) => ({ text, ...(pinyin && { pinyin }), meaning: { vi: `nghĩa ${text}` } })
+const line = (words: ReturnType<typeof word>[], vi: string) => ({ words, translation: { vi } })
 const content = {
-  title: w('对话'),
+  title: line([word('对话')], 'Hội thoại'),
   level: null,
   tags: [],
   paragraphs: [
-    { speaker: w('王'), sentences: [w('你好')] },
-    { speaker: w('李'), sentences: [w('你好！')] },
+    { speaker: line([word('王')], 'Vương'), sentences: [line([word('你好', 'nǐhǎo')], 'Xin chào'), line([word('我', 'wǒ'), word('姓', 'xìng'), word('王', 'wáng')], 'Tôi họ Vương')] },
+    { speaker: line([word('李')], 'Lý'), sentences: [line([word('老师', 'lǎoshī'), word('好', 'hǎo'), word('！')], 'Chào cô')] },
   ],
   questions: [],
   vocabulary: [],
 }
+const render = () => renderWithProviders(<DialogueStep content={content as never} onContinue={() => {}} />)
+const items = () => within(screen.getByRole('list', { name: 'Listen to each line' })).getAllByRole('listitem')
+const lastOptions = () => speech.speakLines.mock.calls.at(-1)![2] as Options
+const lastOnEnd = () => speech.speakLines.mock.calls.at(-1)![1] as (completed: boolean) => void
 
 beforeEach(() => {
   speech.canSpeak.mockReturnValue(true)
@@ -27,24 +33,87 @@ beforeEach(() => {
 })
 
 describe('DialogueStep', () => {
-  it('reads the whole dialogue with its speakers, and stops on a second tap', async () => {
+  it('shows each line once, as a bubble; the second speaker on the other side; names on a paragraph first line', () => {
+    render()
+    const bubbles = items()
+    expect(bubbles).toHaveLength(3)
+    expect(bubbles[2]!.className).toContain('self-end')
+    expect(bubbles[0]!.className).not.toContain('self-end')
+    expect(within(bubbles[0]!).getByText('王')).toBeInTheDocument()
+    expect(within(bubbles[1]!).queryByText('王', { selector: '[data-speaker] *, [data-speaker]' })).not.toBeInTheDocument()
+    expect(within(bubbles[2]!).getByText('李')).toBeInTheDocument()
+    // Each line once: no second list of the same lines
+    expect(document.body.textContent!.split('你好').length - 1).toBe(1)
+  })
+
+  it('reads the whole dialogue with its speakers, marks the line and word being read, and clears on end', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<DialogueStep content={content as never} onContinue={() => {}} />)
+    render()
     await user.click(screen.getByRole('button', { name: /Listen to the whole dialogue/ }))
     expect(speech.speakLines).toHaveBeenCalledWith(
       [
         { text: '你好', speaker: '王' },
-        { text: '你好！', speaker: '李' },
+        { text: '我姓王', speaker: '王' },
+        { text: '老师好！', speaker: '李' },
       ],
       expect.any(Function),
+      expect.any(Object),
     )
-    await user.click(screen.getByRole('button', { name: /Stop/ }))
+    act(() => lastOptions().onLine!(2))
+    expect(items()[2]).toHaveAttribute('aria-current', 'true')
+    expect(items()[0]).not.toHaveAttribute('aria-current')
+    act(() => lastOptions().onBoundary!(2, 2))
+    const reading = document.querySelectorAll('[data-reading="true"]')
+    expect(reading).toHaveLength(1)
+    expect(reading[0]).toHaveTextContent('好')
+    act(() => lastOnEnd()(true))
+    expect(document.querySelectorAll('[aria-current="true"], [data-reading="true"]')).toHaveLength(0)
+  })
+
+  it('stops on a second tap', async () => {
+    const user = userEvent.setup()
+    render()
+    await user.click(screen.getByRole('button', { name: /Listen to the whole dialogue/ }))
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(speech.stopSpeaking).toHaveBeenCalled()
   })
 
-  it('has no whole-dialogue button without a voice', () => {
+  it('a bubble speaker button reads that line in its speaker voice, and slowly', async () => {
+    const user = userEvent.setup()
+    render()
+    await user.click(within(items()[2]!).getByRole('button', { name: 'Listen again' }))
+    expect(speech.speakLines.mock.calls.at(-1)![0]).toEqual([{ text: '老师好！', speaker: '李' }])
+    act(() => lastOptions().onLine!(0))
+    expect(items()[2]).toHaveAttribute('aria-current', 'true')
+    await user.click(within(items()[0]!).getByRole('button', { name: 'Listen slowly' }))
+    expect(lastOptions().rate).toBe(0.6)
+  })
+
+  it('hides translations until asked', async () => {
+    const user = userEvent.setup()
+    render()
+    expect(screen.queryByText('Tôi họ Vương')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show translations' }))
+    expect(screen.getByText('Tôi họ Vương')).toBeInTheDocument()
+  })
+
+  it('a tapped word shows its meaning', async () => {
+    const user = userEvent.setup()
+    render()
+    await user.click(within(items()[1]!).getByRole('button', { name: /姓/ }))
+    expect(screen.getByText('Word meaning')).toBeInTheDocument()
+  })
+
+  it('without a Chinese voice: bubbles but no listen buttons', () => {
     speech.canSpeak.mockReturnValue(false)
-    renderWithProviders(<DialogueStep content={content as never} onContinue={() => {}} />)
-    expect(screen.queryByRole('button', { name: /Listen to the whole dialogue/ })).not.toBeInTheDocument()
+    render()
+    expect(items()).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: /Listen/ })).not.toBeInTheDocument()
+  })
+
+  it('leaving stops the reading', () => {
+    const view = render()
+    view.unmount()
+    expect(speech.stopSpeaking).toHaveBeenCalled()
   })
 })

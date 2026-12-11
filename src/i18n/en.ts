@@ -88,6 +88,8 @@ export const en = {
   'lesson.dialogueLines': 'Listen to each line',
   'lesson.listenDialogue': 'Listen to the whole dialogue',
   'lesson.stopListening': 'Stop',
+  'lesson.showTranslations': 'Show translations',
+  'lesson.hideTranslations': 'Hide translations',
   'lesson.noVoice': 'Your device has no Chinese voice, so lessons have no sound and skip the listening exercises.',
   'lesson.noVoiceHow': 'How to add a Chinese voice',
   'lesson.noVoiceSteps': 'iPhone, iPad: Settings › Accessibility › Spoken Content › Voices › Chinese. Mac: System Settings › Accessibility › Spoken Content › System Voice. Windows: Settings › Time & language › Language & region › Add a language › Chinese (Simplified), with speech. Android: Settings › System › Languages › Text-to-speech output, download the Chinese voice data. Then reload the page.',

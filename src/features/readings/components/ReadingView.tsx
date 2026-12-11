@@ -250,7 +250,7 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-function WordButton({
+export function WordButton({
   word,
   level,
   active,
@@ -293,7 +293,7 @@ function WordButton({
 }
 
 /** The selected word: hanzi, pinyin and meaning here, HSK level, and each of its characters. */
-function WordDetails({
+export function WordDetails({
   word,
   sentence,
   level: bookLevel,
