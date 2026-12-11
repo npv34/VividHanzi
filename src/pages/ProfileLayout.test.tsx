@@ -36,5 +36,8 @@ describe('Profile tabs', () => {
     expect(screen.getByText('Accuracy', { selector: 'dt' })).toBeInTheDocument()
     expect(screen.queryByText('Answers', { selector: 'dt' })).not.toBeInTheDocument()
     expect(screen.queryByText('Day streak', { selector: 'dt' })).not.toBeInTheDocument()
+    // Its hidden heading doesn't repeat the other tab's name
+    expect(screen.queryByRole('heading', { name: 'Overview' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Key figures' })).toBeInTheDocument()
   })
 })

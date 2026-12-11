@@ -12,7 +12,8 @@ import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { dialogueTurns, wordAt } from '../dialogueLayout.ts'
 
-const SPEAKER_CLASSES = ['border-accent bg-accent-soft', 'border-success bg-success-soft', 'border-line bg-paper', 'border-danger bg-danger-soft']
+// Four clearly different tints; the 3rd and 4th borrow the HSK blue and purple (the soft ones alone were too alike)
+const SPEAKER_CLASSES = ['border-accent bg-accent-soft', 'border-success bg-success-soft', 'border-hsk-4 bg-hsk-4/10', 'border-hsk-5 bg-hsk-5/10']
 const SPEAK_BUTTON = 'flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-surface px-3 text-xl hover:bg-accent-soft'
 
 /** What is being read: a bubble (by turn index), and a word in it once the voice reports where it is. */
@@ -145,7 +146,7 @@ export function DialogueView({ content }: { content: ReadingContent }) {
                     )
                     // Strong colour: the bubbles already use the soft ones
                     return (
-                      <span key={w} data-reading={highlighted ? 'true' : undefined} className={highlighted ? 'rounded-sm bg-accent text-on-accent' : undefined}>
+                      <span key={w} data-reading={highlighted ? 'true' : undefined} className={highlighted ? 'rounded-sm bg-accent text-on-accent [&_button]:text-on-accent [&_button]:hover:bg-transparent [&_rt]:text-on-accent' : undefined}>
                         {shown}
                       </span>
                     )

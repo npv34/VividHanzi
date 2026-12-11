@@ -15,23 +15,10 @@ import { TopicSetItems } from '../topicSet/TopicSetItems.tsx'
 import { Tabs } from '../../components/Tabs.tsx'
 import { LessonQuestions } from './LessonQuestions.tsx'
 import { LessonSentences } from './LessonSentences.tsx'
+import { ordered } from './ordered.ts'
 
 const inputClasses = 'w-full rounded-xl border border-line bg-surface px-3 py-2'
 
-/** Rebuilt in the parser's key order: the course diff compares lessons as JSON. */
-export function ordered(l: LessonContent): LessonContent {
-  const { id, title, words, meanings, grammar, sentences, dialogue, questions } = l
-  return {
-    id,
-    title,
-    words,
-    ...(meanings && Object.keys(meanings).length > 0 && { meanings }),
-    grammar,
-    sentences,
-    dialogue,
-    questions,
-  }
-}
 
 type Props = {
   lesson: LessonContent

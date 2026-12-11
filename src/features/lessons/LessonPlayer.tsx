@@ -162,27 +162,27 @@ function LessonSessionBody({
 
   // A saved required part with nothing to play counts as done (else it would block the lesson); an optional or unsaved one is not finished
   const finished = (setup.steps.length > 0 || (course !== undefined && isRequiredPart(lesson.id))) && isFinished(state)
-  const finalScore = () => (setup.steps.length === 0 ? 1 : lessonScore(state))
+  // Nothing to play counts as full marks
+  const finalScore = setup.steps.length === 0 ? 1 : lessonScore(state)
   const finishedOnce = useRef(false)
   useEffect(() => {
     if (!finished || finishedOnce.current) return
     finishedOnce.current = true
-    const score = finalScore()
     if (course !== undefined) {
-      if (score >= PASS_SCORE) {
-        markLessonDone(course, lesson.id, score)
+      if (finalScore >= PASS_SCORE) {
+        markLessonDone(course, lesson.id, finalScore)
         if (teaches) lesson.words.forEach(introduceItem)
       } else {
         clearCurrent(course)
       }
     }
-    onFinished?.(score)
-  }, [finished, state, course, lesson, teaches, markLessonDone, clearCurrent, introduceItem, onFinished])
+    onFinished?.(finalScore)
+  }, [finished, finalScore, course, lesson, teaches, markLessonDone, clearCurrent, introduceItem, onFinished])
 
   if (finished) {
     return (
       <LessonSummary
-        score={finalScore()}
+        score={finalScore}
         newWords={teaches ? lesson.words.length : 0}
         missed={state.missed}
         onRetry={onRetry}

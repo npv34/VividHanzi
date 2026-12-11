@@ -14,9 +14,8 @@ export function useMyClasses() {
   const reload = useCallback(async (): Promise<MyClass[] | null> => {
     const id = ++latest.current
     const config = getSupabaseConfig()
+    // Signed out: the hook returns an empty list without loading (see `signedIn`)
     if (!enabled || !userId || !config) {
-      setClasses([])
-      setError(null)
       return []
     }
     try {
@@ -32,12 +31,15 @@ export function useMyClasses() {
       return null
     }
   }, [enabled, userId])
+  // Signed out there is nothing to load: the empty list is derived, not set from the effect
+  const signedIn = enabled && userId !== undefined && getSupabaseConfig() !== null
   useEffect(() => {
-    void reload()
+    // eslint-disable-next-line react/set-state-in-effect -- a server load: state is only set after its await
+    if (signedIn) void reload()
     const counter = latest
     return () => {
       counter.current++ // drops a response that arrives after the user changed
     }
-  }, [reload])
-  return { classes, error, reload }
+  }, [reload, signedIn])
+  return { classes: signedIn ? classes : [], error: signedIn ? error : null, reload }
 }
