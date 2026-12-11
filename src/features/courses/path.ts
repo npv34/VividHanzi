@@ -13,7 +13,7 @@ export function courseLessons(course: CourseContent): LessonContent[] {
   return course.chapters.flatMap((chapter) => chapter.lessons)
 }
 
-const groupsOf = (course: CourseContent) => course.chapters.flatMap(groupParts)
+export const groupsOf = (course: CourseContent) => course.chapters.flatMap(groupParts)
 
 export const findGroup = (course: CourseContent, groupId: string): LessonGroup | undefined =>
   groupsOf(course).find((g) => g.id === groupId)
@@ -28,7 +28,7 @@ export function groupStatus(course: CourseContent, state: CourseState | undefine
   return index === 0 || isDone(groups[index - 1]) || groups.slice(index + 1).some(isDone) ? 'open' : 'locked'
 }
 
-const firstUndone = (group: LessonGroup, state: CourseState | undefined) =>
+export const firstUndone = (group: LessonGroup, state: CourseState | undefined) =>
   requiredParts(group).find((p) => state?.lessons[p.id] === undefined)
 
 export function continueLesson(course: CourseContent, state: CourseState | undefined): LessonContent | undefined {
@@ -41,7 +41,7 @@ export function continueLesson(course: CourseContent, state: CourseState | undef
   return open && firstUndone(open, state)
 }
 
-/** The next unfinished required part of the same lesson (wrapping), else the next lesson. */
+/** The next unfinished required part of the same lesson (wrapping), else the next lesson once this one is done. */
 export function nextPart(
   course: CourseContent,
   state: CourseState | undefined,
@@ -57,7 +57,7 @@ export function nextPart(
   )
   if (part) return { part }
   const after = groups[index + 1]
-  return after && { group: after }
+  return after && isGroupDone(group, state) ? { group: after } : undefined
 }
 
 /**

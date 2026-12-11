@@ -276,7 +276,7 @@ describe('Lesson page', () => {
 })
 
 describe('Lesson navigation', () => {
-  it('Next part goes to the following lesson, Back to course to the course page', async () => {
+  it('Next part goes to the next lesson page, Back to course to this lesson page', async () => {
     const two = { ...course, chapters: [{ ...course.chapters[0]!, lessons: [course.chapters[0]!.lessons[0]!, { ...course.chapters[0]!.lessons[0]!, id: 'l2' }] }] }
     const fetchFn = createFakeFetch([
       [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'hsk1', version: 1 }])],
@@ -286,12 +286,13 @@ describe('Lesson navigation', () => {
     const first = open(memoryStorage(), '/courses/hsk1/lessons/l1~v1', fetchFn)
     await play(user)
     await user.click(screen.getByRole('button', { name: 'Next part' }))
-    expect(await screen.findAllByText(/ · Step 1 of \d+$/)).not.toHaveLength(0)
+    // the lesson has one part: finishing it opens the next lesson's page
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 2 · Bài' })).toBeInTheDocument()
     first.unmount()
 
     open(memoryStorage(), '/courses/hsk1/lessons/l1~v1', fetchFn)
     await play(user)
     await user.click(screen.getByRole('button', { name: 'Back to course' }))
-    expect(await screen.findByRole('link', { name: 'Continue' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 1 · Bài' })).toBeInTheDocument()
   })
 })

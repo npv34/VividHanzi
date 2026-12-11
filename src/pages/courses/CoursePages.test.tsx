@@ -99,7 +99,7 @@ describe('Course page', () => {
 
   it('l1 is current, the rest locked, Continue goes to l1, placement offered', async () => {
     open('/courses/hsk1')
-    expect(await screen.findByRole('link', { name: /Bài l1/ })).toHaveAttribute('href', '/courses/hsk1/lessons/l1~d')
+    expect(await screen.findByRole('link', { name: /Bài l1/ })).toHaveAttribute('href', '/courses/hsk1/lessons/l1')
     expect(screen.queryByRole('link', { name: /Bài l2/ })).not.toBeInTheDocument()
     expect(screen.getAllByText('Locked')).toHaveLength(3)
     expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1~d')
@@ -135,7 +135,7 @@ describe('Course page', () => {
     expect(screen.getByText('1/4 lessons')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Test out' })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Test out' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2~d/test')
+    expect(screen.getByRole('link', { name: 'Test out' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2/test')
   })
 
   it('numbers lessons across the whole course, not per chapter', async () => {
@@ -186,12 +186,10 @@ describe('Test-out', () => {
     expect(links).toHaveLength(1) // the current lesson only
     await user.click(links[0]!)
     await answer(user, () => screen.queryByText(/You passed/) !== null)
-    expect(loadCourseProgress(storage).hsk1?.lessons['l1~d']).toBeDefined()
-    expect(loadCourseProgress(storage).hsk1?.lessons['l2~d']).toBeUndefined()
-    expect(loadProgress(storage).items).toEqual({})
+        expect(loadProgress(storage).items).toEqual({})
     await user.click(screen.getByRole('link', { name: 'Back to the course' }))
-    // Task 3: test-out marks every required part, so the lesson shows Done
-    expect(await screen.findByRole('link', { name: /Bài l1/ })).toBeInTheDocument()
+    expect(Object.keys(loadCourseProgress(storage).hsk1!.lessons).sort()).toEqual(req('l1'))
+    expect(await screen.findByRole('link', { name: /Bài l1/ })).toHaveTextContent('Done')
   })
 
   it('failing marks nothing', async () => {

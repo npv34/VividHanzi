@@ -97,9 +97,10 @@ describe('CourseToday', () => {
     expect(screen.getAllByRole('link', { name: 'Courses' }).find((l) => l.getAttribute('href') === '/courses')).toBeDefined()
   })
 
-  it('leaves the lesson to continue to ContinueCard', async () => {
+  // 'l1' is progress saved before lessons were split by type: it still counts, so there is a lesson to continue
+  it.each([['l1~d'], ['l1']])('leaves the lesson to continue to ContinueCard (done: %s)', async (id) => {
     const storage = memoryStorage()
-    saveCourseProgress({ hsk1: done('l1') }, storage)
+    saveCourseProgress({ hsk1: done(id) }, storage)
     open(storage, 3)
     // The review shows while courses load too, then is drawn again once they are in
     await waitFor(() => expect(screen.getByRole('link', { name: 'Review today: 3 words' })).toBeInTheDocument())

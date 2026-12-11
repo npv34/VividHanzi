@@ -4,7 +4,7 @@ import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { t } from '../../../i18n/index.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
-import { activeCourseSlug, continueLesson } from '../path.ts'
+import { activeCourseSlug, continueLesson, withLegacyParts } from '../path.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
 
 /** Minutes offered on day one and the daily goal (answers, ~30 s each) each stands for. */
@@ -67,7 +67,7 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
 
   const slug = activeCourseSlug(progress, courses.map((c) => c.slug))
   const active = courses.find((c) => c.slug === slug)
-  const next = active && continueLesson(active.course, progress[active.slug])
+  const next = active && continueLesson(active.course, withLegacyParts(active.course, progress[active.slug]))
   // the lesson to continue is ContinueCard's job; only the finished state and the review live here
   if (active && next && !review) return null
   return (

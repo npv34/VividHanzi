@@ -1,15 +1,22 @@
 import { useNavigate, useParams } from 'react-router'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
-import { courseLessons, nextPart } from '../../features/courses/path.ts'
+import { lessonIdOf } from '../../features/courses/lessonParts.ts'
+import { courseLessons, nextPart, withLegacyParts } from '../../features/courses/path.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { LessonPlayer } from '../../features/lessons/LessonPlayer.tsx'
 import { useSettings } from '../../features/settings/settingsContext.ts'
 import { t } from '../../i18n/index.ts'
 import { NotFoundPage } from '../NotFoundPage.tsx'
+import { LessonOverviewPage } from './LessonOverviewPage.tsx'
 
-/** A lesson of a published course (retired courses still open). */
+/** A lesson (its parts) or one part of a published course (retired courses still open). */
 export function LessonPage() {
+  const { lessonId = '' } = useParams()
+  return lessonId.includes('~') ? <LessonPartPage /> : <LessonOverviewPage lessonId={lessonId} />
+}
+
+function LessonPartPage() {
   const { courseSlug = '', lessonId = '' } = useParams()
   const navigate = useNavigate()
   const { courses, status } = usePublishedCourses()
@@ -28,9 +35,9 @@ export function LessonPage() {
     return <NotFoundPage />
   }
   // key: another lesson is a new session
-  // Task 3 replaces this with the lesson page; a finished lesson goes to the first part of the next one
-  const after = nextPart(course, progress[courseSlug], lesson.id)
-  const next = after && ('part' in after ? after.part : after.group.parts[0])
+  const after = nextPart(course, withLegacyParts(course, progress[courseSlug]), lesson.id)
+  const nextId = after && ('part' in after ? after.part.id : after.group.id)
+  const lessonPage = `/courses/${courseSlug}/lessons/${lessonIdOf(lesson.id)}`
   return (
     <>
       <title>{`${pickLocalized(lesson.title, meaningLanguage)} · ${t('app.name')}`}</title>
@@ -39,8 +46,8 @@ export function LessonPage() {
         lesson={lesson}
         courseSlug={courseSlug}
         persist
-        onExit={() => navigate(`/courses/${courseSlug}`)}
-        onNext={next && (() => navigate(`/courses/${courseSlug}/lessons/${next.id}`))}
+        onExit={() => navigate(lessonPage)}
+        onNext={nextId === undefined ? undefined : (() => navigate(`/courses/${courseSlug}/lessons/${nextId}`))}
       />
     </>
   )

@@ -6,6 +6,7 @@ import type { CourseContent } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { courseProgress } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
+import { withLegacyParts } from '../../features/courses/path.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { useSettings } from '../../features/settings/settingsContext.ts'
 import { t } from '../../i18n/index.ts'
@@ -48,7 +49,7 @@ function CourseCard({ slug, course, classNames, nested = false }: { slug: string
   const { progress } = useCourseProgress()
   const { settings } = useSettings()
   const language = settings.meaningLanguage
-  const { done, total } = courseProgress(course, progress[slug])
+  const { done, total } = courseProgress(course, withLegacyParts(course, progress[slug]))
   return (
     <Card className="flex flex-col gap-2">
       <Heading className="text-lg font-semibold">

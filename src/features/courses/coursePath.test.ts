@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CourseContent, LessonContent } from '../content/course.ts'
-import { courseProgress, groupParts } from './coursePath.ts'
+import { courseProgress, groupParts, isGroupDone } from './coursePath.ts'
 import type { CourseState } from './progress.ts'
 
 const lesson = (id: string, title = id): LessonContent => ({
@@ -53,5 +53,12 @@ describe('courseProgress', () => {
     expect(courseProgress(c, done('a~v1'))).toEqual({ done: 0, total: 2 })
     expect(courseProgress(c, done('a~v1', 'a~g'))).toEqual({ done: 1, total: 2 })
     expect(courseProgress(c, done('a~v1', 'a~g', 'l2~v1'))).toEqual({ done: 2, total: 2 })
+  })
+})
+
+describe('isGroupDone', () => {
+  it('a lesson with no required part is never done', () => {
+    const [group] = groupParts(chapter(lesson('l1~s')))
+    expect(isGroupDone(group!, done('l1~s'))).toBe(false)
   })
 })

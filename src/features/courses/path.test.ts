@@ -86,6 +86,11 @@ describe('nextPart', () => {
     const r = nextPart(c, state(...required('l1')), 'l1~t')
     expect(r).toEqual({ group: expect.objectContaining({ id: 'l2' }) })
   })
+  it('stays put while required parts are missing or the lesson has none', () => {
+    const only = course([['x~s', 'y~d']])
+    expect(nextPart(only, state(), 'x~s')).toBeUndefined()
+    expect(nextPart(c, state('l1~v1'), 'l1~v1')).toEqual({ part: expect.objectContaining({ id: 'l1~v2' }) })
+  })
   it('ends with the course', () => {
     expect(nextPart(c, state(...required('l4')), 'l4~t')).toBeUndefined()
   })
