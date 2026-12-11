@@ -62,11 +62,27 @@ describe('speakLines', () => {
     expect(fake.cancel).toHaveBeenCalled();
   });
 
+  it('tells onEnd whether the lines were read to the end or cut short', () => {
+    const { fake } = install([voice('zh-CN')]);
+    const done = vi.fn();
+    speakLines([{ text: '你好', speaker: '' }], done);
+    const [read] = fake.speak.mock.calls.map(([u]) => u as FakeUtterance & { onend?: () => void });
+    read!.onend!();
+    expect(done).toHaveBeenCalledWith(true);
+
+    const cut = vi.fn();
+    speakLines([{ text: '再见', speaker: '' }], cut);
+    const [, again] = fake.speak.mock.calls.map(([u]) => u as FakeUtterance & { onerror?: (e: { error: string }) => void });
+    stopSpeaking();
+    again!.onerror!({ error: 'canceled' });
+    expect(cut).toHaveBeenCalledWith(false);
+  });
+
   it('ends at once without a Chinese voice', () => {
     const { fake } = install([voice('en-US')]);
     const onEnd = vi.fn();
     speakLines([{ text: '你好', speaker: '' }], onEnd);
-    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
     expect(fake.speak).not.toHaveBeenCalled();
   });
 });

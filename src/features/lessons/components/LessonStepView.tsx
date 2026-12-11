@@ -15,6 +15,7 @@ import { IntroStep } from './IntroStep.tsx'
 import { ListenChoiceQuestion } from './ListenChoiceQuestion.tsx'
 import { PictureChoiceQuestion } from './PictureChoiceQuestion.tsx'
 import { SentenceOrderQuestion } from './SentenceOrderQuestion.tsx'
+import { SpeakStep } from './SpeakStep.tsx'
 
 type LessonStepViewProps = {
   step: LessonStep
@@ -54,6 +55,8 @@ export function LessonStepView({ step, stepKey, progressText, value, max, onAnsw
               return <GrammarStep note={step.note} onContinue={next} />
             case 'dialogue':
               return <DialogueStep content={step.reading} onContinue={next} />
+            case 'speak':
+              return <SpeakStep sentence={step.sentence} onContinue={next} />
             case 'practice':
               return practice(step.exercise)
             case 'writing': {

@@ -1,5 +1,5 @@
 import { shuffle, type RandomFn } from '../../lib/random.ts'
-import { hasDuplicateOptions, type LessonContent } from '../content/course.ts'
+import { hasDuplicateOptions, type LessonContent, type LessonSentence } from '../content/course.ts'
 import type { ReadingContent } from '../content/reading.ts'
 import type { StudyItem, StudyItemId } from '../dictionary/studyItem.ts'
 import type { GrammarNote } from '../grammar/types.ts'
@@ -20,6 +20,8 @@ type StepBody =
   | { kind: 'lesson'; exercise: LessonExercise }
   | { kind: 'writing'; item: StudyItem }
   | { kind: 'dialogue'; reading: ReadingContent }
+  /** Say a sentence: listen, record, play back. Never graded. */
+  | { kind: 'speak'; sentence: LessonSentence }
 
 export type LessonStep = StepBody & { section: LessonSection }
 
@@ -28,6 +30,8 @@ export interface LessonStepDeps {
   grammar: (slug: string) => GrammarNote | undefined
   pool: readonly StudyItem[]
   canSpeak: boolean
+  /** The device can record the microphone (see canRecord): adds the speak step. */
+  canRecord?: boolean
   random: RandomFn
   meanings: MeaningResolver
 }
@@ -40,7 +44,7 @@ const MAX_LISTEN_ORDERS = 2
 const HAN = /\p{Script=Han}/u
 
 /** Lower is kept first. Intros are never dropped; teacher-written content outranks per-word drills. */
-const RANK = { intro: 0, teacher: 1, grammar: 2, check: 3, writing: 4, order: 5, drill: 6 } as const
+const RANK = { intro: 0, teacher: 1, grammar: 2, check: 3, speak: 4, writing: 5, order: 6, drill: 7 } as const
 /** Questions closing each part, on its words, the other way round (meaning → hanzi). */
 export const CHECK_QUESTIONS = 3
 
@@ -115,6 +119,8 @@ export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, ma
 
   const writing = words.find((item) => HAN.test(item.entry.hanzi))
   if (writing) add({ kind: 'writing', item: writing }, RANK.writing, 'sentences')
+  const spoken = deps.canRecord ? lesson.sentences.find((s) => s.words.some((w) => HAN.test(w.text))) : undefined
+  if (spoken) add({ kind: 'speak', sentence: spoken }, RANK.speak, 'sentences')
   if (lesson.dialogue) add({ kind: 'dialogue', reading: lesson.dialogue }, RANK.teacher, 'dialogue')
   // Questions are about the dialogue: without one there is nothing to read
   for (const question of lesson.dialogue ? lesson.questions : []) {

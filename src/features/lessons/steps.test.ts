@@ -38,12 +38,13 @@ const full: LessonContent = {
   questions: [{ prompt: { vi: 'q' }, options: [{ vi: 'a' }, { vi: 'b' }], answer: 0 }],
 }
 
-const run = (lesson: LessonContent, canSpeak = true, seed = 1): LessonStep[] =>
+const run = (lesson: LessonContent, canSpeak = true, seed = 1, canRecord = false): LessonStep[] =>
   buildLessonSteps(lesson, {
     items: (id) => items.get(id),
     grammar: (slug) => (slug === 'g1' || slug === 'g2' ? note : undefined),
     pool,
     canSpeak,
+    canRecord,
     random: seededRandom(seed),
     meanings: dictionaryMeanings,
   })
@@ -205,6 +206,23 @@ describe('buildLessonSteps: sections and quick check', () => {
   })
 })
 
+describe('buildLessonSteps: speak step', () => {
+  const speakSteps = (steps: LessonStep[]) => steps.filter((s) => s.kind === 'speak')
+
+  it('adds one ungraded speak step on the first sentence with hanzi, when the device can record', () => {
+    const lesson = { ...full, sentences: [sentence(['。']), ...full.sentences] }
+    const steps = speakSteps(run(lesson, true, 1, true))
+    expect(steps).toHaveLength(1)
+    expect(steps[0]!.section).toBe('sentences')
+    expect(steps[0]!.kind === 'speak' && steps[0]!.sentence).toBe(full.sentences[0])
+  })
+
+  it('adds none when the device cannot record, or the part has no sentence', () => {
+    expect(speakSteps(run(full, true, 1, false))).toHaveLength(0)
+    expect(speakSteps(run({ ...full, sentences: [] }, true, 1, true))).toHaveLength(0)
+  })
+})
+
 describe('quizSteps', () => {
   const deps = (seed: number) => ({ items: (id: StudyItemId) => items.get(id), grammar: () => note, pool, canSpeak: true, random: seededRandom(seed), meanings: dictionaryMeanings })
   it('keeps only question steps, at most count, deterministic per seed', () => {
@@ -213,6 +231,9 @@ describe('quizSteps', () => {
     expect(steps.length).toBeGreaterThan(0)
     expect(steps.every((s) => s.kind === 'practice' || s.kind === 'lesson')).toBe(true)
     expect(quizSteps(full, deps(3), 4)).toEqual(steps)
+  })
+  it('leaves the speak step out of the test-out quiz', () => {
+    expect(quizSteps(full, { ...deps(3), canRecord: true }, 100).some((s) => s.kind === 'speak')).toBe(false)
   })
   it('leaves the quick check out of the test-out quiz', () => {
     expect(quizSteps(full, deps(3), 100).some((s) => s.section === 'check')).toBe(false)
