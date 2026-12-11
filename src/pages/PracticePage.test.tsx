@@ -146,6 +146,28 @@ describe('PracticePage: choosing exercise types before a session', () => {
   })
 })
 
+describe('PracticePage: quick review', () => {
+  it('?focus=review only asks about learned words', async () => {
+    const user = userEvent.setup()
+    const storage = memoryStorage()
+    saveSettings({ ...DEFAULT_SETTINGS, exerciseTypes: ['flashcard'] }, storage)
+    saveProgress(introduceItem(createEmptyProgress(), 'word:老师', new Date()), storage)
+    renderWithProviders(<PracticePage />, { storage, path: '/study/practice?focus=review' })
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Quick review' })).toBeInTheDocument()
+    await startSession(user)
+    expect(screen.getByText('老师')).toBeInTheDocument()
+  })
+
+  it('?focus=review with nothing learned says so and links to Courses', () => {
+    renderWithProviders(<PracticePage />, { path: '/study/practice?focus=review' })
+
+    expect(screen.getByText('Nothing to review yet. Learn a lesson first.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Courses' })).toHaveAttribute('href', '/courses')
+    expect(screen.queryByRole('button', { name: 'Start review' })).not.toBeInTheDocument()
+  })
+})
+
 describe('PracticePage: one exercise type', () => {
   it('?type= only gives exercises of that type, whatever the Settings say', async () => {
     const storage = memoryStorage()

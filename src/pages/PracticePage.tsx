@@ -20,6 +20,7 @@ import { MeaningResolverContext } from '../features/meanings/meaningContext.ts'
 import type { MeaningResolver } from '../features/meanings/resolveMeaning.ts'
 import { useMeaningResolverFactory } from '../features/meanings/useMeaningResolver.ts'
 import { createSessionExercises } from '../features/practice/session.ts'
+import { selectQuickReview } from '../features/practice/quickReview.ts'
 import type { Exercise } from '../features/practice/types.ts'
 import { selectWritingItems, WRITING_MIN_LEVEL } from '../features/practice/writing.ts'
 import { useProgress } from '../features/progress/progressContext.ts'
@@ -107,6 +108,7 @@ export function PracticePage() {
   const { status: contentStatus } = usePublishedContent()
   const setId = searchParams.get('set')
   if (searchParams.get('focus') === 'difficult') return <DifficultPractice />
+  if (searchParams.get('focus') === 'review') return <QuickReviewPractice />
   const type = searchParams.get('type')
   if (searchParams.get('focus') === 'writing' || type === 'writing') return <WritingPractice />
   if (type !== null) {
@@ -282,13 +284,49 @@ function DifficultPractice() {
       <PageHeader title={t('practice.difficultTitle')} description={t('practice.difficultDescription')} />
       {/* A custom set item can be non-HSK: its entry is loaded first */}
       <LoadEntries itemIds={itemIds}>
-        <DifficultSession itemIds={itemIds} />
+        <FocusSession
+          itemIds={itemIds}
+          empty={
+            <>
+              <p className="text-lg">{t('practice.difficultEmpty')}</p>
+              <ButtonLink to="/progress" variant="secondary">
+                {t('nav.progress')}
+              </ButtonLink>
+            </>
+          }
+        />
       </LoadEntries>
     </>
   )
 }
 
-function DifficultSession({ itemIds }: { itemIds: readonly StudyItemId[] }) {
+/** Home's daily quick review: learned items only (see selectQuickReview), taken on entering. */
+function QuickReviewPractice() {
+  const { progress } = useProgress()
+  const [itemIds] = useState(() => selectQuickReview(progress, new Date()))
+
+  return (
+    <>
+      <PageHeader title={t('practice.reviewTitle')} description={t('practice.reviewDescription')} />
+      <LoadEntries itemIds={itemIds}>
+        <FocusSession
+          itemIds={itemIds}
+          empty={
+            <>
+              <p className="text-lg">{t('practice.reviewEmpty')}</p>
+              <ButtonLink to="/courses" variant="secondary">
+                {t('nav.courses')}
+              </ButtonLink>
+            </>
+          }
+        />
+      </LoadEntries>
+    </>
+  )
+}
+
+/** A session over a fixed list of items, or `empty` when none of them can be practiced. */
+function FocusSession({ itemIds, empty }: { itemIds: readonly StudyItemId[]; empty: ReactNode }) {
   const dictionary = useDictionary()
   const { progress, recordResult } = useProgress()
   const { settings } = useSettings()
@@ -303,12 +341,7 @@ function DifficultSession({ itemIds }: { itemIds: readonly StudyItemId[] }) {
 
   if (session.poolSize === 0) {
     return (
-      <Card className="mx-auto flex max-w-xl flex-col items-start gap-4">
-        <p className="text-lg">{t('practice.difficultEmpty')}</p>
-        <ButtonLink to="/progress" variant="secondary">
-          {t('nav.progress')}
-        </ButtonLink>
-      </Card>
+      <Card className="mx-auto flex max-w-xl flex-col items-start gap-4">{empty}</Card>
     )
   }
   if (!started) {

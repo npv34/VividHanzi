@@ -46,7 +46,7 @@ const fetchFn = createFakeFetch([
 const open = (storage = memoryStorage(), dueCount = 0) =>
   renderWithProviders(
     <>
-      <CourseToday dueCount={dueCount} />
+      <CourseToday dueCount={dueCount} canReview={dueCount > 0} />
       <AppRoutes />
     </>,
     { path: '/nowhere', storage, contentConfig: config, fetchFn },
@@ -57,7 +57,7 @@ const done = (...ids: string[]) => ({
 
 describe('CourseToday', () => {
   it('renders nothing while there are no courses', () => {
-    renderWithProviders(<CourseToday dueCount={0} />)
+    renderWithProviders(<CourseToday dueCount={0} canReview={false} />)
     expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   })
 
@@ -108,6 +108,6 @@ describe('CourseToday', () => {
 
   it('links to the review when words are due', async () => {
     open(memoryStorage(), 3)
-    expect(await screen.findByRole('link', { name: 'Review today: 3 words' })).toHaveAttribute('href', '/study/practice')
+    expect(await screen.findByRole('link', { name: 'Review today: 3 words' })).toHaveAttribute('href', '/study/practice?focus=review')
   })
 })
