@@ -1,11 +1,14 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { canRecord } from '../../features/speech/recorder.ts'
 import { AppRoutes } from '../../app/AppRoutes.tsx'
 import { saveCourseProgress } from '../../features/courses/progress.ts'
 import { createFakeFetch, jsonResponse } from '../../test/fakeFetch.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
+
+vi.mock('../../features/speech/recorder.ts', () => ({ canRecord: vi.fn(() => false) }))
 
 const config = { url: 'https://x.supabase.co', publishableKey: 'k' }
 const sentence = { words: [{ text: '你好' }], translation: { vi: 'Xin chào' } }
@@ -25,7 +28,7 @@ const course = {
           title: { vi: 'Bài một' },
           words: Array.from('一二三四五六七八九十', (h) => `word:${h}`),
           grammar: ['le-completed'],
-          sentences: [],
+          sentences: [sentence],
           dialogue,
           questions,
         },
@@ -44,6 +47,21 @@ const done = (...ids: string[]) => ({
 const open = (path: string, storage = memoryStorage()) => renderWithProviders(<AppRoutes />, { path, storage, contentConfig: config, fetchFn })
 
 describe('Lesson page', () => {
+  it('hides the optional speaking part when the device cannot record', async () => {
+    open('/courses/k/lessons/l1')
+    await screen.findByText('0/5 parts')
+    expect(screen.queryByText('Luyện nói')).not.toBeInTheDocument()
+  })
+
+  it('shows the speaking part when it can record, without counting it', async () => {
+    vi.mocked(canRecord).mockReturnValueOnce(true).mockReturnValue(true)
+    open('/courses/k/lessons/l1')
+    expect(await screen.findByRole('link', { name: 'Luyện nói, not started' })).toBeInTheDocument()
+    expect(screen.getByText("Doesn't count towards progress")).toBeInTheDocument()
+    expect(screen.getByText('0/5 parts')).toBeInTheDocument()
+    vi.mocked(canRecord).mockReturnValue(false)
+  })
+
   it('lists the parts with the required count', async () => {
     open('/courses/k/lessons/l1')
     expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 1 · Bài một' })).toBeInTheDocument()
