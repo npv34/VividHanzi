@@ -109,8 +109,25 @@ describe('syncUserData', () => {
     const cloudA = fakeCloud({ data: {}, updatedAt: 'T9' })
     await syncUserData({ cloud: cloudA, userId: 'user-A', storage, changeCount: noChanges })
     expect(Object.keys(loadProgress(storage).items)).toEqual(['char:你'])
-    expect(JSON.stringify(cloudA.copy?.data)).toContain('char:你')
     expect(storage.getItem('hanzivocab.pending.user-A')).toBeNull()
+    expect(cloudA.saves).toBe(0) // switching never waits on the network
+    expect(loadSyncState(storage)).toMatchObject({ userId: 'user-A', dirty: true })
+    await syncUserData({ cloud: cloudA, userId: 'user-A', storage, changeCount: noChanges })
+    expect(JSON.stringify(cloudA.copy?.data)).toContain('char:你')
+  })
+
+  it('switching accounts never waits on the network, so a failed upload cannot leave one account\'s data under another', async () => {
+    const storage = storageWithAnswer('char:好', monday)
+    saveSyncState({ userId: 'user-B', syncedAt: 'T1', dirty: true }, storage)
+    storage.setItem('hanzivocab.pending.user-A', JSON.stringify(readSnapshot(storageWithAnswer('char:你', tuesday))))
+    const failing: CloudStore = { load: () => Promise.resolve({ data: {}, updatedAt: 'T9' }), save: () => Promise.reject(new Error('offline')) }
+
+    await syncUserData({ cloud: failing, userId: 'user-A', storage, changeCount: noChanges })
+
+    expect(loadSyncState(storage)).toMatchObject({ userId: 'user-A', dirty: true })
+    expect(Object.keys(loadProgress(storage).items)).toEqual(['char:你'])
+    expect(storage.getItem('hanzivocab.pending.user-B')).toContain('char:好')
+    expect(storage.getItem('hanzivocab.pending.user-B')).not.toContain('char:你')
   })
 
   it("downloads another device's changes without uploading", async () => {

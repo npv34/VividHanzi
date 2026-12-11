@@ -43,38 +43,45 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
   // Changes of this account kept aside when another account took over this browser
   const pending = parseSnapshot(readJson(pendingKey(userId), storage))
   const hasPending = Object.keys(pending).length > 0
-  const action = planSync(state && { ...state, dirty }, userId, remote?.updatedAt ?? null)
-  if (action === 'none' && !hasPending) return false
+  const takePending = () => {
+    if (!hasPending) return
+    writeSnapshot(mergeSnapshots(readSnapshot(storage), pending), storage)
+    storage?.removeItem(pendingKey(userId))
+  }
 
-  // Data of another account is never kept here; its unsynced changes are set aside for it
+  // Another account's data is here: swap it out in one go, without waiting on the network
+  // (a failed or slow upload must never leave one account's data recorded as another's).
+  // Its unsynced changes are kept aside for it. The upload happens on the next sync, once the
+  // app has reloaded this account's data.
   if (state && state.userId !== userId) {
     if (dirty) writeJson(pendingKey(state.userId), readSnapshot(storage), storage)
     clearSnapshot(storage)
+    if (remote) writeSnapshot(normalizeSnapshot(remote.data), storage)
+    takePending()
+    saveSyncState({ userId, syncedAt: remote?.updatedAt ?? '', dirty: hasPending }, storage)
+    return true
   }
+
+  // Same account (or data learnt signed out): its set-aside changes join the local data first
+  takePending()
+  const action = planSync(state && { ...state, dirty: dirty || hasPending }, userId, remote?.updatedAt ?? null)
+  if (action === 'none') return false
+
   const local = readSnapshot(storage)
   let upload: Snapshot | null = null
-  let localChanged = false
-  if (action === 'reset') {
-    // Nothing uploaded yet: the next sync pushes what this account has once the app reloaded
-    localChanged = true
-  } else if (action === 'pull' && remote) {
+  let localChanged = hasPending
+  if (action === 'pull' && remote) {
     writeSnapshot(normalizeSnapshot(remote.data), storage)
     localChanged = true
   } else if (action === 'merge' && remote) {
     upload = mergeSnapshots(local, remote.data)
     writeSnapshot(upload, storage)
     localChanged = true
-  } else if (action !== 'none') {
+  } else {
     upload = local
-  }
-  if (hasPending) {
-    upload = mergeSnapshots(readSnapshot(storage), pending)
-    writeSnapshot(upload, storage)
-    localChanged = true
   }
 
   const syncedAt = upload ? await cloud.save(userId, upload) : (remote?.updatedAt ?? '')
-  if (hasPending) storage?.removeItem(pendingKey(userId))
   saveSyncState({ userId, syncedAt, dirty: changeCount() !== countAfterLoad }, storage)
   return localChanged
 }

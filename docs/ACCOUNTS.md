@@ -62,9 +62,12 @@ Data belongs to the account (devices can be shared, e.g. at the centre):
 - Signing in on a browser that holds another account's data (switching
   without signing out) replaces it with this account's copy (`pull`), or
   starts empty if the account has none yet (`reset`). It is never merged.
-  That account's unsynced changes are kept aside under
+  The swap happens in one go without waiting on the network; the upload
+  comes with the next sync, after the app reloaded the new account's data.
+  The previous account's unsynced changes are kept aside under
   `hanzivocab.pending.<userId>` and merged back the next time it signs in on
-  this browser.
+  this browser. These keys are not removed on sign-out (they are someone's
+  only copy) and have no expiry.
 - What was learnt signed out (no account yet on this browser) is still merged
   into the first account that signs in.
 
