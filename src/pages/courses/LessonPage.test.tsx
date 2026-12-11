@@ -63,6 +63,13 @@ async function play(user: User, wrong = false) {
     else if (action === 'continue') await user.click(screen.getByRole('button', { name: 'Continue' }))
     else if (screen.queryByRole('heading', { name: 'Hỏi' })) {
       await user.click(screen.getByRole('button', { name: wrong ? 'Sai' : 'Đúng' }))
+    } else if (screen.queryByRole('heading', { name: 'Which one has this meaning?' })) {
+      // Quick check: the meaning is shown, the options are hanzi
+      const options = screen.getByRole('list', { name: 'Options' })
+      const labelsOf = (h: string) => [MEANINGS[h]!, getMeaningLabel(hskStudyItems.find((i) => getStudyItemId(i) === `word:${h}`)!)]
+      const asked = Object.keys(MEANINGS).find((h) => labelsOf(h).some((label) => screen.queryAllByText(label).some((el) => !options.contains(el))))!
+      const pick = within(options).getAllByRole('button').find((b) => b.textContent?.includes(asked) !== wrong)
+      await user.click(pick!)
     } else {
       const hanzi = Object.keys(MEANINGS).find((h) => screen.queryAllByText(h).length > 0)!
       // With too few words in the lesson the options show dictionary meanings instead of the teacher's
