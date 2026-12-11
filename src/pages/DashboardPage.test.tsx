@@ -68,6 +68,18 @@ describe('DashboardPage', () => {
     expect(await screen.findByRole('link', { name: 'A teacher invited you to a class. See your invitation.' })).toHaveAttribute('href', '/profile')
   })
 
+  it('shows no reminder when the only invitation is to an archived class', async () => {
+    vi.mocked(classesApi.myClasses).mockClear().mockResolvedValueOnce([{ classId: 'c', name: 'N', teacherName: 'T', status: 'invited', archived: true }])
+    const noop = () => Promise.resolve()
+    renderWithProviders(
+      <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
+        <DashboardPage />
+      </AccountContext>,
+    )
+    await vi.waitFor(() => expect(classesApi.myClasses).toHaveBeenCalled())
+    expect(screen.queryByRole('link', { name: /invited you/ })).not.toBeInTheDocument()
+  })
+
   it("shows only Today and Today's Word to a new user with no course", async () => {
     renderDashboard()
 

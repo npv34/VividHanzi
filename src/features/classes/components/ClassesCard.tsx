@@ -85,6 +85,8 @@ export function ClassesCard() {
         {t(label)}
       </Button>
     )
+    // closed class: nothing to accept or wait for, only a way out
+    if (c.archived && c.status !== 'member') return leave(c.status === 'invited' ? 'classes.decline' : 'classes.cancel', 'secondary')
     if (c.status === 'invited') {
       return (
         <>
@@ -167,6 +169,7 @@ export function ClassesCard() {
                   <div>
                     <p className="font-medium">{c.name}</p>
                     <p className="text-sm text-ink-muted">{t('classes.teacher', { name: c.teacherName })}</p>
+                    {c.archived && c.status !== 'member' && <p className="text-sm text-ink-muted">{t('classes.error.archived')}</p>}
                   </div>
                   <div className="flex flex-wrap gap-2">{actions(c)}</div>
                 </li>

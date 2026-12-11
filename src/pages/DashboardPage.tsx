@@ -18,7 +18,7 @@ export function DashboardPage() {
   const { progress } = useProgress()
   const now = new Date()
   const due = summarizeItems(hskWordItems, progress, now).due
-  const hasInvite = useMyClasses().classes.some((c) => c.status === 'invited')
+  const hasInvite = useMyClasses().classes.some((c) => c.status === 'invited' && !c.archived)
   const streak = getCurrentStreak(progress.activity, now)
 
   return (

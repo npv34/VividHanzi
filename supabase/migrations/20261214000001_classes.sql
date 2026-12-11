@@ -220,7 +220,8 @@ as $$
 begin
   perform public.class_guard(p_class, false);
   return query
-  select m.email, m.user_id, p.display_name, m.status, m.created_at
+  -- invitees stay anonymous until they accept: no account probing by email
+  select m.email, m.user_id, case when m.status = 'invited' then null else p.display_name end, m.status, m.created_at
   from public.class_members m
   left join public.profiles p on p.id = m.user_id
   where m.class_id = p_class

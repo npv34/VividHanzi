@@ -1,12 +1,14 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(55);
+select plan(57);
 
 select tests.create_user('t@x.vn', 'teacher') as t \gset
 select tests.create_user('t2@x.vn', 'teacher') as t2 \gset
 select tests.create_user('ad@x.vn', 'admin') as ad \gset
 select tests.create_user('u@x.vn') as u \gset
 select tests.create_user('w@x.vn') as w \gset
+select tests.create_user('v@x.vn') as v \gset
+update public.profiles set display_name = 'Vân Thật' where id = :'v';
 select tests.create_user('new2@x.vn', p_confirmed => false) as n2 \gset
 
 -- Quyền giáo viên
@@ -102,6 +104,15 @@ select tests.authenticate_as(:'w');
 select is(public.class_join_by_code(:'code3'), 'requested', 'W xin vào');
 select tests.authenticate_as(:'t');
 select is((select result from public.class_invite(:'c', array['w@x.vn'])), 'joined', 'mời người đã xin vào thì joined');
+
+-- Tên thật chỉ lộ sau khi người được mời nhận lời
+select tests.authenticate_as(:'t');
+select public.class_invite(:'c', array['v@x.vn']);
+select is((select display_name from public.class_roster(:'c') where email = 'v@x.vn'), null, 'roster không lộ tên người mới được mời');
+select tests.authenticate_as(:'v');
+select public.class_accept_invite(:'c');
+select tests.authenticate_as(:'t');
+select is((select display_name from public.class_roster(:'c') where email = 'v@x.vn'), 'Vân Thật', 'nhận lời xong thì roster thấy tên');
 
 -- RLS
 select tests.authenticate_as(:'u');

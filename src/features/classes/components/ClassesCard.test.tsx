@@ -44,6 +44,15 @@ beforeEach(() => {
 })
 
 describe('ClassesCard', () => {
+  it('shows closed text and only Decline for an archived invite', async () => {
+    vi.mocked(api.myClasses).mockResolvedValue([{ ...cls('invited'), archived: true }])
+    renderCard()
+
+    expect(await screen.findByText('This class is closed.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument()
+  })
+
   it('asks to sign in first', () => {
     renderCard(false)
     expect(screen.getByText('Sign in to join a class.')).toBeInTheDocument()
