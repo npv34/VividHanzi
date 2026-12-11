@@ -55,15 +55,16 @@ describe('AccountProvider', () => {
       'hanzivocab.install': 'kept',
     }
     async function signedIn(storage: ReturnType<typeof memoryStorage>) {
-      let account!: AccountContextValue
+      const capture = vi.fn<(account: AccountContextValue) => void>()
       function Grab() {
-        account = useAccount()
+        capture(useAccount())
         return null
       }
+      const latest = () => capture.mock.lastCall![0]
       render(<AccountProvider storage={storage} config={{ url: 'http://x', publishableKey: 'k' }}>{() => <Grab />}</AccountProvider>)
-      await waitFor(() => expect(account.user?.id).toBe('u1'))
+      await waitFor(() => expect(latest().user?.id).toBe('u1'))
       await new Promise((resolve) => setTimeout(resolve, 20))
-      return () => account
+      return latest
     }
 
     it('uploads, clears the learning data before signing out, then reloads so nothing old stays in memory', async () => {

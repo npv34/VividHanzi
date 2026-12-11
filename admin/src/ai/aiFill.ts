@@ -4,7 +4,7 @@ import type { CourseContent, LessonContent } from '../../../src/features/content
 import type { ReadingContent, ReadingContentSentence } from '../../../src/features/content/reading.ts'
 import type { TopicSetContent } from '../../../src/features/content/topicSet.ts'
 import { LIMITS, type AiFillItem } from '../../../supabase/functions/ai-fill/request.ts'
-import { ordered } from '../content/course/LessonEditor.tsx'
+import { ordered } from '../content/course/ordered.ts'
 import { getSentence, meaningWith, setWord, updateSentence, type SentenceKey } from '../content/reading/readingEdits.ts'
 
 export type AiFillResult = { id: string; vi: string }

@@ -22,7 +22,7 @@ export const en = {
   'stats.studiedOf': 'of {total}',
   'stats.mastered': 'Mastered',
   'stats.empty': 'No statistics yet. Complete a practice session to see them here.',
-  'stats.overview': 'Overview',
+  'stats.overview': 'Key figures',
   'stats.answers': 'Answers',
   'stats.accuracy': 'Accuracy',
   'stats.longestStreak': 'Longest streak',

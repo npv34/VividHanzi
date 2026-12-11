@@ -138,6 +138,9 @@ describe('DialogueStep', () => {
     const reading = document.querySelector('[data-reading="true"]')!
     expect(reading.className).toContain('bg-accent ')
     expect(reading.className).not.toContain('bg-accent-soft')
+    // The word's pinyin and its button text stay readable on the strong colour
+    expect(reading.className).toContain('[&_rt]:text-on-accent')
+    expect(reading.className).toContain('[&_button]:text-on-accent')
   })
 
   it('shows the speaker pinyin, and all pinyin on request', async () => {

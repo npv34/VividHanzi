@@ -107,10 +107,10 @@ Four sections in the main navigation; Progress and Settings hang off the profile
 | Set | `/study/sets/:setId` | Learn and Study actions with their counts, progress (mastered, learning, not started) and vocabulary. |
 | Session | `/study/practice?set=:setId&mode=learn` or `&mode=study` | Learn (new vocabulary) or Study (review of what has been learned) for a set; without `set`, a mixed session of all vocabulary; `?focus=difficult`, only the difficult items. Dictionary button. |
 | Dictionary | `/dictionary`, `/vocabulary/:id`, `/characters/:hanzi` | Global search and detail pages. `q` and `kind` go in the URL. |
-| Profile | `/profile` | Local summary: mastered, reviews, streak, sets and recent items. |
-| Progress / Settings | `/progress`, `/settings` | Detailed statistics; session, theme, tones, deleting progress, credits. |
+| Profile | `/profile`, `/profile/stats` | Overview tab: mastered, reviews, streak, account, classes, sets and recent items. Statistics tab: accuracy, longest streak, charts, skills, difficult items. |
+| Settings | `/settings` | Session, theme, tones, deleting progress, credits. |
 
-The old routes (`/practice`, `/vocabulary`, `/characters`) redirect to the new ones.
+The old routes (`/practice`, `/vocabulary`, `/characters`, `/progress`) redirect to the new ones.
 Navigation: sidebar on desktop, bottom bar on mobile.
 
 ### Study sets

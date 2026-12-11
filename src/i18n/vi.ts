@@ -21,7 +21,7 @@ export const vi: Record<MessageKey, string> = {
   'stats.studiedOf': 'trên {total}',
   'stats.mastered': 'Thành thạo',
   'stats.empty': 'Chưa có thống kê. Hãy hoàn thành một buổi luyện tập để xem ở đây.',
-  'stats.overview': 'Tổng quan',
+  'stats.overview': 'Số liệu chính',
   'stats.answers': 'Câu trả lời',
   'stats.accuracy': 'Độ chính xác',
   'stats.longestStreak': 'Chuỗi dài nhất',

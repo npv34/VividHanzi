@@ -8,7 +8,7 @@ import { activeCourseSlug, continueLesson, withLegacyParts } from '../path.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
 
 /** Minutes offered on day one and the daily goal (answers, ~30 s each) each stands for. */
-export const GOAL_MINUTES = [
+const GOAL_MINUTES = [
   { minutes: 5, dailyGoal: 10 },
   { minutes: 10, dailyGoal: 20 },
   { minutes: 15, dailyGoal: 30 },

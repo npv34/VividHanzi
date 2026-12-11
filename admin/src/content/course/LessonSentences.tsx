@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import type { LessonSentence } from '../../../../src/features/content/course.ts'
 import { useDictionaryStore } from '../../../../src/features/dictionary/dictionaryContext.ts'
@@ -22,9 +22,13 @@ export function LessonSentences({ sentences, onChange, annotate }: Props) {
   const { wordIndex } = useDictionaryStore()
   const [lines, setLines] = useState('')
   // Stable keys, parallel to `sentences`: a deleted sentence must not hand its open panel to the next one
-  const keys = useRef<string[]>([])
-  while (keys.current.length < sentences.length) keys.current.push(`sentence-${++keyCount}`)
-  keys.current.length = sentences.length
+  const [keys, setKeys] = useState<string[]>([])
+  // Kept in step with `sentences` while rendering (React's "adjust state on a prop change")
+  if (keys.length !== sentences.length) {
+    const next = keys.slice(0, sentences.length)
+    while (next.length < sentences.length) next.push(`sentence-${++keyCount}`)
+    setKeys(next)
+  }
 
   const add = () => {
     if (!annotate) return
@@ -53,7 +57,7 @@ export function LessonSentences({ sentences, onChange, annotate }: Props) {
       </div>
       {sentences.map((sentence, i) => (
         <SentenceEditor
-          key={keys.current[i]}
+          key={keys[i] ?? i}
           label={text.course.lesson.sentence(i + 1)}
           sentence={sentence}
           annotate={annotate}
@@ -93,7 +97,7 @@ export function LessonSentences({ sentences, onChange, annotate }: Props) {
               <Button
                 variant="danger-quiet"
                 onClick={() => {
-                  keys.current.splice(i, 1)
+                  setKeys((current) => current.filter((_, k) => k !== i))
                   onChange(sentences.filter((_, s) => s !== i))
                 }}
               >
