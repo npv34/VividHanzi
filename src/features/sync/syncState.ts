@@ -32,16 +32,14 @@ export function loadSyncState(storage?: KeyValueStorage): SyncState | null {
  * - `pull`: download the cloud (another device uploaded changes and there is nothing new here).
  * - `merge`: both sides changed, or this device uses this account for the
  *   first time: combine them and upload the result.
- * - `reset`: the data here belongs to another account and this one has no copy yet: start empty.
  * - `none`: everything is up to date.
  *
- * Data learnt signed out (no state) is merged into the first account; data of
- * another account (state for someone else) is never mixed in.
+ * For this account or data learnt signed out (no state, merged into the first
+ * account). Data of another account never gets here: syncUserData swaps it out first.
  */
-export type SyncAction = 'push' | 'pull' | 'merge' | 'reset' | 'none'
+export type SyncAction = 'push' | 'pull' | 'merge' | 'none'
 
-export function planSync(state: SyncState | null, userId: string, remoteUpdatedAt: string | null): SyncAction {
-  if (state && state.userId !== userId) return remoteUpdatedAt === null ? 'reset' : 'pull'
+export function planSync(state: SyncState | null, remoteUpdatedAt: string | null): SyncAction {
   if (remoteUpdatedAt === null) return 'push'
   if (!state) return 'merge'
   if (remoteUpdatedAt !== state.syncedAt) return state.dirty ? 'merge' : 'pull'
