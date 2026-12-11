@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
+import { Button } from '../../../src/components/ui/Button.tsx'
+import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
+import { useAdminAuth } from '../auth/adminAuthContext.ts'
+import { Dialog } from '../components/Dialog.tsx'
+import { MoreMenu } from '../components/MoreMenu.tsx'
+import { useToast } from '../components/toastContext.ts'
+import { text } from '../text.ts'
+import {
+  decideRequest,
+  getRoster,
+  inviteEmails,
+  listClasses,
+  parseEmails,
+  removeMember,
+  renameClass,
+  setArchived,
+  setJoinCode,
+  type MemberStatus,
+  type RosterEntry,
+  type TeacherClass,
+} from './classesApi.ts'
+
+const formatDate = (iso: string) => new Date(iso).toLocaleDateString('vi-VN')
+
+export function ClassDetailPage() {
+  const { classId = '' } = useParams()
+  const auth = useAdminAuth()
+  const toast = useToast()
+  const [klass, setKlass] = useState<TeacherClass | null>(null)
+  const [roster, setRoster] = useState<RosterEntry[]>([])
+  const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading')
+  const [reload, setReload] = useState(0)
+  const [name, setName] = useState('')
+  const [invites, setInvites] = useState('')
+  const [removing, setRemoving] = useState<string | null>(null)
+
+  const client = auth.status === 'ready' ? auth.client : null
+  useEffect(() => {
+    if (!client) return
+    let cancelled = false
+    Promise.all([listClasses(client, true), getRoster(client, classId)]).then(
+      ([list, entries]) => {
+        if (cancelled) return
+        const found = list.find((c) => c.id === classId)
+        setKlass(found ?? null)
+        setName(found?.name ?? '')
+        setRoster(entries)
+        setState(found ? 'ready' : 'missing')
+      },
+      () => {
+        if (!cancelled) setState('failed')
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [client, classId, reload])
+
+  // Runs one change, then reloads; a failure is shown as a toast with the database's message
+  const act = useCallback(
+    async (task: () => Promise<unknown>, done?: (result: unknown) => void) => {
+      try {
+        const result = await task()
+        done?.(result)
+        setReload((n) => n + 1)
+      } catch (error) {
+        toast.error(text.classes.actionError(error instanceof Error ? error.message : ''))
+      }
+    },
+    [toast],
+  )
+
+  const back = <Link to="/classes" className="mb-4 inline-block text-accent-strong hover:underline">{text.classes.back}</Link>
+  if (!client) return null
+  if (state !== 'ready' || !klass) {
+    return (
+      <>
+        {back}
+        <p role={state === 'loading' ? 'status' : 'alert'}>{state === 'loading' ? text.loading : state === 'failed' ? text.classes.loadError : text.classes.notFound}</p>
+      </>
+    )
+  }
+
+  const archived = klass.archivedAt !== null
+  const by = (status: MemberStatus) => roster.filter((r) => r.status === status)
+  const save = () => {
+    const next = name.trim()
+    if (next && next !== klass.name) void act(() => renameClass(client, classId, next))
+    else setName(klass.name)
+  }
+  const code = (enabled: boolean) =>
+    act(() => setJoinCode(client, classId, enabled))
+  const sendInvites = () => {
+    const emails = parseEmails(invites)
+    if (emails.length === 0) return
+    void act(
+      () => inviteEmails(client, classId, emails),
+      (results) => {
+        for (const r of results as Awaited<ReturnType<typeof inviteEmails>>) {
+          const line = `${r.email}: ${text.classes.inviteResult[r.result]}`
+          if (r.result === 'invalid') toast.error(line)
+          else toast.success(line)
+        }
+        setInvites('')
+      },
+    )
+  }
+
+  const person = (r: RosterEntry) => (
+    <div className="min-w-0 flex-1">
+      <div className="truncate">{r.email}</div>
+      {r.displayName && <div className="text-sm text-ink-muted">{r.displayName}</div>}
+    </div>
+  )
+  const section = (title: string, rows: RosterEntry[], actions: (r: RosterEntry) => ReactNode, extra?: (r: RosterEntry) => ReactNode) => (
+    <section className="mb-6">
+      <h2 className="mb-2 text-lg font-semibold">{title}</h2>
+      {rows.length === 0 ? (
+        <p className="text-ink-muted">{text.classes.none}</p>
+      ) : (
+        <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+          {rows.map((r) => (
+            <li key={r.email} className="flex items-center gap-3 px-3 py-2">
+              {person(r)}
+              {extra?.(r)}
+              <div className="flex gap-2">{actions(r)}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+
+  return (
+    <>
+      {back}
+      <PageHeader
+        title={klass.name}
+        actions={
+          <MoreMenu label={text.classes.more}>
+            <button type="button" role="menuitem" className="px-4 py-2 text-left hover:bg-paper" onClick={() => void act(() => setArchived(client, classId, !archived))}>
+              {archived ? text.classes.reopen : text.classes.archive}
+            </button>
+          </MoreMenu>
+        }
+      />
+      <label className="mb-6 flex max-w-md flex-col gap-1">
+        {text.classes.nameLabel}
+        <input
+          value={name}
+          maxLength={100}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className="min-h-11 rounded-xl border border-line bg-surface px-3 py-2"
+        />
+      </label>
+      {archived ? (
+        <p className="mb-6 rounded-xl bg-paper p-3 text-ink-muted">{text.classArchived}</p>
+      ) : (
+        <>
+          <section className="mb-6">
+            <h2 className="mb-2 text-lg font-semibold">{text.classCode}</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-xl">{klass.joinCode ?? text.classes.codeOff}</span>
+              {klass.joinCode && (
+                <Button
+                  variant="secondary"
+                  onClick={() => void navigator.clipboard.writeText(klass.joinCode!).then(() => toast.success(text.classes.copied))}
+                >
+                  {text.classes.copy}
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => void code(true)}>
+                {text.classes.newCode}
+              </Button>
+              <Button variant="secondary" onClick={() => void code(!klass.joinCode)}>
+                {klass.joinCode ? text.classes.turnOff : text.classes.turnOn}
+              </Button>
+            </div>
+          </section>
+          {section(
+            text.classPending,
+            by('requested'),
+            (r) => (
+              <>
+                <Button onClick={() => void act(() => decideRequest(client, classId, r.email, true))}>{text.classes.approve}</Button>
+                <Button variant="secondary" onClick={() => void act(() => decideRequest(client, classId, r.email, false))}>
+                  {text.classes.reject}
+                </Button>
+              </>
+            ),
+            (r) => <span className="text-sm text-ink-muted">{formatDate(r.createdAt)}</span>,
+          )}
+          <section className="mb-6 flex max-w-md flex-col gap-2">
+            <label className="flex flex-col gap-1 text-lg font-semibold">
+              {text.classInvite}
+              <textarea
+                value={invites}
+                onChange={(e) => setInvites(e.target.value)}
+                rows={4}
+                className="rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal"
+              />
+            </label>
+            <p className="text-sm text-ink-muted">{text.classes.inviteHint}</p>
+            <Button className="self-start" disabled={parseEmails(invites).length === 0} onClick={sendInvites}>
+              {text.classes.inviteSend}
+            </Button>
+          </section>
+        </>
+      )}
+      {section(text.classMembers, by('member'), (r) => (
+        <Button variant="danger-quiet" onClick={() => setRemoving(r.email)}>
+          {text.classes.remove}
+        </Button>
+      ))}
+      {section(text.classInvited, by('invited'), (r) =>
+        archived ? null : (
+          <Button variant="secondary" onClick={() => void act(() => removeMember(client, classId, r.email))}>
+            {text.classes.withdraw}
+          </Button>
+        ),
+      )}
+      <Dialog title={text.classes.removeTitle} open={removing !== null} onClose={() => setRemoving(null)}>
+        <p className="mb-4">{removing && text.classes.removeConfirm(removing)}</p>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setRemoving(null)}>
+            {text.classes.cancel}
+          </Button>
+          <Button
+            variant="danger-quiet"
+            onClick={() => {
+              const email = removing!
+              setRemoving(null)
+              void act(() => removeMember(client, classId, email))
+            }}
+          >
+            {text.classes.remove}
+          </Button>
+        </div>
+      </Dialog>
+    </>
+  )
+}
