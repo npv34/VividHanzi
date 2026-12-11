@@ -38,7 +38,7 @@ Nói câu này                         Câu · Bước 9/14
    - Mỗi phần có tối đa 1 bước `speak`, thuộc khối `sentences`.
    - Câu được chọn là câu mẫu đầu tiên của phần có chữ Hán.
    - Bước chỉ được thêm khi máy ghi âm được: `deps.canRecord`, tính từ `MediaRecorder` và `navigator.mediaDevices.getUserMedia`.
-   - Độ ưu tiên bằng tập viết (`RANK.writing`).
+   - Độ ưu tiên riêng `RANK.speak`, ngay trên tập viết. Nếu bằng tập viết thì bước này sẽ bị bỏ khi bài đầy, vì nó được thêm sau.
    - Không có trong bài kiểm tra vượt bài.
    - Không tính điểm: `isGraded` vẫn như cũ.
 2. **Màn hình bước:**

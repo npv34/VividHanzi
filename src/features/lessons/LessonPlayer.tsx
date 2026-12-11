@@ -10,6 +10,7 @@ import { useGrammarNotes } from '../grammar/useGrammarNotes.ts'
 import { MeaningResolverContext } from '../meanings/meaningContext.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
 import { useProgress } from '../progress/progressContext.ts'
+import { canRecord } from '../speech/recorder.ts'
 import { canSpeak } from '../speech/speech.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { LessonSummary, PASS_SCORE } from './LessonSummary.tsx'
@@ -115,6 +116,7 @@ function LessonSessionBody({
         grammar: (slug) => grammarNotes.find((note) => note.id === slug),
         pool,
         canSpeak: speaks,
+        canRecord: canRecord(),
         random: seededRandom(seed),
         meanings,
       })

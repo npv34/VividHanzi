@@ -67,6 +67,14 @@ describe('lesson session', () => {
     expect([isGraded(intro), isGraded(drill('b')), isGraded(order)]).toEqual([false, true, true])
   })
 
+  it('a speak step is not graded and never comes back', () => {
+    const speakStep = { kind: 'speak', sentence: { words: [{ text: '你好' }], translation: { vi: 'chào' } }, section: 'sentences' } as LessonStep
+    const s = answerStep(startLessonSession([speakStep, drill('b')]), false)
+    expect(isGraded(speakStep)).toBe(false)
+    expect(s.queue).toHaveLength(2)
+    expect(s.firstTry.graded).toBe(0)
+  })
+
   it('wrong lesson exercises without an item miss nothing', () => {
     const s = answerStep(startLessonSession([order]), false)
     expect(s.missed).toEqual([])

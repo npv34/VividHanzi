@@ -54,6 +54,9 @@ export function LessonStepView({ step, stepKey, progressText, value, max, onAnsw
               return <GrammarStep note={step.note} onContinue={next} />
             case 'dialogue':
               return <DialogueStep content={step.reading} onContinue={next} />
+            case 'speak':
+              // shortcut: placeholder until SpeakStep (Task 2 of the speak-practice plan) lands
+              return null
             case 'practice':
               return practice(step.exercise)
             case 'writing': {
