@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(55);
 
 select tests.create_user('t@x.vn', 'teacher') as t \gset
 select tests.create_user('t2@x.vn', 'teacher') as t2 \gset
@@ -23,6 +23,9 @@ select throws_ok(format($$select public.class_rename(%L, 'x')$$, :'c'), '42501',
 select throws_ok(format($$select * from public.class_roster(%L)$$, :'c'), '42501', 'forbidden', 'T2 không xem roster');
 select throws_ok(format($$select * from public.class_invite(%L, array['a@x.vn'])$$, :'c'), '42501', 'forbidden', 'T2 không mời được');
 select throws_ok(format($$select public.class_set_code(%L, true)$$, :'c'), '42501', 'forbidden', 'T2 không bật mã được');
+select throws_ok(format($$select public.class_decide(%L, 'u@x.vn', true)$$, :'c'), '42501', 'forbidden', 'T2 không duyệt được');
+select throws_ok(format($$select public.class_remove(%L, 'u@x.vn')$$, :'c'), '42501', 'forbidden', 'T2 không xoá được');
+select throws_ok(format($$select public.class_set_archived(%L, true)$$, :'c'), '42501', 'forbidden', 'T2 không lưu trữ được');
 select is((select count(*) from public.teacher_classes()), 0::bigint, 'T2 không thấy lớp của T');
 select is((select count(*) from public.classes), 0::bigint, 'T2 không đọc bảng classes của T');
 
@@ -31,6 +34,9 @@ select is((select teacher_email from public.teacher_classes() where id = :'c'), 
 
 -- Mã lớp và xin vào
 select tests.authenticate_as(:'t');
+select throws_ok(format($$select public.class_set_archived(%L, null)$$, :'c'), 'PT422', 'invalid_argument', 'archived null bị từ chối');
+select throws_ok(format($$select public.class_set_code(%L, null)$$, :'c'), 'PT422', 'invalid_argument', 'code null bị từ chối');
+select is((select result from public.class_invite(:'c', array['T@x.vn'])), 'invalid', 'không mời chính giáo viên');
 select public.class_set_code(:'c', true) as code1 \gset
 select matches(:'code1'::text, '^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$', 'mã đúng dạng');
 select throws_ok(format($$select public.class_join_by_code(%L)$$, :'code1'), 'PT422', 'own_class', 'giáo viên không vào lớp mình');
@@ -61,7 +67,7 @@ select public.class_set_archived(:'c', true);
 select tests.authenticate_as(:'w');
 select throws_ok(format($$select public.class_join_by_code(%L)$$, :'code3'), 'PT422', 'invalid_code', 'lớp lưu trữ, mã vẫn đúng');
 select tests.authenticate_as(:'t');
-select throws_ok(format($$select * from public.class_invite(%L, array['a@x.vn'])$$, :'c'), 'PT422', 'archived', 'lớp lưu trữ không mời được');
+select throws_ok(format($$select * from public.class_invite(%L, array['a@x.vn'])$$, :'c'), 'PT422', 'class_archived', 'lớp lưu trữ không mời được');
 select is((select count(*) from public.teacher_classes() where id = :'c'), 0::bigint, 'lớp lưu trữ ẩn mặc định');
 select public.class_set_archived(:'c', false);
 
@@ -89,6 +95,7 @@ select tests.authenticate_as(:'n2');
 select throws_ok(format($$select public.class_accept_invite(%L)$$, :'c'), 'PT422', 'email_unconfirmed', 'chưa xác nhận không nhận lời được');
 select throws_ok(format($$select public.class_join_by_code(%L)$$, :'code3'), 'PT422', 'email_unconfirmed', 'chưa xác nhận không nhập mã được');
 select is((select count(*) from public.my_classes()), 0::bigint, 'chưa xác nhận không thấy lời mời');
+select is((select count(*) from public.class_members), 0::bigint, 'chưa xác nhận không đọc được dòng mời');
 
 -- Đã xin vào rồi được mời
 select tests.authenticate_as(:'w');
@@ -103,7 +110,31 @@ select is((select count(*) from public.classes), 0::bigint, 'U không đọc th�
 select throws_ok(format($$insert into public.class_members (class_id, user_id, email, status) values (%L, %L, 'u2@x.vn', 'member')$$, :'c', :'u'),
   '42501', null, 'U không tự chèn dòng');
 
+select tests.authenticate_anon();
+select throws_ok($$select * from public.class_members$$, '42501', null, 'anon không đọc class_members');
+select throws_ok($$select * from public.classes$$, '42501', null, 'anon không đọc classes');
+
+-- Email cũ: A vào lớp với stale@x.vn rồi đổi email, B đăng ký stale@x.vn
+select tests.clear_authentication();
+select tests.create_user('stale@x.vn') as sa \gset
+select tests.authenticate_as(:'sa');
+select public.class_join_by_code(:'code3');
+select tests.authenticate_as(:'t');
+select public.class_decide(:'c', 'stale@x.vn', true);
+select tests.clear_authentication();
+update auth.users set email = 'moved@x.vn' where id = :'sa';
+select tests.create_user('stale@x.vn') as sb \gset
+select tests.authenticate_as(:'sb');
+select lives_ok(format($$select public.class_join_by_code(%L)$$, :'code3'), 'B nhập mã khi email trùng dòng cũ không lỗi 23505');
+select is(public.class_join_by_code(:'code3'), 'already', 'B nhận already');
+select tests.authenticate_as(:'t');
+select is((select result from public.class_invite(:'c', array['stale@x.vn'])), 'already_member', 'mời email trùng dòng của A thì already_member');
+select tests.clear_authentication();
+select is((select user_id || ':' || status from public.class_members where class_id = :'c' and email = 'stale@x.vn'),
+  :'sa'::text || ':member', 'dòng của A giữ nguyên');
+
 -- Rời lớp
+select tests.authenticate_as(:'u');
 select public.class_leave(:'c');
 select tests.clear_authentication();
 select is((select count(*) from public.class_members where class_id = :'c' and email = 'u@x.vn'), 0::bigint, 'U rời lớp thì mất dòng');

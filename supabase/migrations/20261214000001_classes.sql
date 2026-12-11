@@ -80,7 +80,7 @@ begin
     raise exception 'not_found' using errcode = 'PT422';
   end if;
   if p_open and v_archived is not null then
-    raise exception 'archived' using errcode = 'PT422';
+    raise exception 'class_archived' using errcode = 'PT422';
   end if;
 end;
 $$;
@@ -138,6 +138,9 @@ set search_path = ''
 as $$
 begin
   perform public.class_guard(p_class, false);
+  if p_archived is null then
+    raise exception 'invalid_argument' using errcode = 'PT422';
+  end if;
   update public.classes
   set archived_at = case when p_archived then coalesce(archived_at, now()) end
   where id = p_class;
@@ -157,6 +160,9 @@ declare
   v_code text;
 begin
   perform public.class_guard(p_class, true);
+  if p_enabled is null then
+    raise exception 'invalid_argument' using errcode = 'PT422';
+  end if;
   if not p_enabled then
     update public.classes set join_code = null where id = p_class;
     return null;
@@ -230,11 +236,14 @@ set search_path = ''
 as $$
 declare
   v_status text;
+  v_teacher_email text;
 begin
   perform public.class_guard(p_class, true);
   if coalesce(cardinality(p_emails), 0) > 50 then
     raise exception 'too_many' using errcode = 'PT422';
   end if;
+  select lower(u.email) into v_teacher_email
+  from public.classes c join auth.users u on u.id = c.teacher_id where c.id = p_class;
   for email in
     select e from (
       select lower(trim(x)) as e, min(ord) as first
@@ -243,28 +252,32 @@ begin
       group by 1) d
     order by first
   loop
-    if email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    if email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+       or email = v_teacher_email then
       result := 'invalid';
     else
-      select m.status into v_status from public.class_members m
-      where m.class_id = p_class and m.email = class_invite.email;
-      if v_status = 'member' then
-        result := 'already_member';
-      elsif v_status = 'invited' then
-        result := 'already_invited';
-      elsif v_status = 'requested' then
-        update public.class_members m set status = 'member', updated_at = now()
-        where m.class_id = p_class and m.email = class_invite.email;
-        result := 'joined';
-      else
-        -- Link an existing account only when its email is confirmed.
-        insert into public.class_members (class_id, user_id, email, status)
-        values (p_class,
-          (select u.id from auth.users u
-           where lower(u.email) = class_invite.email and u.email_confirmed_at is not null
-           limit 1),
-          class_invite.email, 'invited');
+      -- Link an existing account only when its email is confirmed.
+      insert into public.class_members (class_id, user_id, email, status)
+      values (p_class,
+        (select u.id from auth.users u
+         where lower(u.email) = class_invite.email and u.email_confirmed_at is not null
+         limit 1),
+        class_invite.email, 'invited')
+      on conflict on constraint class_members_pkey do nothing;
+      if found then
         result := 'invited';
+      else
+        select m.status into v_status from public.class_members m
+        where m.class_id = p_class and m.email = class_invite.email;
+        if v_status = 'requested' then
+          update public.class_members m set status = 'member', updated_at = now()
+          where m.class_id = p_class and m.email = class_invite.email and m.status = 'requested';
+          result := 'joined';
+        elsif v_status = 'invited' then
+          result := 'already_invited';
+        else
+          result := 'already_member';
+        end if;
       end if;
     end if;
     return next;
@@ -348,8 +361,16 @@ begin
     return 'member';
   end if;
   insert into public.class_members (class_id, user_id, email, status)
-  values (v_class.id, v_uid, v_email, 'requested');
-  return 'requested';
+  values (v_class.id, v_uid, v_email, 'requested')
+  on conflict on constraint class_members_pkey do nothing;
+  if found then
+    return 'requested';
+  end if;
+  -- A row with this email appeared concurrently, or belongs to another account
+  -- whose old email this was: claim it only if it is an unlinked invite.
+  update public.class_members set status = 'member', user_id = v_uid, updated_at = now()
+  where class_id = v_class.id and email = v_email and status = 'invited' and user_id is null;
+  return case when found then 'member' else 'already' end;
 end;
 $$;
 
@@ -423,6 +444,10 @@ begin
   order by m.created_at desc;
 end;
 $$;
+
+-- Defence in depth: no direct writes, no anon access.
+revoke all on public.classes, public.class_members from anon;
+revoke insert, update, delete, truncate on public.classes, public.class_members from authenticated;
 
 revoke execute on function
   public.class_guard(uuid, boolean),
