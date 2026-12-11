@@ -42,8 +42,18 @@ Chủ dự án thêm đợt này ngày 11/12, sau khi đánh giá app trên đi�
 - Thanh tiến độ trong bài hiện tên khối đang học.
 
 ### D. Luyện nói, chấm phát âm (việc lớn, là "dự án 3")
-- Bước 1, làm thử nhanh để bỏ đi: nhận dạng giọng nói tiếng Trung của trình duyệt, so chữ nhận được với câu mẫu, tô xanh hoặc đỏ từng chữ. Đo độ chính xác trên Chrome, Safari và điện thoại.
-- Bước 2: nếu đủ tốt thì thêm bài tập "Đọc to câu này" vào khối Hội thoại, và ẩn trên máy không hỗ trợ. Nếu không đủ tốt thì cân nhắc dịch vụ chấm điểm trên máy chủ (tốn phí).
+**Kết quả làm thử (11/12, Chrome máy tính, giọng máy đọc qua loa vào mic, 10 câu HSK 1–2):**
+- **Đọc đúng:** 10/10 câu được nhận dạng đúng hoàn toàn.
+- **Đọc sai thanh một âm tiết:** 8/9 câu vẫn ra câu gốc, vì máy tự sửa (ví dụ đọc 和茶 hé chá vẫn ra 喝茶). Máy chỉ "nghe ra" lỗi khi bản sai thành một câu khác có nghĩa: 买 mǎi → 卖 mài ra đúng 卖.
+- **Kết luận:**
+  - Nhận dạng giọng nói của trình duyệt **không dùng để chấm thanh điệu được**.
+  - Nhận dạng giọng nói của trình duyệt **dùng được để kiểm tra "máy có hiểu câu không"**. Người chưa học tiếng Trung tự đọc thì các câu dài bị nghe ra câu khác hẳn.
+
+**Hướng đã chọn (chủ dự án đồng ý ngày 11/12):**
+- **Nấc 1, không tốn tiền:** thêm bài tập "Nói câu này" vào khối Hội thoại.
+  - Người học nghe mẫu, ghi âm giọng mình, rồi nghe lại xen kẽ với mẫu.
+  - Nếu trình duyệt có nhận dạng giọng nói thì hiện thêm dòng "Máy hiểu: …". Dòng này ghi rõ là không chấm thanh điệu.
+- **Nấc 2, cần tìm hiểu trước:** dịch vụ chấm phát âm chuyên dụng (Azure Pronunciation Assessment và các dịch vụ khác). Cần xem chấm thanh điệu đến mức nào, giá ra sao, và cách gọi qua Supabase Edge Function. Chủ dự án sẽ quyết định có trả tiền hay không.
 - Giọng đọc thu sẵn trên máy chủ là việc riêng.
 
 ## Không làm
