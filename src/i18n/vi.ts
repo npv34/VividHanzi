@@ -40,6 +40,9 @@ export const vi: Record<MessageKey, string> = {
   'practice.difficultTitle': 'Mục khó',
   'practice.difficultDescription': 'Một buổi học với những mục bạn hay sai nhất.',
   'practice.difficultEmpty': 'Hiện bạn không có mục khó nào.',
+  'practice.reviewTitle': 'Ôn nhanh',
+  'practice.reviewDescription': 'Vài phút với những từ bạn đã học.',
+  'practice.reviewEmpty': 'Chưa có gì để ôn. Hãy học một bài trước.',
   'practice.writingTitle': 'Luyện viết',
   'practice.writingDescription': 'Viết từng nét những từ bạn đã đọc được.',
   'practice.writingEmpty': 'Chưa có gì để viết. Khi bạn trả lời đúng một từ trong mục Ôn tập, bạn có thể luyện viết từ đó ở đây.',
@@ -576,4 +579,5 @@ export const vi: Record<MessageKey, string> = {
   'today.beginner': 'Mới bắt đầu',
   'today.goalMinutes': '{minutes} phút',
   'today.review': 'Ôn hôm nay: {count} từ',
+  'today.quickReview': 'Ôn nhanh',
 }

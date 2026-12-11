@@ -15,15 +15,16 @@ export const GOAL_MINUTES = [
 ] as const
 
 /** The course part of Home "Today": day-one choices, or the lesson to continue, plus today's review. */
-export function CourseToday({ dueCount }: { dueCount: number }) {
+export function CourseToday({ dueCount, canReview }: { dueCount: number; canReview: boolean }) {
   const { courses } = usePublishedCourses()
   const { progress, startCourse } = useCourseProgress()
   const { settings, updateSettings } = useSettings()
   const navigate = useNavigate()
   const lowest = courses.find((c) => !c.retired && c.course.chapters.some((ch) => ch.lessons.length > 0))
-  const review = dueCount > 0 && (
-    <ButtonLink variant="secondary" to="/study/practice">
-      {t('today.review', { count: dueCount })}
+  // Due words get counted; with none due, anything learned still makes a quick review
+  const review = (dueCount > 0 || canReview) && (
+    <ButtonLink variant="secondary" to="/study/practice?focus=review">
+      {dueCount > 0 ? t('today.review', { count: dueCount }) : t('today.quickReview')}
     </ButtonLink>
   )
   // No course to learn: the due review is still Home's only way into practice

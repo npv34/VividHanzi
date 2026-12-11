@@ -27,7 +27,7 @@ export function DashboardPage() {
 
         <Card>
           <h2 className="text-lg font-semibold">{t('dashboard.today')}</h2>
-          <CourseToday dueCount={due} />
+          <CourseToday dueCount={due} canReview={Object.keys(progress.items).length > 0} />
           <div className="mt-4 border-t border-line pt-4">
             <DailyGoal now={now} />
           </div>

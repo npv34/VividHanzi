@@ -41,6 +41,9 @@ export const en = {
   'practice.difficultTitle': 'Difficult items',
   'practice.difficultDescription': 'A session with the items you miss most often.',
   'practice.difficultEmpty': 'You have no difficult items right now.',
+  'practice.reviewTitle': 'Quick review',
+  'practice.reviewDescription': 'A few minutes on words you have already learned.',
+  'practice.reviewEmpty': 'Nothing to review yet. Learn a lesson first.',
   'practice.writingTitle': 'Practice writing',
   'practice.writingDescription': 'Write the words you can already read, stroke by stroke.',
   'practice.writingEmpty': 'Nothing to write yet. Once you get a word right in Study, you can practice writing it here.',
@@ -578,6 +581,7 @@ export const en = {
   'today.beginner': "I'm a beginner",
   'today.goalMinutes': '{minutes} min',
   'today.review': 'Review today: {count} words',
+  'today.quickReview': 'Quick review',
 } as const
 
 export type MessageKey = keyof typeof en
