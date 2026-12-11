@@ -24,6 +24,7 @@ const content = {
 const render = () => renderWithProviders(<DialogueStep content={content as never} onContinue={() => {}} />)
 const items = () => within(screen.getByRole('list', { name: 'Listen to each line' })).getAllByRole('listitem')
 const lastOptions = () => speech.speakLines.mock.calls.at(-1)![2] as Options
+const showAll = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Show the whole dialogue' }))
 const lastOnEnd = () => speech.speakLines.mock.calls.at(-1)![1] as (completed: boolean) => void
 
 beforeEach(() => {
@@ -33,8 +34,10 @@ beforeEach(() => {
 })
 
 describe('DialogueStep', () => {
-  it('shows each line once, as a bubble; the second speaker on the other side; names on a paragraph first line', () => {
+  it('shows each line once, as a bubble; the second speaker on the other side; names on a paragraph first line', async () => {
+    const user = userEvent.setup()
     render()
+    await showAll(user)
     const bubbles = items()
     expect(bubbles).toHaveLength(3)
     expect(bubbles[2]!.className).toContain('self-end')
@@ -49,7 +52,7 @@ describe('DialogueStep', () => {
   it('reads the whole dialogue with its speakers, marks the line and word being read, and clears on end', async () => {
     const user = userEvent.setup()
     render()
-    await user.click(screen.getByRole('button', { name: /Listen to the whole dialogue/ }))
+    await user.click(screen.getByRole('button', { name: /Listen from the start/ }))
     expect(speech.speakLines).toHaveBeenCalledWith(
       [
         { text: '你好', speaker: '王' },
@@ -73,7 +76,7 @@ describe('DialogueStep', () => {
   it('stops on a second tap', async () => {
     const user = userEvent.setup()
     render()
-    await user.click(screen.getByRole('button', { name: /Listen to the whole dialogue/ }))
+    await user.click(screen.getByRole('button', { name: /Listen from the start/ }))
     await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(speech.stopSpeaking).toHaveBeenCalled()
   })
@@ -81,6 +84,7 @@ describe('DialogueStep', () => {
   it('a bubble speaker button reads that line in its speaker voice, and slowly', async () => {
     const user = userEvent.setup()
     render()
+    await showAll(user)
     await user.click(within(items()[2]!).getByRole('button', { name: 'Listen again' }))
     expect(speech.speakLines.mock.calls.at(-1)![0]).toEqual([{ text: '老师好！', speaker: '李' }])
     act(() => lastOptions().onLine!(0))
@@ -92,6 +96,7 @@ describe('DialogueStep', () => {
   it('hides translations until asked', async () => {
     const user = userEvent.setup()
     render()
+    await showAll(user)
     expect(screen.queryByText('Tôi họ Vương')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Show translations' }))
     expect(screen.getByText('Tôi họ Vương')).toBeInTheDocument()
@@ -100,15 +105,19 @@ describe('DialogueStep', () => {
   it('a tapped word shows its meaning', async () => {
     const user = userEvent.setup()
     render()
+    await showAll(user)
     await user.click(within(items()[1]!).getByRole('button', { name: /姓/ }))
     expect(screen.getByText('Word meaning')).toBeInTheDocument()
   })
 
-  it('without a Chinese voice: bubbles but no listen buttons', () => {
+  it('without a Chinese voice: no listen buttons, Next line still shows lines one by one', async () => {
     speech.canSpeak.mockReturnValue(false)
+    const user = userEvent.setup()
     render()
-    expect(items()).toHaveLength(3)
     expect(screen.queryByRole('button', { name: /Listen/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Next line/ }))
+    expect(items()).toHaveLength(1)
+    expect(speech.speakLines).not.toHaveBeenCalled()
   })
 
   it('leaving stops the reading', () => {
@@ -120,10 +129,11 @@ describe('DialogueStep', () => {
   it('a late end of the previous reading does not clear the new line, and the whole-dialogue button resets', async () => {
     const user = userEvent.setup()
     render()
-    await user.click(screen.getByRole('button', { name: /Listen to the whole dialogue/ }))
+    await user.click(screen.getByRole('button', { name: /Listen from the start/ }))
+    act(() => lastOptions().onLine!(2))
     const oldEnd = lastOnEnd()
     await user.click(within(items()[2]!).getByRole('button', { name: 'Listen again' }))
-    expect(screen.getByRole('button', { name: /Listen to the whole dialogue/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Listen from the start/ })).toBeInTheDocument()
     act(() => lastOptions().onLine!(0))
     act(() => oldEnd(false))
     expect(items()[2]).toHaveAttribute('aria-current', 'true')
@@ -132,7 +142,7 @@ describe('DialogueStep', () => {
   it('the word being read stands out from the bubble colour', async () => {
     const user = userEvent.setup()
     render()
-    await user.click(screen.getByRole('button', { name: /Listen to the whole dialogue/ }))
+    await user.click(screen.getByRole('button', { name: /Listen from the start/ }))
     act(() => lastOptions().onLine!(0))
     act(() => lastOptions().onBoundary!(0, 0))
     const reading = document.querySelector('[data-reading="true"]')!
@@ -146,10 +156,53 @@ describe('DialogueStep', () => {
   it('shows the speaker pinyin, and all pinyin on request', async () => {
     const user = userEvent.setup()
     render()
+    await showAll(user)
     expect(within(items()[0]!).getByText('wáng')).toBeInTheDocument()
     const pinyin = within(items()[1]!).getByText('xìng')
     expect(pinyin.className).toContain('invisible')
     await user.click(screen.getByRole('checkbox', { name: 'Show pinyin for every word' }))
     expect(within(items()[1]!).getByText('xìng').className).not.toContain('invisible')
+  })
+
+  describe('lines appear as they are spoken', () => {
+    it('starts with no line and a hint, and counts the hidden ones', () => {
+      render()
+      expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+      expect(screen.getByText('Tap Listen from the start or Next line to begin.')).toBeInTheDocument()
+      expect(screen.getByText('3 more lines')).toBeInTheDocument()
+    })
+
+    it('Next line shows one more line and reads it', async () => {
+      const user = userEvent.setup()
+      render()
+      await user.click(screen.getByRole('button', { name: /Next line/ }))
+      expect(items()).toHaveLength(1)
+      expect(speech.speakLines.mock.calls.at(-1)![0]).toEqual([{ text: '你好', speaker: '王' }])
+      expect(screen.getByText('2 more lines')).toBeInTheDocument()
+    })
+
+    it('Listen from the start shows each line as it starts, and a second tap stops keeping what is shown', async () => {
+      const user = userEvent.setup()
+      render()
+      await showAll(user)
+      await user.click(screen.getByRole('button', { name: /Listen from the start/ }))
+      expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+      act(() => lastOptions().onLine!(0))
+      act(() => lastOptions().onLine!(1))
+      expect(items()).toHaveLength(2)
+      expect(items()[1]).toHaveAttribute('aria-current', 'true')
+      await user.click(screen.getByRole('button', { name: 'Stop' }))
+      expect(items()).toHaveLength(2)
+    })
+
+    it('Show the whole dialogue shows every line and the reveal buttons go away', async () => {
+      const user = userEvent.setup()
+      render()
+      await showAll(user)
+      expect(items()).toHaveLength(3)
+      expect(screen.queryByRole('button', { name: /Next line/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Show the whole dialogue' })).not.toBeInTheDocument()
+      expect(screen.queryByText(/more lines/)).not.toBeInTheDocument()
+    })
   })
 })
