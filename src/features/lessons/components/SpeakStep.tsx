@@ -56,8 +56,9 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
   )
 
   const record = async () => {
-    // The model voice must not end up in the recording
+    // Neither the model voice nor the last playback must end up in the recording
     stopSpeaking()
+    playback.current?.pause()
     setMicBlocked(false)
     setPhase('starting')
     try {
@@ -90,21 +91,24 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
     const audio = prepare()
     // Unlock it now, silently, so it may play after the model voice ends
     audio.muted = true
-    void audio
+    const primed = audio
       .play()
       .then(() => {
         audio.pause()
         audio.currentTime = 0
-        audio.muted = false
       })
       .catch(() => {})
-    // Not when the model voice was cut short by another button or by leaving
-    speakLines([{ text, speaker: 'model' }], () => {
-      if (!left.current && playback.current === audio) void audio.play().catch(() => {})
+      .finally(() => {
+        audio.muted = false
+      })
+    // Only when the model voice was read to the end: not cut by Record, Check, another voice or leaving
+    speakLines([{ text, speaker: 'model' }], (completed) => {
+      if (completed && !left.current && playback.current === audio) void primed.then(() => audio.play().catch(() => {}))
     })
   }
   const check = async () => {
     stopSpeaking()
+    playback.current?.pause()
     setPhase('listening')
     const controller = new AbortController()
     listening.current = controller
