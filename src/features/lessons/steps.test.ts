@@ -4,7 +4,7 @@ import type { LessonContent, LessonSentence } from '../content/course.ts'
 import type { StudyItem, StudyItemId } from '../dictionary/studyItem.ts'
 import type { GrammarNote } from '../grammar/types.ts'
 import { dictionaryMeanings, type MeaningResolver } from '../meanings/resolveMeaning.ts'
-import { buildLessonSteps, canTestOut, quizSteps, type LessonStep } from './steps.ts'
+import { buildLessonSteps, canTestOut, quizSteps, TEST_OUT_QUESTIONS, type LessonStep } from './steps.ts'
 
 const WORDS: [string, string, string, string][] = [
   ['a', '他', 'tā', 'he'], ['b', '爱', 'ài', 'love'], ['c', '吃', 'chī', 'eat'], ['d', '大', 'dà', 'big'],
@@ -161,11 +161,10 @@ describe('buildLessonSteps', () => {
   })
 })
 
-describe('buildLessonSteps: sections and quick check', () => {
-  const ORDER = ['vocab', 'grammar', 'sentences', 'dialogue', 'check']
-  const checkItems = (steps: LessonStep[]) => steps.flatMap((s) => (s.section === 'check' && s.kind === 'practice' ? [s.exercise.item] : []))
+describe('buildLessonSteps: sections', () => {
+  const ORDER = ['vocab', 'grammar', 'sentences', 'dialogue']
 
-  it('labels each step with its section, in lesson order', () => {
+  it('labels each step with its section, in lesson order, with no check block', () => {
     const steps = run(full)
     const seen = steps.map((s) => ORDER.indexOf(s.section))
     expect(seen.every((i) => i >= 0)).toBe(true)
@@ -174,35 +173,45 @@ describe('buildLessonSteps: sections and quick check', () => {
     expect(steps.filter((s) => s.kind === 'grammar').every((s) => s.section === 'grammar')).toBe(true)
     expect(steps.filter((s) => s.kind === 'dialogue').every((s) => s.section === 'dialogue')).toBe(true)
   })
+})
 
-  it('ends with up to 3 quick-check questions on different words, meaning to hanzi', () => {
-    const check = run(full).filter((s) => s.section === 'check')
-    expect(check).toHaveLength(3)
-    expect(check.every((s) => s.kind === 'practice' && s.exercise.type === 'hanzi-choice')).toBe(true)
-    expect(new Set(checkItems(check)).size).toBe(3)
+describe('buildLessonSteps: by part type', () => {
+  const part = (suffix: string, lesson = full) => ({ ...lesson, id: `l1~${suffix}` })
+  const sections = (steps: LessonStep[]) => steps.map((s) => s.section)
+
+  it('a vocabulary part introduces its words and has no grammar, dialogue, speak or check', () => {
+    const steps = run(part('v1'), true, 1, true)
+    expect(kinds(steps)).toContain('intro')
+    for (const k of ['grammar', 'dialogue', 'speak'] as const) expect(kinds(steps)).not.toContain(k)
+    expect(sections(steps)).not.toContain('check')
   })
 
-  it('asks no more check questions than the part has words', () => {
-    const check = run({ ...full, words: ids(2) }).filter((s) => s.section === 'check')
-    expect(check.length).toBeGreaterThan(0)
-    expect(check.length).toBeLessThanOrEqual(2)
-    expect(new Set(checkItems(check)).size).toBe(check.length)
+  it('a grammar part has the note and blank sentences, no intro', () => {
+    const steps = run(part('g', { ...full, sentences: [full.sentences[0]!] }))
+    expect(kinds(steps)).toContain('grammar')
+    expect(kinds(steps)).not.toContain('intro')
+    expect(steps.some((s) => s.kind === 'lesson' && s.exercise.type === 'fill-blank')).toBe(true)
   })
 
-  it('asks for the pinyin when meaning to hanzi cannot be built', () => {
-    const check = run({ ...full, words: ['word:nomean' as StudyItemId] }).filter((s) => s.section === 'check')
-    expect(check.map((s) => (s.kind === 'practice' ? s.exercise.type : null))).toEqual(['pinyin-choice'])
+  it('a text part has the dialogue and its questions, no intro', () => {
+    const steps = run(part('d', { ...full, sentences: [] }))
+    expect(kinds(steps)).toContain('dialogue')
+    expect(lessonTypes(steps)).toContain('comprehension')
+    expect(kinds(steps)).not.toContain('intro')
   })
 
-  it('keeps the grammar note in a full last part: word drills give way first', () => {
-    const q = full.questions[0]!
-    const steps = run({ ...full, words: ids(8), grammar: ['g1'], questions: [q, q, q, q, q] })
-    expect(steps.some((s) => s.kind === 'grammar')).toBe(true)
-    expect(steps.some((s) => s.section === 'check')).toBe(true)
+  it('a review part is TEST_OUT_QUESTIONS graded questions, all in the check section', () => {
+    const steps = run(part('t', { ...full, words: ids(12) }))
+    expect(steps).toHaveLength(TEST_OUT_QUESTIONS)
+    expect(steps.every((s) => (s.kind === 'practice' || s.kind === 'lesson') && s.section === 'check')).toBe(true)
+    expect(run(part('t', { ...full, words: ids(1), sentences: [], dialogue: null, questions: [] })).length).toBeLessThan(TEST_OUT_QUESTIONS)
   })
 
-  it('puts the check last even without a dialogue', () => {
-    expect(run({ ...full, dialogue: null, questions: [] }).at(-1)?.section).toBe('check')
+  it('a speaking part has up to 5 speak steps, and none when the device cannot record', () => {
+    const many = { ...full, sentences: Array.from({ length: 7 }, () => sentence(['他', '大'])) }
+    expect(run(part('s', many), true, 1, true).filter((s) => s.kind === 'speak')).toHaveLength(5)
+    expect(run(part('s'), true, 1, true).filter((s) => s.kind === 'speak')).toHaveLength(3)
+    expect(run(part('s'), true, 1, false)).toEqual([])
   })
 })
 
@@ -235,8 +244,8 @@ describe('quizSteps', () => {
   it('leaves the speak step out of the test-out quiz', () => {
     expect(quizSteps(full, { ...deps(3), canRecord: true }, 100).some((s) => s.kind === 'speak')).toBe(false)
   })
-  it('leaves the quick check out of the test-out quiz', () => {
-    expect(quizSteps(full, deps(3), 100).some((s) => s.section === 'check')).toBe(false)
+  it('builds from every kind of content whatever the part suffix', () => {
+    expect(quizSteps({ ...full, id: 'l1~v1' }, deps(3), 100)).toEqual(quizSteps(full, deps(3), 100))
   })
   it('shows comprehension questions only with a dialogue to read', () => {
     expect(lessonTypes(run(full))).toContain('comprehension')

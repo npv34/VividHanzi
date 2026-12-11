@@ -102,13 +102,13 @@ describe('Lesson page', () => {
     expect(Object.keys(loadProgress(storage).items)).toEqual(expect.arrayContaining(['word:水', 'word:茶']))
   })
 
-  it('the progress line names the section, and the redone questions', async () => {
+  it('the progress line names the section (no quick check), and the redone questions', async () => {
     const seen: string[] = []
     open(memoryStorage())
     await play(userEvent.setup(), true, seen)
 
     expect(seen[0]).toMatch(/^Vocabulary · Step 1 of /)
-    expect(seen.some((line) => line.startsWith('Quick check · '))).toBe(true)
+    expect(seen.some((line) => line.startsWith('Quick check · '))).toBe(false)
     expect(seen.at(-1)).toMatch(/^Try again · /)
   })
 
@@ -228,6 +228,38 @@ describe('Lesson page', () => {
     })
     expect(loadProgress(storage).items[`word:${hanzi}`]?.timesSeen).toBe(1)
     expect(loadCourseProgress(storage).hsk1?.current?.step).toBe(2)
+  })
+  describe('by part type', () => {
+    const base = parseCourseContent(course)!.chapters[0]!.lessons[0]!
+    const render = (lesson: typeof base, storage = memoryStorage()) => {
+      renderWithProviders(<LessonPlayer lesson={lesson} courseSlug="hsk1" persist onExit={() => {}} />, { storage })
+      return storage
+    }
+    const seen = (storage: ReturnType<typeof memoryStorage>) => Object.keys(loadProgress(storage).items)
+
+    it('finishing a vocabulary part introduces its words', async () => {
+      const storage = render({ ...base, id: 'l1~v1', questions: [] })
+      await play(userEvent.setup())
+      expect(seen(storage)).toEqual(expect.arrayContaining(['word:水', 'word:茶']))
+      expect(screen.getByText('New words').parentElement).toHaveTextContent('2')
+    })
+
+    it('finishing a review part introduces no word', async () => {
+      const storage = render({ ...base, id: 'l1~t' })
+      await play(userEvent.setup())
+      expect(loadCourseProgress(storage).hsk1?.lessons['l1~t']?.score).toBe(1)
+      expect(screen.getByText('New words').parentElement).toHaveTextContent('0')
+    })
+
+    it('a part with no steps says so, leaves by the exit button and is not marked done', async () => {
+      const onExit = vi.fn()
+      const storage = memoryStorage()
+      renderWithProviders(<LessonPlayer lesson={{ ...base, id: 'l1~s' }} courseSlug="hsk1" persist onExit={onExit} />, { storage })
+      expect(await screen.findByText('This part has no exercises on this device.')).toBeInTheDocument()
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Leave lesson' }))
+      expect(onExit).toHaveBeenCalled()
+      expect(loadCourseProgress(storage)).toEqual({})
+    })
   })
 })
 

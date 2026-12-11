@@ -110,6 +110,7 @@ export const en = {
   'lesson.speak.unavailable': 'The speech service is not available right now.',
   'lesson.speak.noTones': "Tones are not graded. Your voice is sent to the browser's speech service.",
   'lesson.speak.micBlocked': 'The microphone is blocked or missing. You can go on.',
+  'lesson.noSteps': 'This part has no exercises on this device.',
   'lesson.exit': 'Leave lesson',
   'quiz.progress': 'Question {current}/{total}',
   'quiz.tooFew': "This lesson doesn't have enough questions for a test.",
