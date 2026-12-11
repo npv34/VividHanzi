@@ -1,5 +1,6 @@
 import type { CourseContent, CourseChapter, LessonContent } from '../content/course.ts'
-import type { LocalizedText } from '../content/types.ts'
+import type { ContentLanguage, LocalizedText } from '../content/types.ts'
+import { pickLocalized } from '../content/localized.ts'
 import { canTestOut, isRequiredPart, lessonIdOf, partKind } from './lessonParts.ts'
 import type { CourseState } from './progress.ts'
 
@@ -46,3 +47,6 @@ export function testOutPart(group: LessonGroup): LessonContent | undefined {
   const part = group.parts.find((p) => partKind(p.id) === 'review') ?? (group.parts.length === 1 ? group.parts[0] : undefined)
   return part && canTestOut(part) ? part : undefined
 }
+
+/** A part's own name ("Từ vựng 2"), without the lesson title in front. */
+export const partName = (part: LessonContent, language: ContentLanguage): string => pickLocalized(part.title, language).split(' · ').at(-1)!

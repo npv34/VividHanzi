@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { ProgressBar } from '../../components/ui/ProgressBar.tsx'
 import { pickLocalized } from '../../features/content/localized.ts'
-import { courseProgress, groupParts, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
+import { courseProgress, groupParts, partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { continueLesson, courseLessons, groupStatus, withLegacyParts } from '../../features/courses/path.ts'
 import { useProgress } from '../../features/progress/progressContext.ts'
@@ -120,7 +120,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                             ))}
                           </div>
                           <p className="mb-3 text-sm text-ink-muted">
-                            {t('courses.part', { k: required.findIndex((p) => p.id === next.id) + 1, n: required.length, words: next.words.length })}
+                            {`${partName(next, language)} · ${t('lessonOverview.progress', { done: required.filter((p) => state?.lessons[p.id]).length, total: required.length })}`}
                           </p>
                           <ButtonLink to={`${base}/lessons/${next.id}`} className="w-full">
                             {t('courses.continue')}

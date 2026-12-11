@@ -3,7 +3,7 @@ import { t } from '../../../i18n/index.ts'
 import { useClassCourses } from '../../classes/useClassCourses.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
-import { courseProgress, groupParts } from '../coursePath.ts'
+import { courseProgress, groupParts, partName, requiredParts } from '../coursePath.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
 import { activeCourseSlug, continueLesson, withLegacyParts } from '../path.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
@@ -35,11 +35,9 @@ export function ContinueCard() {
               : t('today.continueCourse', { course: pickLocalized(active.course.title, language) })}
           </p>
           <h2 className="mt-1 text-2xl font-semibold">{pickLocalized(group.title, language)}</h2>
-          {group.parts.length > 1 && (
-            <p className="text-sm opacity-80">
-              {t('courses.partOf', { k: group.parts.findIndex((p) => p.id === next.id) + 1, n: group.parts.length })}
-            </p>
-          )}
+          <p className="text-sm opacity-80">
+            {`${partName(next, language)} · ${t('lessonOverview.progress', { done: requiredParts(group).filter((p) => state?.lessons[p.id]).length, total: requiredParts(group).length })}`}
+          </p>
         </div>
       </div>
       <div

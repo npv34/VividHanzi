@@ -4,7 +4,7 @@ import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { ProgressBar } from '../../components/ui/ProgressBar.tsx'
 import type { CourseContent, LessonContent } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
-import { requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
+import { partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { partKind } from '../../features/courses/lessonParts.ts'
 import { groupsOf, findGroup, firstUndone, groupStatus, withLegacyParts } from '../../features/courses/path.ts'
@@ -36,7 +36,7 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
   const doneCount = required.filter((p) => state?.lessons[p.id]).length
   const next = firstUndone(group, state)
   const test = testOutPart(group)
-  const name = (p: LessonContent) => pickLocalized(p.title, language).split(' · ').at(-1)!
+  const name = (p: LessonContent) => partName(p, language)
   const sub = (p: LessonContent) => {
     switch (partKind(p.id)) {
       case 'vocab':

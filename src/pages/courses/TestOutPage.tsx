@@ -38,14 +38,14 @@ function TestOut({ slug, group, lesson }: { slug: string; group: LessonGroup; le
   const navigate = useNavigate()
   const { markLessonsDone } = useCourseProgress()
   const [score, setScore] = useState<number | null>(null)
-  const back = `/courses/${slug}`
+  const back = `/courses/${slug}/lessons/${group.id}`
   if (score !== null) {
     const percent = Math.round(score * 100)
     return (
       <div className="flex flex-col gap-4">
         <p>{t(score >= PASS_SCORE ? 'courses.testOutPassed' : 'courses.testOutFailed', { percent })}</p>
         <ButtonLink to={back} className="self-start">
-          {t('courses.backToCourse')}
+          {t('courses.backToLesson')}
         </ButtonLink>
       </div>
     )

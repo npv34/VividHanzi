@@ -156,7 +156,7 @@ describe('Course page', () => {
     const storage = memoryStorage()
     saveCourseProgress({ hsk1: doneState('p~v1') }, storage)
     open('/courses/hsk1', storage, fetchFn)
-    expect(await screen.findByText('Part 2/5 · 6 words')).toBeInTheDocument()
+    expect(await screen.findByText('Từ vựng 2 · 1/5 parts')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /Bài p$/ })).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/p~v2')
     expect(screen.getByText('0/1 lessons')).toBeInTheDocument()
@@ -187,9 +187,10 @@ describe('Test-out', () => {
     await user.click(links[0]!)
     await answer(user, () => screen.queryByText(/You passed/) !== null)
         expect(loadProgress(storage).items).toEqual({})
-    await user.click(screen.getByRole('link', { name: 'Back to the course' }))
+    expect(screen.getByRole('link', { name: 'Back to the lesson' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1')
+    await user.click(screen.getByRole('link', { name: 'Back to the lesson' }))
     expect(Object.keys(loadCourseProgress(storage).hsk1!.lessons).sort()).toEqual(req('l1'))
-    expect(await screen.findByRole('link', { name: /Bài l1/ })).toHaveTextContent('Done')
+    expect(await screen.findByText('2/2 parts')).toBeInTheDocument()
   })
 
   it('failing marks nothing', async () => {
