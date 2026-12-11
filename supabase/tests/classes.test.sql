@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(57);
+select plan(58);
 
 select tests.create_user('t@x.vn', 'teacher') as t \gset
 select tests.create_user('t2@x.vn', 'teacher') as t2 \gset
@@ -109,6 +109,7 @@ select is((select result from public.class_invite(:'c', array['w@x.vn'])), 'join
 select tests.authenticate_as(:'t');
 select public.class_invite(:'c', array['v@x.vn']);
 select is((select display_name from public.class_roster(:'c') where email = 'v@x.vn'), null, 'roster không lộ tên người mới được mời');
+select is((select user_id from public.class_roster(:'c') where email = 'v@x.vn'), null, 'roster không lộ email đó có tài khoản hay không');
 select tests.authenticate_as(:'v');
 select public.class_accept_invite(:'c');
 select tests.authenticate_as(:'t');
