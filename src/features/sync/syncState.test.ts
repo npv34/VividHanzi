@@ -9,9 +9,14 @@ describe('planSync', () => {
     expect(planSync(null, 'user-1', null)).toBe('push')
   })
 
-  it('merges the first time this device uses the account', () => {
+  it('merges what was learnt signed out the first time this device uses the account', () => {
     expect(planSync(null, 'user-1', 'T1')).toBe('merge')
-    expect(planSync({ ...state, userId: 'other' }, 'user-1', 'T1')).toBe('merge')
+  })
+
+  it("never mixes another account's data in: downloads this account's, or starts empty", () => {
+    expect(planSync({ ...state, userId: 'other' }, 'user-1', 'T1')).toBe('pull')
+    expect(planSync({ ...state, userId: 'other', dirty: true }, 'user-1', 'T1')).toBe('pull')
+    expect(planSync({ ...state, userId: 'other' }, 'user-1', null)).toBe('reset')
   })
 
   it('downloads if another device uploaded and nothing changed here', () => {

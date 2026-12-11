@@ -50,6 +50,17 @@ export function writeSnapshot(snapshot: Snapshot, storage?: KeyValueStorage): vo
   }
 }
 
+/** Removes all synced data from this browser (device-only data such as the install prompt stays). */
+export function clearSnapshot(storage?: KeyValueStorage): void {
+  for (const key of SYNCED_KEYS) {
+    try {
+      storage?.removeItem(key)
+    } catch {
+      // Storage blocked: nothing to remove
+    }
+  }
+}
+
 /** Turns what comes from the cloud into a copy, dropping anything that isn't app data. */
 export function parseSnapshot(value: unknown): Snapshot {
   if (!isRecord(value)) return {}

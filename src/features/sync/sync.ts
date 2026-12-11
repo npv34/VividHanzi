@@ -1,5 +1,5 @@
 import type { KeyValueStorage } from '../../lib/storage.ts'
-import { mergeSnapshots, normalizeSnapshot, readSnapshot, writeSnapshot, type Snapshot } from './snapshot.ts'
+import { clearSnapshot, mergeSnapshots, normalizeSnapshot, readSnapshot, writeSnapshot, type Snapshot } from './snapshot.ts'
 import { loadSyncState, planSync, saveSyncState } from './syncState.ts'
 
 /** The cloud copy of the user's data. */
@@ -40,10 +40,15 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
   const action = planSync(state && { ...state, dirty }, userId, remote?.updatedAt ?? null)
   if (action === 'none') return false
 
+  // Data of another account is never kept: it goes before anything of this account comes in
+  if (state && state.userId !== userId) clearSnapshot(storage)
   const local = readSnapshot(storage)
   let upload: Snapshot | null = null
   let localChanged = false
-  if (action === 'pull' && remote) {
+  if (action === 'reset') {
+    upload = {}
+    localChanged = true
+  } else if (action === 'pull' && remote) {
     writeSnapshot(normalizeSnapshot(remote.data), storage)
     localChanged = true
   } else if (action === 'merge' && remote) {

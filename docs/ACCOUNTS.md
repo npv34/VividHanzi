@@ -36,8 +36,8 @@ Code: `features/account/AccountProvider.tsx` and `features/sync/`.
 
 ## Merging
 
-`merge.ts` runs only when both sides changed, or the first time a device uses
-the account:
+`merge.ts` runs only when both sides changed, or when data learnt signed out
+meets the account for the first time:
 
 - each character or word keeps the version reviewed most recently;
 - each day keeps the record with the most answers (never added up);
@@ -48,10 +48,18 @@ the account:
 Known limitation: a set removed on one device comes back if another device
 still had it and both changed before syncing.
 
-## Signing out
+## Signing out and switching accounts
 
-Signing out uploads anything pending and leaves the data in the browser. The
-next account that signs in on that browser merges its data with it.
+Data belongs to the account (devices can be shared, e.g. at the centre):
+
+- Signing out uploads anything pending, then clears the learning data
+  (`SYNCED_KEYS`) from the browser, so the next person starts clean. If the
+  upload fails (offline), the user stays signed in and nothing is cleared.
+- Signing in on a browser that holds another account's data (switching
+  without signing out) replaces it with this account's copy (`pull`), or
+  starts empty if the account has none yet (`reset`). It is never merged.
+- What was learnt signed out (no account yet on this browser) is still merged
+  into the first account that signs in.
 
 The localStorage keys (`hanzivocab.*`, plus `hanzivocab.sync` for the sync
 state) keep the app's old name on purpose, so saved progress survives.

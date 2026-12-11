@@ -51,4 +51,11 @@ describe('AccountCard', () => {
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(account.signOut).toHaveBeenCalled()
   })
+
+  it('says why it stayed signed in when the progress could not be uploaded', async () => {
+    const user = userEvent.setup()
+    renderCard({ user: { id: 'u1', email: 'a@b.c' }, syncStatus: 'error', signOut: vi.fn(() => Promise.reject(new Error('sync_failed'))) })
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your progress could not be saved')
+  })
 })

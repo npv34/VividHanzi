@@ -32,13 +32,18 @@ export function loadSyncState(storage?: KeyValueStorage): SyncState | null {
  * - `pull`: download the cloud (another device uploaded changes and there is nothing new here).
  * - `merge`: both sides changed, or this device uses this account for the
  *   first time: combine them and upload the result.
+ * - `reset`: the data here belongs to another account and this one has no copy yet: start empty.
  * - `none`: everything is up to date.
+ *
+ * Data learnt signed out (no state) is merged into the first account; data of
+ * another account (state for someone else) is never mixed in.
  */
-export type SyncAction = 'push' | 'pull' | 'merge' | 'none'
+export type SyncAction = 'push' | 'pull' | 'merge' | 'reset' | 'none'
 
 export function planSync(state: SyncState | null, userId: string, remoteUpdatedAt: string | null): SyncAction {
+  if (state && state.userId !== userId) return remoteUpdatedAt === null ? 'reset' : 'pull'
   if (remoteUpdatedAt === null) return 'push'
-  if (state?.userId !== userId) return 'merge'
+  if (!state) return 'merge'
   if (remoteUpdatedAt !== state.syncedAt) return state.dirty ? 'merge' : 'pull'
   return state.dirty ? 'push' : 'none'
 }
@@ -53,7 +58,7 @@ export function markSyncDirty(storage?: KeyValueStorage): void {
   if (state && !state.dirty) saveSyncState({ ...state, dirty: true }, storage)
 }
 
-/** On sign-out: the next account to sign in will merge its data with the data here. */
+/** On sign-out, once the learning data here is cleared: the browser is back to signed-out use. */
 export function clearSyncState(storage = getBrowserStorage()): void {
   try {
     storage?.removeItem(SYNC_STATE_STORAGE_KEY)

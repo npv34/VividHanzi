@@ -4,7 +4,7 @@ import { createEmptyProgress, recordAnswer } from '../progress/progress.ts'
 import { loadProgress, PROGRESS_STORAGE_KEY, saveProgress } from '../progress/storage.ts'
 import { readSnapshot, type Snapshot } from './snapshot.ts'
 import { syncUserData, type CloudCopy, type CloudStore } from './sync.ts'
-import { loadSyncState, markSyncDirty } from './syncState.ts'
+import { loadSyncState, markSyncDirty, saveSyncState } from './syncState.ts'
 
 /** In-memory cloud: every save gets a new `updatedAt`. */
 function fakeCloud(initial: CloudCopy | null = null): CloudStore & { copy: CloudCopy | null; saves: number } {
@@ -54,6 +54,43 @@ describe('syncUserData', () => {
     expect(localChanged).toBe(true)
     expect(Object.keys(loadProgress(storage).items).toSorted()).toEqual(['char:你', 'char:好'])
     expect(cloud.copy?.data).toEqual(readSnapshot(storage))
+  })
+
+  it("signing in on a device holding another account's data replaces it with this account's", async () => {
+    const mine = storageWithAnswer('char:好', monday)
+    const cloud = fakeCloud({ data: readSnapshot(mine), updatedAt: 'T1' })
+    const storage = storageWithAnswer('char:你', tuesday)
+    saveSyncState({ userId: 'user-A', syncedAt: 'T9', dirty: false }, storage)
+
+    const localChanged = await syncUserData({ cloud, userId: 'user-B', storage, changeCount: noChanges })
+
+    expect(localChanged).toBe(true)
+    expect(Object.keys(loadProgress(storage).items)).toEqual(['char:好'])
+    expect(cloud.saves).toBe(0)
+    expect(loadSyncState(storage)).toEqual({ userId: 'user-B', syncedAt: 'T1', dirty: false })
+  })
+
+  it("leaves nothing of the other account behind, even data the new account's copy doesn't have", async () => {
+    const cloud = fakeCloud({ data: { [PROGRESS_STORAGE_KEY]: readSnapshot(storageWithAnswer('char:好', monday))[PROGRESS_STORAGE_KEY] }, updatedAt: 'T1' })
+    const storage = storageWithAnswer('char:你', tuesday)
+    storage.setItem('hanzivocab.courses', JSON.stringify({ version: 1, courses: { a: { lessons: {} } } }))
+    saveSyncState({ userId: 'user-A', syncedAt: 'T9', dirty: false }, storage)
+
+    await syncUserData({ cloud, userId: 'user-B', storage, changeCount: noChanges })
+
+    expect(storage.getItem('hanzivocab.courses')).toBeNull()
+  })
+
+  it('a new account on a device holding another account\'s data starts empty, and the other data is not uploaded to it', async () => {
+    const storage = storageWithAnswer('char:你', tuesday)
+    saveSyncState({ userId: 'user-A', syncedAt: 'T9', dirty: false }, storage)
+    const cloud = fakeCloud()
+
+    const localChanged = await syncUserData({ cloud, userId: 'user-B', storage, changeCount: noChanges })
+
+    expect(localChanged).toBe(true)
+    expect(readSnapshot(storage)).toEqual({})
+    expect(cloud.copy?.data).toEqual({})
   })
 
   it("downloads another device's changes without uploading", async () => {
