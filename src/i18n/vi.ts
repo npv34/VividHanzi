@@ -427,6 +427,8 @@ export const vi: Record<MessageKey, string> = {
   'install.iosStepAdd': 'Chọn "Thêm vào Màn hình chính".',
   'install.installed': 'VividHanzi đã được cài đặt trên thiết bị này.',
   'install.unavailable': 'Trình duyệt này không thể cài đặt ứng dụng web. Hãy thử Chrome trên Android hoặc Safari trên iPhone.',
+  'update.title': 'Có bản mới',
+  'update.reload': 'Tải lại',
   'settings.appearance': 'Giao diện',
   'settings.theme': 'Chủ đề màu',
   'settings.themeSystem': 'Theo hệ thống',

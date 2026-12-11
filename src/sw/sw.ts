@@ -1,0 +1,72 @@
+import { chooseStrategy } from './routing.ts'
+
+declare const self: ServiceWorkerGlobalScope
+declare const __PRECACHE__: string[]
+declare const __VERSION__: string
+
+const PRECACHE = 'vividhanzi-' + __VERSION__
+const RUNTIME = 'vividhanzi-runtime'
+const precached = new Set(__PRECACHE__)
+const scope = self.registration.scope
+
+self.addEventListener('install', (event) => {
+  // No skipWaiting: the page asks for it. A failed addAll fails the install; the old worker keeps running.
+  event.waitUntil(
+    caches.open(PRECACHE).then((cache) => cache.addAll(__PRECACHE__.map((p) => new URL(p, scope).href))),
+  )
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('vividhanzi-') && k !== PRECACHE && k !== RUNTIME)
+            .map((k) => caches.delete(k)),
+        ),
+      ),
+  )
+})
+
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') void self.skipWaiting()
+})
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  const strategy = chooseStrategy(
+    { url: request.url, method: request.method, navigate: request.mode === 'navigate' },
+    scope,
+    precached,
+  )
+  if (strategy === 'passthrough') return
+  event.respondWith(respond(event, strategy))
+})
+
+async function respond(
+  event: FetchEvent,
+  strategy: 'page' | 'cache-first' | 'cache-and-store',
+): Promise<Response> {
+  const { request } = event
+  if (strategy === 'page') {
+    try {
+      return await fetch(request)
+    } catch (err) {
+      const fallback = await caches.match(new URL('index.html', scope).href, { cacheName: PRECACHE })
+      if (fallback) return fallback
+      throw err
+    }
+  }
+  if (strategy === 'cache-first') {
+    return (await caches.match(request, { cacheName: PRECACHE })) ?? fetch(request)
+  }
+  const cache = await caches.open(RUNTIME)
+  const hit = await cache.match(request)
+  if (hit) return hit
+  const response = await fetch(request)
+  // A full cache must not fail a request the network answered.
+  if (response.ok) event.waitUntil(cache.put(request, response.clone()).catch(() => {}))
+  return response
+}

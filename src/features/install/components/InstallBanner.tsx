@@ -4,6 +4,8 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { t } from '../../../i18n/index.ts'
 import { useCourseProgress } from '../../courses/courseProgressContext.ts'
 import { useProgress } from '../../progress/progressContext.ts'
+import { isBusyPath } from '../busyPath.ts'
+import { useWaitingUpdate } from '../serviceWorker.ts'
 import { useInstallPrompt } from '../useInstallPrompt.ts'
 import { IosInstallSteps } from './IosInstallSteps.tsx'
 
@@ -21,16 +23,17 @@ export function InstallBanner() {
   const { mode, dismissed, install, dismiss } = useInstallPrompt()
   const { progress } = useProgress()
   const { progress: courses } = useCourseProgress()
+  const waitingUpdate = useWaitingUpdate()
 
   const finishedSomething =
     // Answers make the day's activity; an item added from the word page does not
     Object.keys(progress.activity).length > 0 || Object.values(courses).some((c) => Object.keys(c.lessons).length > 0)
   const hidden =
     !finishedSomething ||
-    pathname.startsWith('/study/practice') ||
-    /^\/courses\/[^/]+\/(lessons\/|placement)/.test(pathname) ||
+    isBusyPath(pathname) ||
     pathname === '/settings'
-  if (!mode || dismissed || hidden) return null
+  // The update banner takes the same spot
+  if (!mode || dismissed || hidden || waitingUpdate) return null
 
   return (
     <aside

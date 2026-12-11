@@ -9,6 +9,7 @@ import { createEmptyProgress, introduceItem, recordAnswer } from '../../progress
 import { ProgressProvider } from '../../progress/ProgressProvider.tsx'
 import { saveProgress } from '../../progress/storage.ts'
 import { memoryStorage } from '../../../test/memoryStorage.ts'
+import { setWaitingUpdate } from '../serviceWorker.ts'
 import { listenForInstallPrompt } from '../nativeInstallPrompt.ts'
 import { InstallBanner } from './InstallBanner.tsx'
 
@@ -47,7 +48,10 @@ let stopListening: () => void
 beforeEach(() => {
   stopListening = listenForInstallPrompt()
 })
-afterEach(() => stopListening())
+afterEach(() => {
+  stopListening()
+  setWaitingUpdate(null)
+})
 
 describe('InstallBanner', () => {
   it("doesn't show if the browser doesn't offer installation", () => {
@@ -113,6 +117,13 @@ describe('InstallBanner', () => {
 
   it("doesn't cover the placement test", () => {
     renderBanner('/courses/x/placement')
+    fireInstallPrompt('accepted')
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  })
+
+  it('hides while an update waits, as the update banner takes its place', () => {
+    setWaitingUpdate(vi.fn())
+    renderBanner()
     fireInstallPrompt('accepted')
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })

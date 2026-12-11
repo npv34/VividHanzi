@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router'
+import { UpdateBanner } from '../../features/install/components/UpdateBanner.tsx'
 import { InstallBanner } from '../../features/install/components/InstallBanner.tsx'
 import { t } from '../../i18n/index.ts'
 import { MainNavigation } from './MainNavigation.tsx'
@@ -29,6 +30,7 @@ export function AppLayout() {
       </main>
 
       <InstallBanner />
+      <UpdateBanner />
     </div>
   )
 }

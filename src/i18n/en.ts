@@ -429,6 +429,8 @@ export const en = {
   'install.iosStepAdd': 'Choose "Add to Home Screen".',
   'install.installed': 'VividHanzi is installed on this device.',
   'install.unavailable': 'This browser cannot install web apps. Try Chrome on Android or Safari on iPhone.',
+  'update.title': 'A new version is ready',
+  'update.reload': 'Reload',
   'settings.appearance': 'Appearance',
   'settings.theme': 'Theme',
   'settings.themeSystem': 'System',
