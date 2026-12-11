@@ -40,7 +40,7 @@ const MAX_LISTEN_ORDERS = 2
 const HAN = /\p{Script=Han}/u
 
 /** Lower is kept first. Intros are never dropped; teacher-written content outranks per-word drills. */
-const RANK = { intro: 0, teacher: 1, check: 2, grammar: 3, writing: 4, order: 5, drill: 6 } as const
+const RANK = { intro: 0, teacher: 1, grammar: 2, check: 3, writing: 4, order: 5, drill: 6 } as const
 /** Questions closing each part, on its words, the other way round (meaning → hanzi). */
 export const CHECK_QUESTIONS = 3
 

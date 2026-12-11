@@ -193,6 +193,13 @@ describe('buildLessonSteps: sections and quick check', () => {
     expect(check.map((s) => (s.kind === 'practice' ? s.exercise.type : null))).toEqual(['pinyin-choice'])
   })
 
+  it('keeps the grammar note in a full last part: word drills give way first', () => {
+    const q = full.questions[0]!
+    const steps = run({ ...full, words: ids(8), grammar: ['g1'], questions: [q, q, q, q, q] })
+    expect(steps.some((s) => s.kind === 'grammar')).toBe(true)
+    expect(steps.some((s) => s.section === 'check')).toBe(true)
+  })
+
   it('puts the check last even without a dialogue', () => {
     expect(run({ ...full, dialogue: null, questions: [] }).at(-1)?.section).toBe('check')
   })
