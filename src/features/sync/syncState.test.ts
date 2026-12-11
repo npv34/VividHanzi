@@ -6,28 +6,27 @@ const state = { userId: 'user-1', syncedAt: 'T1', dirty: false }
 
 describe('planSync', () => {
   it('uploads local data if the cloud has no copy yet', () => {
-    expect(planSync(null, 'user-1', null)).toBe('push')
+    expect(planSync(null, null)).toBe('push')
   })
 
-  it('merges the first time this device uses the account', () => {
-    expect(planSync(null, 'user-1', 'T1')).toBe('merge')
-    expect(planSync({ ...state, userId: 'other' }, 'user-1', 'T1')).toBe('merge')
+  it('merges what was learnt signed out the first time this device uses the account', () => {
+    expect(planSync(null, 'T1')).toBe('merge')
   })
 
   it('downloads if another device uploaded and nothing changed here', () => {
-    expect(planSync(state, 'user-1', 'T2')).toBe('pull')
+    expect(planSync(state, 'T2')).toBe('pull')
   })
 
   it('merges if both sides changed', () => {
-    expect(planSync({ ...state, dirty: true }, 'user-1', 'T2')).toBe('merge')
+    expect(planSync({ ...state, dirty: true }, 'T2')).toBe('merge')
   })
 
   it('uploads local changes if the cloud has not changed', () => {
-    expect(planSync({ ...state, dirty: true }, 'user-1', 'T1')).toBe('push')
+    expect(planSync({ ...state, dirty: true }, 'T1')).toBe('push')
   })
 
   it('does nothing when everything is up to date', () => {
-    expect(planSync(state, 'user-1', 'T1')).toBe('none')
+    expect(planSync(state, 'T1')).toBe('none')
   })
 })
 

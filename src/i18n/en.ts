@@ -420,6 +420,7 @@ export const en = {
   'account.error': "Couldn't sign in. Please try again.",
   'account.signedInAs': 'Signed in as {email}.',
   'account.signOut': 'Sign out',
+  'account.signOutFailed': 'Your progress could not be saved to your account (you may be offline), so you are still signed in. Try again when you are online.',
   'account.syncIdle': 'Not synced yet.',
   'account.syncing': 'Syncing…',
   'account.synced': 'Your progress is synced.',

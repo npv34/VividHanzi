@@ -4,9 +4,9 @@ import { getUiLocale } from '../../i18n/index.ts'
 import { getBrowserStorage, type KeyValueStorage } from '../../lib/storage.ts'
 import { loadSettings } from '../settings/settings.ts'
 import { observeStorage } from '../sync/observeStorage.ts'
-import { isSyncedKey } from '../sync/snapshot.ts'
+import { clearSnapshot, isSyncedKey } from '../sync/snapshot.ts'
 import { syncUserData } from '../sync/sync.ts'
-import { clearSyncState, markSyncDirty } from '../sync/syncState.ts'
+import { clearSyncState, loadSyncState, markSyncDirty } from '../sync/syncState.ts'
 import { AccountContext, type AccountContextValue, type AccountUser, type SyncStatus } from './accountContext.ts'
 import { createSupabaseCloud, getSupabaseConfig, loadSupabaseClient, type SupabaseConfig } from './supabase.ts'
 
@@ -44,44 +44,54 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
   const session = useRef<{ client: SupabaseClient; userId: string } | null>(null)
   const running = useRef(false)
   const runAgain = useRef(false)
+  // The run in progress: a caller asking meanwhile waits for it (and the run after it)
+  const inFlight = useRef<Promise<boolean> | null>(null)
   const pushTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
-  const sync = useCallback(async () => {
+  /** Resolves `true` once the data is uploaded and downloaded, `false` if a run failed. */
+  const sync = useCallback((): Promise<boolean> => {
     if (running.current) {
       runAgain.current = true
-      return
+      return inFlight.current ?? Promise.resolve(false)
     }
     running.current = true
-    try {
-      do {
-        runAgain.current = false
-        const current = session.current
-        if (!current) return
-        setSyncStatus('syncing')
-        const localChanged = await syncUserData({
-          cloud: createSupabaseCloud(current.client),
-          userId: current.userId,
-          storage: baseStorage,
-          changeCount: () => changes.current,
-        })
-        if (localChanged) {
-          // The UI language is fixed at startup: one that arrived through sync needs a reload to apply
-          if (loadSettings(baseStorage).uiLanguage !== getUiLocale()) {
-            window.location.reload()
-            return
+    const run = async (): Promise<boolean> => {
+      let ok = true
+      try {
+        do {
+          runAgain.current = false
+          const current = session.current
+          if (!current) return ok
+          setSyncStatus('syncing')
+          const localChanged = await syncUserData({
+            cloud: createSupabaseCloud(current.client),
+            userId: current.userId,
+            storage: baseStorage,
+            changeCount: () => changes.current,
+          })
+          if (localChanged) {
+            // The UI language is fixed at startup: one that arrived through sync needs a reload to apply
+            if (loadSettings(baseStorage).uiLanguage !== getUiLocale()) {
+              window.location.reload()
+              return ok
+            }
+            setDataVersion((version) => version + 1)
           }
-          setDataVersion((version) => version + 1)
-        }
-        setSyncStatus('synced')
-      } while (runAgain.current)
-    } catch (error) {
-      // Offline or Supabase down: changes stay marked as pending and upload next time.
-      // Logged so the cause (e.g. a missing table) shows in the browser console.
-      console.error('Sync failed', error)
-      setSyncStatus('error')
-    } finally {
-      running.current = false
+          setSyncStatus('synced')
+        } while (runAgain.current)
+      } catch (error) {
+        // Offline or Supabase down: changes stay marked as pending and upload next time.
+        // Logged so the cause (e.g. a missing table) shows in the browser console.
+        console.error('Sync failed', error)
+        setSyncStatus('error')
+        ok = false
+      } finally {
+        running.current = false
+      }
+      return ok
     }
+    inFlight.current = run()
+    return inFlight.current
   }, [baseStorage])
 
   // Every change to the user's data is recorded and, when signed in, uploaded shortly after
@@ -115,8 +125,16 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
       .then((loaded) => {
         if (cancelled) return
         setClient(loaded)
+        let seenUserId: string | null = null
         const { data } = loaded.auth.onAuthStateChange((_event, authSession) => {
           const authUser = authSession?.user
+          // Signed out (here or in another tab) or another account: the data in memory is someone
+          // else's now. A reload drops it before it can be written back or uploaded
+          if (seenUserId !== null && authUser?.id !== seenUserId) {
+            window.location.reload()
+            return
+          }
+          seenUserId = authUser?.id ?? null
           setUser((previous) => {
             if (!authUser) return null
             return previous?.id === authUser.id ? previous : { id: authUser.id, email: authUser.email ?? null }
@@ -173,11 +191,20 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
       },
       signOut: async () => {
         if (!client) return
-        // Upload anything pending before signing out. The data stays in this browser.
+        // Upload anything pending first: the learning data is then cleared from this
+        // browser, so the next account starts clean. Not uploaded: stay signed in, lose nothing.
         clearTimeout(pushTimer.current)
-        await sync()
-        await client.auth.signOut()
+        // A change made during the upload is still pending: one more sync, then give up
+        let settled = false
+        for (let attempt = 0; attempt < 2 && !settled; attempt++) {
+          settled = (await sync()) && !loadSyncState(baseStorage)?.dirty
+        }
+        if (!settled) throw new Error('sync_failed')
+        // Cleared before signing out: the sign-out event reloads the page (here and in other tabs)
+        clearSnapshot(baseStorage)
         clearSyncState(baseStorage)
+        await client.auth.signOut()
+        window.location.reload()
       },
     }),
     [config, loading, user, syncStatus, client, sync, baseStorage],

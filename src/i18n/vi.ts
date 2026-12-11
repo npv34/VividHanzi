@@ -419,6 +419,7 @@ export const vi: Record<MessageKey, string> = {
   'account.error': 'Không đăng nhập được. Vui lòng thử lại.',
   'account.signedInAs': 'Đã đăng nhập bằng {email}.',
   'account.signOut': 'Đăng xuất',
+  'account.signOutFailed': 'Chưa lưu được tiến độ lên tài khoản (có thể do mất mạng), nên bạn vẫn đang đăng nhập. Hãy thử lại khi có mạng.',
   'account.syncIdle': 'Chưa đồng bộ.',
   'account.syncing': 'Đang đồng bộ…',
   'account.synced': 'Tiến độ của bạn đã được đồng bộ.',

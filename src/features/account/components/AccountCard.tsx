@@ -19,6 +19,7 @@ export function AccountCard() {
   const [email, setEmail] = useState('')
   const [emailState, setEmailState] = useState<EmailState>('idle')
   const [googleError, setGoogleError] = useState(false)
+  const [signOutFailed, setSignOutFailed] = useState(false)
   const emailId = useId()
 
   if (!enabled || loading) return null
@@ -32,10 +33,21 @@ export function AccountCard() {
           {t(SYNC_STATUS_TEXT[syncStatus])}
         </p>
         <div>
-          <Button variant="secondary" onClick={() => void signOut()}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setSignOutFailed(false)
+              signOut().catch(() => setSignOutFailed(true))
+            }}
+          >
             {t('account.signOut')}
           </Button>
         </div>
+        {signOutFailed && (
+          <p role="alert" className="text-sm text-danger">
+            {t('account.signOutFailed')}
+          </p>
+        )}
       </Card>
     )
   }

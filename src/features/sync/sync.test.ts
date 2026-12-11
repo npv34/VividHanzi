@@ -4,7 +4,7 @@ import { createEmptyProgress, recordAnswer } from '../progress/progress.ts'
 import { loadProgress, PROGRESS_STORAGE_KEY, saveProgress } from '../progress/storage.ts'
 import { readSnapshot, type Snapshot } from './snapshot.ts'
 import { syncUserData, type CloudCopy, type CloudStore } from './sync.ts'
-import { loadSyncState, markSyncDirty } from './syncState.ts'
+import { loadSyncState, markSyncDirty, saveSyncState } from './syncState.ts'
 
 /** In-memory cloud: every save gets a new `updatedAt`. */
 function fakeCloud(initial: CloudCopy | null = null): CloudStore & { copy: CloudCopy | null; saves: number } {
@@ -54,6 +54,94 @@ describe('syncUserData', () => {
     expect(localChanged).toBe(true)
     expect(Object.keys(loadProgress(storage).items).toSorted()).toEqual(['char:你', 'char:好'])
     expect(cloud.copy?.data).toEqual(readSnapshot(storage))
+  })
+
+  it("signing in on a device holding another account's data replaces it with this account's", async () => {
+    const mine = storageWithAnswer('char:好', monday)
+    const cloud = fakeCloud({ data: readSnapshot(mine), updatedAt: 'T1' })
+    const storage = storageWithAnswer('char:你', tuesday)
+    saveSyncState({ userId: 'user-A', syncedAt: 'T9', dirty: false }, storage)
+
+    const localChanged = await syncUserData({ cloud, userId: 'user-B', storage, changeCount: noChanges })
+
+    expect(localChanged).toBe(true)
+    expect(Object.keys(loadProgress(storage).items)).toEqual(['char:好'])
+    expect(cloud.saves).toBe(0)
+    expect(loadSyncState(storage)).toEqual({ userId: 'user-B', syncedAt: 'T1', dirty: false })
+  })
+
+  it("leaves nothing of the other account behind, even data the new account's copy doesn't have", async () => {
+    const cloud = fakeCloud({ data: { [PROGRESS_STORAGE_KEY]: readSnapshot(storageWithAnswer('char:好', monday))[PROGRESS_STORAGE_KEY] }, updatedAt: 'T1' })
+    const storage = storageWithAnswer('char:你', tuesday)
+    storage.setItem('hanzivocab.courses', JSON.stringify({ version: 1, courses: { a: { lessons: {} } } }))
+    saveSyncState({ userId: 'user-A', syncedAt: 'T9', dirty: false }, storage)
+
+    await syncUserData({ cloud, userId: 'user-B', storage, changeCount: noChanges })
+
+    expect(storage.getItem('hanzivocab.courses')).toBeNull()
+  })
+
+  it('a new account on a device holding another account\'s data starts empty, and nothing is uploaded to it yet', async () => {
+    const storage = storageWithAnswer('char:你', tuesday)
+    saveSyncState({ userId: 'user-A', syncedAt: 'T9', dirty: false }, storage)
+    const cloud = fakeCloud()
+
+    const localChanged = await syncUserData({ cloud, userId: 'user-B', storage, changeCount: noChanges })
+
+    expect(localChanged).toBe(true)
+    expect(readSnapshot(storage)).toEqual({})
+    expect(cloud.saves).toBe(0)
+    expect(loadSyncState(storage)?.userId).toBe('user-B')
+    // The next sync uploads what B has by then (after the app reloaded B's empty data)
+    await syncUserData({ cloud, userId: 'user-B', storage, changeCount: noChanges })
+    expect(cloud.saves).toBe(1)
+  })
+
+  it("keeps another account's unsynced changes aside, and gives them back when that account signs in here again", async () => {
+    const storage = storageWithAnswer('char:你', tuesday)
+    saveSyncState({ userId: 'user-A', syncedAt: 'T9', dirty: true }, storage)
+    const cloudB = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt: 'T1' })
+
+    await syncUserData({ cloud: cloudB, userId: 'user-B', storage, changeCount: noChanges })
+    expect(Object.keys(loadProgress(storage).items)).toEqual(['char:好'])
+    expect(JSON.stringify(cloudB.copy?.data)).not.toContain('char:你')
+
+    const cloudA = fakeCloud({ data: {}, updatedAt: 'T9' })
+    await syncUserData({ cloud: cloudA, userId: 'user-A', storage, changeCount: noChanges })
+    expect(Object.keys(loadProgress(storage).items)).toEqual(['char:你'])
+    expect(storage.getItem('hanzivocab.pending.user-A')).toBeNull()
+    expect(cloudA.saves).toBe(0) // switching never waits on the network
+    expect(loadSyncState(storage)).toMatchObject({ userId: 'user-A', dirty: true })
+    await syncUserData({ cloud: cloudA, userId: 'user-A', storage, changeCount: noChanges })
+    expect(JSON.stringify(cloudA.copy?.data)).toContain('char:你')
+  })
+
+  it('keeps set-aside changes until they are uploaded: a failed upload loses nothing', async () => {
+    const storage = memoryStorage()
+    storage.setItem('hanzivocab.pending.user-A', JSON.stringify(readSnapshot(storageWithAnswer('char:你', tuesday))))
+    const failing: CloudStore = { load: () => Promise.resolve({ data: {}, updatedAt: 'T9' }), save: () => Promise.reject(new Error('offline')) }
+
+    await expect(syncUserData({ cloud: failing, userId: 'user-A', storage, changeCount: noChanges })).rejects.toThrow()
+    expect(storage.getItem('hanzivocab.pending.user-A')).toContain('char:你')
+
+    const cloud = fakeCloud({ data: {}, updatedAt: 'T9' })
+    await syncUserData({ cloud, userId: 'user-A', storage, changeCount: noChanges })
+    expect(JSON.stringify(cloud.copy?.data)).toContain('char:你')
+    expect(storage.getItem('hanzivocab.pending.user-A')).toBeNull()
+  })
+
+  it('switching accounts never waits on the network, so a failed upload cannot leave one account\'s data under another', async () => {
+    const storage = storageWithAnswer('char:好', monday)
+    saveSyncState({ userId: 'user-B', syncedAt: 'T1', dirty: true }, storage)
+    storage.setItem('hanzivocab.pending.user-A', JSON.stringify(readSnapshot(storageWithAnswer('char:你', tuesday))))
+    const failing: CloudStore = { load: () => Promise.resolve({ data: {}, updatedAt: 'T9' }), save: () => Promise.reject(new Error('offline')) }
+
+    await syncUserData({ cloud: failing, userId: 'user-A', storage, changeCount: noChanges })
+
+    expect(loadSyncState(storage)).toMatchObject({ userId: 'user-A', dirty: true })
+    expect(Object.keys(loadProgress(storage).items)).toEqual(['char:你'])
+    expect(storage.getItem('hanzivocab.pending.user-B')).toContain('char:好')
+    expect(storage.getItem('hanzivocab.pending.user-B')).not.toContain('char:你')
   })
 
   it("downloads another device's changes without uploading", async () => {
