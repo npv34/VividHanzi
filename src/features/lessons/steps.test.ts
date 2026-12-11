@@ -124,8 +124,9 @@ describe('buildLessonSteps', () => {
   })
   it('falls back to listen-choice when the meaning drill cannot be built', () => {
     const only = { ...full, words: ['word:nomean' as StudyItemId], grammar: [], sentences: [], dialogue: null, questions: [] }
-    expect(lessonTypes(run(only, true))).toEqual(['listen-choice'])
-    expect(lessonTypes(run(only, false))).toEqual([])
+    const drills = (steps: LessonStep[]) => lessonTypes(steps.filter((s) => s.section !== 'check'))
+    expect(drills(run(only, true))).toEqual(['listen-choice'])
+    expect(drills(run(only, false))).toEqual([])
   })
   it('uses a different blank sentence for each grammar note', () => {
     const steps = run({ ...full, words: ids(4), dialogue: null, grammar: ['g1', 'g2'], sentences: full.sentences.slice(0, 2).map((s) => ({ ...s, blank: 1 })) })
@@ -159,6 +160,51 @@ describe('buildLessonSteps', () => {
   })
 })
 
+describe('buildLessonSteps: sections and quick check', () => {
+  const ORDER = ['vocab', 'grammar', 'sentences', 'dialogue', 'check']
+  const checkItems = (steps: LessonStep[]) => steps.flatMap((s) => (s.section === 'check' && s.kind === 'practice' ? [s.exercise.item] : []))
+
+  it('labels each step with its section, in lesson order', () => {
+    const steps = run(full)
+    const seen = steps.map((s) => ORDER.indexOf(s.section))
+    expect(seen.every((i) => i >= 0)).toBe(true)
+    expect(seen).toEqual([...seen].sort((a, b) => a - b))
+    expect(steps.filter((s) => s.kind === 'intro').every((s) => s.section === 'vocab')).toBe(true)
+    expect(steps.filter((s) => s.kind === 'grammar').every((s) => s.section === 'grammar')).toBe(true)
+    expect(steps.filter((s) => s.kind === 'dialogue').every((s) => s.section === 'dialogue')).toBe(true)
+  })
+
+  it('ends with up to 3 quick-check questions on different words, meaning to hanzi', () => {
+    const check = run(full).filter((s) => s.section === 'check')
+    expect(check).toHaveLength(3)
+    expect(check.every((s) => s.kind === 'practice' && s.exercise.type === 'hanzi-choice')).toBe(true)
+    expect(new Set(checkItems(check)).size).toBe(3)
+  })
+
+  it('asks no more check questions than the part has words', () => {
+    const check = run({ ...full, words: ids(2) }).filter((s) => s.section === 'check')
+    expect(check.length).toBeGreaterThan(0)
+    expect(check.length).toBeLessThanOrEqual(2)
+    expect(new Set(checkItems(check)).size).toBe(check.length)
+  })
+
+  it('asks for the pinyin when meaning to hanzi cannot be built', () => {
+    const check = run({ ...full, words: ['word:nomean' as StudyItemId] }).filter((s) => s.section === 'check')
+    expect(check.map((s) => (s.kind === 'practice' ? s.exercise.type : null))).toEqual(['pinyin-choice'])
+  })
+
+  it('keeps the grammar note in a full last part: word drills give way first', () => {
+    const q = full.questions[0]!
+    const steps = run({ ...full, words: ids(8), grammar: ['g1'], questions: [q, q, q, q, q] })
+    expect(steps.some((s) => s.kind === 'grammar')).toBe(true)
+    expect(steps.some((s) => s.section === 'check')).toBe(true)
+  })
+
+  it('puts the check last even without a dialogue', () => {
+    expect(run({ ...full, dialogue: null, questions: [] }).at(-1)?.section).toBe('check')
+  })
+})
+
 describe('quizSteps', () => {
   const deps = (seed: number) => ({ items: (id: StudyItemId) => items.get(id), grammar: () => note, pool, canSpeak: true, random: seededRandom(seed), meanings: dictionaryMeanings })
   it('keeps only question steps, at most count, deterministic per seed', () => {
@@ -167,6 +213,9 @@ describe('quizSteps', () => {
     expect(steps.length).toBeGreaterThan(0)
     expect(steps.every((s) => s.kind === 'practice' || s.kind === 'lesson')).toBe(true)
     expect(quizSteps(full, deps(3), 4)).toEqual(steps)
+  })
+  it('leaves the quick check out of the test-out quiz', () => {
+    expect(quizSteps(full, deps(3), 100).some((s) => s.section === 'check')).toBe(false)
   })
   it('shows comprehension questions only with a dialogue to read', () => {
     expect(lessonTypes(run(full))).toContain('comprehension')

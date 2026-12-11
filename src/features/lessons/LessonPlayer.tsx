@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { seededRandom } from '../../lib/random.ts'
-import { t } from '../../i18n/index.ts'
+import { t, type MessageKey } from '../../i18n/index.ts'
 import type { LessonContent } from '../content/course.ts'
 import { useCourseProgress } from '../courses/courseProgressContext.ts'
 import { LoadEntries } from '../dictionary/components/LoadEntries.tsx'
@@ -14,8 +14,16 @@ import { canSpeak } from '../speech/speech.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { LessonSummary, PASS_SCORE } from './LessonSummary.tsx'
 import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState } from './session.ts'
-import { buildLessonSteps } from './steps.ts'
+import { buildLessonSteps, type LessonSection } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
+
+const SECTION_LABELS: Record<LessonSection, MessageKey> = {
+  vocab: 'lesson.section.vocab',
+  grammar: 'lesson.section.grammar',
+  sentences: 'lesson.section.sentences',
+  dialogue: 'lesson.section.dialogue',
+  check: 'lesson.section.check',
+}
 
 /** The longest the player waits for the browser's voices (Chrome lists none at first). */
 export const VOICES_WAIT_MS = 1000
@@ -182,7 +190,9 @@ function LessonSessionBody({
       record?.()
       advance(answerStep(state, correct))
     })
-  const progressText = t('lesson.progress', { current: state.index + setup.startAt + 1, total: state.queue.length + setup.startAt })
+  // Past the lesson's own steps come the redone questions
+  const section = state.index >= originalCount ? t('lesson.section.retry') : t(SECTION_LABELS[step.section])
+  const progressText = `${section} · ${t('lesson.progress', { current: state.index + setup.startAt + 1, total: state.queue.length + setup.startAt })}`
 
   return (
     <>

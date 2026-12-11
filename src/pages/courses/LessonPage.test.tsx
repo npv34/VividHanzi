@@ -48,8 +48,8 @@ const open = (storage: ReturnType<typeof memoryStorage>, path = '/courses/hsk1/l
 
 type User = ReturnType<typeof userEvent.setup>
 
-/** Plays the lesson to the summary, answering right (or always wrong). */
-async function play(user: User, wrong = false) {
+/** Plays the lesson to the summary, answering right (or always wrong). `seen` collects the progress lines. */
+async function play(user: User, wrong = false, seen: string[] = []) {
   for (;;) {
     const action = await waitFor(() => {
       if (screen.queryByRole('button', { name: 'Back to course' })) return 'done'
@@ -59,10 +59,19 @@ async function play(user: User, wrong = false) {
       throw new Error('waiting')
     })
     if (action === 'done') return
+    const line = screen.queryByText(/ · Step \d+ of \d+$/)?.textContent
+    if (line && seen.at(-1) !== line) seen.push(line)
     if (action === 'skip') await user.click(screen.getByRole('button', { name: 'Skip this one' }))
     else if (action === 'continue') await user.click(screen.getByRole('button', { name: 'Continue' }))
     else if (screen.queryByRole('heading', { name: 'Hỏi' })) {
       await user.click(screen.getByRole('button', { name: wrong ? 'Sai' : 'Đúng' }))
+    } else if (screen.queryByRole('heading', { name: 'Which one has this meaning?' })) {
+      // Quick check: the meaning is shown, the options are hanzi
+      const options = screen.getByRole('list', { name: 'Options' })
+      const labelsOf = (h: string) => [MEANINGS[h]!, getMeaningLabel(hskStudyItems.find((i) => getStudyItemId(i) === `word:${h}`)!)]
+      const asked = Object.keys(MEANINGS).find((h) => labelsOf(h).some((label) => screen.queryAllByText(label).some((el) => !options.contains(el))))!
+      const pick = within(options).getAllByRole('button').find((b) => b.textContent?.includes(asked) !== wrong)
+      await user.click(pick!)
     } else {
       const hanzi = Object.keys(MEANINGS).find((h) => screen.queryAllByText(h).length > 0)!
       // With too few words in the lesson the options show dictionary meanings instead of the teacher's
@@ -93,6 +102,16 @@ describe('Lesson page', () => {
     expect(Object.keys(loadProgress(storage).items)).toEqual(expect.arrayContaining(['word:水', 'word:茶']))
   })
 
+  it('the progress line names the section, and the redone questions', async () => {
+    const seen: string[] = []
+    open(memoryStorage())
+    await play(userEvent.setup(), true, seen)
+
+    expect(seen[0]).toMatch(/^Vocabulary · Step 1 of /)
+    expect(seen.some((line) => line.startsWith('Quick check · '))).toBe(true)
+    expect(seen.at(-1)).toMatch(/^Try again · /)
+  })
+
   it('below 80% the lesson is not done and can be redone', async () => {
     const storage = memoryStorage()
     open(storage)
@@ -103,7 +122,7 @@ describe('Lesson page', () => {
     expect(loadCourseProgress(storage).hsk1?.lessons.l1).toBeUndefined()
     expect(loadCourseProgress(storage).hsk1?.current).toBeUndefined()
     await user.click(screen.getByRole('button', { name: 'Redo lesson' }))
-    expect(await screen.findAllByText(/^Step 1 of \d+$/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/ · Step 1 of \d+$/)).not.toHaveLength(0)
   })
 
   it('leaving halfway and coming back resumes at the same step', async () => {
@@ -111,13 +130,13 @@ describe('Lesson page', () => {
     const first = open(storage)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Continue' }))
-    expect(screen.getAllByText(/^Step 2 of \d+$/)).not.toHaveLength(0)
+    expect(screen.getAllByText(/ · Step 2 of \d+$/)).not.toHaveLength(0)
     await user.click(screen.getByRole('button', { name: 'Leave lesson' }))
     expect(loadCourseProgress(storage).hsk1?.current?.step).toBe(1)
     first.unmount()
 
     open(storage)
-    expect(await screen.findAllByText(/^Step 2 of \d+$/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/ · Step 2 of \d+$/)).not.toHaveLength(0)
   })
 
   it('starts over when the lesson would be built differently (no voice any more)', async () => {
@@ -133,7 +152,7 @@ describe('Lesson page', () => {
     vi.unstubAllGlobals()
 
     open(storage)
-    expect(await screen.findAllByText(/^Step 1 of \d+$/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/ · Step 1 of \d+$/)).not.toHaveLength(0)
   })
 
   it('says why the lesson is silent when the device has no Chinese voice', async () => {
@@ -220,7 +239,7 @@ describe('Lesson navigation', () => {
     const first = open(memoryStorage(), '/courses/hsk1/lessons/l1', fetchFn)
     await play(user)
     await user.click(screen.getByRole('button', { name: 'Next part' }))
-    expect(await screen.findAllByText(/^Step 1 of \d+$/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/ · Step 1 of \d+$/)).not.toHaveLength(0)
     first.unmount()
 
     open(memoryStorage(), '/courses/hsk1/lessons/l1', fetchFn)

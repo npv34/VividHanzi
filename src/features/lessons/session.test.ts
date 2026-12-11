@@ -4,8 +4,8 @@ import { answerStep, continueStep, isFinished, isGraded, lessonFingerprint, less
 import type { LessonStep } from './steps.ts'
 
 const item = (id: string) => ({ kind: 'word', entry: { id, hanzi: id, pinyin: id, meanings: { en: [id] } } }) as unknown as StudyItem
-const intro: LessonStep = { kind: 'intro', item: item('a') }
-const drill = (id: string): LessonStep => ({ kind: 'practice', exercise: { type: 'flashcard', item: item(id) } })
+const intro: LessonStep = { kind: 'intro', item: item('a'), section: 'vocab' }
+const drill = (id: string): LessonStep => ({ kind: 'practice', exercise: { type: 'flashcard', item: item(id) }, section: 'vocab' })
 const order: LessonStep = {
   kind: 'lesson',
   exercise: { type: 'sentence-order', sentence: { hanzi: '他好', pinyin: 'tā hǎo', meaning: { en: 'x' } }, tiles: ['他', '好'], listen: false },
@@ -34,7 +34,7 @@ describe('lesson session', () => {
   })
 
   it('a retried question shows its options in another order', () => {
-    const choice: LessonStep = { kind: 'lesson', exercise: { type: 'listen-choice', item: item('b'), options: ['b', 'c', 'd', 'e'].map(item) } }
+    const choice: LessonStep = { kind: 'lesson', exercise: { type: 'listen-choice', item: item('b'), options: ['b', 'c', 'd', 'e'].map(item) }, section: 'vocab' }
     const s = answerStep(startLessonSession([choice]), false)
     const retry = s.queue[1]!
     if (retry.kind !== 'lesson' || retry.exercise.type !== 'listen-choice') throw new Error('not a retry of the choice')
@@ -45,7 +45,7 @@ describe('lesson session', () => {
 
   it('a retried comprehension question keeps its right answer after reordering', () => {
     const question = { prompt: { vi: 'q' }, options: [{ vi: 'A' }, { vi: 'B' }, { vi: 'C' }], answer: 1 }
-    const s = answerStep(startLessonSession([{ kind: 'lesson', exercise: { type: 'comprehension', question } }]), false)
+    const s = answerStep(startLessonSession([{ kind: 'lesson', exercise: { type: 'comprehension', question }, section: 'dialogue' }]), false)
     const retry = s.queue[1]!
     if (retry.kind !== 'lesson' || retry.exercise.type !== 'comprehension') throw new Error('not a retry of the question')
     const { options, answer } = retry.exercise.question
