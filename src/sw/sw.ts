@@ -54,19 +54,27 @@ async function respond(
     try {
       return await fetch(request)
     } catch (err) {
-      const fallback = await caches.match(new URL('index.html', scope).href, { cacheName: PRECACHE })
+      const fallback = await caches.match(new URL('index.html', scope).href, { cacheName: PRECACHE, ignoreVary: true })
       if (fallback) return fallback
       throw err
     }
   }
   if (strategy === 'cache-first') {
-    return (await caches.match(request, { cacheName: PRECACHE })) ?? fetch(request)
+    // ignoreVary: addAll stored these without an Origin header, but crossorigin scripts and CSS send one,
+    // so a host answering `Vary: Origin` (vite preview) would never match and the app went blank offline
+    return (await caches.match(request, { cacheName: PRECACHE, ignoreVary: true })) ?? fetch(request)
   }
+  // Stale while revalidate: examples/ has no hash in its name, so a cached copy is refreshed in the background
   const cache = await caches.open(RUNTIME)
-  const hit = await cache.match(request)
-  if (hit) return hit
-  const response = await fetch(request)
-  // A full cache must not fail a request the network answered.
-  if (response.ok) event.waitUntil(cache.put(request, response.clone()).catch(() => {}))
-  return response
+  const hit = await cache.match(request, { ignoreVary: true })
+  const refresh = fetch(request).then((response) => {
+    // A full cache must not fail a request the network answered.
+    if (response.ok) event.waitUntil(cache.put(request, response.clone()).catch(() => {}))
+    return response
+  })
+  if (hit) {
+    event.waitUntil(refresh.catch(() => {}))
+    return hit
+  }
+  return refresh
 }
