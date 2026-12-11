@@ -40,6 +40,7 @@ type RecognitionConstructor = new () => {
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
   start: () => void
+  abort: () => void
 }
 
 function recognitionConstructor(): RecognitionConstructor | undefined {
@@ -52,27 +53,52 @@ export function canRecognize(): boolean {
   return recognitionConstructor() !== undefined
 }
 
+/** Longest wait for an answer: Safari sometimes never ends a recognition. */
+const RECOGNITION_TIMEOUT_MS = 10_000
+
+export type RecognitionResult = { heard: string } | { error: 'blocked' | 'unavailable' }
+
 /**
- * Listens once in Mandarin and gives what the browser heard, '' for nothing.
- * It says which words it understood, not whether the tones were right: it corrects them.
+ * Listens once in Mandarin and gives what the browser heard ('' for nothing),
+ * or why it couldn't. It says which words it understood, not whether the
+ * tones were right: it corrects them. `signal` stops listening.
  */
-export function recognizeOnce(): Promise<string> {
+export function recognizeOnce(signal?: AbortSignal): Promise<RecognitionResult> {
   const Recognition = recognitionConstructor()
-  if (!Recognition) return Promise.resolve('')
+  if (!Recognition) return Promise.resolve({ error: 'unavailable' })
   return new Promise((resolve) => {
     const recognition = new Recognition()
     recognition.lang = 'zh-CN'
     recognition.interimResults = false
-    let heard = ''
-    recognition.onresult = (event) => {
-      heard = event.results[0]?.[0]?.transcript ?? ''
+    let result: RecognitionResult = { heard: '' }
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', stop)
+      resolve(result)
     }
-    recognition.onerror = () => {}
-    recognition.onend = () => resolve(heard)
+    const stop = () => {
+      recognition.abort()
+      finish()
+    }
+    const timer = setTimeout(stop, RECOGNITION_TIMEOUT_MS)
+    signal?.addEventListener('abort', stop)
+    recognition.onresult = (event) => {
+      result = { heard: event.results[0]?.[0]?.transcript ?? '' }
+    }
+    recognition.onerror = (event) => {
+      // no-speech and aborted just mean nothing was heard
+      if (event.error === 'not-allowed' || event.error === 'audio-capture') result = { error: 'blocked' }
+      else if (event.error !== 'no-speech' && event.error !== 'aborted') result = { error: 'unavailable' }
+    }
+    recognition.onend = finish
     try {
       recognition.start()
     } catch {
-      resolve('')
+      result = { error: 'unavailable' }
+      finish()
     }
   })
 }

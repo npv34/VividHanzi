@@ -6,7 +6,7 @@ import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
-import { canRecognize, recognizeOnce, startRecording, type Recording } from '../../speech/recorder.ts'
+import { canRecognize, recognizeOnce, startRecording, type RecognitionResult, type Recording } from '../../speech/recorder.ts'
 import { speakLines, stopSpeaking } from '../../speech/speech.ts'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { SpeakButtons } from './SpeakButtons.tsx'
@@ -14,7 +14,7 @@ import { SpeakButtons } from './SpeakButtons.tsx'
 /** Longest recording: a lesson sentence takes a few seconds. */
 const MAX_RECORD_MS = 15_000
 
-type Phase = 'idle' | 'recording' | 'listening'
+type Phase = 'idle' | 'starting' | 'recording' | 'listening'
 
 /**
  * Say a sentence: listen to the model, record yourself, play both back. Not
@@ -27,17 +27,23 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
   const [phase, setPhase] = useState<Phase>('idle')
   const [audioUrl, setAudioUrl] = useState<string>()
   const [micBlocked, setMicBlocked] = useState(false)
-  const [heard, setHeard] = useState<string>()
+  const [heard, setHeard] = useState<RecognitionResult>()
   const recording = useRef<Recording>(undefined)
+  const listening = useRef<AbortController>(undefined)
+  const playback = useRef<HTMLAudioElement>(undefined)
+  const left = useRef(false)
 
   const text = sentence.words.map((word) => word.text).join('')
   const pinyin = sentence.words.flatMap((word) => (word.pinyin ? [word.pinyin] : [])).join(' ')
   const translation = pickLocalized(sentence.translation, meaningLanguage)
 
-  // Leaving the step: release the microphone, the recording and the voice
+  // Leaving the step: release the microphone, the recognition, the playback and the voice
   useEffect(
     () => () => {
+      left.current = true
       void recording.current?.stop()
+      listening.current?.abort()
+      playback.current?.pause()
       stopSpeaking()
     },
     [],
@@ -50,12 +56,20 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
   )
 
   const record = async () => {
+    // The model voice must not end up in the recording
+    stopSpeaking()
     setMicBlocked(false)
+    setPhase('starting')
     try {
-      recording.current = await startRecording(MAX_RECORD_MS)
+      const started = await startRecording(MAX_RECORD_MS)
+      // The learner left while the microphone was opening: close it right away
+      if (left.current) return void started.stop()
+      recording.current = started
       setPhase('recording')
     } catch {
+      if (left.current) return
       setMicBlocked(true)
+      setPhase('idle')
     }
   }
   const stop = async () => {
@@ -64,11 +78,40 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
     setPhase('idle')
     if (blob) setAudioUrl(URL.createObjectURL(blob))
   }
-  const playMine = () => audioUrl && void new Audio(audioUrl).play()
-  const compare = () => speakLines([{ text, speaker: 'model' }], playMine)
+  /** The element is made during the tap: iOS only lets a page play sound it started from a tap. */
+  const prepare = () => {
+    playback.current?.pause()
+    const audio = new Audio(audioUrl)
+    playback.current = audio
+    return audio
+  }
+  const playMine = () => void prepare().play().catch(() => {})
+  const compare = () => {
+    const audio = prepare()
+    // Unlock it now, silently, so it may play after the model voice ends
+    audio.muted = true
+    void audio
+      .play()
+      .then(() => {
+        audio.pause()
+        audio.currentTime = 0
+        audio.muted = false
+      })
+      .catch(() => {})
+    // Not when the model voice was cut short by another button or by leaving
+    speakLines([{ text, speaker: 'model' }], () => {
+      if (!left.current && playback.current === audio) void audio.play().catch(() => {})
+    })
+  }
   const check = async () => {
+    stopSpeaking()
     setPhase('listening')
-    setHeard(await recognizeOnce())
+    const controller = new AbortController()
+    listening.current = controller
+    const result = await recognizeOnce(controller.signal)
+    if (left.current) return
+    setMicBlocked('error' in result && result.error === 'blocked')
+    setHeard(result)
     setPhase('idle')
   }
 
@@ -118,9 +161,13 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
           <Button className="min-h-11" variant="secondary" disabled={phase !== 'idle'} onClick={() => void check()}>
             {t('lesson.speak.check')}
           </Button>
-          {heard !== undefined && (
+          {heard !== undefined && !('error' in heard && heard.error === 'blocked') && (
             <p aria-live="polite" className="text-lg">
-              {heard ? t('lesson.speak.heard', { text: heard }) : t('lesson.speak.heardNothing')}
+              {'error' in heard
+                ? t('lesson.speak.unavailable')
+                : heard.heard
+                  ? t('lesson.speak.heard', { text: heard.heard })
+                  : t('lesson.speak.heardNothing')}
             </p>
           )}
           <p className="text-sm text-ink-muted">{t('lesson.speak.noTones')}</p>

@@ -107,6 +107,7 @@ export const vi: Record<MessageKey, string> = {
   'lesson.speak.check': 'Máy có hiểu không?',
   'lesson.speak.heard': 'Máy hiểu: {text}',
   'lesson.speak.heardNothing': 'Máy không nghe thấy gì.',
+  'lesson.speak.unavailable': 'Dịch vụ nhận dạng giọng nói đang không dùng được.',
   'lesson.speak.noTones': 'Không chấm thanh điệu. Giọng đọc được gửi tới dịch vụ nhận dạng của trình duyệt.',
   'lesson.speak.micBlocked': 'Không dùng được mic. Bạn vẫn có thể học tiếp.',
   'lesson.exit': 'Thoát bài học',

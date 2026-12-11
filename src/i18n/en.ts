@@ -108,6 +108,7 @@ export const en = {
   'lesson.speak.check': 'Does the machine understand?',
   'lesson.speak.heard': 'Machine heard: {text}',
   'lesson.speak.heardNothing': 'The machine heard nothing.',
+  'lesson.speak.unavailable': 'The speech service is not available right now.',
   'lesson.speak.noTones': "Tones are not graded. Your voice is sent to the browser's speech service.",
   'lesson.speak.micBlocked': 'The microphone is blocked or missing. You can go on.',
   'lesson.exit': 'Leave lesson',
