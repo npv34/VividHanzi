@@ -364,7 +364,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
         throw new RunStopped(text.error)
       }
       setGrammarNotes((notes) => [{ slug, title: reply.title }, ...notes.filter((x) => x.slug !== slug)])
-      return attach(slug, items)
+      return (await attach(slug, items)) && slug
     }
   }
   // One point at a time; stops on the daily limit, a failed create or a failed save, skips a point on other AI errors
@@ -402,13 +402,26 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
     return filled
   }
 
-  // Batches of at most PINYIN_MAX_ITEMS (the server refuses more); each is saved, then its review items are marked seen
-  const fixPinyin = async (items: ReviewItem[], onProgress: (done: number) => void) => {
+  // Batches of at most PINYIN_MAX_ITEMS (the server refuses more); each is saved, then its review items are marked seen.
+  // False when a save failed. With `onAiError`, an AI error skips its batch instead of escaping
+  const fixPinyin = async (
+    items: ReviewItem[],
+    onProgress: (done: number) => void,
+    opts: { signal?: AbortSignal; onAiError?: (error: unknown) => void } = {},
+  ) => {
     const { asks, byItem } = pinyinTargets(latest.current, items)
     const asked = new Map(asks.map((a) => [a.id, a.zh]))
     const finished = new Set<string>()
     for (let i = 0; i < asks.length; i += PINYIN_MAX_ITEMS) {
-      const results = await callPinyin(client, asks.slice(i, i + PINYIN_MAX_ITEMS))
+      if (opts.signal?.aborted) break
+      let results
+      try {
+        results = await callPinyin(client, asks.slice(i, i + PINYIN_MAX_ITEMS))
+      } catch (error) {
+        if (!opts.onAiError) throw error
+        opts.onAiError(error)
+        continue
+      }
       try {
         await saveNow((course) => {
           const applied = applyPinyin(course, results, asked)
@@ -416,11 +429,12 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
           return applied.course
         })
       } catch {
-        return // saveNow already shows why
+        return false // saveNow already shows why
       }
       markSeen(items.filter((item) => byItem.get(reviewKey(item))?.every((id) => finished.has(id))))
       onProgress(finished.size)
     }
+    return true
   }
 
   const hanziOf = (itemId: Parameters<typeof getStudyItem>[1]) => getStudyItem(dictionary, itemId)?.entry.hanzi
@@ -437,12 +451,13 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
     }
   }
   const setPhase = (phase: CompletePhase) => setComplete((c) => c && { ...c, phase })
-  const startComplete = async (plan: CompletionPlan, courseSource: string, noteSource: string) => {
+  const startComplete = async (plan: CompletionPlan, listed: ContentRow[], courseSource: string, noteSource: string) => {
+    if (stopComplete.current) return // a second click before the re-render
     const controller = new AbortController()
     stopComplete.current = controller
     setPhase({ state: 'running', step: null, progress: null })
     const steps = completionSteps({
-      client, plan, signal: controller.signal, hanziOf, saveNow, applyAiFill, fixPinyin, writeNote, courseSource, noteSource,
+      client, plan, signal: controller.signal, listed: new Set(listed.map((n) => n.id)), hanziOf, saveNow, applyAiFill, fixPinyin, writeNote, courseSource, noteSource,
       course: () => latest.current,
       courseRow: () => rowRef.current,
       onCourseSent: (saved) => {
@@ -683,7 +698,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
           limit={complete.limit}
           source={source}
           phase={complete.phase}
-          onStart={(courseSource, noteSource) => void startComplete(complete.plan, courseSource, noteSource)}
+          onStart={(courseSource, noteSource) => void startComplete(complete.plan, complete.notes, courseSource, noteSource)}
           onStop={() => stopComplete.current?.abort()}
           onClose={() => setComplete(null)}
         />

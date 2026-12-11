@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AiFillError } from '../../ai/aiApi.ts'
+import { text } from '../../text.ts'
 import type { CompletionPlan } from './aiComplete.ts'
 import { runCompletion, type CompletionSteps, type StepId, type StepResult } from './runCompletion.ts'
 
@@ -48,6 +49,13 @@ describe('runCompletion', () => {
     expect(r.steps.map((s) => s.state)).toEqual(['done', 'done', 'stopped', 'not_run', 'not_run', 'not_run'])
     expect(r.stoppedBy).toBe('daily_limit')
     expect(calls).not.toContain('submit')
+  })
+
+  it('tells an AI that cannot run apart from a save or network error', async () => {
+    const { steps } = fakeSteps({ fill: async () => { throw new AiFillError('no_provider') } })
+    const r = await run(steps)
+    expect(r.stoppedBy).toBe('ai')
+    expect(r.error).toBe(text.ai.errors.no_provider)
   })
 
   it('reports other errors with their message', async () => {

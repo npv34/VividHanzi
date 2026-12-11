@@ -1,4 +1,4 @@
-import { AiFillError } from '../../ai/aiApi.ts'
+import { AiFillError, aiErrorMessage } from '../../ai/aiApi.ts'
 import type { CompletionPlan } from './aiComplete.ts'
 
 export type StepId = 'fill' | 'pinyin' | 'grammar' | 'questions' | 'review' | 'submit'
@@ -17,7 +17,8 @@ export interface CompletionSteps {
 }
 export interface CompletionReport {
   steps: { id: StepId; state: 'done' | 'skipped' | 'stopped' | 'not_run'; result?: StepResult }[]
-  stoppedBy: 'daily_limit' | 'stop' | 'error' | null
+  /** 'ai': the AI cannot run (no provider, no key), `error` says why; 'error': a save or the network failed. */
+  stoppedBy: 'daily_limit' | 'stop' | 'ai' | 'error' | null
   error?: string
   missingDialogue: { lessonId: string; title: string }[]
 }
@@ -58,7 +59,10 @@ export async function runCompletion(
     } catch (e) {
       report.steps.push({ id, state: 'stopped' })
       if (e instanceof AiFillError && e.code === 'daily_limit') report.stoppedBy = 'daily_limit'
-      else {
+      else if (e instanceof AiFillError) {
+        report.stoppedBy = 'ai'
+        report.error = aiErrorMessage(e)
+      } else {
         report.stoppedBy = 'error'
         report.error = e instanceof Error ? e.message : String(e)
       }

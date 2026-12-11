@@ -25,16 +25,20 @@ export interface StepDeps {
   hanziOf: (id: StudyItemId) => string | undefined
   saveNow: (change: (course: CourseContent) => CourseContent) => Promise<void>
   applyAiFill: (results: { id: string; vi: string }[]) => Promise<number>
-  fixPinyin: (items: ReviewItem[], onProgress: (done: number) => void) => Promise<void>
-  writeNote: (items: ReviewItem[]) => Promise<boolean>
+  fixPinyin: (items: ReviewItem[], onProgress: (done: number) => void, opts: { signal: AbortSignal; onAiError: (error: unknown) => void }) => Promise<boolean>
+  /** The slug of the note it created, or false when saving the course failed. */
+  writeNote: (items: ReviewItem[]) => Promise<string | false>
+  /** Ids of the notes the person saw listed when ticking the rights box. */
+  listed: ReadonlySet<string>
   courseSource: string
   noteSource: string
   onProgress: (done: number, total: number) => void
 }
 
-// Any AI error but the daily limit skips the item; the limit and everything else stop the run
+// An AI error on one item skips it; the daily limit, an AI that cannot run at all and save errors stop the run
+const STOPPING = ['daily_limit', 'no_provider', 'missing_key']
 const skipOrThrow = (error: unknown, failed: StepResult['failed'], name: string) => {
-  if (!(error instanceof AiFillError) || error.code === 'daily_limit') throw error
+  if (!(error instanceof AiFillError) || STOPPING.includes(error.code)) throw error
   failed.push({ name, reason: aiErrorMessage(error) })
 }
 const reason = (error: unknown) => {
@@ -45,23 +49,39 @@ const reason = (error: unknown) => {
 /** The six steps of "AI completes the course"; each works from the course as it is when it starts. */
 export function completionSteps(d: StepDeps): CompletionSteps {
   const { client, plan, signal } = d
-  const notes = async () => notesToSubmit(d.course(), await listContent(client, { kind: 'grammar' }))
+  // Notes written by step 3 of this run count as listed: the person ticked for "the notes AI writes" too
+  const created = new Set<string>()
+  const notes = async () =>
+    notesToSubmit(d.course(), await listContent(client, { kind: 'grammar' })).filter((r) => d.listed.has(r.id) || created.has(r.slug))
   return {
     async fill() {
       const batches = chunkItems(courseBlanks(d.course(), d.hanziOf))
       let done = 0
+      const failed: StepResult['failed'] = []
       for (const [i, batch] of batches.entries()) {
         if (signal.aborted) break
-        done += await d.applyAiFill(await callAiFill(client, 'reading', batch))
+        let results
+        try {
+          results = await callAiFill(client, 'reading', batch)
+        } catch (error) {
+          skipOrThrow(error, failed, text.course.complete.fillBatch(i + 1))
+          continue
+        }
+        done += await d.applyAiFill(results)
         d.onProgress(i + 1, batches.length)
       }
-      return { done, failed: [] }
+      return { done, failed }
     },
     async pinyin() {
       const total = pinyinTargets(d.course(), plan.pinyinItems).asks.length
       let done = 0
-      await d.fixPinyin(plan.pinyinItems, (n) => d.onProgress((done = n), total))
-      return { done, failed: [] }
+      const failed: StepResult['failed'] = []
+      const saved = await d.fixPinyin(plan.pinyinItems, (n) => d.onProgress((done = n), total), {
+        signal,
+        onAiError: (error) => skipOrThrow(error, failed, text.course.complete.pinyinBatch),
+      })
+      if (!saved) throw new Error(text.error) // saveNow showed why
+      return { done, failed }
     },
     async grammar() {
       const failed: StepResult['failed'] = []
@@ -69,7 +89,9 @@ export function completionSteps(d: StepDeps): CompletionSteps {
       for (const point of plan.grammarPoints) {
         if (signal.aborted) break
         try {
-          if (!(await d.writeNote(point.items))) throw new Error(text.error) // saveNow showed why
+          const slug = await d.writeNote(point.items)
+          if (!slug) throw new Error(text.error) // saveNow showed why
+          created.add(slug)
           done++
         } catch (error) {
           skipOrThrow(error, failed, point.detail)

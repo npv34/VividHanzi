@@ -106,4 +106,9 @@ describe('AiCompleteDialog', () => {
     expect(screen.getByText(t.dailyLimit)).toBeInTheDocument()
     expect(screen.getByText(t.missingDialogue('Bài 13'))).toBeInTheDocument()
   })
+
+  it('names the AI problem that stopped the run', () => {
+    renderDialog({ phase: { state: 'done', report: { steps: [], stoppedBy: 'ai', error: text.ai.errors.no_provider, missingDialogue: [] } } })
+    expect(screen.getByText(text.course.complete.aiStopped(text.ai.errors.no_provider))).toBeInTheDocument()
+  })
 })

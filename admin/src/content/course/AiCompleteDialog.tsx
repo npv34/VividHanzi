@@ -61,7 +61,7 @@ export function AiCompleteDialog({ courseTitle, plan, notes, estimate, limit, so
   const report = phase.state === 'done' ? phase.report : null
   const resultOf = (step: CompletionReport['steps'][number]) =>
     step.state === 'done' ? t.stepDone(step.result?.done ?? 0) : step.state === 'skipped' ? t.notNeeded : step.state === 'stopped' ? t.stepStopped : t.stepNotRun
-  const stopText = report?.stoppedBy === 'daily_limit' ? t.dailyLimit : report?.stoppedBy === 'stop' ? t.stopped : report?.stoppedBy === 'error' ? t.error : null
+  const stopText = report?.stoppedBy === 'daily_limit' ? t.dailyLimit : report?.stoppedBy === 'stop' ? t.stopped : report?.stoppedBy === 'ai' ? t.aiStopped(report.error ?? '') : report?.stoppedBy === 'error' ? t.error : null
 
   return (
     <Dialog title={t.title(courseTitle)} open onClose={() => !running && onClose()} wide>
