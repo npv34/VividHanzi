@@ -56,4 +56,32 @@ describe('AI review in the review queue', () => {
     expect(screen.queryByRole('button', { name: /AI soát/ })).not.toBeInTheDocument()
     expect(screen.queryByText(text.aiReview.pending)).not.toBeInTheDocument()
   })
+
+  it('keeps paid results and sends nothing more when the page is left mid-run', async () => {
+    let finish!: (r: { id: string; ok: boolean; issues: string[] }[]) => void
+    vi.mocked(aiApi.callGrammarReview).mockReturnValueOnce(new Promise((r) => (finish = r)))
+    const many = Array.from({ length: 12 }, (_, i) => note(`n${i}`, `Ghi chú ${i}`))
+    const user = userEvent.setup()
+    const view = renderAdmin('/review-queue', createFakeSupabase({ session: { userId: 'me', email: 'me@example.com' }, role: 'admin', tables: { content: many }, rpc: { staff_names: () => ({ data: [] }) } }))
+    await user.click(await screen.findByRole('button', { name: text.aiReview.run(12) }))
+    view.unmount()
+    finish([{ id: 'n0', ok: true, issues: [] }])
+    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('vividhanzi.admin.grammarReview') ?? '{}')).toHaveProperty('n0'))
+    expect(aiApi.callGrammarReview).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows that it is stopping after Stop', async () => {
+    vi.mocked(aiApi.callGrammarReview).mockReturnValue(new Promise(() => {}))
+    const user = userEvent.setup()
+    setup('admin')
+    await user.click(await screen.findByRole('button', { name: text.aiReview.run(3) }))
+    await user.click(screen.getByRole('button', { name: text.aiReview.stop }))
+    expect(screen.getByRole('button', { name: text.aiReview.stopping })).toBeDisabled()
+  })
+
+  it('teachers do not get the review', async () => {
+    setup('teacher', '/content?status=in_review')
+    await screen.findByRole('table')
+    expect(screen.queryByRole('button', { name: /AI soát/ })).not.toBeInTheDocument()
+  })
 })

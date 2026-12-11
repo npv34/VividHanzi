@@ -45,6 +45,16 @@ describe('toReviewNote', () => {
   })
 })
 
+describe('toReviewNote limits', () => {
+  it('cuts fields and examples to what the server accepts, so one long note cannot block a batch', () => {
+    const long = row('L', 't1', { word: '是', title: { vi: 't' }, explanation: { vi: 'x'.repeat(5000) }, examples: Array.from({ length: 12 }, () => ({ zh: '我'.repeat(400), translation: { vi: 'v' } })) })
+    const n = toReviewNote(long)
+    expect(n.explanation).toHaveLength(4000)
+    expect(n.examples).toHaveLength(8)
+    expect(n.examples[0]!.zh).toHaveLength(300)
+  })
+})
+
 describe('runReview', () => {
   it('sends batches of 10 and reports each with the row updatedAt; missing notes stay out', async () => {
     const call = vi.fn(async (notes: { id: string }[]) => notes.filter((n) => n.id !== 'g3').map((n) => ({ id: n.id, ok: true, issues: [] })))

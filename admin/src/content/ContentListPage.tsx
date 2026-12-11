@@ -1,42 +1,21 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
-import { Button } from "../../../src/components/ui/Button.tsx";
-import { ButtonLink } from "../../../src/components/ui/ButtonLink.tsx";
-import { PageHeader } from "../../../src/components/ui/PageHeader.tsx";
-import type {
-  ContentKind,
-  ContentStatus,
-} from "../../../src/features/content/types.ts";
-import { aiErrorMessage, callGrammarReview } from "../ai/aiApi.ts";
-import {
-  labelFor,
-  loadReviews,
-  runReview,
-  saveReviews,
-  type ReviewLabel,
-  type StoredReview,
-} from "../ai/grammarReview.ts";
-import { useAdminAuth } from "../auth/adminAuthContext.ts";
-import { useToast } from "../components/toastContext.ts";
-import { text } from "../text.ts";
-import { BulkSubmitDialog } from "./BulkSubmitDialog.tsx";
-import {
-  contentTitle,
-  listContent,
-  listStaffNames,
-  type ContentRow,
-} from "./contentApi.ts";
-import { CreateMenu } from "./CreateMenu.tsx";
-import { StatusBadge } from "./StatusBadge.tsx";
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router'
+import { Button } from '../../../src/components/ui/Button.tsx'
+import { ButtonLink } from '../../../src/components/ui/ButtonLink.tsx'
+import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
+import type { ContentKind, ContentStatus } from '../../../src/features/content/types.ts'
+import { aiErrorMessage, callGrammarReview } from '../ai/aiApi.ts'
+import { labelFor, loadReviews, runReview, saveReviews, type ReviewLabel, type StoredReview } from '../ai/grammarReview.ts'
+import { useAdminAuth } from '../auth/adminAuthContext.ts'
+import { useToast } from '../components/toastContext.ts'
+import { text } from '../text.ts'
+import { BulkSubmitDialog } from './BulkSubmitDialog.tsx'
+import { contentTitle, listContent, listStaffNames, type ContentRow } from './contentApi.ts'
+import { CreateMenu } from './CreateMenu.tsx'
+import { StatusBadge } from './StatusBadge.tsx'
 
-const STATUSES: ContentStatus[] = [
-  "draft",
-  "in_review",
-  "changes_requested",
-  "published",
-  "archived",
-];
-const KINDS: ContentKind[] = ["course", "topic_set", "grammar", "reading"];
+const STATUSES: ContentStatus[] = ['draft', 'in_review', 'changes_requested', 'published', 'archived']
+const KINDS: ContentKind[] = ['course', 'topic_set', 'grammar', 'reading']
 
 /** The create link of a page that lists one kind. */
 const NEW_LABEL: Record<ContentKind, string> = {
@@ -44,172 +23,140 @@ const NEW_LABEL: Record<ContentKind, string> = {
   topic_set: text.newTopicSet,
   grammar: text.newGrammar,
   reading: text.newReading,
-};
+}
 
-const asStatus = (value: string | null) => STATUSES.find((s) => s === value);
-const asKind = (value: string | null) => KINDS.find((k) => k === value);
+const asStatus = (value: string | null) => STATUSES.find((s) => s === value)
+const asKind = (value: string | null) => KINDS.find((k) => k === value)
 
-const formatDate = (iso: string) => new Date(iso).toLocaleDateString("vi-VN");
+const formatDate = (iso: string) => new Date(iso).toLocaleDateString('vi-VN')
 
 /** Lower case, without Vietnamese accents: "Đồ ăn" matches "do an". */
 const fold = (value: string) =>
   value
-    .normalize("NFD")
-    .replace(/\p{Mn}/gu, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase();
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
 
 interface Loaded {
   /** The filters the rows were loaded for: rows of other filters are never shown. */
-  key: string;
-  rows: ContentRow[];
-  names: Map<string, string>;
+  key: string
+  rows: ContentRow[]
+  names: Map<string, string>
 }
 
 /**
  * Content list. `kind` or `status` given: that filter is fixed by the page
  * (sidebar pages such as /courses or /review-queue) and the address can't change it.
  */
-export function ContentListPage({
-  kind: fixedKind,
-  status: fixedStatus,
-  title = text.navContent,
-}: { kind?: ContentKind; status?: ContentStatus; title?: string } = {}) {
-  const auth = useAdminAuth();
-  const id = useId();
-  const [params, setParams] = useSearchParams();
-  const { pathname } = useLocation();
-  const status = fixedStatus ?? asStatus(params.get("status"));
-  const kind = fixedKind ?? asKind(params.get("kind"));
-  const author = params.get("author") ?? "";
-  const [search, setSearch] = useState("");
-  const key = `${kind ?? ""}|${status ?? ""}`;
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [reload, setReload] = useState(0);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const toast = useToast();
-  const [reviews, setReviews] = useState<Record<string, StoredReview>>(() =>
-    loadReviews(),
-  );
-  const [reviewing, setReviewing] = useState<{
-    done: number;
-    total: number;
-  } | null>(null);
-  const stopReview = useRef<AbortController | null>(null);
+export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = text.navContent }: { kind?: ContentKind; status?: ContentStatus; title?: string } = {}) {
+  const auth = useAdminAuth()
+  const id = useId()
+  const [params, setParams] = useSearchParams()
+  const { pathname } = useLocation()
+  const status = fixedStatus ?? asStatus(params.get('status'))
+  const kind = fixedKind ?? asKind(params.get('kind'))
+  const author = params.get('author') ?? ''
+  const [search, setSearch] = useState('')
+  const key = `${kind ?? ''}|${status ?? ''}`
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [reload, setReload] = useState(0)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const toast = useToast()
+  const [reviews, setReviews] = useState<Record<string, StoredReview>>(() => loadReviews())
+  const [reviewing, setReviewing] = useState<{ done: number; total: number; stopping: boolean } | null>(null)
+  const stopReview = useRef<AbortController | null>(null)
+  // Leaving the page stops the review: no more paid calls nobody will see
+  useEffect(() => () => stopReview.current?.abort(), [])
 
-  const client = auth.status === "ready" ? auth.client : null;
+  const client = auth.status === 'ready' ? auth.client : null
   useEffect(() => {
-    if (!client) return;
-    let cancelled = false;
+    if (!client) return
+    let cancelled = false
     Promise.all([
       listContent(client, { kind, status }),
       listStaffNames(client).catch(() => new Map<string, string>()),
     ]).then(
       ([rows, names]) => {
-        if (cancelled) return;
-        setLoaded({ key, rows, names });
-        setLoadFailed(false);
+        if (cancelled) return
+        setLoaded({ key, rows, names })
+        setLoadFailed(false)
       },
       () => {
-        if (!cancelled) setLoadFailed(true);
+        if (!cancelled) setLoadFailed(true)
       },
-    );
+    )
     return () => {
-      cancelled = true;
-    };
-  }, [client, kind, status, key, reload]);
+      cancelled = true
+    }
+  }, [client, kind, status, key, reload])
 
-  if (auth.status !== "ready") return null;
+  if (auth.status !== 'ready') return null
 
   const filterLink = (next: { kind?: ContentKind; status?: ContentStatus }) => {
-    const query = new URLSearchParams();
-    if (next.kind && !fixedKind) query.set("kind", next.kind);
-    if (next.status) query.set("status", next.status);
-    if (author) query.set("author", author);
-    const qs = query.toString();
-    return qs ? `${pathname}?${qs}` : pathname;
-  };
+    const query = new URLSearchParams()
+    if (next.kind && !fixedKind) query.set('kind', next.kind)
+    if (next.status) query.set('status', next.status)
+    if (author) query.set('author', author)
+    const qs = query.toString()
+    return qs ? `${pathname}?${qs}` : pathname
+  }
 
   const setAuthor = (value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set("author", value);
-    else next.delete("author");
-    setParams(next, { replace: true });
-  };
+    const next = new URLSearchParams(params)
+    if (value) next.set('author', value)
+    else next.delete('author')
+    setParams(next, { replace: true })
+  }
 
-  const current = loaded?.key === key ? loaded : null;
-  const query = fold(search.trim());
+  const current = loaded?.key === key ? loaded : null
+  const query = fold(search.trim())
   const rows = (current?.rows ?? []).filter(
     (row) =>
-      (author === "" || row.authorId === author) &&
-      (query === "" ||
-        fold(contentTitle(row.kind, row.draft)).includes(query) ||
-        fold(row.slug).includes(query)),
-  );
+      (author === '' || row.authorId === author) &&
+      (query === '' || fold(contentTitle(row.kind, row.draft)).includes(query) || fold(row.slug).includes(query)),
+  )
   // Grammar page: drafts the user may send for review. Review queue: every row, to publish
-  const publish = status === "in_review" && !!fixedStatus;
-  const canBulk = publish || (kind === "grammar" && !!fixedKind);
-  const pickable = publish
-    ? rows
-    : canBulk
-      ? rows.filter(
-          (row) =>
-            (row.status === "draft" || row.status === "changes_requested") &&
-            (auth.role === "admin" || row.authorId === auth.userId),
-        )
-      : [];
-  const chosen = pickable.filter((row) => selected.has(row.id));
-  // Review queue, admins: AI reads the grammar notes and flags the ones to look at
-  const reviewable =
-    publish && auth.role === "admin"
-      ? (current?.rows ?? []).filter((row) => row.kind === "grammar")
-      : [];
-  const labels = new Map<string, ReviewLabel>(
-    reviewable.map((row) => [row.id, labelFor(row, reviews)]),
-  );
-  const pendingRows = reviewable.filter(
-    (row) => labels.get(row.id)?.state === "pending",
-  );
-  const okRows = reviewable.filter((row) => labels.get(row.id)?.state === "ok");
-  const flaggedCount = reviewable.filter(
-    (row) => labels.get(row.id)?.state === "flagged",
-  ).length;
+  const publish = status === 'in_review' && !!fixedStatus
+  const canBulk = publish || (kind === 'grammar' && !!fixedKind)
+  const pickable = publish ? rows : canBulk ? rows.filter((row) => (row.status === 'draft' || row.status === 'changes_requested') && (auth.role === 'admin' || row.authorId === auth.userId)) : []
+  const chosen = pickable.filter((row) => selected.has(row.id))
+  // Review queue, admins: AI reads the grammar notes shown and flags the ones to look at
+  const reviewable = publish && auth.role === 'admin' ? rows.filter((row) => row.kind === 'grammar') : []
+  const labels = new Map<string, ReviewLabel>(reviewable.map((row) => [row.id, labelFor(row, reviews)]))
+  const pendingRows = reviewable.filter((row) => labels.get(row.id)?.state === 'pending')
+  const okRows = reviewable.filter((row) => labels.get(row.id)?.state === 'ok')
+  const flaggedCount = reviewable.filter((row) => labels.get(row.id)?.state === 'flagged').length
   const startReview = async () => {
-    if (!client || reviewing || pendingRows.length === 0) return;
-    const controller = new AbortController();
-    stopReview.current = controller;
-    setReviewing({ done: 0, total: pendingRows.length });
-    const { error } = await runReview(
-      pendingRows,
-      (notes) => callGrammarReview(client, notes),
-      {
-        signal: controller.signal,
-        onBatch: (batch, done) => {
-          setReviews((prev) => {
-            const next = { ...prev, ...batch };
-            saveReviews(next);
-            return next;
-          });
-          setReviewing({ done, total: pendingRows.length });
-        },
+    if (!client || reviewing || pendingRows.length === 0) return
+    const controller = new AbortController()
+    stopReview.current = controller
+    const total = pendingRows.length
+    setReviewing({ done: 0, total, stopping: false })
+    const { error } = await runReview(pendingRows, (notes) => callGrammarReview(client, notes), {
+      signal: controller.signal,
+      onBatch: (batch, done) => {
+        // Saved here, not in a state updater: the results are paid for even if the page is gone
+        const next = { ...loadReviews(), ...batch }
+        saveReviews(next)
+        setReviews(next)
+        setReviewing((prev) => prev && { ...prev, done })
       },
-    );
-    if (error) toast.error(aiErrorMessage(error));
-    stopReview.current = null;
-    setReviewing(null);
-  };
+    })
+    if (error) toast.error(aiErrorMessage(error))
+    stopReview.current = null
+    setReviewing(null)
+  }
   const toggle = (rowId: string) =>
     setSelected((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(rowId)) next.add(rowId);
-      return next;
-    });
-  const authors = [...(current?.names ?? [])].sort(([, a], [, b]) =>
-    a.localeCompare(b, "vi"),
-  );
+      const next = new Set(prev)
+      if (!next.delete(rowId)) next.add(rowId)
+      return next
+    })
+  const authors = [...(current?.names ?? [])].sort(([, a], [, b]) => a.localeCompare(b, 'vi'))
 
   return (
     <>
@@ -226,18 +173,18 @@ export function ContentListPage({
         }
       />
       {!fixedStatus && (
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          {STATUSES.map((s) => (
-            <Link
-              key={s}
-              to={filterLink({ kind, status: s === status ? undefined : s })}
-              aria-current={s === status ? "true" : undefined}
-              className={`rounded-full border border-line px-3 py-1 text-sm ${s === status ? "bg-accent-soft text-accent-strong" : ""}`}
-            >
-              {text.statusNames[s]}
-            </Link>
-          ))}
-        </div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {STATUSES.map((s) => (
+          <Link
+            key={s}
+            to={filterLink({ kind, status: s === status ? undefined : s })}
+            aria-current={s === status ? 'true' : undefined}
+            className={`rounded-full border border-line px-3 py-1 text-sm ${s === status ? 'bg-accent-soft text-accent-strong' : ''}`}
+          >
+            {text.statusNames[s]}
+          </Link>
+        ))}
+      </div>
       )}
       {loadFailed && (
         <div className="mb-4 flex items-center gap-3">
@@ -280,9 +227,7 @@ export function ContentListPage({
               </option>
             ))}
             {/* An author from the address that the names don't list still shows as chosen */}
-            {author !== "" && current && !current.names.has(author) && (
-              <option value={author}>{author}</option>
-            )}
+            {author !== '' && current && !current.names.has(author) && <option value={author}>{author}</option>}
           </select>
         </div>
       </div>
@@ -295,37 +240,26 @@ export function ContentListPage({
         <div className="mb-4 flex flex-wrap items-center gap-2">
           {reviewing ? (
             <>
-              <span role="status">
-                {text.aiReview.progress(reviewing.done, reviewing.total)}
-              </span>
+              <span role="status">{text.aiReview.progress(reviewing.done, reviewing.total)}</span>
               <Button
                 variant="secondary"
-                onClick={() => stopReview.current?.abort()}
+                disabled={reviewing.stopping}
+                onClick={() => {
+                  stopReview.current?.abort()
+                  setReviewing((prev) => prev && { ...prev, stopping: true })
+                }}
               >
-                {text.aiReview.stop}
+                {reviewing.stopping ? text.aiReview.stopping : text.aiReview.stop}
               </Button>
             </>
           ) : (
-            <Button
-              variant="secondary"
-              disabled={pendingRows.length === 0}
-              onClick={() => void startReview()}
-            >
+            <Button variant="secondary" disabled={pendingRows.length === 0} onClick={() => void startReview()}>
               {text.aiReview.run(pendingRows.length)}
             </Button>
           )}
-          <span className="text-sm text-ink-muted">
-            {text.aiReview.summary(
-              reviewable.length - pendingRows.length,
-              reviewable.length,
-              flaggedCount,
-            )}
-          </span>
+          <span className="text-sm text-ink-muted">{text.aiReview.summary(reviewable.length - pendingRows.length, reviewable.length, flaggedCount)}</span>
           {okRows.length > 0 && (
-            <Button
-              variant="secondary"
-              onClick={() => setSelected(new Set(okRows.map((row) => row.id)))}
-            >
+            <Button variant="secondary" onClick={() => setSelected(new Set(okRows.map((row) => row.id)))}>
               {text.aiReview.selectOk(okRows.length)}
             </Button>
           )}
@@ -333,46 +267,28 @@ export function ContentListPage({
       )}
       {canBulk && pickable.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => setSelected(new Set(pickable.map((row) => row.id)))}
-          >
+          <Button variant="secondary" onClick={() => setSelected(new Set(pickable.map((row) => row.id)))}>
             {publish ? text.bulk.selectEvery : text.bulk.selectAll}
           </Button>
           {chosen.length > 0 && (
             <>
-              <Button onClick={() => setBulkOpen(true)}>
-                {publish
-                  ? text.bulk.publishButton(chosen.length)
-                  : text.bulk.submitButton(chosen.length)}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => setSelected(new Set())}
-              >
+              <Button onClick={() => setBulkOpen(true)}>{publish ? text.bulk.publishButton(chosen.length) : text.bulk.submitButton(chosen.length)}</Button>
+              <Button variant="secondary" onClick={() => setSelected(new Set())}>
                 {text.bulk.clear}
               </Button>
             </>
           )}
         </div>
       )}
-      {current && current.rows.length === 0 && (
-        <p className="text-ink-muted">{text.contentEmpty}</p>
-      )}
-      {current && current.rows.length > 0 && rows.length === 0 && (
-        <p className="text-ink-muted">{text.contentNoMatch}</p>
-      )}
+      {current && current.rows.length === 0 && <p className="text-ink-muted">{text.contentEmpty}</p>}
+      {current && current.rows.length > 0 && rows.length === 0 && <p className="text-ink-muted">{text.contentNoMatch}</p>}
       {current && rows.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-left">
             <thead>
               <tr className="border-b border-line bg-paper text-sm text-ink-muted">
                 {text.contentColumns.map((header) => (
-                  <th
-                    key={header}
-                    scope="col"
-                    className="px-4 py-2 font-medium"
-                  >
+                  <th key={header} scope="col" className="px-4 py-2 font-medium">
                     {header}
                   </th>
                 ))}
@@ -389,43 +305,28 @@ export function ContentListPage({
                       <input
                         type="checkbox"
                         className="mr-2 align-middle"
-                        aria-label={text.bulk.select(
-                          contentTitle(row.kind, row.draft),
-                        )}
+                        aria-label={text.bulk.select(contentTitle(row.kind, row.draft))}
                         checked={selected.has(row.id)}
                         onChange={() => toggle(row.id)}
                       />
                     )}
-                    <Link
-                      to={`/content/${row.id}`}
-                      className="font-medium text-ink hover:text-accent-strong hover:underline"
-                    >
+                    <Link to={`/content/${row.id}`} className="font-medium text-ink hover:text-accent-strong hover:underline">
                       {contentTitle(row.kind, row.draft)}
                     </Link>
-                    <span className="block text-sm text-ink-muted">
-                      {row.slug}
-                    </span>
-                    {labels.has(row.id) && (
-                      <ReviewBadge label={labels.get(row.id)!} />
-                    )}
+                    <span className="block text-sm text-ink-muted">{row.slug}</span>
+                    {labels.has(row.id) && <ReviewBadge label={labels.get(row.id)!} />}
                   </td>
                   <td className="px-4 py-2">{text.kindNames[row.kind]}</td>
                   <td className="px-4 py-2">
                     <StatusBadge status={row.status} />
                   </td>
-                  <td className="px-4 py-2">
-                    {(row.authorId && current.names.get(row.authorId)) || "—"}
-                  </td>
-                  <td className="px-4 py-2 tabular-nums">
-                    {formatDate(row.updatedAt)}
-                  </td>
+                  <td className="px-4 py-2">{(row.authorId && current.names.get(row.authorId)) || '—'}</td>
+                  <td className="px-4 py-2 tabular-nums">{formatDate(row.updatedAt)}</td>
                   <td className="px-4 py-2 text-right">
                     <ButtonLink
                       to={`/content/${row.id}`}
                       variant="secondary"
-                      aria-label={text.openContent(
-                        contentTitle(row.kind, row.draft),
-                      )}
+                      aria-label={text.openContent(contentTitle(row.kind, row.draft))}
                       className="px-3 py-1.5 text-sm"
                     >
                       {text.open}
@@ -444,30 +345,32 @@ export function ContentListPage({
           publish={publish}
           onClose={() => setBulkOpen(false)}
           onDone={() => {
-            setSelected(new Set());
-            setReload((n) => n + 1);
+            setSelected(new Set())
+            setReload((n) => n + 1)
           }}
         />
       )}
     </>
-  );
+  )
 }
 
 function ReviewBadge({ label }: { label: ReviewLabel }) {
-  if (label.state === "ok")
+  if (label.state === 'ok') {
     return (
       <span className="mt-1 block text-sm text-success">
         <span aria-hidden="true">✓ </span>
         <span>{text.aiReview.ok}</span>
       </span>
-    );
-  if (label.state === "pending")
+    )
+  }
+  if (label.state === 'pending') {
     return (
       <span className="mt-1 block text-sm text-ink-muted">
         <span aria-hidden="true">· </span>
         <span>{text.aiReview.pending}</span>
       </span>
-    );
+    )
+  }
   return (
     <div className="mt-1 text-sm text-danger">
       <span aria-hidden="true">⚠ </span>
@@ -478,5 +381,5 @@ function ReviewBadge({ label }: { label: ReviewLabel }) {
         ))}
       </ul>
     </div>
-  );
+  )
 }
