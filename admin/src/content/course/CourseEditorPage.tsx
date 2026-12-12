@@ -3,13 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MoreMenu } from '../../components/MoreMenu.tsx'
 import { Button } from '../../../../src/components/ui/Button.tsx'
-import { PageHeader } from '../../../../src/components/ui/PageHeader.tsx'
 import { emptyCourse, parseCourseContent, type CourseContent } from '../../../../src/features/content/course.ts'
 import { useDictionary, useLoadItems } from '../../../../src/features/dictionary/dictionaryContext.ts'
 import { getStudyItem } from '../../../../src/features/dictionary/studyItem.ts'
-import { isValidSlug } from '../../../../src/features/content/localized.ts'
 import { useAdminAuth } from '../../auth/adminAuthContext.ts'
-import { AdminApiError } from '../../lib/apiError.ts'
 import { text } from '../../text.ts'
 import { LIST_PATHS } from '../listPaths.ts'
 import { DeleteContentDialog } from '../DeleteContentDialog.tsx'
@@ -17,23 +14,15 @@ import { canDeleteDraft, isNeverPublished } from '../deleteDraft.ts'
 import { DeleteDraftMenuItem } from '../DeleteDraftMenuItem.tsx'
 import { useToast } from '../../components/toastContext.ts'
 import { toFailure, type Failure } from '../contentFailure.ts'
-import { contentTitle, createContent, getContent, listContent, saveContent, submitContent, type ContentRow } from '../contentApi.ts'
+import { contentTitle, getContent, listContent, saveContent, submitContent, type ContentRow } from '../contentApi.ts'
 import { grammarPoints } from '../../../../src/data/grammar.ts'
 import type { ReviewItem } from './pdfImport/buildLesson.ts'
-import { reviewKey } from './pdfImport/importRecord.ts'
 import { courseKind } from '../kinds.tsx'
 import { SourceFields } from '../SourceFields.tsx'
 import { EditorShell } from '../EditorShell.tsx'
 import { AiFillButton } from '../../ai/AiFillButton.tsx'
-import { AiFillError, aiErrorMessage, callGrammarNote, callPinyin, getAiDailyLimit } from '../../ai/aiApi.ts'
-import { labelFor, loadReviews } from '../../ai/grammarReview.ts'
-import { estimateCalls, notesToSubmit, planCompletion, type CompletionPlan } from './aiComplete.ts'
-import { AiCompleteDialog, type CompletePhase } from './AiCompleteDialog.tsx'
-import { completionSteps } from './completionSteps.ts'
-import { runCompletion } from './runCompletion.ts'
-import { PINYIN_MAX_ITEMS } from '../../../../supabase/functions/ai-fill/reviewFixes.ts'
-import { applyPinyin, grammarDraft, grammarNoteRequest, pinyinTargets } from './reviewFixes.ts'
-import { applyCourseFill, courseBlanks } from '../../ai/aiFill.ts'
+import { AiCompleteDialog } from './AiCompleteDialog.tsx'
+import { courseBlanks } from '../../ai/aiFill.ts'
 import { PdfImportDialog } from './pdfImport/PdfImportDialog.tsx'
 import { RebuildLessonDialog } from './pdfImport/RebuildLessonDialog.tsx'
 import { LessonPreview } from './LessonPreview.tsx'
@@ -42,81 +31,11 @@ import { CourseChecks } from './CourseChecks.tsx'
 import { CourseOverview } from './CourseOverview.tsx'
 import { aiNotes, courseSummary, lessonStatuses, pendingGrammar } from './courseStatus.ts'
 import { useImportReviews } from './pdfImport/useImportReviews.ts'
+import { useCourseAi } from './useCourseAi.ts'
 import { CourseOutline, type CourseSelection } from './CourseOutline.tsx'
 import { publishedLessonIds, renameChapter, updateLesson } from './courseEdits.ts'
 
 const inputClasses = 'w-full rounded-xl border border-line bg-surface px-3 py-2'
-
-// A failed create of a note: not an AI error, so the run stops and says so
-class RunStopped extends Error {}
-
-/** `/content/new?kind=course`: picks the slug and creates an empty course draft. */
-export function NewCoursePage() {
-  const auth = useAdminAuth()
-  const navigate = useNavigate()
-  const id = useId()
-  const [slug, setSlug] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
-
-  if (auth.status !== 'ready') return null
-  const client = auth.client
-  const invalid = slug !== '' && !isValidSlug(slug)
-
-  const create = async () => {
-    setBusy(true)
-    setFailure(null)
-    try {
-      const row = await createContent(client, 'course', slug, emptyCourse(), '')
-      navigate(`/content/${row.id}`)
-    } catch (error) {
-      setFailure(error instanceof AdminApiError && error.kind === 'duplicate' ? text.topicSet.slugTaken : text.error)
-      setBusy(false)
-    }
-  }
-
-  return (
-    <>
-      <PageHeader title={text.newCourse} />
-      <form
-        className="flex max-w-md flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void create()
-        }}
-      >
-        <label htmlFor={`${id}-slug`} className="font-medium">
-          {text.topicSet.slug}
-        </label>
-        <input
-          id={`${id}-slug`}
-          value={slug}
-          onChange={(event) => setSlug(event.target.value)}
-          aria-invalid={invalid}
-          aria-describedby={`${id}-slug-hint`}
-          autoComplete="off"
-          className={inputClasses}
-        />
-        <p id={`${id}-slug-hint`} className={`text-sm ${invalid ? 'text-danger' : 'text-ink-muted'}`}>
-          {invalid ? text.topicSet.slugInvalid : text.topicSet.slugHint}
-        </p>
-        {failure && (
-          <p role="alert" className="text-danger">
-            {failure}
-          </p>
-        )}
-        <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" disabled={busy || !isValidSlug(slug)}>
-            {text.topicSet.create}
-          </Button>
-          <Link to={LIST_PATHS.course} className="text-accent-strong hover:underline">
-            {text.topicSet.back}
-          </Link>
-        </div>
-      </form>
-    </>
-  )
-}
 
 type Loaded =
   | { state: 'loading' }
@@ -329,158 +248,18 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
     if (await attach(slug, items)) toast.success(text.course.checks.grammarAttached(slug, new Set(items.map((i) => i.lessonId)).size))
   }
 
-  // The run lives here, not in the checks: hiding the last point unmounts that section
-  const [aiGrammarProgress, setAiGrammarProgress] = useState<string | null>(null)
-  const writing = aiGrammarProgress !== null
-  const [pinyinRunning, setPinyinRunning] = useState(false)
-  const [fillRunning, setFillRunning] = useState(false)
-  const [complete, setComplete] = useState<{ plan: CompletionPlan; notes: ContentRow[]; estimate: number; pendingReviews: number; limit: number | null; phase: CompletePhase } | null>(null)
-  const completing = complete?.phase.state === 'running'
-  const stopComplete = useRef<AbortController | null>(null)
-  // Leaving the page (in-app navigation) must not leave a hidden run saving and submitting
-  useEffect(() => () => stopComplete.current?.abort(), [])
-  const aiBusy = writing || pinyinRunning || fillRunning || completing
-  const warnOnLeave = writing || completing
-  useEffect(() => {
-    if (!warnOnLeave) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [warnOnLeave])
-  const notesRef = useRef(grammarNotes)
-  useEffect(() => {
-    notesRef.current = grammarNotes
+  const ai = useCourseAi({
+    client, latest, rowRef, saveNow, attach, markSeen, reviews, seen, dictionary, grammarNotes, setGrammarNotes, toast,
+    onCourseSent: (saved) => {
+      rowRef.current = saved
+      sourceRef.current = saved.source
+      sourceConfirmedRef.current = saved.sourceConfirmed
+      setRow(saved)
+      setSource(saved.source)
+      setSourceConfirmed(saved.sourceConfirmed)
+    },
   })
-  const writeNote = async (items: ReviewItem[]) => {
-    const reply = await callGrammarNote(client, grammarNoteRequest(latest.current, items))
-    const draft = grammarDraft(reply)
-    const taken = (slug: string) => grammarPoints.some((g) => g.id === slug) || notesRef.current.some((n) => n.slug === slug)
-    for (let n = 1; ; n++) {
-      const slug = n === 1 ? reply.slug : `${reply.slug}-${n}`
-      if (n > 5) throw new RunStopped(text.error)
-      if (taken(slug)) continue
-      try {
-        await createContent(client, 'grammar', slug, draft, '')
-      } catch (error) {
-        if (error instanceof AdminApiError && error.kind === 'duplicate') continue
-        throw new RunStopped(text.error)
-      }
-      setGrammarNotes((notes) => [{ slug, title: reply.title }, ...notes.filter((x) => x.slug !== slug)])
-      return (await attach(slug, items)) && slug
-    }
-  }
-  // One point at a time; stops on the daily limit, a failed create or a failed save, skips a point on other AI errors
-  const writeNotes = async (points: { detail: string; items: ReviewItem[] }[]) => {
-    let done = 0
-    let message = ''
-    setAiGrammarProgress(text.course.checks.aiGrammarWorking(0, points.length))
-    for (const { items } of points) {
-      try {
-        if (!(await writeNote(items))) break // saveNow showed why
-        done++
-        setAiGrammarProgress(text.course.checks.aiGrammarWorking(done, points.length))
-      } catch (error) {
-        if (error instanceof RunStopped) {
-          message = error.message
-          break
-        }
-        message = aiErrorMessage(error)
-        if (error instanceof AiFillError && error.code === 'daily_limit') break
-      }
-    }
-    setAiGrammarProgress(null)
-    if (done > 0) toast.success(text.course.checks.aiGrammarDone(done))
-    if (message !== '') toast.error(message)
-  }
-
-  // Applied to the content as it is when the reply arrives, so text typed meanwhile survives; saved batch by batch
-  const applyAiFill = async (results: { id: string; vi: string }[]) => {
-    let filled = 0
-    await saveNow((course) => {
-      const applied = applyCourseFill(course, results)
-      filled = applied.filled
-      return applied.content
-    })
-    return filled
-  }
-
-  // Batches of at most PINYIN_MAX_ITEMS (the server refuses more); each is saved, then its review items are marked seen.
-  // False when a save failed. With `onAiError`, an AI error skips its batch instead of escaping
-  const fixPinyin = async (
-    items: ReviewItem[],
-    onProgress: (done: number) => void,
-    opts: { signal?: AbortSignal; onAiError?: (error: unknown) => void } = {},
-  ) => {
-    const { asks, byItem } = pinyinTargets(latest.current, items)
-    const asked = new Map(asks.map((a) => [a.id, a.zh]))
-    const finished = new Set<string>()
-    for (let i = 0; i < asks.length; i += PINYIN_MAX_ITEMS) {
-      if (opts.signal?.aborted) break
-      let results
-      try {
-        results = await callPinyin(client, asks.slice(i, i + PINYIN_MAX_ITEMS))
-      } catch (error) {
-        if (!opts.onAiError) throw error
-        opts.onAiError(error)
-        continue
-      }
-      try {
-        await saveNow((course) => {
-          const applied = applyPinyin(course, results, asked)
-          applied.done.forEach((id) => finished.add(id))
-          return applied.course
-        })
-      } catch {
-        return false // saveNow already shows why
-      }
-      markSeen(items.filter((item) => byItem.get(reviewKey(item))?.every((id) => finished.has(id))))
-      onProgress(finished.size)
-    }
-    return true
-  }
-
-  const hanziOf = (itemId: Parameters<typeof getStudyItem>[1]) => getStudyItem(dictionary, itemId)?.entry.hanzi
-  const openComplete = async () => {
-    try {
-      const plan = planCompletion(latest.current, reviews, seen, hanziOf)
-      const notes = notesToSubmit(latest.current, await listContent(client, { kind: 'grammar' }))
-      const limit = await getAiDailyLimit(client).catch(() => null) // admins only: others see the estimate alone
-      const stored = loadReviews()
-      const pendingNotes = notes.filter((n) => labelFor(n, stored).state === 'pending').length
-      const estimate = estimateCalls(plan, pendingNotes)
-      setComplete({ plan, notes, estimate, pendingReviews: pendingNotes + plan.grammarPoints.length, limit, phase: { state: 'confirm' } })
-    } catch {
-      toast.error(text.error)
-    }
-  }
-  const setPhase = (phase: CompletePhase) => setComplete((c) => c && { ...c, phase })
-  const startComplete = async (plan: CompletionPlan, listed: ContentRow[], courseSource: string, noteSource: string) => {
-    if (stopComplete.current) return // a second click before the re-render
-    const controller = new AbortController()
-    stopComplete.current = controller
-    setPhase({ state: 'running', step: null, progress: null })
-    const steps = completionSteps({
-      client, plan, signal: controller.signal, listed: new Set(listed.map((n) => n.id)), hanziOf, saveNow, applyAiFill, fixPinyin, writeNote, courseSource, noteSource,
-      course: () => latest.current,
-      courseRow: () => rowRef.current,
-      onCourseSent: (saved) => {
-        rowRef.current = saved
-        sourceRef.current = saved.source
-        sourceConfirmedRef.current = saved.sourceConfirmed
-        setRow(saved)
-        setSource(saved.source)
-        setSourceConfirmed(saved.sourceConfirmed)
-      },
-      onProgress: (done, total) => setComplete((c) => c && (c.phase.state === 'running' ? { ...c, phase: { ...c.phase, progress: [done, total] } } : c)),
-    })
-    const report = await runCompletion(steps, plan, {
-      signal: controller.signal,
-      onStep: (step) => setPhase({ state: 'running', step, progress: null }),
-      missingDialogue: plan.missingDialogue,
-    })
-    stopComplete.current = null
-    setPhase({ state: 'done', report })
-  }
+  const { aiBusy, writing, pinyinRunning, setPinyinRunning, setFillRunning, aiGrammarProgress, writeNotes, applyAiFill, fixPinyin, complete, openComplete, startComplete } = ai
 
   const run = async (submit: boolean) => {
     setBusy(true)
@@ -703,8 +482,8 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
           source={source}
           phase={complete.phase}
           onStart={(courseSource, noteSource) => void startComplete(complete.plan, complete.notes, courseSource, noteSource)}
-          onStop={() => stopComplete.current?.abort()}
-          onClose={() => setComplete(null)}
+          onStop={ai.stopComplete}
+          onClose={ai.closeComplete}
         />
       )}
       {importUsed && (
