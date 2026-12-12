@@ -1,0 +1,59 @@
+import type { CourseContent, LessonContent } from '../../../../src/features/content/course.ts'
+import type { StudyItemId } from '../../../../src/features/dictionary/studyItem.ts'
+import { GRAMMAR_REVIEW_MAX_NOTES } from '../../../../supabase/functions/ai-fill/grammarReview.ts'
+import { PINYIN_MAX_ITEMS } from '../../../../supabase/functions/ai-fill/reviewFixes.ts'
+import type { AiFillItem } from '../../../../supabase/functions/ai-fill/request.ts'
+import { chunkItems, courseBlanks } from '../../ai/aiFill.ts'
+import type { ContentRow } from '../contentApi.ts'
+import { pendingGrammar } from './courseStatus.ts'
+import type { ReviewItem } from './pdfImport/buildLesson.ts'
+import { reviewKey } from './pdfImport/importRecord.ts'
+import { questionsRequest } from './questionsRequest.ts'
+import { pinyinTargets } from './reviewFixes.ts'
+
+export interface CompletionPlan {
+  blanks: AiFillItem[]
+  pinyinItems: ReviewItem[]
+  pinyinBatches: number
+  grammarPoints: { detail: string; items: ReviewItem[] }[]
+  questionLessons: string[]
+  missingDialogue: { lessonId: string; title: string }[]
+}
+
+const lessonsOf = (course: CourseContent): LessonContent[] => course.chapters.flatMap((c) => c.lessons)
+
+/** What the AI can still fill in the course, and what it cannot (lessons with no dialogue). */
+export function planCompletion(
+  course: CourseContent,
+  reviews: ReviewItem[],
+  seen: ReadonlySet<string>,
+  hanziOf: (id: StudyItemId) => string | undefined,
+): CompletionPlan {
+  const lessons = lessonsOf(course)
+  const ids = new Set(lessons.map((l) => l.id))
+  const pinyinItems = reviews.filter((r) => r.kind === 'uncertain_pinyin' && ids.has(r.lessonId) && !seen.has(reviewKey(r)))
+  return {
+    blanks: courseBlanks(course, hanziOf),
+    pinyinItems,
+    pinyinBatches: Math.ceil(pinyinTargets(course, pinyinItems).asks.length / PINYIN_MAX_ITEMS),
+    grammarPoints: pendingGrammar(course, reviews, seen),
+    questionLessons: lessons.filter((l) => questionsRequest(l) !== null).map((l) => l.id),
+    missingDialogue: lessons.filter((l) => l.dialogue === null).map((l) => ({ lessonId: l.id, title: l.title.vi })),
+  }
+}
+
+/** Grammar notes of the course still to be sent for review. */
+export function notesToSubmit(course: CourseContent, grammarRows: ContentRow[]): ContentRow[] {
+  const slugs = new Set(lessonsOf(course).flatMap((l) => l.grammar))
+  return grammarRows.filter((r) => r.kind === 'grammar' && (r.status === 'draft' || r.status === 'changes_requested') && slugs.has(r.slug))
+}
+
+export function estimateCalls(plan: CompletionPlan, notesToReview: number): number {
+  return (
+    chunkItems(plan.blanks).length +
+    plan.pinyinBatches +
+    plan.grammarPoints.length +
+    plan.questionLessons.length +
+    Math.ceil((notesToReview + plan.grammarPoints.length) / GRAMMAR_REVIEW_MAX_NOTES)
+  )
+}

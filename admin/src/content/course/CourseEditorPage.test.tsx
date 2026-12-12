@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { primaryButtons } from '../../test/primaryButtons.ts'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -739,5 +739,175 @@ describe('CourseEditorPage delete', () => {
     await user.click(screen.getByRole('button', { name: 'start building' }))
     await user.click(screen.getByRole('button', { name: 'Thêm thao tác' }))
     expect(within(screen.getByRole('menu')).queryByRole('menuitem', { name: text.deleteContent.menuItem })).not.toBeInTheDocument()
+  })
+})
+
+describe('CourseEditorPage AI completes the course', () => {
+  afterEach(() => localStorage.clear())
+  const t = text.course.complete
+  const noteRow = { ...baseRow, id: 'n1', kind: 'grammar', slug: 'ma-hoi', draft: { word: '吗', title: { vi: 'Câu hỏi 吗' } } as Record<string, unknown> }
+  const sentence = { words: [{ text: '你好' }], translation: { vi: '' } }
+  const draft = { ...liveDraft, chapters: [{ ...liveDraft.chapters[0]!, lessons: [{ ...lesson('l1', 'Một'), grammar: ['ma-hoi'], sentences: [sentence] }] }] }
+  const course = { ...baseRow, draft, source: 'Sách A' }
+  const start = ({ courseRow = course, rpc = {} }: { courseRow?: Row; rpc?: FakeSupabaseOptions['rpc'] } = {}) => {
+    const content: Row[] = [courseRow, noteRow]
+    const rowOf = (id: unknown) => content.find((r) => r.id === id)!
+    const fake = createFakeSupabase({
+      session: { userId: 'me', email: 'me@example.com' },
+      role: 'teacher',
+      tables: { content, content_published: [], content_revisions: [] },
+      rpc: {
+        save_content: (args) => {
+          const a = args as { p_id: string; p_draft: unknown; p_source: string; p_source_confirmed: boolean }
+          return { data: { ...rowOf(a.p_id), draft: a.p_draft, source: a.p_source, source_confirmed: a.p_source_confirmed, updated_at: SAVED_AT } }
+        },
+        submit_content: (args) => ({ data: { ...rowOf((args as { p_id: string }).p_id), status: 'in_review' } }),
+        create_content: (args) => {
+          const a = args as { p_slug: string; p_draft: Record<string, unknown> }
+          const created = { ...noteRow, id: `new-${a.p_slug}`, slug: a.p_slug, draft: a.p_draft }
+          content.push(created)
+          return { data: created }
+        },
+        ...rpc,
+      },
+    })
+    renderAdmin('/content/c1', fake)
+    return Object.assign(fake, { content })
+  }
+  const go = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: t.button }))
+    await user.click(await screen.findByRole('checkbox', { name: t.confirm }))
+    await user.click(screen.getByRole('button', { name: t.start }))
+  }
+
+  it('fills the blanks, then confirms and sends the course and its draft note for review', async () => {
+    const user = userEvent.setup()
+    const fake = start()
+    const kinds: string[] = []
+    fake.functions.invoke = (async (_n: string, o: { body: { kind: string; items?: { id: string }[]; notes?: { id: string }[] } }) => {
+      kinds.push(o.body.kind)
+      if (o.body.kind === 'grammar_review') return { data: { results: o.body.notes!.map((n) => ({ id: n.id, ok: true, issues: [] })) } }
+      return { data: { items: o.body.items!.map((i) => ({ id: i.id, vi: 'Xin chào' })) } }
+    }) as typeof fake.functions.invoke
+    await go(user)
+    expect(await screen.findByText(new RegExp(`✓ ${t.steps.submit}`))).toBeInTheDocument()
+    expect(kinds).toEqual(['reading', 'grammar_review'])
+    const noteSave = rpcCalls(fake.calls, 'save_content').find((c) => (c.args as { p_id: string }).p_id === 'n1')!
+    expect(noteSave.args).toMatchObject({ p_source: text.bulk.defaultSource, p_source_confirmed: true })
+    const courseSaves = rpcCalls(fake.calls, 'save_content').filter((c) => (c.args as { p_id: string }).p_id === 'c1')
+    expect(courseSaves.at(-1)!.args).toMatchObject({ p_source: 'Sách A', p_source_confirmed: true })
+    expect(rpcCalls(fake.calls, 'submit_content').map((c) => (c.args as { p_id: string }).p_id)).toEqual(['c1', 'n1'])
+  })
+
+  it('stops on the daily limit while writing notes and sends nothing', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(
+      'vividhanzi-admin:pdf-import:c1:f.pdf:1:1',
+      JSON.stringify({ fingerprint: 'f.pdf:1:1', outline: { chapters: [], skipped: [], pageCount: 1 }, built: {}, chapters: {}, review: [{ lessonId: 'l1', kind: 'unmatched_grammar', detail: 'A' }], seen: [] }),
+    )
+    const fake = start()
+    fake.functions.invoke = (async (_n: string, o: { body: { kind: string; items?: { id: string }[] } }) =>
+      o.body.kind === 'grammar_note'
+        ? { error: { context: new Response(JSON.stringify({ error: 'daily_limit' }), { status: 429 }) } }
+        : { data: { items: o.body.items!.map((i) => ({ id: i.id, vi: 'Xin chào' })) } }) as unknown as typeof fake.functions.invoke
+    await go(user)
+    expect(await screen.findByText(/Hết lượt AI hôm nay/)).toBeInTheDocument()
+    expect(rpcCalls(fake.calls, 'submit_content')).toHaveLength(0)
+  })
+
+  const seedReview = (review: { lessonId: string; kind: string; detail: string }[]) =>
+    localStorage.setItem(
+      'vividhanzi-admin:pdf-import:c1:f.pdf:1:1',
+      JSON.stringify({ fingerprint: 'f.pdf:1:1', outline: { chapters: [], skipped: [], pageCount: 1 }, built: {}, chapters: {}, review, seen: [] }),
+    )
+  type Body = { kind: string; items?: { id: string }[]; notes?: { id: string }[] }
+  const answer = (body: Body) =>
+    body.kind === 'grammar_review'
+      ? { data: { results: body.notes!.map((n) => ({ id: n.id, ok: true, issues: [] })) } }
+      : body.kind === 'grammar_note'
+        ? { data: { note: { slug: 'new-note', word: '吗', pinyin: 'mā', title: 'Câu hỏi 吗', pattern: 'S + 吗', explanation: 'G', examples: [{ zh: '你好吗', vi: 'K' }] } } }
+        : body.kind === 'pinyin'
+          ? { data: { items: body.items!.map((i) => ({ id: i.id, pinyin: 'zhǎng' })) } }
+          : { data: { items: body.items!.map((i) => ({ id: i.id, vi: 'Xin chào' })) } }
+  const onInvoke = (fake: { functions: { invoke: unknown } }, fn: (body: Body) => unknown) => {
+    const kinds: string[] = []
+    fake.functions.invoke = (async (_n: string, o: { body: Body }) => (kinds.push(o.body.kind), fn(o.body))) as unknown
+    return kinds
+  }
+  // 51 words of uncertain pinyin: two batches of the pinyin step, and no blank to fill
+  const hanzi = Array.from({ length: 51 }, (_, i) => String.fromCharCode(0x4e00 + i))
+  const pinyinCourse = {
+    ...course,
+    draft: { ...liveDraft, chapters: [{ ...liveDraft.chapters[0]!, lessons: [{ ...lesson('l1', 'Một'), grammar: ['ma-hoi'], sentences: [{ words: hanzi.map((h) => ({ text: h, pinyin: 'a', meaning: { vi: 'm' } })), translation: { vi: 'x' } }] }] }] },
+  }
+  const submitted = (fake: { calls: FakeCall[] }) => rpcCalls(fake.calls, 'submit_content').map((c) => (c.args as { p_id: string }).p_id)
+
+  it('stops between pinyin batches when asked', async () => {
+    const user = userEvent.setup()
+    seedReview(hanzi.map((detail) => ({ lessonId: 'l1', kind: 'uncertain_pinyin', detail })))
+    const fake = start({ courseRow: pinyinCourse })
+    let release: () => void = () => {}
+    const kinds = onInvoke(fake, (body) => (body.kind === 'pinyin' && kinds.length === 1 ? new Promise((r) => (release = () => r(answer(body)))) : answer(body)))
+    await go(user)
+    await user.click(await screen.findByRole('button', { name: t.stop }))
+    release()
+    expect(await screen.findByText(t.stopped)).toBeInTheDocument()
+    expect(kinds).toEqual(['pinyin'])
+  })
+
+  it('stops the run when the page is left: no more AI calls and nothing submitted', async () => {
+    const user = userEvent.setup()
+    seedReview(hanzi.map((detail) => ({ lessonId: 'l1', kind: 'uncertain_pinyin', detail })))
+    const fake = start({ courseRow: pinyinCourse })
+    let release: () => void = () => {}
+    const kinds = onInvoke(fake, (body) => (body.kind === 'pinyin' && kinds.length === 1 ? new Promise((r) => (release = () => r(answer(body)))) : answer(body)))
+    await go(user)
+    await screen.findByRole('button', { name: t.stop })
+    await waitFor(() => expect(kinds).toEqual(['pinyin']))
+    cleanup() // unmounts the page, as in-app navigation does
+    release()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(kinds).toEqual(['pinyin'])
+    expect(submitted(fake)).toEqual([])
+  })
+
+  it('stops the run when saving the pinyin fails, before any note or submit', async () => {
+    const user = userEvent.setup()
+    seedReview([...hanzi.slice(0, 1).map((detail) => ({ lessonId: 'l1', kind: 'uncertain_pinyin', detail })), { lessonId: 'l1', kind: 'unmatched_grammar', detail: 'A' }])
+    const fake = start({ courseRow: pinyinCourse, rpc: { save_content: () => ({ error: { code: '42501', message: 'forbidden' } }) } })
+    const kinds = onInvoke(fake, answer)
+    await go(user)
+    expect(await screen.findByText(t.error)).toBeInTheDocument()
+    expect(kinds).toEqual(['pinyin'])
+    expect(submitted(fake)).toEqual([])
+  })
+
+  it('sends only the notes listed when the dialog opened, and the notes this run wrote', async () => {
+    const user = userEvent.setup()
+    seedReview([{ lessonId: 'l1', kind: 'unmatched_grammar', detail: 'A' }])
+    const draft = { ...course.draft, chapters: [{ ...liveDraft.chapters[0]!, lessons: [{ ...lesson('l1', 'Một'), grammar: ['ma-hoi', 'late'] }] }] }
+    const fake = start({ courseRow: { ...course, draft } })
+    onInvoke(fake, answer)
+    await user.click(await screen.findByRole('button', { name: t.button }))
+    await user.click(await screen.findByRole('checkbox', { name: t.confirm }))
+    // A teacher's draft note shows up after the person ticked the list
+    fake.content.push({ ...noteRow, id: 'late-id', slug: 'late' })
+    await user.click(screen.getByRole('button', { name: t.start }))
+    expect(await screen.findByText(new RegExp(`✓ ${t.steps.submit}`))).toBeInTheDocument()
+    expect(submitted(fake).sort()).toEqual(['c1', 'n1', 'new-new-note'])
+    expect(rpcCalls(fake.calls, 'save_content').some((c) => (c.args as { p_id: string }).p_id === 'late-id')).toBe(false)
+  })
+
+  it('starts one run on a double click', async () => {
+    const user = userEvent.setup()
+    const fake = start()
+    const kinds = onInvoke(fake, answer)
+    await user.click(await screen.findByRole('button', { name: t.button }))
+    await user.click(await screen.findByRole('checkbox', { name: t.confirm }))
+    const startButton = screen.getByRole('button', { name: t.start })
+    fireEvent.click(startButton)
+    fireEvent.click(startButton)
+    expect(await screen.findByText(new RegExp(`✓ ${t.steps.submit}`))).toBeInTheDocument()
+    expect(kinds.filter((k) => k === 'reading')).toHaveLength(1)
   })
 })

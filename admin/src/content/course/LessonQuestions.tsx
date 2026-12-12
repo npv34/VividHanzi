@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../../src/components/ui/Button.tsx'
-import type { LessonQuestion } from '../../../../src/features/content/course.ts'
+import type { LessonContent, LessonQuestion } from '../../../../src/features/content/course.ts'
 import type { LocalizedText } from '../../../../src/features/content/types.ts'
-import type { ReadingContent, ReadingContentSentence } from '../../../../src/features/content/reading.ts'
+import type { ReadingContent } from '../../../../src/features/content/reading.ts'
 import { aiErrorMessage, callQuestions } from '../../ai/aiApi.ts'
 import { useAdminAuth } from '../../auth/adminAuthContext.ts'
 import { useToast } from '../../components/toastContext.ts'
 import { text } from '../../text.ts'
+import { appendQuestions, questionsRequest } from './questionsRequest.ts'
 
 const inputClasses = 'min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2'
 const MAX_OPTIONS = 4
@@ -15,27 +16,6 @@ const withEn = (current: LocalizedText, language: 'vi' | 'en', value: string): L
   const next = { ...current, [language]: value }
   if (next.en === '') delete next.en
   return next
-}
-
-const TARGET = 4
-const textOf = (s: ReadingContentSentence) => s.words.map((w) => w.text).join('')
-
-/** The dialogue as the AI reads it, within the server's bounds: 60 turns and `budget` characters in all. */
-function turnsOf(dialogue: ReadingContent, budget: number) {
-  const out: { speaker: string; zh: string; vi: string }[] = []
-  let used = 0
-  for (const p of dialogue.paragraphs) {
-    const speaker = (p.speaker ? textOf(p.speaker) : '').slice(0, 20)
-    for (const s of p.sentences) {
-      const zh = textOf(s)
-      const vi = s.translation.vi
-      if (zh === '' || zh.length > 300 || vi.length > 300) continue
-      used += speaker.length + zh.length + vi.length
-      if (out.length === 60 || used > budget) return out
-      out.push({ speaker, zh, vi })
-    }
-  }
-  return out
 }
 
 type Props = {
@@ -68,23 +48,17 @@ export function LessonQuestions({ questions, dialogue, onChange }: Props) {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [running])
-  const existing = questions.map((q) => q.prompt.vi).filter((p) => p !== '' && p.length <= 300).slice(0, 10)
-  const turns = dialogue ? turnsOf(dialogue, 20000 - existing.join('').length) : []
-  const canAsk = auth.status === 'ready' && turns.length > 0 && questions.length < TARGET
+  const request = questionsRequest({ questions, dialogue } as LessonContent)
+  const canAsk = auth.status === 'ready' && request !== null
   const askAi = async () => {
-    if (auth.status !== 'ready') return
+    if (auth.status !== 'ready' || !request) return
     setRunning(true)
     try {
-      const made = await callQuestions(auth.client, {
-        dialogue: turns,
-        existing,
-        count: TARGET - questions.length,
-      })
+      const made = await callQuestions(auth.client, request)
       if (!mounted.current) return
-      const seen = new Set(latest.current.map((q) => q.prompt.vi.trim().toLowerCase()))
-      const fresh = made.filter((q) => !seen.has(q.prompt.trim().toLowerCase()))
-      onChange([...latest.current, ...fresh.map((q) => ({ prompt: { vi: q.prompt }, options: q.options.map((vi) => ({ vi })), answer: q.answer }))])
-      toast.success(t.aiQuestionsDone(fresh.length))
+      const next = appendQuestions(latest.current, made)
+      onChange(next)
+      toast.success(t.aiQuestionsDone(next.length - latest.current.length))
     } catch (e) {
       if (mounted.current) toast.error(aiErrorMessage(e))
     } finally {

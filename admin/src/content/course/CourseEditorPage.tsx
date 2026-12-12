@@ -25,7 +25,12 @@ import { courseKind } from '../kinds.tsx'
 import { SourceFields } from '../SourceFields.tsx'
 import { EditorShell } from '../EditorShell.tsx'
 import { AiFillButton } from '../../ai/AiFillButton.tsx'
-import { AiFillError, aiErrorMessage, callGrammarNote, callPinyin } from '../../ai/aiApi.ts'
+import { AiFillError, aiErrorMessage, callGrammarNote, callPinyin, getAiDailyLimit } from '../../ai/aiApi.ts'
+import { labelFor, loadReviews } from '../../ai/grammarReview.ts'
+import { estimateCalls, notesToSubmit, planCompletion, type CompletionPlan } from './aiComplete.ts'
+import { AiCompleteDialog, type CompletePhase } from './AiCompleteDialog.tsx'
+import { completionSteps } from './completionSteps.ts'
+import { runCompletion } from './runCompletion.ts'
 import { PINYIN_MAX_ITEMS } from '../../../../supabase/functions/ai-fill/reviewFixes.ts'
 import { applyPinyin, grammarDraft, grammarNoteRequest, pinyinTargets } from './reviewFixes.ts'
 import { applyCourseFill, courseBlanks } from '../../ai/aiFill.ts'
@@ -329,13 +334,19 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
   const writing = aiGrammarProgress !== null
   const [pinyinRunning, setPinyinRunning] = useState(false)
   const [fillRunning, setFillRunning] = useState(false)
-  const aiBusy = writing || pinyinRunning || fillRunning
+  const [complete, setComplete] = useState<{ plan: CompletionPlan; notes: ContentRow[]; estimate: number; pendingReviews: number; limit: number | null; phase: CompletePhase } | null>(null)
+  const completing = complete?.phase.state === 'running'
+  const stopComplete = useRef<AbortController | null>(null)
+  // Leaving the page (in-app navigation) must not leave a hidden run saving and submitting
+  useEffect(() => () => stopComplete.current?.abort(), [])
+  const aiBusy = writing || pinyinRunning || fillRunning || completing
+  const warnOnLeave = writing || completing
   useEffect(() => {
-    if (!writing) return
+    if (!warnOnLeave) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [writing])
+  }, [warnOnLeave])
   const notesRef = useRef(grammarNotes)
   useEffect(() => {
     notesRef.current = grammarNotes
@@ -355,7 +366,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
         throw new RunStopped(text.error)
       }
       setGrammarNotes((notes) => [{ slug, title: reply.title }, ...notes.filter((x) => x.slug !== slug)])
-      return attach(slug, items)
+      return (await attach(slug, items)) && slug
     }
   }
   // One point at a time; stops on the daily limit, a failed create or a failed save, skips a point on other AI errors
@@ -393,13 +404,26 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
     return filled
   }
 
-  // Batches of at most PINYIN_MAX_ITEMS (the server refuses more); each is saved, then its review items are marked seen
-  const fixPinyin = async (items: ReviewItem[], onProgress: (done: number) => void) => {
+  // Batches of at most PINYIN_MAX_ITEMS (the server refuses more); each is saved, then its review items are marked seen.
+  // False when a save failed. With `onAiError`, an AI error skips its batch instead of escaping
+  const fixPinyin = async (
+    items: ReviewItem[],
+    onProgress: (done: number) => void,
+    opts: { signal?: AbortSignal; onAiError?: (error: unknown) => void } = {},
+  ) => {
     const { asks, byItem } = pinyinTargets(latest.current, items)
     const asked = new Map(asks.map((a) => [a.id, a.zh]))
     const finished = new Set<string>()
     for (let i = 0; i < asks.length; i += PINYIN_MAX_ITEMS) {
-      const results = await callPinyin(client, asks.slice(i, i + PINYIN_MAX_ITEMS))
+      if (opts.signal?.aborted) break
+      let results
+      try {
+        results = await callPinyin(client, asks.slice(i, i + PINYIN_MAX_ITEMS))
+      } catch (error) {
+        if (!opts.onAiError) throw error
+        opts.onAiError(error)
+        continue
+      }
       try {
         await saveNow((course) => {
           const applied = applyPinyin(course, results, asked)
@@ -407,11 +431,55 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
           return applied.course
         })
       } catch {
-        return // saveNow already shows why
+        return false // saveNow already shows why
       }
       markSeen(items.filter((item) => byItem.get(reviewKey(item))?.every((id) => finished.has(id))))
       onProgress(finished.size)
     }
+    return true
+  }
+
+  const hanziOf = (itemId: Parameters<typeof getStudyItem>[1]) => getStudyItem(dictionary, itemId)?.entry.hanzi
+  const openComplete = async () => {
+    try {
+      const plan = planCompletion(latest.current, reviews, seen, hanziOf)
+      const notes = notesToSubmit(latest.current, await listContent(client, { kind: 'grammar' }))
+      const limit = await getAiDailyLimit(client).catch(() => null) // admins only: others see the estimate alone
+      const stored = loadReviews()
+      const pendingNotes = notes.filter((n) => labelFor(n, stored).state === 'pending').length
+      const estimate = estimateCalls(plan, pendingNotes)
+      setComplete({ plan, notes, estimate, pendingReviews: pendingNotes + plan.grammarPoints.length, limit, phase: { state: 'confirm' } })
+    } catch {
+      toast.error(text.error)
+    }
+  }
+  const setPhase = (phase: CompletePhase) => setComplete((c) => c && { ...c, phase })
+  const startComplete = async (plan: CompletionPlan, listed: ContentRow[], courseSource: string, noteSource: string) => {
+    if (stopComplete.current) return // a second click before the re-render
+    const controller = new AbortController()
+    stopComplete.current = controller
+    setPhase({ state: 'running', step: null, progress: null })
+    const steps = completionSteps({
+      client, plan, signal: controller.signal, listed: new Set(listed.map((n) => n.id)), hanziOf, saveNow, applyAiFill, fixPinyin, writeNote, courseSource, noteSource,
+      course: () => latest.current,
+      courseRow: () => rowRef.current,
+      onCourseSent: (saved) => {
+        rowRef.current = saved
+        sourceRef.current = saved.source
+        sourceConfirmedRef.current = saved.sourceConfirmed
+        setRow(saved)
+        setSource(saved.source)
+        setSourceConfirmed(saved.sourceConfirmed)
+      },
+      onProgress: (done, total) => setComplete((c) => c && (c.phase.state === 'running' ? { ...c, phase: { ...c.phase, progress: [done, total] } } : c)),
+    })
+    const report = await runCompletion(steps, plan, {
+      signal: controller.signal,
+      onStep: (step) => setPhase({ state: 'running', step, progress: null }),
+      missingDialogue: plan.missingDialogue,
+    })
+    stopComplete.current = null
+    setPhase({ state: 'done', report })
   }
 
   const run = async (submit: boolean) => {
@@ -473,6 +541,9 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
       )}
       <Button variant="secondary" disabled={busy || building} onClick={() => void run(false)}>
         {text.topicSet.save}
+      </Button>
+      <Button variant="secondary" disabled={aiBusy || busy || building} onClick={() => void openComplete()}>
+        {text.course.complete.button}
       </Button>
       <Button variant="primary" disabled={!canSubmit || building || rebuilding !== null} onClick={() => void run(true)}>
         {text.topicSet.submit}
@@ -620,6 +691,21 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
     >
       {canDelete && (
         <DeleteContentDialog client={client} row={row} open={deleting} onClose={() => setDeleting(false)} onDeleted={() => navigate(LIST_PATHS.course)} />
+      )}
+      {complete && (
+        <AiCompleteDialog
+          courseTitle={contentTitle(row.kind, content)}
+          plan={complete.plan}
+          notes={complete.notes}
+          estimate={complete.estimate}
+          pendingReviews={complete.pendingReviews}
+          limit={complete.limit}
+          source={source}
+          phase={complete.phase}
+          onStart={(courseSource, noteSource) => void startComplete(complete.plan, complete.notes, courseSource, noteSource)}
+          onStop={() => stopComplete.current?.abort()}
+          onClose={() => setComplete(null)}
+        />
       )}
       {importUsed && (
         <PdfImportDialog
