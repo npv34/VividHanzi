@@ -1,4 +1,5 @@
 import { chooseStrategy } from './routing.ts'
+import { isOldAppCache } from './precache.ts'
 
 declare const self: ServiceWorkerGlobalScope
 declare const __PRECACHE__: string[]
@@ -23,7 +24,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith('vividhanzi-') && k !== PRECACHE && k !== RUNTIME)
+            .filter((k) => isOldAppCache(k, PRECACHE, RUNTIME))
             .map((k) => caches.delete(k)),
         ),
       ),

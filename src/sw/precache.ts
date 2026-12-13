@@ -8,3 +8,8 @@ export function precacheList(files: readonly string[]): string[] {
     .filter((f) => !f.endsWith('.map') && !f.endsWith('.wasm') && (SHELL.has(f) || DIRS.some((d) => f.startsWith(d))))
     .sort()
 }
+
+/** A cache the new service worker deletes on activate: an older app shell, never a cache the app keeps itself. */
+export function isOldAppCache(name: string, precache: string, runtime: string): boolean {
+  return name.startsWith('vividhanzi-') && name !== precache && name !== runtime
+}

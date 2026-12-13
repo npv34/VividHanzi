@@ -4,7 +4,8 @@ import type { SoundKind } from './sounds.ts'
 
 const KINDS: SoundKind[] = ['correct', 'wrong', 'finish']
 const PATHS_KEY = 'hanzivocab.appSounds'
-const CACHE = 'vividhanzi-sounds'
+/** Not 'vividhanzi-…': the service worker deletes those on every update (see isOldAppCache). */
+export const SOUNDS_CACHE = 'sounds-1'
 
 export type SoundPaths = Partial<Record<SoundKind, string>>
 
@@ -60,7 +61,7 @@ export async function syncSoundFiles(deps: {
     paths = savedPaths(storage)
   }
 
-  const cache = await cacheStorage?.open(CACHE).catch(() => undefined)
+  const cache = await cacheStorage?.open(SOUNDS_CACHE).catch(() => undefined)
   const files: Partial<Record<SoundKind, ArrayBuffer>> = {}
   await Promise.all(
     KINDS.map(async (kind) => {
