@@ -11,6 +11,45 @@ Ngày: 2026-12-12 · Loại: ghi chú để chủ dự án quyết định · Li
 5. **Loại:** Tencent SOE (trang quốc tế không còn sản phẩm này, phải dùng tài khoản Tencent Cloud Trung Quốc), Speechace (không có tiếng Trung), Google (không có API chấm phát âm), Alibaba (có chấm thanh nhưng không thấy giá, có vẻ chỉ ở bản Trung Quốc đại lục).
 6. **Quyết định sau khi chạy thử, theo con số đo được.** Dịch vụ phải bắt được lỗi thanh trong các bản ghi đọc sai thanh, và không báo sai quá nhiều khi người học đọc đúng. Nếu không đạt thì không trả tiền, giữ nguyên bài "Nói câu này" không chấm điểm.
 
+## Cập nhật 13/12: Pronunciada, mã nguồn mở và miễn phí, nên thử trước khi trả tiền
+
+[Pronunciada](https://github.com/moglearn/Pronunciada) là thư viện chấm phát âm chạy ngay trên máy, không gọi dịch vụ ngoài.
+
+- **Giấy phép:** mã nguồn Apache-2.0, mô hình CC BY 4.0. Không cấm dùng thương mại (trang `docs/LICENSING.md` chưa đọc).
+- **Đầu vào, đầu ra:** nhận một file ghi âm kèm câu chữ Hán. Trả về, cho từng chữ: thanh mong đợi (`tone_expected`), thanh nghe được (`tone_heard`), xác suất giáo viên chấp nhận thanh (`tone_prob`) và cả chữ (`prob`). Có điểm từng âm vị và điểm cả câu.
+- **Chạy ở đâu:** gói Python, CLI, máy chủ HTTP cục bộ, Dockerfile, lõi C++ có bản WebAssembly và [trang thử trên trình duyệt](https://demo.pronunciada.dev). Chưa có thư viện đóng gói sẵn cho iOS và Android.
+- **Kích thước, tốc độ:** mô hình 52 MB, tải từ [Hugging Face](https://huggingface.co/kimitonatsu/pronunciada) ở lần dùng đầu. Bộ nhớ khoảng 0,36 GB.
+- **Số do dự án tự công bố:** với tiếng Trung, so với Azure qua 16 phép thử: tốt hơn ở 7, ngang ở 9, không thua phép nào. Chưa so với SpeechSuper. Một hãng cạnh tranh ([TonePerfect](https://pypi.org/project/toneperfect/)) tự đo thấy Pronunciada bắt được 71% lỗi cài sẵn. Chưa rõ phần thử tiếng Trung có dùng giọng người học thật không.
+- **Người duy trì:** một người làm app học ngôn ngữ (Moglearn). Dự án nhỏ: 68 sao trên GitHub.
+
+**Chạy thử trên máy ngày 13/12** (bản 1.3.1, mặc định `strictness 0.5`, gọi qua Python):
+
+- **Cách thử:** chưa có ghi âm học viên, nên dùng giọng đọc tiếng Trung của macOS (Tingting) đọc 3 câu, mỗi câu hai bản: một bản đúng, một bản thay một chữ bằng chữ cùng âm khác thanh. Cả hai bản đều chấm với câu chuẩn.
+- **Kết quả theo từng chữ** (`thanh mong đợi>thanh nghe được (tone_prob)`, ! = báo lệch):
+
+| Bản ghi | Kết quả |
+|---|---|
+| 我家有四口人, đúng | 我3>4! (0,10) · 家1>1 · 有3>3 · 四4>4 (0,93) · 口3>3 · 人2>2 |
+| Cùng câu, 四 đọc thành 丝 sī | 我3>4! (0,17) · … · **四4>1! (0,03)** · … |
+| 你好，我是学生, đúng | 你2>2 (0,76) · 好3>3 (0,52) · 我3>5! (0,24) · … · 生5>1 (0,97) |
+| Cùng câu, 好 đọc thành 号 hào | 你2>4! (0,12) · **好3>4! (0,02)** · 我3>5! (0,25) · … |
+| 他是我的老师, đúng | không chữ nào bị báo |
+| Cùng câu, 老 đọc thành 捞 lāo | 是4>2! (0,23) · **老3>4! (0,04)** · … |
+
+- **Lỗi thật:** bắt được cả 3, `tone_prob` từ 0,02 đến 0,04.
+- **Báo nhầm:** chữ đọc đúng bị báo lệch nằm ở mức 0,10–0,25. Ngưỡng khoảng 0,05 tách được hai nhóm, nhưng khoảng cách còn mỏng. 生5>1 có `tone_prob` 0,97, tức là vẫn được chấp nhận. Riêng 你 trong bản 号 bị báo lệch là có lý: đứng trước thanh 4 thì 你 không biến thành thanh 2.
+- **Biến thanh:** nó biết luật, 你 trong 你好 được tính là thanh 2.
+- **Bản tóm tắt dễ bỏ sót lỗi:** lệnh `check` mặc định vẫn ghi "Good 95%" cho bản 四 và bản 老. Muốn bắt lỗi phải đọc `tone_prob` từng chữ, không dựa vào điểm cả câu.
+- **Câu khác hẳn:** đọc nhầm sang một câu khác thì chỉ được 15% và báo "Try again".
+- **Tốc độ:** 70–130 ms một câu trên Mac.
+- **Giới hạn của lần thử:** giọng máy đọc chuẩn và sạch hơn học viên thật, nên lần thử này chỉ cho thấy nó chạy được, chưa đo được độ chính xác thật. Bản WebAssembly chưa thử.
+
+**Đề xuất mới, thay cho thứ tự ở trên:**
+
+1. Ghi âm 10–20 câu của học viên thật, có cả câu đúng lẫn câu sai thanh. Chấm bằng Pronunciada rồi so với đánh giá của giáo viên.
+2. Nếu đạt (bắt được lỗi thanh, ít báo nhầm), thử bản WebAssembly để chấm ngay trên điện thoại học viên. Cách này không cần máy chủ, không tốn phí theo lượt, và ghi âm không rời khỏi máy.
+3. Chỉ chạy thử SpeechSuper hoặc Azure trả phí nếu Pronunciada không đạt.
+
 ## Bảng so sánh
 
 | | SpeechSuper | Azure Speech (zh-CN) | iFlytek quốc tế (ISE) | Tencent SOE | Alibaba | Speechace | Google |
@@ -200,6 +239,7 @@ Tính theo một người học: SpeechSuper khoảng 3,6 USD/tháng ở mức t
 
 ## Nguồn
 
+- Pronunciada: [GitHub](https://github.com/moglearn/Pronunciada) · [trang chủ](https://pronunciada.dev/) · [mô hình](https://huggingface.co/kimitonatsu/pronunciada)
 - Azure: [how-to pronunciation assessment](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-pronunciation-assessment) · [REST short audio](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-speech-to-text-short) · [assessment tool + pricing](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/pronunciation-assessment-tool) · [SAPI phonetic sets](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-ssml-phonetic-sets) · [Retail Prices API](https://prices.azure.com/api/retail/prices) · [Q&A về giá, chỉ để tham khảo](https://learn.microsoft.com/en-us/answers/questions/5608069/pricing-and-usage-of-pronunciation-assessment-feat)
 - SpeechSuper: [docs](https://docs.speechsuper.com/) · [pricing](https://www.speechsuper.com/pricing.html) · [privacy](https://www.speechsuper.com/privacy.html) · [samples](https://github.com/speechsuper/SpeechSuper-API-Samples)
 - iFlytek: [ISE API](https://global.xfyun.cn/doc/voiceservice/ise/API.html) · [pricing](https://global.xfyun.cn/doc/platform/pricing.html)
