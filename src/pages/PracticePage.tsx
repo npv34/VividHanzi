@@ -70,17 +70,17 @@ function WaitForContent({ children }: { children: ReactNode }) {
   return children
 }
 
+/** The session's ✕: back to the page before, or to Study when the session is the app's first entry (idx is React Router's in-app index, unlike history.length). */
+function useExitSession() {
+  const navigate = useNavigate()
+  return () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/study'))
+}
+
 /**
  * A session with the Settings exercise types. With writing alone, the items
  * of the pool that can be written (none if nothing is known well enough to
  * read yet). `poolSize` tells an empty pool apart from nothing to write.
  */
-/** The session's ✕: back to the page before, or to Study when the session was opened directly. */
-function useExitSession() {
-  const navigate = useNavigate()
-  return () => (window.history.length > 1 ? navigate(-1) : navigate('/study'))
-}
-
 function createPracticeSession(pool: readonly StudyItem[], progress: ProgressData, settings: Settings, meanings: MeaningResolver) {
   nextSessionId += 1
   const exercises: Exercise[] = isWritingOnly(settings.exerciseTypes)

@@ -1,5 +1,5 @@
 import { act, cleanup, screen, within } from '@testing-library/react'
-import { Route, Routes } from 'react-router'
+import { Link, Route, Routes } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { topicDefinitions } from '../data/topics.ts'
@@ -303,6 +303,9 @@ describe('PracticePage: Learn and Study of a set', () => {
 
   it("Learn's buttons are in the bottom bar and ✕ leaves to Study when there is no page before", async () => {
     const user = userEvent.setup()
+    // The tab has history from another site, but this is the app's first entry
+    window.history.pushState(null, '', '/elsewhere')
+    window.history.replaceState({ idx: 0 }, '')
     renderWithProviders(
       <Routes>
         <Route path="/study/practice" element={<PracticePage />} />
@@ -313,6 +316,24 @@ describe('PracticePage: Learn and Study of a set', () => {
     expect(within(screen.getByTestId('action-bar')).getByRole('button', { name: "I've learned it" })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Exit' }))
     expect(screen.getByText('Study page')).toBeInTheDocument()
+  })
+
+  it('✕ goes back to the page before when the session was opened from inside the app', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <Routes>
+        <Route path="/from" element={<Link to="/study/practice?set=topic-colors&mode=learn">Open Learn</Link>} />
+        <Route path="/study/practice" element={<PracticePage />} />
+        <Route path="/study" element={<p>Study page</p>} />
+      </Routes>,
+      { path: '/from' },
+    )
+    await user.click(screen.getByRole('link', { name: 'Open Learn' }))
+    // What React Router's browser history records for a second in-app entry
+    window.history.replaceState({ idx: 1 }, '')
+    await user.click(screen.getByRole('button', { name: 'Exit' }))
+    expect(screen.getByRole('link', { name: 'Open Learn' })).toBeInTheDocument()
+    window.history.replaceState(null, '')
   })
 
   it('Learn lets you mark an item as already mastered: it is not due for review for a long time', async () => {

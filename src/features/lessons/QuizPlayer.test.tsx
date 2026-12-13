@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { LessonContent } from '../content/course.ts'
@@ -70,8 +70,8 @@ describe('QuizPlayer', () => {
     const onDone = vi.fn()
     const onExit = vi.fn()
     renderWithProviders(<QuizPlayer chunks={[{ lesson: lesson('x', 1), count: 10 }]} onDone={onDone} onExit={onExit} />)
-    expect(await screen.findByText("This lesson doesn't have enough questions for a test.")).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(within(await screen.findByRole('dialog')).getByText("This lesson doesn't have enough questions for a test.")).toBeInTheDocument()
+    await userEvent.click(within(screen.getByTestId('action-bar')).getByRole('button', { name: 'Back' }))
     expect(onExit).toHaveBeenCalled()
     expect(onDone).not.toHaveBeenCalled()
   })

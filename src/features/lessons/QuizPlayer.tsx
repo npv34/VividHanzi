@@ -7,6 +7,8 @@ import { LoadEntries } from '../dictionary/components/LoadEntries.tsx'
 import { useDictionary } from '../dictionary/dictionaryContext.ts'
 import { getStudyItem, listStudyItems } from '../dictionary/studyItem.ts'
 import { useGrammarNotes } from '../grammar/useGrammarNotes.ts'
+import { ActionBar } from '../practice/components/ActionBar.tsx'
+import { SessionFrame } from '../practice/components/SessionFrame.tsx'
 import { MeaningResolverContext } from '../meanings/meaningContext.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
 import { canSpeak } from '../speech/speech.ts'
@@ -35,12 +37,18 @@ export function QuizPlayer(props: QuizPlayerProps) {
 
 function TooFew({ onExit }: { onExit: () => void }) {
   return (
-    <div className="flex flex-col gap-4">
-      <p>{t('quiz.tooFew')}</p>
-      <Button variant="secondary" className="self-start" onClick={onExit}>
-        {t('quiz.back')}
-      </Button>
-    </div>
+    <SessionFrame progressText={t('quiz.progress', { current: 0, total: 0 })} value={0} max={0} onExit={onExit}>
+      {() => (
+        <>
+          <p>{t('quiz.tooFew')}</p>
+          <ActionBar>
+            <Button variant="secondary" className="min-h-11 w-full" onClick={onExit}>
+              {t('quiz.back')}
+            </Button>
+          </ActionBar>
+        </>
+      )}
+    </SessionFrame>
   )
 }
 
