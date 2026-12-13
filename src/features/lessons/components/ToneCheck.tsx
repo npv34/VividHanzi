@@ -32,10 +32,12 @@ export function ToneCheck({ sentence, recording }: { sentence: LessonSentence; r
     let stale = false
     scorer
       .score(recording, target)
-      .then((result) => judgeTones(result, sentence))
-      .catch(() => 'error' as const)
+      .then(
+        (result) => (stale ? undefined : judgeTones(result, sentence)),
+        () => (stale ? undefined : ('error' as const)),
+      )
       .then((verdict) => {
-        if (!stale) setOutcome({ recording, verdict })
+        if (verdict) setOutcome({ recording, verdict })
       })
     return () => {
       stale = true

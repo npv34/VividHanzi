@@ -6,6 +6,12 @@ import type { LessonSentence } from '../../content/course.ts'
 import type { ScoreResult, ScorerState } from '../../speech/pronunciation/scorer.ts'
 import { ToneCheck } from './ToneCheck.tsx'
 
+const judge = vi.hoisted(() => ({ spy: vi.fn() }))
+vi.mock('../../speech/pronunciation/judge.ts', async (original) => {
+  const real = await original<typeof import('../../speech/pronunciation/judge.ts')>()
+  return { ...real, judgeTones: (...args: Parameters<typeof real.judgeTones>) => (judge.spy(), real.judgeTones(...args)) }
+})
+
 const fake = vi.hoisted(() => {
   const listeners = new Set<() => void>()
   return {
@@ -126,15 +132,14 @@ describe('ToneCheck', () => {
     expect(screen.getByText('Thanh điệu tốt!')).toBeInTheDocument()
   })
 
-  it('unmount while scoring sets nothing', async () => {
+  it('unmount while scoring: a late result is dropped without being judged', async () => {
     fake.state = { status: 'ready' }
+    judge.spy.mockClear()
     let finish: (r: ScoreResult) => void = () => {}
     fake.score.mockReturnValue(new Promise((r) => (finish = r)))
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<ToneCheck sentence={sentence} recording={blob()} />).unmount()
     await act(async () => finish(wrongSi))
-    expect(error).not.toHaveBeenCalled()
-    error.mockRestore()
+    expect(judge.spy).not.toHaveBeenCalled()
   })
 
   it('a recording made while downloading is scored when ready', async () => {
