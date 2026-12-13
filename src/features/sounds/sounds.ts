@@ -24,6 +24,25 @@ const MAX_WAIT_MS = 1500
 
 let context: AudioContext | undefined
 
+// The admin's uploaded sounds: bytes, decoded once on first play; a file that won't decode is
+// not tried again (until new files arrive) and the synthesized sound plays instead
+const FILE_GAIN = 0.8
+let files: Partial<Record<SoundKind, ArrayBuffer>> = {}
+let decoded: Partial<Record<SoundKind, Promise<AudioBuffer | undefined>>> = {}
+
+/** Uses these uploaded files from now on, replacing any before; `{}` = only built-in sounds. */
+export function setSoundFiles(next: Partial<Record<SoundKind, ArrayBuffer>>): void {
+  files = next
+  decoded = {}
+}
+
+function decodedFile(ctx: AudioContext, kind: SoundKind): Promise<AudioBuffer | undefined> | undefined {
+  const bytes = files[kind]
+  if (!bytes) return undefined
+  decoded[kind] ??= ctx.decodeAudioData(bytes.slice(0)).catch(() => undefined)
+  return decoded[kind]
+}
+
 function audio(): AudioContext | undefined {
   if (context) return context
   const Ctor = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext
@@ -40,7 +59,11 @@ export function playSound(kind: SoundKind): void {
     if (!ctx) return
     // iOS also reports 'interrupted' after a call or coming back from the background
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
-    whenVoiceIsDone(() => play(ctx, kind))
+    const file = decodedFile(ctx, kind)
+    whenVoiceIsDone(() => {
+      if (!file) return play(ctx, kind)
+      void file.then((buffer) => (buffer ? playBuffer(ctx, buffer) : play(ctx, kind)))
+    })
   } catch {
     // No sound is better than a broken lesson
   }
@@ -53,6 +76,20 @@ function speaking(): boolean {
 function whenVoiceIsDone(run: () => void, waited = 0): void {
   if (!speaking() || waited >= MAX_WAIT_MS) return run()
   setTimeout(() => whenVoiceIsDone(run, waited + WAIT_STEP_MS), WAIT_STEP_MS)
+}
+
+function playBuffer(ctx: AudioContext, buffer: AudioBuffer): void {
+  try {
+    const source = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    source.buffer = buffer
+    gain.gain.value = FILE_GAIN
+    source.connect(gain)
+    gain.connect(ctx.destination)
+    source.start(ctx.currentTime)
+  } catch {
+    // No sound is better than a broken lesson
+  }
 }
 
 function play(ctx: AudioContext, kind: SoundKind): void {
@@ -78,4 +115,5 @@ function play(ctx: AudioContext, kind: SoundKind): void {
 
 export function resetSoundsForTests(): void {
   context = undefined
+  setSoundFiles({})
 }

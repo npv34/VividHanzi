@@ -5,6 +5,9 @@ import { registerServiceWorker } from './features/install/serviceWorker.ts'
 import { listenForInstallPrompt } from './features/install/nativeInstallPrompt.ts'
 import { setUiLocale } from './i18n/index.ts'
 import { loadSettings } from './features/settings/settings.ts'
+import { getSupabaseConfig } from './features/account/supabase.ts'
+import { syncSoundFiles } from './features/sounds/soundFiles.ts'
+import { setSoundFiles } from './features/sounds/sounds.ts'
 import './index.css'
 
 const rootElement = document.getElementById('root')
@@ -21,6 +24,18 @@ document.documentElement.lang = uiLanguage
 listenForInstallPrompt()
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) registerServiceWorker()
+
+// The admin's uploaded sounds, in the background: answers use the built-in ones until they arrive
+const supabaseConfig = getSupabaseConfig()
+if (supabaseConfig) {
+  void syncSoundFiles({
+    config: supabaseConfig,
+    fetchFn: fetch,
+    storage: localStorage,
+    cacheStorage: 'caches' in globalThis ? caches : undefined,
+    apply: setSoundFiles,
+  })
+}
 
 createRoot(rootElement).render(
   <StrictMode>

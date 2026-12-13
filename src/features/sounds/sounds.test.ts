@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { playSound, resetSoundsForTests } from './sounds.ts'
+import { playSound, resetSoundsForTests, setSoundFiles } from './sounds.ts'
 
 interface FakeOscillator {
   frequency: { value: number; setValueAtTime: (v: number) => void }
@@ -14,6 +14,26 @@ class FakeContext {
   currentTime = 10
   destination = {}
   oscillators: FakeOscillator[] = []
+  sources: { buffer: unknown; starts: number[] }[] = []
+  decodes = 0
+  decodeFails = false
+  decodeAudioData = vi.fn(async (bytes: ArrayBuffer) => {
+    this.decodes++
+    if (this.decodeFails) throw new Error('bad file')
+    return { duration: 0.5, bytes: bytes.byteLength }
+  })
+  createBufferSource() {
+    const source = {
+      buffer: null as unknown,
+      starts: [] as number[],
+      connect: () => {},
+      start(at: number) {
+        source.starts.push(at)
+      },
+    }
+    this.sources.push(source)
+    return source
+  }
   resume = vi.fn(async () => {
     this.state = 'running'
   })
@@ -162,5 +182,50 @@ describe('playSound', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('uploaded files', () => {
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+    afterEach(() => setSoundFiles({}))
+
+    it('plays an uploaded file instead of the synthesized notes', async () => {
+      setSoundFiles({ correct: new ArrayBuffer(8) })
+      playSound('correct')
+      await settle()
+      expect(last().sources).toHaveLength(1)
+      expect(last().oscillators).toHaveLength(0)
+    })
+
+    it('decodes once for repeated plays', async () => {
+      setSoundFiles({ wrong: new ArrayBuffer(8) })
+      playSound('wrong')
+      await settle()
+      playSound('wrong')
+      await settle()
+      expect(last().decodes).toBe(1)
+      expect(last().sources).toHaveLength(2)
+    })
+
+    it('a file that fails to decode falls back to the synthesized sound and is not decoded again', async () => {
+      setSoundFiles({ finish: new ArrayBuffer(8) })
+      playSound('correct')
+      last().decodeFails = true
+      playSound('finish')
+      await settle()
+      expect(last().oscillators.length).toBeGreaterThan(2)
+      playSound('finish')
+      await settle()
+      expect(last().decodes).toBe(1)
+      expect(last().sources).toHaveLength(0)
+    })
+
+    it('setSoundFiles({}) returns to the synthesized sound', async () => {
+      setSoundFiles({ correct: new ArrayBuffer(8) })
+      setSoundFiles({})
+      playSound('correct')
+      await settle()
+      expect(last().sources).toHaveLength(0)
+      expect(last().oscillators).toHaveLength(2)
+    })
   })
 })
