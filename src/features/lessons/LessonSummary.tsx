@@ -8,6 +8,7 @@ import type { StudyItem } from '../dictionary/studyItem.ts'
 import { ActionBar } from '../practice/components/ActionBar.tsx'
 import { useMeaning } from '../meanings/meaningContext.ts'
 import { useProgress } from '../progress/progressContext.ts'
+import { useFeedbackSound } from '../sounds/useFeedbackSound.ts'
 import { getCurrentStreak } from '../progress/streak.ts'
 
 const icon = { 'aria-hidden': true, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', className: 'size-10' } as const
@@ -42,6 +43,7 @@ export function LessonSummary({ score, newWords, missed, onRetry, onExit, onNext
   const { progress } = useProgress()
   const streak = getCurrentStreak(progress.activity, new Date())
   const passed = score >= PASS_SCORE
+  useFeedbackSound('finish')
   const tiles = [
     { label: t('lesson.summary.accuracyLabel'), value: `${Math.round(score * 100)}%` },
     { label: t('lesson.summary.newWordsLabel'), value: String(newWords) },

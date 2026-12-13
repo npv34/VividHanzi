@@ -1,7 +1,10 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
+import { playSound } from '../../sounds/sounds.ts'
 import { LessonFeedback } from './LessonFeedback.tsx'
+
+vi.mock('../../sounds/sounds.ts', () => ({ playSound: vi.fn() }))
 
 describe('LessonFeedback', () => {
   it('right: soft success panel, check icon, continue in success colour and focused', () => {
@@ -22,5 +25,15 @@ describe('LessonFeedback', () => {
     expect(screen.getByTestId('feedback-panel').parentElement).toHaveClass('bg-danger-soft')
     expect(screen.getByTestId('feedback-icon')).toHaveClass('bg-danger')
     expect(screen.getByRole('button', { name: 'Continue' })).toHaveClass('bg-danger')
+  })
+})
+
+describe('LessonFeedback sound', () => {
+  it('plays correct for a right answer and wrong for a wrong one', () => {
+    vi.mocked(playSound).mockClear()
+    renderWithProviders(<LessonFeedback correct answer="你好" onContinue={vi.fn()} />)
+    expect(playSound).toHaveBeenLastCalledWith('correct')
+    renderWithProviders(<LessonFeedback correct={false} answer="你好" onContinue={vi.fn()} />)
+    expect(playSound).toHaveBeenLastCalledWith('wrong')
   })
 })

@@ -7,6 +7,7 @@ import type { ChoiceExercise, ChoiceExerciseType } from '../types.ts'
 import { createDictionary } from '../../dictionary/dictionary.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { MeaningResolverContext } from '../../meanings/meaningContext.ts'
+import { playSound } from '../../sounds/sounds.ts'
 import type { MeaningResolver } from '../../meanings/resolveMeaning.ts'
 import { inSessionFrame } from '../../../test/inSessionFrame.tsx'
 import { ChoiceQuestion } from './ChoiceQuestion.tsx'
@@ -43,6 +44,8 @@ function optionText(option: HTMLElement) {
   return option.textContent.replace(option.querySelector('kbd')?.textContent ?? '', '')
 }
 
+
+vi.mock('../../sounds/sounds.ts', () => ({ playSound: vi.fn() }))
 describe('ChoiceQuestion', () => {
   it('meaning-choice: shows the hanzi and the meanings as options', () => {
     renderQuestion('meaning-choice')
@@ -81,7 +84,9 @@ describe('ChoiceQuestion', () => {
     await user.click(screen.getByRole('button', { name: 'two' }))
     // A tap only picks; "Check" grades
     expect(screen.queryByText('Correct!')).not.toBeInTheDocument()
+    vi.mocked(playSound).mockClear()
     await user.click(screen.getByRole('button', { name: 'Check' }))
+    expect(playSound).toHaveBeenCalledExactlyOnceWith('correct')
 
     // Focus moves to "Continue", which carries the feedback as its description
     const continueButton = screen.getByRole('button', { name: 'Continue' })

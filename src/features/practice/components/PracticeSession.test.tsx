@@ -7,6 +7,9 @@ import type { Exercise } from '../types.ts'
 import { hanzi } from '../../../test/hanzi.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { PracticeSession } from './PracticeSession.tsx'
+import { playSound } from '../../sounds/sounds.ts'
+
+vi.mock('../../sounds/sounds.ts', () => ({ playSound: vi.fn() }))
 
 const dictionary = createDictionary(testCharacters, testWords)
 
@@ -60,6 +63,7 @@ describe('PracticeSession', () => {
     await answer(user, 'Both')
 
     expect(screen.getByRole('heading', { name: 'Session complete' })).toBeInTheDocument()
+    expect(playSound).toHaveBeenLastCalledWith('finish')
     expect(screen.getByText('You knew 1 of 2.')).toBeInTheDocument()
     expect(screen.getByText('To review')).toBeInTheDocument()
     expect(screen.getByText('谢谢')).toBeInTheDocument()

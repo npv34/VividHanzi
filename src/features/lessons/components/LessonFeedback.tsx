@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { t } from '../../../i18n/index.ts'
 import { ActionBar } from '../../practice/components/ActionBar.tsx'
+import { useFeedbackSound } from '../../sounds/useFeedbackSound.ts'
 import { SpeakButtons } from './SpeakButtons.tsx'
 
 type LessonFeedbackProps = {
@@ -21,6 +22,7 @@ type LessonFeedbackProps = {
 export function LessonFeedback({ correct, title, labelAnswer = true, answer, translation, speakText, onContinue }: LessonFeedbackProps) {
   const continueRef = useRef<HTMLButtonElement>(null)
   const feedbackId = useId()
+  useFeedbackSound(correct ? 'correct' : 'wrong')
   useEffect(() => {
     continueRef.current?.focus()
     navigator.vibrate?.(correct ? 30 : [60, 40, 60])

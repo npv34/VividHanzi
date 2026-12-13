@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
 import type { StudyItem } from '../dictionary/studyItem.ts'
 import { LessonSummary } from './LessonSummary.tsx'
+import { playSound } from '../sounds/sounds.ts'
+
+vi.mock('../sounds/sounds.ts', () => ({ playSound: vi.fn() }))
 
 const hard: StudyItem = { kind: 'word', entry: { id: 'x', hanzi: '学校', pinyin: 'xué xiào', meanings: { en: ['school'] }, hskLevel: 1 } as never }
 
@@ -35,5 +38,11 @@ describe('LessonSummary', () => {
     renderWithProviders(<LessonSummary score={0.5} newWords={2} missed={[]} onRetry={vi.fn()} onExit={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Redo lesson' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Back to course' })).toBeInTheDocument()
+  })
+
+  it('plays the finish sound once when shown', () => {
+    vi.mocked(playSound).mockClear()
+    renderWithProviders(<LessonSummary score={1} newWords={0} missed={[]} onRetry={vi.fn()} onExit={vi.fn()} />)
+    expect(playSound).toHaveBeenCalledExactlyOnceWith('finish')
   })
 })

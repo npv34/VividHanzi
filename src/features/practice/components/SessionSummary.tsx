@@ -10,6 +10,7 @@ import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
 import { useMeaning } from '../../meanings/meaningContext.ts'
 import { setMeaningOf } from '../../meanings/resolveMeaning.ts'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
+import { useFeedbackSound } from '../../sounds/useFeedbackSound.ts'
 import { ActionBar } from './ActionBar.tsx'
 
 type SessionSummaryProps = {
@@ -22,6 +23,7 @@ type SessionSummaryProps = {
 export function SessionSummary({ summary, missedItems, onRestart }: SessionSummaryProps) {
   const meanings = useMeaning()
   const language = useMeaningLanguage()
+  useFeedbackSound('finish')
   return (
     <Card className="mx-auto flex max-w-xl flex-col gap-4 sm:gap-6">
       <div className="text-center">
