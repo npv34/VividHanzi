@@ -30,8 +30,9 @@ const SECTION_LABELS: Record<LessonSection, MessageKey> = {
   check: 'lesson.section.check',
 }
 
-/** The longest the player waits for the browser's voices (Chrome lists none at first). */
-export const VOICES_WAIT_MS = 1000
+/** The longest the player waits for a Chinese voice (phones list theirs late); only a device without one waits it out. */
+export const VOICES_WAIT_MS = 3000
+const VOICES_POLL_MS = 200
 
 type LessonPlayerProps = {
   lesson: LessonContent
@@ -76,13 +77,19 @@ export function WaitForVoices({ children, loading = t('lesson.loading'), onExit 
   useEffect(() => {
     if (ready) return
     const synth = globalThis.speechSynthesis
-    const done = () => setReady(true)
-    synth.addEventListener('voiceschanged', done, { once: true })
+    // Phones list their voices in batches, the first often without a Chinese one, and iOS Safari
+    // may fire no event at all: wait for a Chinese voice itself, checking on events and by polling
+    const check = () => {
+      if (voicesSettled()) setReady(true)
+    }
+    synth.addEventListener('voiceschanged', check)
+    const poll = window.setInterval(check, VOICES_POLL_MS)
     // The voices may have arrived between the first render and this effect: that event is gone
-    if (voicesSettled()) done()
-    const timer = window.setTimeout(done, VOICES_WAIT_MS)
+    check()
+    const timer = window.setTimeout(() => setReady(true), VOICES_WAIT_MS)
     return () => {
-      synth.removeEventListener('voiceschanged', done)
+      synth.removeEventListener('voiceschanged', check)
+      window.clearInterval(poll)
       window.clearTimeout(timer)
     }
   }, [ready])

@@ -198,6 +198,51 @@ describe('Lesson page', () => {
     })
   })
 
+  it('keeps waiting when the first voices to arrive have no Chinese one (phones load them in batches)', async () => {
+    let voices: { lang: string }[] = []
+    const listeners: (() => void)[] = []
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => voices,
+      addEventListener: (_: string, fn: () => void) => listeners.push(fn),
+      removeEventListener() {},
+      cancel() {},
+      speak() {},
+      resume() {},
+    })
+    vi.stubGlobal('SpeechSynthesisUtterance', class {})
+    open(memoryStorage())
+    await waitFor(() => expect(listeners).not.toHaveLength(0))
+    voices = [{ lang: 'en-US' }]
+    await act(async () => {
+      listeners.forEach((fn) => fn())
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('Loading lesson…')
+    voices = [{ lang: 'en-US' }, { lang: 'zh-CN' }]
+    await waitFor(() => {
+      listeners.forEach((fn) => fn())
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+    })
+    expect(screen.queryByText(/no Chinese voice/)).not.toBeInTheDocument()
+  })
+
+  it('finds voices that arrive late without any event (iOS Safari)', async () => {
+    let voices: { lang: string }[] = []
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => voices,
+      addEventListener() {},
+      removeEventListener() {},
+      cancel() {},
+      speak() {},
+      resume() {},
+    })
+    vi.stubGlobal('SpeechSynthesisUtterance', class {})
+    setTimeout(() => (voices = [{ lang: 'zh-CN' }]), 1500)
+    open(memoryStorage())
+    expect(await screen.findByRole('button', { name: 'Continue' }, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.queryByText(/no Chinese voice/)).not.toBeInTheDocument()
+  })
+
   it('an unknown course shows the not found page', async () => {
     open(memoryStorage(), '/courses/nope/lessons/l1~v1')
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
