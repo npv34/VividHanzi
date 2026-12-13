@@ -18,6 +18,9 @@ const SOUNDS: Record<SoundKind, Note[]> = {
   ],
 }
 const PEAK = 0.18
+/** A sound waits for the Chinese voice to finish, checking this often, but no longer than MAX_WAIT_MS (Chrome can stay "speaking"). */
+const WAIT_STEP_MS = 100
+const MAX_WAIT_MS = 1500
 
 let context: AudioContext | undefined
 
@@ -32,9 +35,28 @@ function audio(): AudioContext | undefined {
 /** Plays a feedback sound. Never throws: a browser that can't play just stays silent. */
 export function playSound(kind: SoundKind): void {
   try {
+    // Made and resumed now, inside the tap, or iOS keeps it silent
     const ctx = audio()
     if (!ctx) return
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+    // iOS also reports 'interrupted' after a call or coming back from the background
+    if (ctx.state !== 'running') ctx.resume().catch(() => {})
+    whenVoiceIsDone(() => play(ctx, kind))
+  } catch {
+    // No sound is better than a broken lesson
+  }
+}
+
+function speaking(): boolean {
+  return (globalThis as { speechSynthesis?: SpeechSynthesis }).speechSynthesis?.speaking === true
+}
+
+function whenVoiceIsDone(run: () => void, waited = 0): void {
+  if (!speaking() || waited >= MAX_WAIT_MS) return run()
+  setTimeout(() => whenVoiceIsDone(run, waited + WAIT_STEP_MS), WAIT_STEP_MS)
+}
+
+function play(ctx: AudioContext, kind: SoundKind): void {
+  try {
     const now = ctx.currentTime
     for (const [frequency, start, length] of SOUNDS[kind]) {
       const osc = ctx.createOscillator()

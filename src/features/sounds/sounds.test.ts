@@ -130,4 +130,37 @@ describe('playSound', () => {
     expect(() => playSound('wrong')).not.toThrow()
     expect(handled).toHaveBeenCalled()
   })
+
+  it('resumes a context iOS reports as interrupted', () => {
+    playSound('correct')
+    ;(last() as unknown as { state: string }).state = 'interrupted'
+    playSound('wrong')
+    expect(last().resume).toHaveBeenCalled()
+  })
+
+  it('waits for the Chinese voice to finish before playing, but not forever', () => {
+    vi.useFakeTimers()
+    try {
+      let speaking = true
+      vi.stubGlobal('speechSynthesis', { get speaking() { return speaking } })
+      playSound('correct')
+      // The context is made at once, inside the tap (iOS), only the notes wait
+      const notes = () => contexts.flatMap((c) => c.oscillators).length
+      expect(contexts).toHaveLength(1)
+      expect(notes()).toBe(0)
+      vi.advanceTimersByTime(300)
+      expect(notes()).toBe(0)
+      speaking = false
+      vi.advanceTimersByTime(150)
+      expect(last().oscillators).toHaveLength(2)
+
+      // A voice stuck "speaking" (a Chrome bug) delays the sound at most MAX_WAIT
+      speaking = true
+      playSound('wrong')
+      vi.advanceTimersByTime(1600)
+      expect(last().oscillators).toHaveLength(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
