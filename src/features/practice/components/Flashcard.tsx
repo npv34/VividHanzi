@@ -10,6 +10,7 @@ import { useSessionShortcuts } from '../shortcuts.ts'
 import type { FlashcardExercise } from '../types.ts'
 import { useMeaning } from '../../meanings/meaningContext.ts'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
+import { ActionBar } from './ActionBar.tsx'
 import { LookUpButtons } from './LookUpButtons.tsx'
 import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
@@ -63,7 +64,7 @@ export function Flashcard({ exercise, dictionary, onAnswer, onLookUp }: Flashcar
       {/* Tone colors give away the pronunciation: only after showing the answer */}
       <ToneHanzi entry={item.entry} showTones={isRevealed} className="text-7xl leading-tight sm:text-8xl" />
 
-      {isRevealed ? (
+      {isRevealed && (
         <div
           ref={answerRef}
           role="group"
@@ -73,13 +74,18 @@ export function Flashcard({ exercise, dictionary, onAnswer, onLookUp }: Flashcar
         >
           <FlashcardAnswer item={item} dictionary={dictionary} />
           <LookUpButtons item={item} dictionary={dictionary} onLookUp={onLookUp} />
-          <fieldset className="w-full">
-            <legend className="mb-3 w-full text-center text-ink-muted">{t('practice.whatDidYouKnow')}</legend>
-            <div className="grid w-full grid-cols-2 gap-3">
+        </div>
+      )}
+      <ActionBar>
+        {isRevealed ? (
+          <fieldset>
+            <legend className="mb-2 w-full text-center text-sm text-ink-muted">{t('practice.whatDidYouKnow')}</legend>
+            <div className="grid grid-cols-4 gap-2">
               {GRADES.map((option, index) => (
                 <Button
                   key={option.label}
                   variant={option.pinyin && option.meaning ? 'primary' : 'secondary'}
+                  className="min-h-11 px-2 py-2 text-sm"
                   aria-keyshortcuts={String(index + 1)}
                   onClick={() => grade(option)}
                 >
@@ -88,12 +94,12 @@ export function Flashcard({ exercise, dictionary, onAnswer, onLookUp }: Flashcar
               ))}
             </div>
           </fieldset>
-        </div>
-      ) : (
-        <Button className="w-full sm:w-auto" aria-keyshortcuts="Space" onClick={reveal}>
-          {t('practice.showAnswer')} <Kbd>Space</Kbd>
-        </Button>
-      )}
+        ) : (
+          <Button className="min-h-11 w-full" aria-keyshortcuts="Space" onClick={reveal}>
+            {t('practice.showAnswer')} <Kbd>Space</Kbd>
+          </Button>
+        )}
+      </ActionBar>
     </Card>
   )
 }

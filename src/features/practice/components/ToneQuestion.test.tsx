@@ -31,6 +31,8 @@ describe('ToneQuestion', () => {
     const onAnswer = renderQuestion()
 
     await user.click(screen.getByRole('button', { name: 'nǐ hào' }))
+    expect(screen.queryByText('Not quite')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Check' }))
     expect(screen.getByText('Not quite')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /nǐ hǎo.*correct answer/ })).toBeDisabled()
 
@@ -43,8 +45,10 @@ describe('ToneQuestion', () => {
     const onAnswer = renderQuestion()
 
     await user.keyboard('2')
-    expect(screen.getByText('Correct!')).toBeInTheDocument()
     await user.keyboard('{Enter}')
-    expect(onAnswer).toHaveBeenCalledWith(true)
+    expect(screen.getByText('Correct!')).toBeInTheDocument()
+    expect(onAnswer).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
   })
 })

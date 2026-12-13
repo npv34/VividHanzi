@@ -24,6 +24,7 @@ export async function answerCurrentExercise(user: ReturnType<typeof userEvent.se
   }
   const [firstOption] = within(screen.getByRole('list', { name: 'Options' })).getAllByRole('button')
   await user.click(firstOption!)
+  await user.click(screen.getByRole('button', { name: 'Check' }))
   await user.click(screen.getByRole('button', { name: 'Continue' }))
 }
 

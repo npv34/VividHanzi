@@ -26,12 +26,17 @@ async function play(user: ReturnType<typeof userEvent.setup>, done: () => boolea
   while (!done()) {
     const button = await waitFor(() => {
       if (done()) return null
-      const b = screen.queryByRole('button', { name: 'Continue' }) ?? screen.queryByRole('button', { name: asked === 0 && wrongFirst ? 'Sai' : 'Đúng' })
+      // Pick, then Check, then Continue
+      const check = screen.queryByRole<HTMLButtonElement>('button', { name: 'Check' })
+      const b =
+        screen.queryByRole('button', { name: 'Continue' }) ??
+        (check && !check.disabled ? check : null) ??
+        screen.queryByRole('button', { name: asked === 0 && wrongFirst ? 'Sai' : 'Đúng' })
       if (!b) throw new Error('waiting')
       return b
     })
     if (!button) return asked
-    if (button.textContent !== 'Continue') asked++
+    if (!['Continue', 'Check'].includes(button.textContent)) asked++
     await user.click(button)
   }
   return asked

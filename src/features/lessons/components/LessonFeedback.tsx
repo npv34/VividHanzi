@@ -5,6 +5,8 @@ import { SpeakButtons } from './SpeakButtons.tsx'
 
 type LessonFeedbackProps = {
   correct: boolean
+  /** Instead of "Correct!" or "Not quite", e.g. "Done, with some help". */
+  title?: string
   /** The right answer, in full. */
   answer: ReactNode
   translation?: string
@@ -14,7 +16,7 @@ type LessonFeedbackProps = {
 }
 
 /** Shown right after an answer: right or wrong, the answer, its translation, listen again, "Continue". */
-export function LessonFeedback({ correct, answer, translation, speakText, onContinue }: LessonFeedbackProps) {
+export function LessonFeedback({ correct, title, answer, translation, speakText, onContinue }: LessonFeedbackProps) {
   const continueRef = useRef<HTMLButtonElement>(null)
   const feedbackId = useId()
   useEffect(() => {
@@ -37,7 +39,7 @@ export function LessonFeedback({ correct, answer, translation, speakText, onCont
           </span>
           <div id={feedbackId} className="min-w-0 flex-1">
             <p className={`text-lg font-semibold ${correct ? 'text-success' : 'text-danger'}`}>
-              {t(correct ? 'practice.choice.correct' : 'practice.choice.incorrect')}
+              {title ?? t(correct ? 'practice.choice.correct' : 'practice.choice.incorrect')}
             </p>
             {!correct && <p className="mt-1 text-sm text-ink-muted">{t('lesson.correctAnswer')}</p>}
             <p className="mt-1 text-xl">{answer}</p>

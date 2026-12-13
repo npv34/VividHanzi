@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Button } from '../../../components/ui/Button.tsx'
-import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
 import { t } from '../../../i18n/index.ts'
@@ -9,6 +7,7 @@ import { useSettings } from '../../settings/settingsContext.ts'
 import { canSpeak, speak } from '../../speech/speech.ts'
 import { isSentenceOrderCorrect } from '../exercises.ts'
 import type { LessonExercise } from '../types.ts'
+import { CheckBar } from '../../practice/components/ChoiceParts.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 
@@ -77,11 +76,7 @@ export function SentenceOrderQuestion({ exercise, onAnswer }: Props) {
           onContinue={() => onAnswer(correct)}
         />
       ) : (
-        <ActionBar>
-          <Button className="min-h-11 w-full" disabled={picked.length === 0} onClick={() => setChecked(true)}>
-            {t('lesson.check')}
-          </Button>
-        </ActionBar>
+        <CheckBar disabled={picked.length === 0} onCheck={() => setChecked(true)} />
       )}
     </Card>
   )

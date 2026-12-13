@@ -1,34 +1,41 @@
 import type { ReactNode } from 'react'
 import { t } from '../../../i18n/index.ts'
-import { getOptionState, useChoiceShortcuts } from '../../practice/choiceState.ts'
-import { OptionButton } from '../../practice/components/ChoiceParts.tsx'
+import { getOptionState } from '../../practice/choiceState.ts'
+import { CheckBar, OptionButton } from '../../practice/components/ChoiceParts.tsx'
+import { useCheckedChoice } from '../../practice/components/useCheckedChoice.ts'
 
 export type AnswerOption = {
   key: string
   correct: boolean
-  selected: boolean
   content: ReactNode
+  /** Grades this option; called on "Check". */
   select: () => void
 }
 
-/** The option list shared by the lesson's choice questions: graded on tap, keys 1-4 and Enter work. */
-export function AnswerOptions({ options, answered, onContinue }: { options: AnswerOption[]; answered: boolean; onContinue: () => void }) {
-  useChoiceShortcuts(options.length, answered, (index) => options[index]?.select(), onContinue)
+/**
+ * The option list shared by the lesson's choice questions: pick (a tap or
+ * keys 1-4), then "Check" in the bottom bar (or Enter) grades. The question
+ * shows its feedback once an option's `select` has been called.
+ */
+export function AnswerOptions({ options, columns }: { options: AnswerOption[]; columns: string }) {
+  const choice = useCheckedChoice(options.length, (index) => options[index]?.select())
   return (
-    <ul aria-label={t('practice.choice.options')} className="grid gap-3 sm:grid-cols-2">
-      {options.map((option, index) => (
-        <li key={option.key}>
-          <OptionButton
-            shortcut={String(index + 1)}
-            state={getOptionState(answered, option.correct, option.selected)}
-            disabled={answered}
-            tall
-            onSelect={option.select}
-          >
-            {option.content}
-          </OptionButton>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul aria-label={t('practice.choice.options')} className={`grid gap-3 ${columns}`}>
+        {options.map((option, index) => (
+          <li key={option.key}>
+            <OptionButton
+              shortcut={String(index + 1)}
+              state={getOptionState(choice.checked, option.correct, index === choice.selected)}
+              disabled={choice.checked}
+              onSelect={() => choice.select(index)}
+            >
+              {option.content}
+            </OptionButton>
+          </li>
+        ))}
+      </ul>
+      {!choice.checked && <CheckBar disabled={choice.selected === null} onCheck={choice.check} />}
+    </>
   )
 }

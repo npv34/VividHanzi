@@ -48,7 +48,12 @@ async function answer(user: User, done: () => boolean, wrong = false) {
   while (!done()) {
     const button = await waitFor(() => {
       if (done()) return null
-      const b = screen.queryByRole('button', { name: 'Continue' }) ?? screen.queryByRole('button', { name: wrong ? 'Sai' : 'Đúng' })
+      // Pick, then Check, then Continue
+      const check = screen.queryByRole<HTMLButtonElement>('button', { name: 'Check' })
+      const b =
+        screen.queryByRole('button', { name: 'Continue' }) ??
+        (check && !check.disabled ? check : null) ??
+        screen.queryByRole('button', { name: wrong ? 'Sai' : 'Đúng' })
       if (!b) throw new Error('waiting')
       return b
     })

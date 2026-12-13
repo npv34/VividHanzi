@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Kbd } from '../../../components/ui/Kbd.tsx'
 import { t } from '../../../i18n/index.ts'
@@ -10,6 +10,8 @@ import { useMeaning } from '../../meanings/meaningContext.ts'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
 import { dictionaryLanguage, meaningText } from '../choiceExercises.ts'
 import type { OptionState } from '../choiceState.ts'
+import { LessonFeedback } from '../../lessons/components/LessonFeedback.tsx'
+import { ActionBar } from './ActionBar.tsx'
 import { LookUpButtons } from './LookUpButtons.tsx'
 
 /**
@@ -20,6 +22,7 @@ import { LookUpButtons } from './LookUpButtons.tsx'
 
 const OPTION_STATE_CLASSES: Record<OptionState, string> = {
   idle: 'border-line bg-surface hover:border-accent hover:bg-accent-soft',
+  selected: 'border-accent bg-accent-soft',
   correct: 'border-success bg-success-soft',
   wrong: 'border-danger bg-danger-soft',
   other: 'border-line bg-surface text-ink-muted',
@@ -31,19 +34,19 @@ type OptionButtonProps = {
   state: OptionState
   disabled: boolean
   onSelect: () => void
-  /** A big card (the lessons); the practice options stay compact. */
-  tall?: boolean
   children: ReactNode
 }
 
-export function OptionButton({ shortcut, state, disabled, onSelect, tall, children }: OptionButtonProps) {
+export function OptionButton({ shortcut, state, disabled, onSelect, children }: OptionButtonProps) {
   return (
     <button
       type="button"
       aria-keyshortcuts={shortcut}
+      // Picked but not checked yet
+      aria-pressed={disabled ? undefined : state === 'selected'}
       disabled={disabled}
       onClick={onSelect}
-      className={`relative flex ${tall ? 'min-h-[92px] shadow-[0_3px_0_var(--color-line)]' : 'min-h-14'} w-full items-center justify-center gap-2 rounded-xl border-2 px-4 py-2 text-center transition-colors ${OPTION_STATE_CLASSES[state]}`}
+      className={`relative flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border-2 px-4 py-2 text-center transition-colors ${OPTION_STATE_CLASSES[state]}`}
     >
       {!disabled && (
         <span className="absolute top-1.5 left-2">
@@ -71,6 +74,17 @@ function OptionMark({ symbol, label }: { symbol: string; label: string }) {
   )
 }
 
+/** "Check" in the bottom bar, dimmed until an option is picked. */
+export function CheckBar({ disabled, onCheck }: { disabled: boolean; onCheck: () => void }) {
+  return (
+    <ActionBar>
+      <Button className="min-h-11 w-full" disabled={disabled} onClick={onCheck}>
+        {t('practice.check')}
+      </Button>
+    </ActionBar>
+  )
+}
+
 type AnswerFeedbackProps = {
   item: StudyItem
   /** Where the meaning of the question's items comes from; the dictionary by default. */
@@ -84,32 +98,22 @@ type AnswerFeedbackProps = {
 }
 
 /**
- * Shown once an option is picked: whether it was right, the full answer and
- * "Continue". Options are disabled on answering, so focus moves to
- * "Continue", which stays in view and carries the feedback as its
- * description for screen readers. This way you can also keep going with the
- * keyboard only.
+ * Shown once answered. The short part (right or wrong, the answer on one
+ * line, "Continue" with focus) goes to the bottom bar; the details (the
+ * answer in full, look-up buttons, the other words) stay under the question.
  */
 export function AnswerFeedback({ item, meaningSource = 'dictionary', isCorrect, dictionary, onLookUp, onContinue, otherItems = [] }: AnswerFeedbackProps) {
-  const continueRef = useRef<HTMLButtonElement>(null)
-  const feedbackId = useId()
   const meanings = useMeaning()
   const language = dictionaryLanguage([item, ...otherItems], useMeaningLanguage())
-  useEffect(() => continueRef.current?.focus(), [])
 
   return (
     <div className="flex flex-col items-center gap-4 border-t border-line pt-4 text-center">
-      <div id={feedbackId}>
-        <p className={`text-lg font-semibold ${isCorrect ? 'text-success' : 'text-danger'}`}>
-          {t(isCorrect ? 'practice.choice.correct' : 'practice.choice.incorrect')}
-        </p>
-        {/* The {' '} separate the words when read aloud; the visual gap comes from gap */}
-        <p className="mt-2 flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
-          <ToneHanzi entry={item.entry} className="text-2xl" />{' '}
-          <PinyinText pinyin={formatPinyin(item.entry)} className="text-accent-strong" />{' '}
-          <span className="text-ink-muted">{meaningText(item, meaningSource, meanings, language)}</span>
-        </p>
-      </div>
+      {/* The {' '} separate the words when read aloud; the visual gap comes from gap */}
+      <p className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+        <ToneHanzi entry={item.entry} className="text-2xl" />{' '}
+        <PinyinText pinyin={formatPinyin(item.entry)} className="text-accent-strong" />{' '}
+        <span className="text-ink-muted">{meaningText(item, meaningSource, meanings, language)}</span>
+      </p>
       <LookUpButtons item={item} dictionary={dictionary} onLookUp={onLookUp} />
       {otherItems.length > 0 && (
         <div className="w-full border-t border-line pt-4">
@@ -133,15 +137,15 @@ export function AnswerFeedback({ item, meaningSource = 'dictionary', isCorrect, 
           </ul>
         </div>
       )}
-      <Button
-        ref={continueRef}
-        aria-describedby={feedbackId}
-        className="w-full sm:w-auto"
-        aria-keyshortcuts="Enter"
-        onClick={onContinue}
-      >
-        {t('practice.continue')}
-      </Button>
+      <LessonFeedback
+        correct={isCorrect}
+        answer={
+          <>
+            <ToneHanzi entry={item.entry} /> {formatPinyin(item.entry)}
+          </>
+        }
+        onContinue={onContinue}
+      />
     </div>
   )
 }

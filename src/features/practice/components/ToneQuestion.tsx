@@ -7,8 +7,9 @@ import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
 import { getTonelessReading } from '../toneExercises.ts'
 import type { ToneExercise } from '../types.ts'
-import { getOptionState, useChoiceShortcuts } from '../choiceState.ts'
-import { AnswerFeedback, OptionButton } from './ChoiceParts.tsx'
+import { getOptionState, optionColumns } from '../choiceState.ts'
+import { AnswerFeedback, CheckBar, OptionButton } from './ChoiceParts.tsx'
+import { useCheckedChoice } from './useCheckedChoice.ts'
 
 type ToneQuestionProps = {
   exercise: ToneExercise
@@ -27,7 +28,7 @@ export function ToneQuestion({ exercise, dictionary, onAnswer, onLookUp }: ToneQ
   const isAnswered = selected !== undefined
   const isCorrect = selected === answer
   const next = () => onAnswer(isCorrect)
-  useChoiceShortcuts(options.length, isAnswered, (index) => setSelected(options[index]), next)
+  const choice = useCheckedChoice(options.length, (index) => setSelected(options[index]))
 
   return (
     <Card className="flex flex-col gap-4 sm:gap-6">
@@ -41,14 +42,14 @@ export function ToneQuestion({ exercise, dictionary, onAnswer, onLookUp }: ToneQ
         <h2 className="text-lg text-ink-muted">{t('practice.choice.toneQuestion')}</h2>
       </div>
 
-      <ul aria-label={t('practice.choice.options')} className="grid gap-3 sm:grid-cols-2">
+      <ul aria-label={t('practice.choice.options')} className={`grid gap-3 ${optionColumns(options)}`}>
         {options.map((option, index) => (
           <li key={option}>
             <OptionButton
               shortcut={String(index + 1)}
-              state={getOptionState(isAnswered, option === answer, option === selected)}
+              state={getOptionState(isAnswered, option === answer, index === choice.selected)}
               disabled={isAnswered}
-              onSelect={() => setSelected(option)}
+              onSelect={() => choice.select(index)}
             >
               <PinyinText pinyin={option} className="text-xl" />
             </OptionButton>
@@ -56,8 +57,10 @@ export function ToneQuestion({ exercise, dictionary, onAnswer, onLookUp }: ToneQ
         ))}
       </ul>
 
-      {isAnswered && (
+      {isAnswered ? (
         <AnswerFeedback item={item} isCorrect={isCorrect} dictionary={dictionary} onLookUp={onLookUp} onContinue={next} />
+      ) : (
+        <CheckBar disabled={choice.selected === null} onCheck={choice.check} />
       )}
     </Card>
   )

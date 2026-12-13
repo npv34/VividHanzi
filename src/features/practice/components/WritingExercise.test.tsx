@@ -9,6 +9,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { createEmptyProgress, markCharactersTaught } from '../../progress/progress.ts'
 import { loadProgress, saveProgress } from '../../progress/storage.ts'
 import type { WritingExercise as WritingExerciseType } from '../types.ts'
+import { inSessionFrame } from '../../../test/inSessionFrame.tsx'
 import { WritingExercise } from './WritingExercise.tsx'
 
 /*
@@ -66,13 +67,11 @@ function taughtStorage() {
   return storage
 }
 
-function renderExercise({ fetchFn = online, storage = taughtStorage(), inLesson = false } = {}) {
+function renderExercise({ fetchFn = online, storage = taughtStorage(), inLesson = false, framed = false } = {}) {
   const onAnswer = vi.fn()
   const onSkip = vi.fn()
-  renderWithProviders(
-    <WritingExercise exercise={exercise} dictionary={dictionary} onAnswer={onAnswer} onSkip={onSkip} onLookUp={() => {}} inLesson={inLesson} />,
-    { fetchFn, storage },
-  )
+  const ui = <WritingExercise exercise={exercise} dictionary={dictionary} onAnswer={onAnswer} onSkip={onSkip} onLookUp={() => {}} inLesson={inLesson} />
+  renderWithProviders(framed ? inSessionFrame(ui) : ui, { fetchFn, storage })
   return { onAnswer, onSkip }
 }
 
@@ -93,6 +92,21 @@ beforeEach(() => {
 })
 
 describe('WritingExercise', () => {
+  it('in a session its buttons and its verdict are in the bottom bar, the look-up buttons above', async () => {
+    renderExercise({ framed: true, inLesson: true })
+    const bar = screen.getByTestId('action-bar')
+    expect(within(bar).getByRole('button', { name: /Hint/ })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Show me' })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Skip writing' })).toBeInTheDocument()
+
+    await write(0)
+    await write(1)
+
+    expect(within(bar).getByText('Correct!')).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Continue' })).toHaveFocus()
+    expect(bar).not.toContainElement(screen.getByRole('button', { name: 'Look up 谢谢 in the dictionary' }))
+  })
+
   it('asks with the meaning and pinyin and writes the word one character at a time', async () => {
     const user = userEvent.setup()
     const { onAnswer } = renderExercise()

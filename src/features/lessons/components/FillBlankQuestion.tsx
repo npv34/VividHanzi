@@ -6,6 +6,7 @@ import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { isChoiceCorrect } from '../exercises.ts'
 import type { LessonExercise } from '../types.ts'
+import { optionColumns } from '../../practice/choiceState.ts'
 import { AnswerOptions } from './AnswerOptions.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 
@@ -36,12 +37,10 @@ export function FillBlankQuestion({ exercise, onAnswer }: Props) {
         options={options.map((option) => ({
           key: option,
           correct: isChoiceCorrect(exercise, option),
-          selected: option === selected,
           content: <HanziText className="text-2xl">{option}</HanziText>,
           select: () => setSelected(option),
         }))}
-        answered={selected !== undefined}
-        onContinue={() => onAnswer(correct)}
+        columns={optionColumns(options)}
       />
       {selected !== undefined && (
         <LessonFeedback

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
@@ -16,6 +16,8 @@ import { useSessionShortcuts } from '../shortcuts.ts'
 import type { WritingExercise as WritingExerciseType } from '../types.ts'
 import { useElementWidth } from '../useElementWidth.ts'
 import { getCharactersToTeach, gradeWriting, NO_HELP, type WritingHelp } from '../writing.ts'
+import { LessonFeedback } from '../../lessons/components/LessonFeedback.tsx'
+import { ActionBar } from './ActionBar.tsx'
 import { LookUpButtons } from './LookUpButtons.tsx'
 import { WritingPad, type WritingPadHandle, type WritingPadMode } from './WritingPad.tsx'
 
@@ -80,8 +82,6 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
   const [help, setHelp] = useState<WritingHelp>(NO_HELP)
   const [unavailable, setUnavailable] = useState(false)
   const padRef = useRef<WritingPadHandle>(null)
-  const continueRef = useRef<HTMLButtonElement>(null)
-  const feedbackId = useId()
   const isDone = current >= characters.length
   const isCorrect = isDone && (inLesson ? !help.revealed : gradeWriting(help))
   // Once all are written, the last pad stays on screen with its character drawn
@@ -120,11 +120,6 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
 
   const canHint = !unavailable && !pausing && lesson?.mode !== 'trace'
   useSessionShortcuts(isDone ? { Enter: next, ' ': next } : canHint ? { h: hint, H: hint } : {})
-
-  // As in choice questions: on finishing, focus goes to "Continue"
-  useEffect(() => {
-    if (isDone) continueRef.current?.focus()
-  }, [isDone])
 
   return (
     <Card className="flex flex-col gap-4 sm:gap-6">
@@ -195,58 +190,49 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
         )}
       </div>
 
-      {unavailable ? (
-        <div className="flex justify-center">
-          <Button variant="secondary" onClick={onSkip}>
-            {t('writing.skip')}
-          </Button>
-        </div>
-      ) : isDone ? (
-        <div className="flex flex-col items-center gap-4 border-t border-line pt-4 text-center">
-          <div id={feedbackId}>
-            <p className={`text-lg font-semibold ${isCorrect ? 'text-success' : 'text-danger'}`}>
-              {t(help.revealed ? 'writing.revealed' : gradeWriting(help) ? 'practice.choice.correct' : 'writing.withHelp')}
-            </p>
-            <p className="mt-2 flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
-              <ToneHanzi entry={item.entry} className="text-2xl" />{' '}
-              <PinyinText pinyin={formatPinyin(item.entry)} className="text-accent-strong" />{' '}
-              <span className="text-ink-muted">{meaningLabel}</span>
-            </p>
-          </div>
-          <LookUpButtons item={item} dictionary={dictionary} onLookUp={onLookUp} />
-          <Button
-            ref={continueRef}
-            aria-describedby={feedbackId}
-            aria-keyshortcuts="Enter"
-            className="w-full sm:w-auto"
-            onClick={next}
-          >
-            {t('practice.continue')}
-          </Button>
-        </div>
-      ) : lesson ? (
-        // Tracing needs no buttons; writing with hints only the hint
-        lesson.mode === 'guided' && (
-          <div className="flex justify-center">
-            <Button variant="secondary" aria-keyshortcuts="H" disabled={pausing} onClick={hint}>
-              {t('writing.hint')} <Kbd>H</Kbd>
-            </Button>
-          </div>
-        )
+      {isDone && !unavailable && <LookUpButtons item={item} dictionary={dictionary} onLookUp={onLookUp} />}
+      {isDone && !unavailable ? (
+        <LessonFeedback
+          correct={isCorrect}
+          title={t(help.revealed ? 'writing.revealed' : gradeWriting(help) ? 'practice.choice.correct' : 'writing.withHelp')}
+          answer={
+            <>
+              <ToneHanzi entry={item.entry} /> {formatPinyin(item.entry)} <span className="text-ink-muted">{meaningLabel}</span>
+            </>
+          }
+          onContinue={next}
+        />
       ) : (
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="secondary" aria-keyshortcuts="H" disabled={pausing} onClick={hint}>
-            {t('writing.hint')} <Kbd>H</Kbd>
-          </Button>
-          <Button variant="secondary" disabled={pausing} onClick={reveal}>
-            {t('writing.showMe')}
-          </Button>
-        </div>
-      )}
-      {inLesson && !isDone && !unavailable && (
-        <Button variant="secondary" className="self-center px-3 py-1.5 text-sm" onClick={onSkip}>
-          {t('writing.skipLesson')}
-        </Button>
+        <ActionBar>
+          <div className="flex flex-col gap-2">
+            {unavailable ? (
+              <Button variant="secondary" className="min-h-11 w-full" onClick={onSkip}>
+                {t('writing.skip')}
+              </Button>
+            ) : lesson ? (
+              // Tracing needs no buttons; writing with hints only the hint
+              lesson.mode === 'guided' && (
+                <Button variant="secondary" className="min-h-11 w-full" aria-keyshortcuts="H" disabled={pausing} onClick={hint}>
+                  {t('writing.hint')} <Kbd>H</Kbd>
+                </Button>
+              )
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <Button variant="secondary" className="min-h-11" aria-keyshortcuts="H" disabled={pausing} onClick={hint}>
+                  {t('writing.hint')} <Kbd>H</Kbd>
+                </Button>
+                <Button variant="secondary" className="min-h-11" disabled={pausing} onClick={reveal}>
+                  {t('writing.showMe')}
+                </Button>
+              </div>
+            )}
+            {inLesson && !unavailable && (
+              <Button variant="secondary" className="self-center px-3 py-1.5 text-sm" onClick={onSkip}>
+                {t('writing.skipLesson')}
+              </Button>
+            )}
+          </div>
+        </ActionBar>
       )}
     </Card>
   )

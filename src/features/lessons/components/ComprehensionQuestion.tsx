@@ -4,6 +4,7 @@ import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { isChoiceCorrect } from '../exercises.ts'
 import type { LessonExercise } from '../types.ts'
+import { optionColumns } from '../../practice/choiceState.ts'
 import { AnswerOptions } from './AnswerOptions.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 
@@ -27,12 +28,10 @@ export function ComprehensionQuestion({ exercise, onAnswer }: Props) {
         options={question.options.map((_, index) => ({
           key: String(index),
           correct: isChoiceCorrect(exercise, index),
-          selected: index === selected,
           content: <span className="text-lg">{text(index)}</span>,
           select: () => setSelected(index),
         }))}
-        answered={selected !== undefined}
-        onContinue={() => onAnswer(correct)}
+        columns={optionColumns(question.options.map((_, index) => text(index)))}
       />
       {selected !== undefined && <LessonFeedback correct={correct} answer={text(question.answer)} onContinue={() => onAnswer(correct)} />}
     </Card>

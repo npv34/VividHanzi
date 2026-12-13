@@ -71,6 +71,7 @@ async function play(user: User, wrong = false, seen: string[] = []) {
     else if (action === 'continue') await user.click(screen.getByRole('button', { name: 'Continue' }))
     else if (screen.queryByRole('heading', { name: 'Hỏi' })) {
       await user.click(screen.getByRole('button', { name: wrong ? 'Sai' : 'Đúng' }))
+      await user.click(screen.getByRole('button', { name: 'Check' }))
     } else if (screen.queryByRole('heading', { name: 'Which one has this meaning?' })) {
       // Quick check: the meaning is shown, the options are hanzi
       const options = screen.getByRole('list', { name: 'Options' })
@@ -78,6 +79,7 @@ async function play(user: User, wrong = false, seen: string[] = []) {
       const asked = Object.keys(MEANINGS).find((h) => labelsOf(h).some((label) => screen.queryAllByText(label).some((el) => !options.contains(el))))!
       const pick = within(options).getAllByRole('button').find((b) => b.textContent?.includes(asked) !== wrong)
       await user.click(pick!)
+      await user.click(screen.getByRole('button', { name: 'Check' }))
     } else {
       const hanzi = Object.keys(MEANINGS).find((h) => screen.queryAllByText(h).length > 0)!
       // With too few words in the lesson the options show dictionary meanings instead of the teacher's
@@ -85,6 +87,7 @@ async function play(user: User, wrong = false, seen: string[] = []) {
       const buttons = within(screen.getByRole('list', { name: 'Options' })).getAllByRole('button')
       const pick = buttons.find((b) => labels.some((label) => b.textContent?.includes(label)) !== wrong)
       await user.click(pick!)
+      await user.click(screen.getByRole('button', { name: 'Check' }))
     }
   }
 }
@@ -232,6 +235,7 @@ describe('Lesson page', () => {
     const label = getMeaningLabel(hskStudyItems.find((i) => getStudyItemId(i) === `word:${hanzi}`)!)
     const options = within(screen.getByRole('list', { name: 'Options' })).getAllByRole('button')
     await user.click(options.find((b) => b.textContent?.includes(label) || b.textContent?.includes(MEANINGS[hanzi]!))!)
+    await user.click(screen.getByRole('button', { name: 'Check' }))
     const next = screen.getByRole('button', { name: 'Continue' })
     act(() => {
       next.click()

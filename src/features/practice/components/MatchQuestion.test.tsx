@@ -6,6 +6,7 @@ import type { Character } from '../../dictionary/types.ts'
 import { createDictionary } from '../../dictionary/dictionary.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import type { MatchExercise } from '../types.ts'
+import { inSessionFrame } from '../../../test/inSessionFrame.tsx'
 import { MatchQuestion } from './MatchQuestion.tsx'
 
 const speech = vi.hoisted(() => ({ canSpeak: vi.fn(() => false), speak: vi.fn() }))
@@ -22,11 +23,12 @@ const [one, two, three, four] = [
   character('四', 'sì', 'four'),
 ] as const
 
-function renderQuestion(type: MatchExercise['type'] = 'match-meaning') {
+function renderQuestion(type: MatchExercise['type'] = 'match-meaning', framed = false) {
   const onAnswer = vi.fn()
   const exercise: MatchExercise = { type, item: two, items: [one, two, three, four], answers: [four, three, two, one], meaningSource: 'dictionary' }
   const dictionary = createDictionary([one, two, three, four].map((item) => item.entry as Character), [])
-  renderWithProviders(<MatchQuestion exercise={exercise} dictionary={dictionary} onAnswer={onAnswer} onLookUp={() => {}} />)
+  const ui = <MatchQuestion exercise={exercise} dictionary={dictionary} onAnswer={onAnswer} onLookUp={() => {}} />
+  renderWithProviders(framed ? inSessionFrame(ui) : ui)
   return onAnswer
 }
 
@@ -97,5 +99,16 @@ describe('MatchQuestion', () => {
     expect(screen.getByText('Correct!')).toBeInTheDocument()
     await user.keyboard('{Enter}')
     expect(onAnswer).toHaveBeenCalledWith(true)
+  })
+
+  it('in a session the verdict is in the bottom bar and the other words stay above it', async () => {
+    const user = userEvent.setup()
+    renderQuestion('match-meaning', true)
+    await user.keyboard('18273645')
+
+    const bar = screen.getByTestId('action-bar')
+    expect(within(bar).getByText('Correct!')).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Continue' })).toHaveFocus()
+    expect(bar).not.toContainElement(screen.getByRole('heading', { name: 'The other words' }))
   })
 })

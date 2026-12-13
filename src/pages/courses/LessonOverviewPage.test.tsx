@@ -119,10 +119,11 @@ describe('Lesson page', () => {
     saveCourseProgress({ k: done('l1~v1', 'l1~v2', 'l1~g', 'l1~t') }, storage)
     open('/courses/k/lessons/l1~d', storage)
     const user = userEvent.setup()
-    // dialogue of 3 lines, then its questions: Continue / Đúng until the summary
+    // dialogue of 3 lines, then its questions: Continue / Đúng and Check until the summary
     for (let i = 0; i < 40 && !screen.queryByRole('button', { name: 'Next part' }); i++) {
       const b = await screen.findByRole('button', { name: /^(Continue|Đúng|Next part)$/ })
       if (b.textContent !== 'Next part') await user.click(b)
+      if (b.textContent.endsWith('Đúng')) await user.click(screen.getByRole('button', { name: 'Check' }))
     }
     await user.click(await screen.findByRole('button', { name: 'Next part' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 2 · Bài hai' })).toBeInTheDocument()

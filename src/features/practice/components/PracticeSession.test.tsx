@@ -95,8 +95,10 @@ describe('PracticeSession', () => {
     renderSession({ sessionExercises: [{ type: 'pinyin-choice', item: characters[0]!, options: characters, meaningSource: 'dictionary' }] }) // 你
 
     await user.click(screen.getByRole('button', { name: 'hǎo' }))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await user.click(screen.getByRole('button', { name: 'nǐ' }))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
     expect(screen.getByText('You knew 0 of 1.')).toBeInTheDocument()
@@ -186,6 +188,7 @@ describe('PracticeSession: dictionary without leaving the session', () => {
     renderSession({ onResult, sessionExercises: [{ type: 'meaning-choice', item: characters[2]!, options: characters, meaningSource: 'dictionary' }] }) // 谢
 
     await user.click(screen.getByRole('button', { name: 'good; well' })) // wrong answer
+    await user.click(screen.getByRole('button', { name: 'Check' }))
     expect(screen.getByText('Not quite')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Look up 谢 in the dictionary' }))

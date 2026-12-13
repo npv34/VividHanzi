@@ -8,6 +8,7 @@ import { createDictionary } from '../../dictionary/dictionary.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { MeaningResolverContext } from '../../meanings/meaningContext.ts'
 import type { MeaningResolver } from '../../meanings/resolveMeaning.ts'
+import { inSessionFrame } from '../../../test/inSessionFrame.tsx'
 import { ChoiceQuestion } from './ChoiceQuestion.tsx'
 
 function character(hanzi: string, pinyin: string, meaning: string): StudyItem {
@@ -72,11 +73,14 @@ describe('ChoiceQuestion', () => {
     const onAnswer = renderQuestion('meaning-choice')
 
     await user.click(screen.getByRole('button', { name: 'two' }))
+    // A tap only picks; "Check" grades
+    expect(screen.queryByText('Correct!')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Check' }))
 
     // Focus moves to "Continue", which carries the feedback as its description
     const continueButton = screen.getByRole('button', { name: 'Continue' })
     expect(continueButton).toHaveFocus()
-    expect(continueButton).toHaveAccessibleDescription('Correct! 二 èr two')
+    expect(continueButton).toHaveAccessibleDescription('Correct! 二 èr')
     expect(screen.getByRole('button', { name: 'two (correct answer)' })).toBeDisabled()
     expect(onAnswer).not.toHaveBeenCalled()
 
@@ -89,6 +93,7 @@ describe('ChoiceQuestion', () => {
     const onAnswer = renderQuestion('meaning-choice')
 
     await user.click(screen.getByRole('button', { name: 'four' }))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
 
     expect(screen.getByText('Not quite')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'four (your answer)' })).toBeInTheDocument()
@@ -100,26 +105,50 @@ describe('ChoiceQuestion', () => {
     expect(onAnswer).toHaveBeenCalledWith(false)
   })
 
-  it('keys 1-4 pick an option and Enter continues', async () => {
-    const user = userEvent.setup()
-    const onAnswer = renderQuestion('meaning-choice')
-
-    await user.keyboard('2')
-    expect(screen.getByText('Correct!')).toBeInTheDocument()
-
-    // Focus is on "Continue": the browser presses it, and the shortcut doesn't answer twice
-    await user.keyboard('{Enter}')
-    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
-  })
-
-  it('Enter continues even if focus is not on "Continue"', async () => {
+  it('keys 1-4 pick an option, Enter checks, then Enter continues', async () => {
     const user = userEvent.setup()
     const onAnswer = renderQuestion('meaning-choice')
 
     await user.keyboard('3')
-    ;(document.activeElement as HTMLElement).blur()
+    await user.keyboard('2')
+    expect(screen.queryByText('Correct!')).not.toBeInTheDocument()
     await user.keyboard('{Enter}')
-    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false)
+    expect(screen.getByText('Correct!')).toBeInTheDocument()
+
+    // Focus is on "Continue": the browser presses it, and nothing answers twice
+    await user.keyboard('{Enter}')
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
+  it('in a session the verdict is in the bottom bar and the look-up buttons stay above it', async () => {
+    const user = userEvent.setup()
+    const dictionary = createDictionary([one, two, three, four].map((item) => item.entry as Character), [])
+    renderWithProviders(
+      inSessionFrame(
+        <ChoiceQuestion exercise={exerciseOf('meaning-choice')} dictionary={dictionary} onAnswer={() => {}} onLookUp={() => {}} />,
+      ),
+    )
+    const bar = screen.getByTestId('action-bar')
+
+    await user.click(screen.getByRole('button', { name: 'four' }))
+    await user.click(within(bar).getByRole('button', { name: 'Check' }))
+
+    expect(within(bar).getByText('Not quite')).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Continue' })).toHaveFocus()
+    const lookUp = screen.getByRole('button', { name: 'Look up 二 in the dictionary' })
+    expect(bar).not.toContainElement(lookUp)
+  })
+
+  it('short options sit two per row on a phone, long ones one per row', () => {
+    const { unmount } = renderWithProviders(
+      <ChoiceQuestion exercise={exerciseOf('pinyin-choice')} dictionary={createDictionary([], [])} onAnswer={() => {}} onLookUp={() => {}} />,
+    )
+    expect(screen.getByRole('list', { name: 'Options' })).toHaveClass('grid-cols-2')
+    unmount()
+
+    const long = { ...exerciseOf('meaning-choice'), options: [one, two, three, character('五', 'wǔ', 'five, the number after four')] }
+    renderWithProviders(<ChoiceQuestion exercise={long} dictionary={createDictionary([], [])} onAnswer={() => {}} onLookUp={() => {}} />)
+    expect(screen.getByRole('list', { name: 'Options' })).toHaveClass('grid-cols-1')
   })
 
   it('shows the set meanings when the exercise is built from them', () => {

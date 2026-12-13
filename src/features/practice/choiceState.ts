@@ -1,18 +1,12 @@
-import { useSessionShortcuts, type Shortcuts } from './shortcuts.ts'
-
-/** Keys 1-4 pick an option; once answered, Enter or Space continue. */
-export function useChoiceShortcuts(optionCount: number, isAnswered: boolean, select: (index: number) => void, next: () => void) {
-  const shortcuts: Shortcuts = isAnswered
-    ? { Enter: next, ' ': next }
-    : Object.fromEntries(Array.from({ length: optionCount }, (_, index) => [String(index + 1), () => select(index)]))
-  useSessionShortcuts(shortcuts)
-}
-
-export type OptionState = 'idle' | 'correct' | 'wrong' | 'other'
+export type OptionState = 'idle' | 'selected' | 'correct' | 'wrong' | 'other'
 
 export function getOptionState(isAnswered: boolean, isAnswer: boolean, isSelected: boolean): OptionState {
-  if (!isAnswered) return 'idle'
+  if (!isAnswered) return isSelected ? 'selected' : 'idle'
   if (isAnswer) return 'correct'
   return isSelected ? 'wrong' : 'other'
 }
 
+/** Options with labels this short (12 characters at most) sit two per row on a phone. */
+export function optionColumns(labels: readonly string[]): string {
+  return labels.every((label) => Array.from(label).length <= 12) ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'
+}

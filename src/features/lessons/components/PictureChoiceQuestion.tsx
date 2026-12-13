@@ -41,17 +41,15 @@ export function PictureChoiceQuestion({ exercise, onAnswer }: Props) {
         options={options.map((option) => ({
           key: getStudyItemId(option),
           correct: isChoiceCorrect(exercise, option),
-          selected: option === selected,
           content: (
             <>
-              <WordImage hanzi={option.entry.hanzi} />
+              <WordImage hanzi={option.entry.hanzi} className="size-[72px] sm:size-24" />
               <span className="sr-only">{meanings(option).text}</span>
             </>
           ),
           select: () => setSelected(option),
         }))}
-        answered={selected !== undefined}
-        onContinue={() => onAnswer(correct)}
+        columns="grid-cols-2"
       />
       {selected && (
         <LessonFeedback

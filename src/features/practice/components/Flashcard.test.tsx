@@ -8,6 +8,7 @@ import { hanzi } from '../../../test/hanzi.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { MeaningResolverContext } from '../../meanings/meaningContext.ts'
 import type { MeaningResolver } from '../../meanings/resolveMeaning.ts'
+import { inSessionFrame } from '../../../test/inSessionFrame.tsx'
 import { Flashcard } from './Flashcard.tsx'
 
 const dictionary = createDictionary(testCharacters, testWords)
@@ -98,5 +99,17 @@ describe('Flashcard', () => {
     expect(screen.getByText('xin chào')).toBeInTheDocument()
     expect(screen.getByText('Dictionary', { selector: 'p' })).toBeInTheDocument()
     expect(screen.getByText('hello')).toBeInTheDocument()
+  })
+
+  it('in a session, "Show answer" and then the four grades are in the bottom bar', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(inSessionFrame(<Flashcard exercise={wordExercise} dictionary={dictionary} onAnswer={() => {}} onLookUp={() => {}} />))
+    const bar = screen.getByTestId('action-bar')
+
+    await user.click(within(bar).getByRole('button', { name: 'Show answer' }))
+
+    const grades = within(within(bar).getByRole('group', { name: 'What did you know?' })).getAllByRole('button')
+    expect(grades).toHaveLength(4)
+    expect(bar).not.toContainElement(screen.getByRole('button', { name: 'Look up 你好 in the dictionary' }))
   })
 })

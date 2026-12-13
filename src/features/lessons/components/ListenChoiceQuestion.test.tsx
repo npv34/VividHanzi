@@ -1,9 +1,10 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LessonExercise } from '../types.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import type { StudyItem } from '../../dictionary/studyItem.ts'
+import { inSessionFrame } from '../../../test/inSessionFrame.tsx'
 import { ListenChoiceQuestion } from './ListenChoiceQuestion.tsx'
 
 const speech = vi.hoisted(() => ({ canSpeak: vi.fn(() => true), speak: vi.fn() }))
@@ -28,7 +29,14 @@ describe('ListenChoiceQuestion', () => {
     renderWithProviders(<ListenChoiceQuestion exercise={exercise} onAnswer={onAnswer} />)
     expect(speech.speak).toHaveBeenCalledWith('谢谢')
 
+    const check = screen.getByRole('button', { name: 'Check' })
+    expect(check).toBeDisabled()
+    // A tap only picks: another tap changes the pick, nothing is graded yet
+    await user.click(screen.getByRole('button', { name: /再见/ }))
     await user.click(screen.getByRole('button', { name: /谢谢/ }))
+    expect(screen.queryByText('Correct!')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /谢谢/ })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(check)
     expect(screen.getByText('Correct!')).toBeInTheDocument()
     expect(onAnswer).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
@@ -40,6 +48,7 @@ describe('ListenChoiceQuestion', () => {
     const onAnswer = vi.fn()
     renderWithProviders(<ListenChoiceQuestion exercise={exercise} onAnswer={onAnswer} />)
     await user.click(screen.getByRole('button', { name: /再见/ }))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
     expect(screen.getByText('Correct answer')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(onAnswer).toHaveBeenCalledWith(false)
@@ -50,5 +59,43 @@ describe('ListenChoiceQuestion', () => {
     renderWithProviders(<ListenChoiceQuestion exercise={exercise} onAnswer={() => {}} />)
     expect(screen.queryByRole('button', { name: 'Listen again' })).not.toBeInTheDocument()
     expect(speech.speak).not.toHaveBeenCalled()
+  })
+
+  it('in a session: Check, then the verdict and a focused "Continue" in the bottom bar', async () => {
+    const user = userEvent.setup()
+    const onAnswer = vi.fn()
+    renderWithProviders(inSessionFrame(<ListenChoiceQuestion exercise={exercise} onAnswer={onAnswer} />))
+    const bar = screen.getByTestId('action-bar')
+
+    await user.keyboard('2')
+    await user.click(within(bar).getByRole('button', { name: 'Check' }))
+
+    expect(within(bar).getByText('Correct!')).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Continue' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
+  it('Enter twice quickly grades once', () => {
+    const onAnswer = vi.fn()
+    renderWithProviders(inSessionFrame(<ListenChoiceQuestion exercise={exercise} onAnswer={onAnswer} />))
+    fireEvent.keyDown(document, { key: '3' })
+    fireEvent.keyDown(document, { key: 'Enter' })
+    fireEvent.keyDown(document, { key: 'Enter' })
+    expect(screen.getAllByText('Correct answer')).toHaveLength(1)
+    expect(onAnswer).not.toHaveBeenCalled()
+  })
+
+  it('keys 1-4 do not pick while the dictionary is open', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(inSessionFrame(<ListenChoiceQuestion exercise={exercise} onAnswer={() => {}} />))
+    await user.click(screen.getByRole('button', { name: /Dictionary/ }))
+    fireEvent.keyDown(document, { key: '2' })
+    expect(screen.getByRole('button', { name: /谢谢/, hidden: true })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('short options sit two per row on a phone', () => {
+    renderWithProviders(<ListenChoiceQuestion exercise={exercise} onAnswer={() => {}} />)
+    expect(screen.getByRole('list', { name: 'Options' })).toHaveClass('grid-cols-2')
   })
 })

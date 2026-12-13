@@ -5,10 +5,11 @@ import type { Dictionary } from '../../dictionary/dictionary.ts'
 import { getStudyItemId, type StudyItem } from '../../dictionary/studyItem.ts'
 import { dictionaryLanguage, getPinyinLabel, isCorrectOption, meaningText } from '../choiceExercises.ts'
 import type { ChoiceExercise, ChoiceExerciseType } from '../types.ts'
-import { getOptionState, useChoiceShortcuts } from '../choiceState.ts'
+import { getOptionState, optionColumns } from '../choiceState.ts'
 import { useMeaning } from '../../meanings/meaningContext.ts'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
-import { AnswerFeedback, OptionButton } from './ChoiceParts.tsx'
+import { AnswerFeedback, CheckBar, OptionButton } from './ChoiceParts.tsx'
+import { useCheckedChoice } from './useCheckedChoice.ts'
 import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
 
@@ -26,9 +27,9 @@ type ChoiceQuestionProps = {
 }
 
 /**
- * Multiple-choice question. Picking an option grades it right away
- * (the correct one in green, the picked one in red if wrong) and shows the
- * full answer; "Continue" moves on to the next exercise.
+ * Multiple-choice question. Pick an option, then "Check" grades it (the
+ * correct one in green, the picked one in red if wrong) and shows the full
+ * answer; "Continue" moves on to the next exercise.
  */
 export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: ChoiceQuestionProps) {
   const [selected, setSelected] = useState<StudyItem>()
@@ -39,7 +40,9 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
   const isAnswered = selected !== undefined
   const isCorrect = isAnswered && isCorrectOption(exercise, selected)
   const next = () => onAnswer(isCorrect)
-  useChoiceShortcuts(options.length, isAnswered, (index) => setSelected(options[index]), next)
+  const choice = useCheckedChoice(options.length, (index) => setSelected(options[index]))
+  const label = (option: StudyItem) =>
+    type === 'hanzi-choice' ? option.entry.hanzi : type === 'pinyin-choice' ? getPinyinLabel(option) : meaningText(option, meaningSource, meanings, language)
 
   return (
     <Card className="flex flex-col gap-4 sm:gap-6">
@@ -60,29 +63,29 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
         <h2 className="text-lg text-ink-muted">{t(QUESTIONS[type])}</h2>
       </div>
 
-      <ul aria-label={t('practice.choice.options')} className="grid gap-3 sm:grid-cols-2">
+      <ul aria-label={t('practice.choice.options')} className={`grid gap-3 ${optionColumns(options.map(label))}`}>
         {options.map((option, index) => (
           <li key={getStudyItemId(option)}>
             <OptionButton
               shortcut={String(index + 1)}
-              state={getOptionState(isAnswered, isCorrectOption(exercise, option), option === selected)}
+              state={getOptionState(isAnswered, isCorrectOption(exercise, option), index === choice.selected)}
               disabled={isAnswered}
-              onSelect={() => setSelected(option)}
+              onSelect={() => choice.select(index)}
             >
               {type === 'hanzi-choice' ? (
                 <ToneHanzi entry={option.entry} className="text-3xl" />
               ) : (
-                <span className="text-lg">
-                  {type === 'pinyin-choice' ? <PinyinText pinyin={getPinyinLabel(option)} /> : meaningText(option, meaningSource, meanings, language)}
-                </span>
+                <span className="text-lg">{type === 'pinyin-choice' ? <PinyinText pinyin={label(option)} /> : label(option)}</span>
               )}
             </OptionButton>
           </li>
         ))}
       </ul>
 
-      {isAnswered && (
+      {isAnswered ? (
         <AnswerFeedback item={item} meaningSource={meaningSource} isCorrect={isCorrect} dictionary={dictionary} onLookUp={onLookUp} onContinue={next} />
+      ) : (
+        <CheckBar disabled={choice.selected === null} onCheck={choice.check} />
       )}
     </Card>
   )

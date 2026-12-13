@@ -21,6 +21,7 @@ describe('ComprehensionQuestion', () => {
     renderWithProviders(<ComprehensionQuestion exercise={exercise} onAnswer={onAnswer} />)
     expect(screen.getByRole('heading', { name: 'Who goes?' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ann' }))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(onAnswer).toHaveBeenCalledWith(true)
   })
@@ -30,8 +31,16 @@ describe('ComprehensionQuestion', () => {
     const onAnswer = vi.fn()
     renderWithProviders(<ComprehensionQuestion exercise={exercise} onAnswer={onAnswer} />)
     await user.click(screen.getByRole('button', { name: 'Tom' }))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
     expect(screen.getByText('Correct answer')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(onAnswer).toHaveBeenCalledWith(false)
+  })
+
+  it('long options take a whole row on a phone', () => {
+    const long = { ...exercise, question: { ...exercise.question, options: [{ vi: 'a', en: 'Tom goes to school' }, { vi: 'b', en: 'Ann' }] } }
+    renderWithProviders(<ComprehensionQuestion exercise={long} onAnswer={() => {}} />)
+    expect(screen.getByRole('list', { name: 'Options' })).toHaveClass('grid-cols-1')
+    expect(screen.getByRole('list', { name: 'Options' })).not.toHaveClass('grid-cols-2')
   })
 })

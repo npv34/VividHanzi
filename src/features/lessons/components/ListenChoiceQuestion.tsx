@@ -5,6 +5,7 @@ import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
 import { getStudyItemId, type StudyItem } from '../../dictionary/studyItem.ts'
 import { formatPinyin } from '../../dictionary/dictionary.ts'
 import { useMeaning } from '../../meanings/meaningContext.ts'
+import { optionColumns } from '../../practice/choiceState.ts'
 import { AnswerOptions } from './AnswerOptions.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
@@ -37,12 +38,10 @@ export function ListenChoiceQuestion({ exercise, onAnswer }: Props) {
         options={options.map((option) => ({
           key: getStudyItemId(option),
           correct: isChoiceCorrect(exercise, option),
-          selected: option === selected,
           content: <ToneHanzi entry={option.entry} showTones={selected !== undefined} className="text-3xl" />,
           select: () => setSelected(option),
         }))}
-        answered={selected !== undefined}
-        onContinue={() => onAnswer(correct)}
+        columns={optionColumns(options.map((option) => option.entry.hanzi))}
       />
       {selected && (
         <LessonFeedback
