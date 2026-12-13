@@ -1,0 +1,434 @@
+[
+ {
+  "reading": "nín'hǎo ！ wǒ xìng lǐ ， qǐng'wèn nín guì'xìng ？",
+  "text": "您好！我姓李，请问您贵姓？"
+ },
+ {
+  "reading": "wǒ jiào wáng guì 。 lǐ xiǎo'jie ， nǐ ne ？",
+  "text": "我叫王贵。李小姐，你呢？"
+ },
+ {
+  "reading": "wǒ jiào lǐ xiǎo péng 。 hěn gāo'xìng rèn'shi nín ！",
+  "text": "我叫李小朋。很高兴认识您！"
+ },
+ {
+  "reading": "qǐng tīng 。",
+  "text": "请听。"
+ },
+ {
+  "reading": "qǐng gēn wǒ shuō 。",
+  "text": "请跟我说。"
+ },
+ {
+  "reading": "tā lǐ guì 。",
+  "text": "他李贵。"
+ },
+ {
+  "reading": "nǐ'men shì lǎo'shī ma ？",
+  "text": "你们是老师吗？"
+ },
+ {
+  "reading": "wǒ bú'shì lǎo'shī ， shì xué'sheng 。",
+  "text": "我不是老师，是学生。"
+ },
+ {
+  "reading": "nǐ shì nǎr rén ？",
+  "text": "你是哪儿人？"
+ },
+ {
+  "reading": "nà tā shì nǎ guó'rén ？",
+  "text": "那她是哪国人？"
+ },
+ {
+  "reading": "tā xiǎng xué zhōng'wén ma ？",
+  "text": "她想学中文吗？"
+ },
+ {
+  "reading": "nǐ wèn wǒ nà'ge nǚ'hái shì shuí ， shì ma ？",
+  "text": "你问我那个女孩是谁，是吗？"
+ },
+ {
+  "reading": "tā shì wǒ de hǎo'péng'you 。",
+  "text": "她是我的好朋友。"
+ },
+ {
+  "reading": "tā yǒu yí'gè gē'ge hé yí'gè dì'di 。",
+  "text": "她有一个哥哥和一个弟弟。"
+ },
+ {
+  "reading": "gē'ge shì lǎo'shī ， dì'di shì xué'sheng 。",
+  "text": "哥哥是老师，弟弟是学生。"
+ },
+ {
+  "reading": "nǐ xiǎng rèn'shi tā'men ma ？",
+  "text": "你想认识他们吗？"
+ },
+ {
+  "reading": "wǒ jiā yǒu liù gè'rén ： bà'ba 、 mā'ma 、 liǎng gè gē'ge 、 yí'gè jiě'jie hé wǒ 。",
+  "text": "我家有六个人：爸爸、妈妈、两个哥哥、一个姐姐和我。"
+ },
+ {
+  "reading": "tā'men dōu shì lǎo'shī ， bà'ba shì dà'xué lǎo'shī ， mā'ma shì zhōng'xué lǎo'shī 。",
+  "text": "他们都是老师，爸爸是大学老师，妈妈是中学老师。"
+ },
+ {
+  "reading": "wǒ de liǎng gè gē'ge dōu hěn gāo 、 hěn shuài 。",
+  "text": "我的两个哥哥都很高、很帅。"
+ },
+ {
+  "reading": "wǒ méi'yǒu mèi'mei ， yě méi'yǒu dì'di 。",
+  "text": "我没有妹妹，也没有弟弟。"
+ },
+ {
+  "reading": "wǒ de jiā'rén dōu hěn ài wǒ ， wǒ yě ài tā'men 。",
+  "text": "我的家人都很爱我，我也爱他们。"
+ },
+ {
+  "reading": "nǐ jiā yǒu jǐ'gè rén ？ tā'men dōu zuò shén'me gōng'zuò ？",
+  "text": "你家有几个人？他们都做什么工作？"
+ },
+ {
+  "reading": "nǐ jīn'nián duō'dà ？",
+  "text": "你今年多大？"
+ },
+ {
+  "reading": "nǐ de shēng'rì shì nǎ tiān ？",
+  "text": "你的生日是哪天？"
+ },
+ {
+  "reading": "wǒ qǐng nǐ chī wǎn'fàn ， zěn'me'yàng ？",
+  "text": "我请你吃晚饭，怎么样？"
+ },
+ {
+  "reading": "wǒ'men jǐ'diǎn jiàn ？",
+  "text": "我们几点见？"
+ },
+ {
+  "reading": "qī diǎn yí kè zěn'me'yàng ？",
+  "text": "七点一刻怎么样？"
+ },
+ {
+  "reading": "nǐ tài'hǎo'le ！",
+  "text": "你太好了！"
+ },
+ {
+  "reading": "nǐ ài bu ài wǒ ？",
+  "text": "你爱不爱我？"
+ },
+ {
+  "reading": "nǐ míng'tiān wǎn'shang qǐng wǒ hé wǒ mèi'mei chī wǎn'fàn ， hǎo'bu'hǎo ？",
+  "text": "你明天晚上请我和我妹妹吃晚饭，好不好？"
+ },
+ {
+  "reading": "zhōng'guó'cài hái'shi měi'guó cài ？",
+  "text": "中国菜还是美国菜？"
+ },
+ {
+  "reading": "sān gè'rén chī'fǎ guó'cài ！ tài guì le ！",
+  "text": "三个人吃法国菜！太贵了！"
+ },
+ {
+  "reading": "wǒ wèi nǐ zuò 。",
+  "text": "我为你做。"
+ },
+ {
+  "reading": "wǒ'men yì'qǐ zuò'fàn ba ！",
+  "text": "我们一起做饭吧！"
+ },
+ {
+  "reading": "nǐ yǒu shén'me ài'hào ？",
+  "text": "你有什么爱好？"
+ },
+ {
+  "reading": "nǐ zhōu'mò cháng'cháng zuò shén'me ？",
+  "text": "你周末常常做什么？"
+ },
+ {
+  "reading": "wǒ jiā méi'yǒu diàn'shì 。",
+  "text": "我家没有电视。"
+ },
+ {
+  "reading": "wǒ de gōng'zuò hěn máng ， suǒ'yǐ cháng'cháng méi'yǒu zhōu'mò 。",
+  "text": "我的工作很忙，所以常常没有周末。"
+ },
+ {
+  "reading": "zhè'ge zhōu'mò wǒ'men yì'qǐ qù kàn diàn'yǐng ， hǎo ma ？",
+  "text": "这个周末我们一起去看电影，好吗？"
+ },
+ {
+  "reading": "nǐ jué'de zěn'me'yàng ？",
+  "text": "你觉得怎么样？"
+ },
+ {
+  "reading": "wǒ jué'de tā hěn piào'liang 。",
+  "text": "我觉得她很漂亮。"
+ },
+ {
+  "reading": "wǒ xiǎng gēn tā liáo yí'xià 。",
+  "text": "我想跟她聊一下。"
+ },
+ {
+  "reading": "tā hǎo piào'liang 。",
+  "text": "她好漂亮。"
+ },
+ {
+  "reading": "jīn'tiān nǐ'men hǎo máng a ！",
+  "text": "今天你们好忙啊！"
+ },
+ {
+  "reading": "( nǐ ) yǒu shén'me'shì ？",
+  "text": "(你)有什么事？"
+ },
+ {
+  "reading": "qǐng nǐ qù fàn'guǎn chī'fàn ， zěn'me'yàng ？",
+  "text": "请你去饭馆吃饭，怎么样？"
+ },
+ {
+  "reading": "nǐ'men zhèr yǒu'méi'yǒu pí'jiǔ ？",
+  "text": "你们这儿有没有啤酒？"
+ },
+ {
+  "reading": "nǐ jué'de měi'guó pí'jiǔ hǎo'hē hái'shi zhōng'guó pí'jiǔ hǎo'hē ？",
+  "text": "你觉得美国啤酒好喝还是中国啤酒好喝？"
+ },
+ {
+  "reading": "nà wǒ yào liǎng píng zhōng'guó pí'jiǔ 。",
+  "text": "那我要两瓶中国啤酒。"
+ },
+ {
+  "reading": "yīn'wèi nǐ hái hěn xiǎo ， bù'néng hē'jiǔ 。",
+  "text": "因为你还很小，不能喝酒。"
+ },
+ {
+  "reading": "jīn'tiān wǒ xiǎng shí diǎn bàn shuì'jiào ， suǒ'yǐ xiàn'zài hē kā'fēi 、 hē'chá dōu bù'hǎo 。",
+  "text": "今天我想十点半睡觉，所以现在喝咖啡、喝茶都不好。"
+ },
+ {
+  "reading": "wǒ wán dào wǎn'shang shí'èr diǎn cái huí'jiā 。",
+  "text": "我玩到晚上十二点才回家。"
+ },
+ {
+  "reading": "wǒ'men zài'yì'qǐ liáo'tiān 、K gē 、 wán yóu'xì ， hěn hǎo'wánr 。",
+  "text": "我们在一起聊天、K歌、玩游戏，很好玩儿。"
+ },
+ {
+  "reading": "xiǎo cháng wèi wǒ'men zhǔn'bèi le hěn duō hǎo'chī de cài 。",
+  "text": "小常为我们准备了很多好吃的菜。"
+ },
+ {
+  "reading": "wǒ'qù le xiǎo zhāng de jiā 。",
+  "text": "我去了小张的家。"
+ },
+ {
+  "reading": "nǐ'men zuò le shén'me ？",
+  "text": "你们做了什么？"
+ },
+ {
+  "reading": "wǒ wán dào wǎn'shang shí diǎn cái huí'jiā 。",
+  "text": "我玩到晚上十点才回家。"
+ },
+ {
+  "reading": "wèi ， qǐng'wèn gāo'dà zhōng zài ma ？",
+  "text": "喂，请问高大中在吗？"
+ },
+ {
+  "reading": "tā dào xué'xiào qù shàng'kè le 。",
+  "text": "他到学校去上课了。"
+ },
+ {
+  "reading": "tā jīn'tiān yǒu liǎng jié kè ， wǎn'shang qī diǎn yǐ'hòu cái huí'lái 。",
+  "text": "他今天有两节课，晚上七点以后才回来。"
+ },
+ {
+  "reading": "yào'shi tā jīn'tiān wǎn'shang yǒu'shí jiān ， qǐng tā gěi wǒ huí gè diàn'huà 。",
+  "text": "要是他今天晚上有时间，请他给我回个电话。"
+ },
+ {
+  "reading": "bié'kè'qì ！",
+  "text": "别客气！"
+ },
+ {
+  "reading": "nǐ děi hǎo'hǎo xué zhōng'wén 。",
+  "text": "你得好好学中文。"
+ },
+ {
+  "reading": "xiàn'zài shì bā diǎn bàn ， tài wǎn le ， wǒ děi huí'jiā 。",
+  "text": "现在是八点半，太晚了，我得回家。"
+ },
+ {
+  "reading": "tā wèn le wǒ jǐ'gè wèn'tí 。",
+  "text": "他问了我几个问题。"
+ },
+ {
+  "reading": "wǒ xiàn'zài jiù gěi tā dǎ'diàn'huà 。",
+  "text": "我现在就给他打电话。"
+ },
+ {
+  "reading": "wǒ xiǎng gēn tā jiàn'miàn 。",
+  "text": "我想跟他见面。"
+ },
+ {
+  "reading": "nǐ máng ba ， wǒ'men yǐ'hòu zài liáo 。",
+  "text": "你忙吧，我们以后再聊。"
+ },
+ {
+  "reading": "wǒ de zhōng'wén lǎo'shī shuō de'hěn kuài 。",
+  "text": "我的中文老师说得很快。"
+ },
+ {
+  "reading": "tā chàng de'hěn hǎo'tīng 。",
+  "text": "她唱得很好听。"
+ },
+ {
+  "reading": "nǐ xué de'hěn hǎo 。",
+  "text": "你学得很好。"
+ },
+ {
+  "reading": "nǐ zhēn hǎo ！",
+  "text": "你真好！"
+ },
+ {
+  "reading": "tā zhēn shuài ！",
+  "text": "他真帅！"
+ },
+ {
+  "reading": "zhōng'wén yǒu'diǎnr nán 。",
+  "text": "中文有点儿难。"
+ },
+ {
+  "reading": "nǐ jīn'tiān zěn'me zhè'me wǎn ？",
+  "text": "你今天怎么这么晚？"
+ },
+ {
+  "reading": "zěn'me xiàn'zài cái lái ？",
+  "text": "怎么现在才来？"
+ },
+ {
+  "reading": "yǐ'hòu bié chí'dào 。",
+  "text": "以后别迟到。"
+ },
+ {
+  "reading": "xué xīn kè'wén yǐ'qián ， wǒ'men yǒu yí'gè tīng'xiě xiǎo cè'shì 。",
+  "text": "学新课文以前，我们有一个听写小测试。"
+ },
+ {
+  "reading": "wǒ niàn yí'gè shēng'cí ， nǐ'men xiě yí'gè 。",
+  "text": "我念一个生词，你们写一个。"
+ },
+ {
+  "reading": "rú'guǒ nǐ'men xiǎng huí'dá wèn'tí ， qǐng jǔ'shǒu 。",
+  "text": "如果你们想回答问题，请举手。"
+ },
+ {
+  "reading": "yī'gè",
+  "text": "一个"
+ },
+ {
+  "reading": "yī'tiān",
+  "text": "一天"
+ },
+ {
+  "reading": "dì'yī",
+  "text": "第一"
+ },
+ {
+  "reading": "yī'jiǔ'jiǔ'wǔ",
+  "text": "一九九五"
+ },
+ {
+  "reading": "tǒng'yī",
+  "text": "统一"
+ },
+ {
+  "reading": "yī'yuè",
+  "text": "一月"
+ },
+ {
+  "reading": "bù'shì",
+  "text": "不是"
+ },
+ {
+  "reading": "bú'shì",
+  "text": "不是"
+ },
+ {
+  "reading": "bù'hǎo",
+  "text": "不好"
+ },
+ {
+  "reading": "bù'kè'qi",
+  "text": "不客气"
+ },
+ {
+  "reading": "wǒ hěn hǎo",
+  "text": "我很好"
+ },
+ {
+  "reading": "nǐ yě hěn hǎo",
+  "text": "你也很好"
+ },
+ {
+  "reading": "zhǎn'lǎn'guǎn",
+  "text": "展览馆"
+ },
+ {
+  "reading": "xiǎo lǎo'hǔ",
+  "text": "小老虎"
+ },
+ {
+  "reading": "mā'ma",
+  "text": "妈妈"
+ },
+ {
+  "reading": "xiǎng'xiang",
+  "text": "想想"
+ },
+ {
+  "reading": "jiě'jie",
+  "text": "姐姐"
+ },
+ {
+  "reading": "xiè'xie",
+  "text": "谢谢"
+ },
+ {
+  "reading": "lǜ",
+  "text": "绿"
+ },
+ {
+  "reading": "nǚ'ér",
+  "text": "女儿"
+ },
+ {
+  "reading": "qù",
+  "text": "去"
+ },
+ {
+  "reading": "xué'xí",
+  "text": "学习"
+ },
+ {
+  "reading": "lüè",
+  "text": "略"
+ },
+ {
+  "reading": "xī'ān",
+  "text": "西安"
+ },
+ {
+  "reading": "nǐ'hǎo ， wǒ shì xué'shēng 。",
+  "text": "你好，我是学生。"
+ },
+ {
+  "reading": "nǎr",
+  "text": "哪儿"
+ },
+ {
+  "reading": "qī",
+  "text": "期"
+ },
+ {
+  "reading": "K gē",
+  "text": "K歌"
+ }
+]
