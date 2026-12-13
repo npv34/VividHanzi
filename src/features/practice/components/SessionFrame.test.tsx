@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -62,5 +63,45 @@ describe('SessionFrame', () => {
     body.scrollTop = 50
     act(() => rerenderValue(2))
     expect(body.scrollTop).toBe(0)
+  })
+
+  it('makes everything outside inert while mounted, and restores it after', () => {
+    const { unmount } = render(<a href="/x">Nav</a>)
+    const nav = screen.getByText('Nav')
+    const { unmount: unmountFrame } = render(
+      <SessionFrame progressText="p" value={0} max={1} onExit={() => {}}>
+        {() => null}
+      </SessionFrame>,
+    )
+    expect(nav.closest('[inert]')).not.toBeNull()
+    expect(screen.getByRole('dialog').closest('[inert]')).toBeNull()
+    unmountFrame()
+    expect(nav.closest('[inert]')).toBeNull()
+    unmount()
+  })
+
+  it('keeps focus set by a child effect on a button inside ActionBar', () => {
+    function Focuser() {
+      const ref = useRef<HTMLButtonElement>(null)
+      useEffect(() => ref.current?.focus(), [])
+      return (
+        <ActionBar>
+          <button ref={ref} type="button">
+            Go
+          </button>
+        </ActionBar>
+      )
+    }
+    render(
+      <SessionFrame progressText="p" value={0} max={1} onExit={() => {}}>
+        {() => <Focuser />}
+      </SessionFrame>,
+    )
+    expect(screen.getByRole('button', { name: 'Go' })).toHaveFocus()
+  })
+
+  it('has 44px top-bar buttons', () => {
+    renderFrame()
+    expect(screen.getByRole('button', { name: /Exit/ })).toHaveClass('min-h-11', 'min-w-11')
   })
 })

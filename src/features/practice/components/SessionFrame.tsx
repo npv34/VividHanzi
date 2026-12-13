@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Kbd } from '../../../components/ui/Kbd.tsx'
 import { ProgressBar } from '../../../components/ui/ProgressBar.tsx'
@@ -6,7 +7,7 @@ import { t } from '../../../i18n/index.ts'
 import { DictionaryPanel } from '../../dictionary/components/DictionaryPanel.tsx'
 import { getStudyItemId, type StudyItem } from '../../dictionary/studyItem.ts'
 import { ShortcutsEnabledContext, useSessionShortcuts } from '../shortcuts.ts'
-import { ActionBarSlotContext } from './ActionBar.tsx'
+import { ActionBarSlotContext } from '../actionBar.ts'
 
 type SessionFrameProps = {
   /** Progress text, e.g. "Card 3 of 10". */
@@ -29,7 +30,7 @@ function UndoButton({ onUndo }: { onUndo: () => void }) {
   return (
     <Button
       variant="secondary"
-      className="px-3 py-1.5 text-sm"
+      className="min-h-11 min-w-11 px-3 py-1.5 text-sm"
       aria-keyshortcuts="Backspace"
       title={t('practice.backHint')}
       onClick={onUndo}
@@ -48,12 +49,20 @@ function UndoButton({ onUndo }: { onUndo: () => void }) {
 export function SessionFrame({ progressText, value, max, onExit, onUndo, notice, children }: SessionFrameProps) {
   const [dictionaryOpen, setDictionaryOpen] = useState<{ item?: StudyItem }>()
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
   const dictionaryButtonRef = useRef<HTMLButtonElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0
   }, [value])
+
+  // Focus must not stray into the navigation under the session: everything else is inert
+  useEffect(() => {
+    const others = [...document.body.children].filter((el) => el !== frameRef.current && !el.hasAttribute('inert'))
+    others.forEach((el) => el.setAttribute('inert', ''))
+    return () => others.forEach((el) => el.removeAttribute('inert'))
+  }, [])
 
   const closeDictionary = () => {
     setDictionaryOpen(undefined)
@@ -62,8 +71,9 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
   // With the dictionary open on desktop, the session moves to the left so both are visible
   const shift = dictionaryOpen ? 'md:pr-[28rem]' : ''
 
-  return (
+  return createPortal(
     <div
+      ref={frameRef}
       role="dialog"
       aria-modal="true"
       aria-label={progressText}
@@ -71,11 +81,11 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
     >
       {/* The shortcuts (Undo included) are off while the dictionary is open */}
       <ShortcutsEnabledContext value={dictionaryOpen === undefined}>
-        <ActionBarSlotContext value={actionSlot}>
+        <ActionBarSlotContext value={actionSlot ?? undefined}>
           <div className={`flex shrink-0 flex-col gap-2 px-4 pt-3 ${shift}`}>
             <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Button variant="secondary" className="px-3 py-1.5 text-sm" onClick={onExit}>
+                <Button variant="secondary" className="min-h-11 min-w-11 px-3 py-1.5 text-sm" onClick={onExit}>
                   <span aria-hidden="true">✕</span>
                   {t('session.exit')}
                 </Button>
@@ -88,7 +98,7 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
                 <Button
                   ref={dictionaryButtonRef}
                   variant="secondary"
-                  className="px-3 py-1.5 text-sm"
+                  className="min-h-11 min-w-11 px-3 py-1.5 text-sm"
                   aria-expanded={dictionaryOpen !== undefined}
                   onClick={() => (dictionaryOpen ? closeDictionary() : setDictionaryOpen({}))}
                 >
@@ -103,16 +113,17 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
               <ProgressBar value={value} max={max} label={progressText} />
             </div>
           </div>
-          <div ref={bodyRef} data-testid="session-body" className={`min-h-0 flex-1 overflow-y-auto px-4 py-4 ${shift}`}>
+          <div ref={bodyRef} data-testid="session-body" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 ${shift}`}>
             <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
               {notice}
-              {children((item) => setDictionaryOpen({ item }))}
+              {/* children wait for the bottom bar, so an ActionBar can take focus on mount */}
+              {actionSlot && children((item) => setDictionaryOpen({ item }))}
             </div>
           </div>
           <div
             ref={setActionSlot}
             data-testid="action-bar"
-            className={`max-h-[40dvh] shrink-0 overflow-y-auto pb-[env(safe-area-inset-bottom)] ${shift}`}
+            className={`max-h-[40dvh] shrink-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] ${shift}`}
           />
         </ActionBarSlotContext>
       </ShortcutsEnabledContext>
@@ -124,6 +135,7 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
           onClose={closeDictionary}
         />
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }
