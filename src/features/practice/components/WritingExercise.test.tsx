@@ -262,6 +262,13 @@ describe('WritingExercise', () => {
     }
   })
 
+  it('tracing a new character in practice has no buttons, so no empty bar', async () => {
+    renderExercise({ framed: true, storage: memoryStorage() })
+    await writerFor(0)
+    expect(screen.getByText('New character: trace it')).toBeInTheDocument()
+    expect(screen.getByTestId('action-bar')).toBeEmptyDOMElement()
+  })
+
   it('teaches a new character first: traced over its outline, then with hints, then from memory', async () => {
     const user = userEvent.setup()
     const storage = memoryStorage()

@@ -42,6 +42,18 @@ describe('LessonPreview', () => {
     expect(screen.queryByRole('button', { name: text.course.preview })).toBeNull()
   })
 
+  it('Escape that closed the dictionary panel does not close the preview', async () => {
+    const user = userEvent.setup()
+    renderPreview(lesson(['char:你']))
+    await user.click(screen.getByRole('button', { name: text.course.preview }))
+    await user.click(await screen.findByRole('button', { name: /Từ điển/ }))
+    expect(await screen.findByRole('button', { name: 'Thoát' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Thoát' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: text.course.preview })).toBeInTheDocument()
+  })
+
   it('opens the player, closes on exit and never touches localStorage', async () => {
     const spy = vi.spyOn(Storage.prototype, 'setItem')
     const user = userEvent.setup()

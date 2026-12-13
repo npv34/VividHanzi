@@ -37,7 +37,7 @@ export function QuizPlayer(props: QuizPlayerProps) {
 
 function TooFew({ onExit }: { onExit: () => void }) {
   return (
-    <SessionFrame progressText={t('quiz.progress', { current: 0, total: 0 })} value={0} max={0} onExit={onExit}>
+    <SessionFrame progressText={t('quiz.title')} value={0} max={0} onExit={onExit}>
       {() => (
         <>
           <p>{t('quiz.tooFew')}</p>
@@ -63,7 +63,7 @@ function QuizLoader(props: QuizPlayerProps) {
   const meanings = useLessonMeanings(merged)
   return (
     <LoadEntries itemIds={merged.words}>
-      <WaitForVoices onExit={props.onExit}>
+      <WaitForVoices loading={t('quiz.loading')} onExit={props.onExit}>
         <QuizSession {...props} meanings={meanings} />
       </WaitForVoices>
     </LoadEntries>

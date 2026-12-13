@@ -1,5 +1,5 @@
 import { act, cleanup, screen, within } from '@testing-library/react'
-import { Link, Route, Routes } from 'react-router'
+import { Link, Route, Routes, useNavigationType } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { topicDefinitions } from '../data/topics.ts'
@@ -50,7 +50,7 @@ describe('PracticePage', () => {
     expect(Object.keys(loadProgress(storage).items)).toHaveLength(2)
   })
 
-  it('Back undoes the last answer and shows that card again, also with Backspace', async () => {
+  it('Undo undoes the last answer and shows that card again, also with Backspace', async () => {
     const user = userEvent.setup()
     const storage = memoryStorage()
     renderWithProviders(<PracticePage />, { storage })
@@ -275,7 +275,7 @@ describe('PracticePage: Learn and Study of a set', () => {
 
   /** The large hanzi of the entry Learn introduces. */
   function currentLearnHanzi() {
-    return document.querySelector('.text-7xl')?.textContent
+    return document.querySelector('.text-6xl')?.textContent
   }
 
   it('Learn introduces only unlearned set items and saves the confirmed ones', async () => {
@@ -334,6 +334,26 @@ describe('PracticePage: Learn and Study of a set', () => {
     await user.click(screen.getByRole('button', { name: 'Exit' }))
     expect(screen.getByRole('link', { name: 'Open Learn' })).toBeInTheDocument()
     window.history.replaceState(null, '')
+  })
+
+  it("Learn summary's Review now replaces the entry, so ✕ there does not go back into Learn", async () => {
+    const user = userEvent.setup()
+    function NavType() {
+      return <p data-testid="nav-type">{useNavigationType()}</p>
+    }
+    renderWithProviders(
+      <>
+        <NavType />
+        <Routes>
+          <Route path="/study/practice" element={<PracticePage />} />
+        </Routes>
+      </>,
+      { path: '/study/practice?set=topic-colors&mode=learn' },
+    )
+    const total = Number(screen.getByText(/^Item 1 of/).textContent!.split(' of ')[1])
+    for (let i = 0; i < total; i++) await user.click(screen.getByRole('button', { name: "I've learned it" }))
+    await user.click(screen.getByRole('link', { name: 'Review them now' }))
+    expect(screen.getByTestId('nav-type')).toHaveTextContent('REPLACE')
   })
 
   it('Learn lets you mark an item as already mastered: it is not due for review for a long time', async () => {

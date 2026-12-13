@@ -566,7 +566,7 @@ function LearnPractice({ set }: { set: StudySet }) {
         extraShowsNotes={customSet !== undefined}
         summaryActions={
           <>
-            <ButtonLink to={getSetSessionPath(set, 'study')} variant="secondary">
+            <ButtonLink to={getSetSessionPath(set, 'study')} replace variant="secondary">
               {t('learn.reviewNow')}
             </ButtonLink>
             <Button onClick={() => setSession(createSession(progress))}>{t('learn.more')}</Button>

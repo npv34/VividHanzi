@@ -71,7 +71,7 @@ function LessonSession(props: LessonPlayerProps & { meanings: MeaningResolver; o
 const voicesSettled = () => canSpeak() || !('speechSynthesis' in globalThis)
 
 /** Steps depend on whether the device can speak, so wait (briefly) until that is known. */
-export function WaitForVoices({ children, onExit }: { children: ReactNode; onExit: () => void }) {
+export function WaitForVoices({ children, loading = t('lesson.loading'), onExit }: { children: ReactNode; loading?: string; onExit: () => void }) {
   const [ready, setReady] = useState(voicesSettled)
   useEffect(() => {
     if (ready) return
@@ -88,10 +88,10 @@ export function WaitForVoices({ children, onExit }: { children: ReactNode; onExi
   }, [ready])
   if (!ready) {
     return (
-      <SessionFrame progressText={t('lesson.loading')} value={0} max={1} onExit={onExit}>
+      <SessionFrame progressText={loading} value={0} max={1} onExit={onExit}>
         {() => (
           <p role="status" className="text-ink-muted">
-            {t('lesson.loading')}
+            {loading}
           </p>
         )}
       </SessionFrame>

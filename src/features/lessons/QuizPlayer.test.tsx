@@ -75,10 +75,23 @@ describe('QuizPlayer', () => {
     const onDone = vi.fn()
     const onExit = vi.fn()
     renderWithProviders(<QuizPlayer chunks={[{ lesson: lesson('x', 1), count: 10 }]} onDone={onDone} onExit={onExit} />)
+    expect(screen.getByRole('dialog', { name: 'Test' })).toBeInTheDocument()
     expect(within(await screen.findByRole('dialog')).getByText("This lesson doesn't have enough questions for a test.")).toBeInTheDocument()
     await userEvent.click(within(screen.getByTestId('action-bar')).getByRole('button', { name: 'Back' }))
     expect(onExit).toHaveBeenCalled()
     expect(onDone).not.toHaveBeenCalled()
+  })
+})
+
+describe('QuizPlayer while waiting for voices', () => {
+  it('says it is loading the test, not a lesson', () => {
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [], addEventListener() {}, removeEventListener() {}, cancel() {}, speak() {}, resume() {} })
+    try {
+      renderWithProviders(<QuizPlayer chunks={[{ lesson: lesson('a', 3), count: 3 }]} onDone={() => {}} onExit={() => {}} />)
+      expect(screen.getByRole('status')).toHaveTextContent('Loading test…')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

@@ -45,8 +45,8 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
     type === 'hanzi-choice' ? option.entry.hanzi : type === 'pinyin-choice' ? getPinyinLabel(option) : meaningText(option, meaningSource, meanings, language)
 
   return (
-    <Card className="flex flex-col gap-4 sm:gap-6">
-      <div className="flex flex-col items-center gap-3 text-center">
+    <Card className="flex flex-col gap-3 sm:gap-6">
+      <div className="flex flex-col items-center gap-2 text-center sm:gap-3">
         <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">
           {t(item.kind === 'character' ? 'practice.kind.character' : 'practice.kind.word')}
         </p>
@@ -57,13 +57,13 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
           <ToneHanzi
             entry={item.entry}
             showTones={isAnswered || type !== 'pinyin-choice'}
-            className="text-7xl leading-tight sm:text-8xl"
+            className="text-6xl leading-tight sm:text-8xl"
           />
         )}
         <h2 className="text-lg text-ink-muted">{t(QUESTIONS[type])}</h2>
       </div>
 
-      <ul aria-label={t('practice.choice.options')} className={`grid gap-3 ${optionColumns(options.map(label))}`}>
+      <ul aria-label={t('practice.choice.options')} className={`grid gap-2 sm:gap-3 ${optionColumns(options.map(label))}`}>
         {options.map((option, index) => (
           <li key={getStudyItemId(option)}>
             <OptionButton

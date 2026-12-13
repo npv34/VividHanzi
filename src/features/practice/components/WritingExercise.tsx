@@ -203,7 +203,7 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
           }
           onContinue={next}
         />
-      ) : (
+      ) : (unavailable || !lesson || lesson.mode === 'guided' || inLesson) && (
         <ActionBar>
           <div className="flex flex-col gap-2">
             {unavailable ? (

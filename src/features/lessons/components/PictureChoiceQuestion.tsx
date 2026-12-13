@@ -33,7 +33,7 @@ export function PictureChoiceQuestion({ exercise, onAnswer }: Props) {
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-3 text-center">
         <h2 className="text-lg text-ink-muted">{t('lesson.pictureQuestion')}</h2>
-        <ToneHanzi entry={item.entry} showTones={false} className="text-5xl" />
+        <ToneHanzi entry={item.entry} showTones={false} className="text-4xl sm:text-5xl" />
         <PinyinText pinyin={formatPinyin(item.entry)} className="text-xl text-accent-strong" />
         <SpeakButtons text={item.entry.hanzi} />
       </div>

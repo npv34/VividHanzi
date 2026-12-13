@@ -52,6 +52,12 @@ describe('ChoiceQuestion', () => {
     expect(getOptions().map(optionText)).toEqual(['one', 'two', 'three', 'four'])
   })
 
+  it('is compact on phones: smaller prompt hanzi and tighter gaps', () => {
+    renderQuestion('meaning-choice')
+    expect(screen.getByText('二').closest('.text-6xl')).toHaveClass('sm:text-8xl')
+    expect(screen.getByRole('list', { name: 'Options' })).toHaveClass('gap-2', 'sm:gap-3')
+  })
+
   it('pinyin-choice: the options are pinyin', () => {
     renderQuestion('pinyin-choice')
 

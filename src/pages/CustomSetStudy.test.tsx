@@ -77,7 +77,7 @@ describe('Learn and Study with a custom set', () => {
     const shown: string[] = []
     for (let i = 1; i <= 3; i++) {
       expect(screen.getByText(`Item ${i} of 3`)).toBeInTheDocument()
-      shown.push(document.querySelector('.text-7xl')!.textContent!)
+      shown.push(document.querySelector('.text-6xl')!.textContent!)
       // The user's notes accompany the official entry
       if (shown.at(-1) === '学习') {
         expect(screen.getByRole('heading', { name: 'My notes in My Chinese' })).toBeInTheDocument()
@@ -102,7 +102,7 @@ describe('Learn and Study with a custom set', () => {
     renderAt('/study/practice?set=custom-mine&mode=learn', savedMyChinese())
 
     for (let i = 1; i <= 3; i++) {
-      if (document.querySelector('.text-7xl')!.textContent === '机场') {
+      if (document.querySelector('.text-6xl')!.textContent === '机场') {
         expect(screen.getAllByText('airport when travelling')).toHaveLength(1)
         expect(screen.getByRole('heading', { name: 'My notes in My Chinese' })).toBeInTheDocument()
       }

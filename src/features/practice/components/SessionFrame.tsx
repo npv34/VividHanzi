@@ -61,6 +61,8 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
   useEffect(() => {
     const others = [...document.body.children].filter((el) => el !== frameRef.current && !el.hasAttribute('inert'))
     others.forEach((el) => el.setAttribute('inert', ''))
+    // The launching button just went inert: focus the dialog so it is announced (unless a child already took focus)
+    if (!frameRef.current?.contains(document.activeElement)) frameRef.current?.focus()
     return () => others.forEach((el) => el.removeAttribute('inert'))
   }, [])
 
@@ -75,9 +77,10 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
     <div
       ref={frameRef}
       role="dialog"
+      tabIndex={-1}
       aria-modal="true"
       aria-label={progressText}
-      className="fixed inset-0 z-30 flex h-dvh flex-col bg-paper"
+      className="fixed inset-0 z-30 flex h-dvh flex-col bg-paper outline-none"
     >
       {/* The shortcuts (Undo included) are off while the dictionary is open */}
       <ShortcutsEnabledContext value={dictionaryOpen === undefined}>
@@ -113,8 +116,8 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
               <ProgressBar value={value} max={max} label={progressText} />
             </div>
           </div>
-          <div ref={bodyRef} data-testid="session-body" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 ${shift}`}>
-            <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+          <div ref={bodyRef} data-testid="session-body" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:py-4 ${shift}`}>
+            <div className="mx-auto flex w-full max-w-xl flex-col gap-3 sm:gap-4">
               {notice}
               {/* children wait for the bottom bar, so an ActionBar can take focus on mount */}
               {actionSlot && children((item) => setDictionaryOpen({ item }))}
@@ -123,7 +126,7 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
           <div
             ref={setActionSlot}
             data-testid="action-bar"
-            className={`max-h-[40dvh] shrink-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] ${shift}`}
+            className={`max-h-[40dvh] shrink-0 overflow-y-auto overscroll-contain ${shift}`}
           />
         </ActionBarSlotContext>
       </ShortcutsEnabledContext>

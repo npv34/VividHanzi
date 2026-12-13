@@ -117,6 +117,8 @@ export const vi: Record<MessageKey, string> = {
   'lesson.noSteps': 'Phần này chưa có bài tập trên máy này.',
   'lesson.exit': 'Thoát bài học',
   'quiz.progress': 'Câu {current}/{total}',
+  'quiz.title': 'Kiểm tra',
+  'quiz.loading': 'Đang tải bài kiểm tra…',
   'quiz.tooFew': 'Bài này chưa đủ câu hỏi để kiểm tra.',
   'quiz.back': 'Quay lại',
   'lesson.summary.title': 'Hoàn thành bài học',

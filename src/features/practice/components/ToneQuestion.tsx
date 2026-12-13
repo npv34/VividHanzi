@@ -31,13 +31,13 @@ export function ToneQuestion({ exercise, dictionary, onAnswer, onLookUp }: ToneQ
   const choice = useCheckedChoice(options.length, (index) => setSelected(options[index]), next)
 
   return (
-    <Card className="flex flex-col gap-4 sm:gap-6">
+    <Card className="flex flex-col gap-3 sm:gap-6">
       <div className="flex flex-col items-center gap-3 text-center">
         <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">
           {t(item.kind === 'character' ? 'practice.kind.character' : 'practice.kind.word')}
         </p>
         {/* Tone colors would give the answer away until it is picked */}
-        <ToneHanzi entry={item.entry} showTones={isAnswered} className="text-7xl leading-tight sm:text-8xl" />
+        <ToneHanzi entry={item.entry} showTones={isAnswered} className="text-6xl leading-tight sm:text-8xl" />
         <p className="text-2xl text-ink-muted">{getTonelessReading(item)}</p>
         <h2 className="text-lg text-ink-muted">{t('practice.choice.toneQuestion')}</h2>
       </div>

@@ -34,7 +34,7 @@ export function LessonPreview({ lesson }: { lesson: LessonContent }) {
   const [session, setSession] = useState<number | null>(null)
   useEffect(() => {
     if (session === null) return
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setSession(null)
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && !event.defaultPrevented && setSession(null)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [session])

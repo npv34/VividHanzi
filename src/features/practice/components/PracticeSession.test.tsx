@@ -170,7 +170,7 @@ describe('PracticeSession: dictionary without leaving the session', () => {
     await user.click(within(results).getAllByRole('button')[0]!)
     // The entry opens inside the panel, without changing page
     expect(within(getPanel()).getByRole('heading', { name: 'Meanings' })).toBeInTheDocument()
-    expect(within(getPanel()).getByText(hanzi('你'), { selector: '.text-7xl' })).toBeInTheDocument()
+    expect(within(getPanel()).getByText(hanzi('你'), { selector: '.text-6xl' })).toBeInTheDocument()
 
     await user.click(within(getPanel()).getByRole('button', { name: 'Close' }))
 

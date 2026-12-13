@@ -26,7 +26,7 @@ export function IntroStep({ item, onContinue }: { item: StudyItem; onContinue: (
   return (
     <Card className="flex flex-col items-center gap-4 text-center">
       <WordImage hanzi={entry.hanzi} />
-      <ToneHanzi entry={entry} className="text-7xl leading-tight sm:text-8xl" />
+      <ToneHanzi entry={entry} className="text-6xl leading-tight sm:text-8xl" />
       <PinyinText pinyin={formatPinyin(entry)} className="text-2xl text-accent-strong" />
       <p className="text-xl">{meanings(item).text}</p>
       <SpeakButtons text={entry.hanzi} />

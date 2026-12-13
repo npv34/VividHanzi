@@ -46,7 +46,7 @@ export function EntryDetails({ item, dictionary, opener, setMeaning }: EntryDeta
     <Card className="flex flex-col gap-4 sm:gap-6">
       <div className="flex flex-col items-center gap-2 text-center">
         <WordImage hanzi={item.entry.hanzi} />
-        <ToneHanzi entry={item.entry} className="text-7xl leading-tight sm:text-8xl" />
+        <ToneHanzi entry={item.entry} className="text-6xl leading-tight sm:text-8xl" />
         <p className="text-2xl font-medium text-accent-strong">
           <PinyinText pinyin={formatPinyin(item.entry)} />
         </p>

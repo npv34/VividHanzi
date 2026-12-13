@@ -118,6 +118,8 @@ export const en = {
   'lesson.noSteps': 'This part has no exercises on this device.',
   'lesson.exit': 'Leave lesson',
   'quiz.progress': 'Question {current}/{total}',
+  'quiz.title': 'Test',
+  'quiz.loading': 'Loading test…',
   'quiz.tooFew': "This lesson doesn't have enough questions for a test.",
   'quiz.back': 'Back',
   'lesson.summary.title': 'Lesson complete',

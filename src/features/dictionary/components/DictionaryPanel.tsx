@@ -38,7 +38,9 @@ export function DictionaryPanel({ initialItem, onClose }: DictionaryPanelProps) 
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key !== 'Escape') return
+      event.preventDefault() // so a host with its own Escape (e.g. a preview) knows it was used
+      onClose()
     }
     document.addEventListener('keydown', closeOnEscape)
     return () => document.removeEventListener('keydown', closeOnEscape)

@@ -57,12 +57,12 @@ export function Flashcard({ exercise, dictionary, onAnswer, onLookUp }: Flashcar
   }, [isRevealed])
 
   return (
-    <Card className="flex flex-col items-center gap-4 sm:gap-6 text-center">
+    <Card className="flex flex-col items-center gap-3 sm:gap-6 text-center">
       <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">
         {t(item.kind === 'character' ? 'practice.kind.character' : 'practice.kind.word')}
       </p>
       {/* Tone colors give away the pronunciation: only after showing the answer */}
-      <ToneHanzi entry={item.entry} showTones={isRevealed} className="text-7xl leading-tight sm:text-8xl" />
+      <ToneHanzi entry={item.entry} showTones={isRevealed} className="text-6xl leading-tight sm:text-8xl" />
 
       {isRevealed && (
         <div

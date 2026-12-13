@@ -100,6 +100,37 @@ describe('SessionFrame', () => {
     expect(screen.getByRole('button', { name: 'Go' })).toHaveFocus()
   })
 
+  it('focuses the dialog on open, so screen readers announce it', () => {
+    renderFrame()
+    expect(screen.getByRole('dialog')).toHaveFocus()
+    // (the frame's own children have no autofocus here)
+    expect(screen.getByRole('dialog')).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('does not steal focus from a child that focused its own button', () => {
+    function Focuser() {
+      const ref = useRef<HTMLButtonElement>(null)
+      useEffect(() => ref.current?.focus(), [])
+      return <button ref={ref} type="button">Go</button>
+    }
+    render(
+      <SessionFrame progressText="p" value={0} max={1} onExit={() => {}}>
+        {() => <Focuser />}
+      </SessionFrame>,
+    )
+    expect(screen.getByRole('button', { name: 'Go' })).toHaveFocus()
+  })
+
+  it('lays out as a flex column: scrolling middle, separate bottom row', () => {
+    renderFrame()
+    expect(screen.getByTestId('session-body')).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto')
+    const bar = screen.getByTestId('action-bar')
+    expect(bar).toHaveClass('shrink-0')
+    expect(bar.className).not.toMatch(/sticky|absolute|fixed/)
+    expect(bar.parentElement).toBe(screen.getByRole('dialog'))
+    expect(screen.getByRole('dialog')).toHaveClass('flex', 'flex-col')
+  })
+
   it('has 44px top-bar buttons', () => {
     renderFrame()
     expect(screen.getByRole('button', { name: /Exit/ })).toHaveClass('min-h-11', 'min-w-11')
