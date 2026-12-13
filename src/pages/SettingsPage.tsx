@@ -94,6 +94,7 @@ export function SettingsPage() {
         </SettingsSection>
         <SettingsSection title={t('settings.speech')}>
           <ToggleSetting setting="autoSpeak" label={t('settings.autoSpeak')} hint={t('settings.autoSpeakHint')} />
+          <ToggleSetting setting="soundEffects" label={t('settings.soundEffects')} hint={t('settings.soundEffectsHint')} />
         </SettingsSection>
         <SettingsSection title={t('settings.app')}>
           <InstallSetting />
@@ -244,7 +245,7 @@ function ExerciseTypesSetting() {
 }
 
 type ToggleSettingProps = {
-  setting: 'toneColors' | 'toneNumbers' | 'autoSpeak'
+  setting: 'toneColors' | 'toneNumbers' | 'autoSpeak' | 'soundEffects'
   label: string
   hint: string
 }

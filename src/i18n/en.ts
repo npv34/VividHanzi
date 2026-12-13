@@ -150,6 +150,8 @@ export const en = {
   'settings.speech': 'Speech',
   'settings.autoSpeak': 'Read new words aloud',
   'settings.autoSpeakHint': 'In lessons, a new word is read once when it appears. Needs a Chinese voice on your device.',
+  'settings.soundEffects': 'Sound effects',
+  'settings.soundEffectsHint': 'Plays a sound for right and wrong answers and when you finish.',
   'practice.dictionaryMeanings': 'Dictionary',
   'practice.choice.meaningQuestion': 'What does it mean?',
   'practice.choice.pinyinQuestion': 'How is it pronounced?',

@@ -31,6 +31,8 @@ export interface Settings {
   toneNumbers: boolean
   /** Lessons read a new word aloud once when it appears. */
   autoSpeak: boolean
+  /** A short sound when an answer is shown right or wrong, and when a lesson or session ends. */
+  soundEffects: boolean
   /**
    * Exercise types that can come up in Study sessions, always at least one.
    * Next to other types, writing only comes up when an item's writing is
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   toneColors: true,
   toneNumbers: false,
   autoSpeak: true,
+  soundEffects: true,
   exerciseTypes: EXERCISE_TYPES,
   theme: 'system',
   hskLevel: null,
@@ -83,6 +86,7 @@ export function loadSettings(storage?: KeyValueStorage, languages: readonly stri
     toneColors: typeof saved.toneColors === 'boolean' ? saved.toneColors : DEFAULT_SETTINGS.toneColors,
     toneNumbers: typeof saved.toneNumbers === 'boolean' ? saved.toneNumbers : DEFAULT_SETTINGS.toneNumbers,
     autoSpeak: typeof saved.autoSpeak === 'boolean' ? saved.autoSpeak : DEFAULT_SETTINGS.autoSpeak,
+    soundEffects: typeof saved.soundEffects === 'boolean' ? saved.soundEffects : DEFAULT_SETTINGS.soundEffects,
     exerciseTypes: loadExerciseTypes(saved),
     theme: isThemePreference(saved.theme) ? saved.theme : DEFAULT_SETTINGS.theme,
     hskLevel: HSK_LEVELS.find((level) => level === saved.hskLevel) ?? DEFAULT_SETTINGS.hskLevel,

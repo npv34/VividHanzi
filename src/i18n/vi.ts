@@ -149,6 +149,8 @@ export const vi: Record<MessageKey, string> = {
   'settings.speech': 'Giọng đọc',
   'settings.autoSpeak': 'Tự đọc từ mới',
   'settings.autoSpeakHint': 'Trong bài học, từ mới được đọc một lần khi hiện ra. Cần có giọng đọc tiếng Trung trên thiết bị.',
+  'settings.soundEffects': 'Âm hiệu ứng',
+  'settings.soundEffectsHint': 'Phát âm báo khi trả lời đúng, sai và khi xong bài.',
   'practice.dictionaryMeanings': 'Từ điển',
   'practice.choice.meaningQuestion': 'Nghĩa là gì?',
   'practice.choice.pinyinQuestion': 'Đọc thế nào?',
