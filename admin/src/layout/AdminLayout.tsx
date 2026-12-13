@@ -95,6 +95,9 @@ export function AdminLayout() {
               <NavLink to="/ai" className={linkClasses}>
                 {text.navAi}
               </NavLink>
+              <NavLink to="/sounds" className={linkClasses}>
+                {text.navSounds}
+              </NavLink>
             </>
           )}
         </nav>

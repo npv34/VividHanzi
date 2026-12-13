@@ -4,6 +4,7 @@ import { RequireAdmin } from './auth/RequireAdmin.tsx'
 import { ClassDetailPage } from './classes/ClassDetailPage.tsx'
 import { ClassesPage } from './classes/ClassesPage.tsx'
 import { AiProvidersPage } from './ai/AiProvidersPage.tsx'
+import { SoundsPage } from './sounds/SoundsPage.tsx'
 import { ContentEditorRoute } from './content/ContentEditorRoute.tsx'
 import { ContentListPage } from './content/ContentListPage.tsx'
 import { ReviewPage } from './content/ReviewPage.tsx'
@@ -87,6 +88,14 @@ export function AdminRoutes() {
                 element={
                   <RequireAdmin>
                     <AiProvidersPage />
+                  </RequireAdmin>
+                }
+              />
+              <Route
+                path="sounds"
+                element={
+                  <RequireAdmin>
+                    <SoundsPage />
                   </RequireAdmin>
                 }
               />
