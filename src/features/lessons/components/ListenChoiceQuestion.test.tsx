@@ -76,14 +76,27 @@ describe('ListenChoiceQuestion', () => {
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
   })
 
-  it('Enter twice quickly grades once', () => {
+  it('after Check, Enter moves on once even with focus off "Continue"', async () => {
+    const user = userEvent.setup()
+    const onAnswer = vi.fn()
+    renderWithProviders(inSessionFrame(<ListenChoiceQuestion exercise={exercise} onAnswer={onAnswer} />))
+    await user.click(screen.getByRole('button', { name: /再见/ }))
+    await user.keyboard('{Enter}')
+    expect(screen.getByText('Correct answer')).toBeInTheDocument()
+    ;(document.activeElement as HTMLElement).blur()
+    await user.keyboard('{Enter}')
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it('Enter twice quickly grades once, then continues once', () => {
     const onAnswer = vi.fn()
     renderWithProviders(inSessionFrame(<ListenChoiceQuestion exercise={exercise} onAnswer={onAnswer} />))
     fireEvent.keyDown(document, { key: '3' })
     fireEvent.keyDown(document, { key: 'Enter' })
+    expect(onAnswer).not.toHaveBeenCalled()
     fireEvent.keyDown(document, { key: 'Enter' })
     expect(screen.getAllByText('Correct answer')).toHaveLength(1)
-    expect(onAnswer).not.toHaveBeenCalled()
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false)
   })
 
   it('keys 1-4 do not pick while the dictionary is open', async () => {

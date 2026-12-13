@@ -28,7 +28,7 @@ export function ToneQuestion({ exercise, dictionary, onAnswer, onLookUp }: ToneQ
   const isAnswered = selected !== undefined
   const isCorrect = selected === answer
   const next = () => onAnswer(isCorrect)
-  const choice = useCheckedChoice(options.length, (index) => setSelected(options[index]))
+  const choice = useCheckedChoice(options.length, (index) => setSelected(options[index]), next)
 
   return (
     <Card className="flex flex-col gap-4 sm:gap-6">
@@ -50,6 +50,10 @@ export function ToneQuestion({ exercise, dictionary, onAnswer, onLookUp }: ToneQ
               state={getOptionState(isAnswered, option === answer, index === choice.selected)}
               disabled={isAnswered}
               onSelect={() => choice.select(index)}
+              onEnter={() => {
+                choice.select(index)
+                choice.check()
+              }}
             >
               <PinyinText pinyin={option} className="text-xl" />
             </OptionButton>

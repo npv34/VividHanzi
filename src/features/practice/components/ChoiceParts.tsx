@@ -34,10 +34,12 @@ type OptionButtonProps = {
   state: OptionState
   disabled: boolean
   onSelect: () => void
+  /** Enter on the focused option: pick it and check (the browser would only click it again). */
+  onEnter: () => void
   children: ReactNode
 }
 
-export function OptionButton({ shortcut, state, disabled, onSelect, children }: OptionButtonProps) {
+export function OptionButton({ shortcut, state, disabled, onSelect, onEnter, children }: OptionButtonProps) {
   return (
     <button
       type="button"
@@ -46,6 +48,11 @@ export function OptionButton({ shortcut, state, disabled, onSelect, children }: 
       aria-pressed={disabled ? undefined : state === 'selected'}
       disabled={disabled}
       onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || event.repeat) return
+        event.preventDefault()
+        onEnter()
+      }}
       className={`relative flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border-2 px-4 py-2 text-center transition-colors ${OPTION_STATE_CLASSES[state]}`}
     >
       {!disabled && (
@@ -144,6 +151,8 @@ export function AnswerFeedback({ item, meaningSource = 'dictionary', isCorrect, 
             <ToneHanzi entry={item.entry} /> {formatPinyin(item.entry)}
           </>
         }
+        translation={meaningText(item, meaningSource, meanings, language)}
+        speakText={item.entry.hanzi}
         onContinue={onContinue}
       />
     </div>

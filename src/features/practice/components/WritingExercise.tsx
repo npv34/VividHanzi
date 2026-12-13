@@ -194,6 +194,7 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
       {isDone && !unavailable ? (
         <LessonFeedback
           correct={isCorrect}
+          labelAnswer={false}
           title={t(help.revealed ? 'writing.revealed' : gradeWriting(help) ? 'practice.choice.correct' : 'writing.withHelp')}
           answer={
             <>
@@ -227,7 +228,7 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
               </div>
             )}
             {inLesson && !unavailable && (
-              <Button variant="secondary" className="self-center px-3 py-1.5 text-sm" onClick={onSkip}>
+              <Button variant="secondary" className="min-h-11 self-center px-3 py-1.5 text-sm" onClick={onSkip}>
                 {t('writing.skipLesson')}
               </Button>
             )}

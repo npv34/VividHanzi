@@ -49,6 +49,7 @@ export function PictureChoiceQuestion({ exercise, onAnswer }: Props) {
           ),
           select: () => setSelected(option),
         }))}
+        onContinue={() => onAnswer(correct)}
         columns="grid-cols-2"
       />
       {selected && (

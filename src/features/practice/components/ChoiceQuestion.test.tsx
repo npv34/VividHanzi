@@ -80,7 +80,7 @@ describe('ChoiceQuestion', () => {
     // Focus moves to "Continue", which carries the feedback as its description
     const continueButton = screen.getByRole('button', { name: 'Continue' })
     expect(continueButton).toHaveFocus()
-    expect(continueButton).toHaveAccessibleDescription('Correct! 二 èr')
+    expect(continueButton).toHaveAccessibleDescription('Correct! 二 èr two')
     expect(screen.getByRole('button', { name: 'two (correct answer)' })).toBeDisabled()
     expect(onAnswer).not.toHaveBeenCalled()
 
@@ -116,6 +116,30 @@ describe('ChoiceQuestion', () => {
     expect(screen.getByText('Correct!')).toBeInTheDocument()
 
     // Focus is on "Continue": the browser presses it, and nothing answers twice
+    await user.keyboard('{Enter}')
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
+  it('Enter continues even if focus is not on "Continue"', async () => {
+    const user = userEvent.setup()
+    const onAnswer = renderQuestion('meaning-choice')
+
+    await user.keyboard('3')
+    await user.keyboard('{Enter}')
+    ;(document.activeElement as HTMLElement).blur()
+    await user.keyboard('{Enter}')
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it('Enter on a clicked option picks it and checks', async () => {
+    const user = userEvent.setup()
+    const onAnswer = renderQuestion('meaning-choice')
+
+    await user.click(screen.getByRole('button', { name: 'three' }))
+    await user.click(screen.getByRole('button', { name: 'two' }))
+    await user.keyboard('{Enter}')
+    expect(screen.getByText('Correct!')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
   })

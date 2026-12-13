@@ -3,10 +3,11 @@ import { useSessionShortcuts, type Shortcuts } from '../shortcuts.ts'
 
 /**
  * Pick, then Check: a tap (or keys 1-4) only picks an option, and `check`
- * grades the pick once. Enter checks; after that, "Continue" in the bottom
- * bar has focus and the browser presses it, so Enter never grades twice.
+ * grades the pick once. Enter checks; once checked, Enter or Space continue.
+ * Shortcuts skip Enter and Space on a focused button (the browser presses it),
+ * so with focus on "Continue" nothing runs twice.
  */
-export function useCheckedChoice(count: number, onGrade: (index: number) => void) {
+export function useCheckedChoice(count: number, onGrade: (index: number) => void, onContinue: () => void) {
   const [selected, setSelected] = useState<number | null>(null)
   const [checked, setChecked] = useState(false)
   // Refs as well: two quick presses can both run before React re-renders
@@ -27,7 +28,7 @@ export function useCheckedChoice(count: number, onGrade: (index: number) => void
   }
 
   const shortcuts: Shortcuts = checked
-    ? {}
+    ? { Enter: onContinue, ' ': onContinue }
     : { ...Object.fromEntries(Array.from({ length: count }, (_, index) => [String(index + 1), () => select(index)])), Enter: check }
   useSessionShortcuts(shortcuts)
 

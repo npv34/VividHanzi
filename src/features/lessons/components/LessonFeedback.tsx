@@ -7,6 +7,8 @@ type LessonFeedbackProps = {
   correct: boolean
   /** Instead of "Correct!" or "Not quite", e.g. "Done, with some help". */
   title?: string
+  /** Whether a wrong answer gets the "Correct answer" label; off when `title` already says what happened. */
+  labelAnswer?: boolean
   /** The right answer, in full. */
   answer: ReactNode
   translation?: string
@@ -16,7 +18,7 @@ type LessonFeedbackProps = {
 }
 
 /** Shown right after an answer: right or wrong, the answer, its translation, listen again, "Continue". */
-export function LessonFeedback({ correct, title, answer, translation, speakText, onContinue }: LessonFeedbackProps) {
+export function LessonFeedback({ correct, title, labelAnswer = true, answer, translation, speakText, onContinue }: LessonFeedbackProps) {
   const continueRef = useRef<HTMLButtonElement>(null)
   const feedbackId = useId()
   useEffect(() => {
@@ -41,7 +43,7 @@ export function LessonFeedback({ correct, title, answer, translation, speakText,
             <p className={`text-lg font-semibold ${correct ? 'text-success' : 'text-danger'}`}>
               {title ?? t(correct ? 'practice.choice.correct' : 'practice.choice.incorrect')}
             </p>
-            {!correct && <p className="mt-1 text-sm text-ink-muted">{t('lesson.correctAnswer')}</p>}
+            {!correct && labelAnswer && <p className="mt-1 text-sm text-ink-muted">{t('lesson.correctAnswer')}</p>}
             <p className="mt-1 text-xl">{answer}</p>
             {translation && <p className="mt-1 text-ink-muted">{translation}</p>}
           </div>

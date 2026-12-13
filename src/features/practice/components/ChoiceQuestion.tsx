@@ -40,7 +40,7 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
   const isAnswered = selected !== undefined
   const isCorrect = isAnswered && isCorrectOption(exercise, selected)
   const next = () => onAnswer(isCorrect)
-  const choice = useCheckedChoice(options.length, (index) => setSelected(options[index]))
+  const choice = useCheckedChoice(options.length, (index) => setSelected(options[index]), next)
   const label = (option: StudyItem) =>
     type === 'hanzi-choice' ? option.entry.hanzi : type === 'pinyin-choice' ? getPinyinLabel(option) : meaningText(option, meaningSource, meanings, language)
 
@@ -71,6 +71,10 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
               state={getOptionState(isAnswered, isCorrectOption(exercise, option), index === choice.selected)}
               disabled={isAnswered}
               onSelect={() => choice.select(index)}
+              onEnter={() => {
+                choice.select(index)
+                choice.check()
+              }}
             >
               {type === 'hanzi-choice' ? (
                 <ToneHanzi entry={option.entry} className="text-3xl" />

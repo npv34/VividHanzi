@@ -31,6 +31,7 @@ export function ComprehensionQuestion({ exercise, onAnswer }: Props) {
           content: <span className="text-lg">{text(index)}</span>,
           select: () => setSelected(index),
         }))}
+        onContinue={() => onAnswer(correct)}
         columns={optionColumns(question.options.map((_, index) => text(index)))}
       />
       {selected !== undefined && <LessonFeedback correct={correct} answer={text(question.answer)} onContinue={() => onAnswer(correct)} />}

@@ -40,6 +40,7 @@ export function FillBlankQuestion({ exercise, onAnswer }: Props) {
           content: <HanziText className="text-2xl">{option}</HanziText>,
           select: () => setSelected(option),
         }))}
+        onContinue={() => onAnswer(correct)}
         columns={optionColumns(options)}
       />
       {selected !== undefined && (

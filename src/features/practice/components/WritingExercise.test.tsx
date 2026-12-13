@@ -97,7 +97,7 @@ describe('WritingExercise', () => {
     const bar = screen.getByTestId('action-bar')
     expect(within(bar).getByRole('button', { name: /Hint/ })).toBeInTheDocument()
     expect(within(bar).getByRole('button', { name: 'Show me' })).toBeInTheDocument()
-    expect(within(bar).getByRole('button', { name: 'Skip writing' })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Skip writing' })).toHaveClass('min-h-11')
 
     await write(0)
     await write(1)
@@ -174,6 +174,9 @@ describe('WritingExercise', () => {
     await writerFor(0)
     await user.click(screen.getByRole('button', { name: 'Show me' }))
     await write(1)
+    // The verdict says what happened; no "Correct answer" line under it
+    expect(screen.getByText('Shown for you')).toBeInTheDocument()
+    expect(screen.queryByText('Correct answer')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false)
   })

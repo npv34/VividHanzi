@@ -41,6 +41,7 @@ export function ListenChoiceQuestion({ exercise, onAnswer }: Props) {
           content: <ToneHanzi entry={option.entry} showTones={selected !== undefined} className="text-3xl" />,
           select: () => setSelected(option),
         }))}
+        onContinue={() => onAnswer(correct)}
         columns={optionColumns(options.map((option) => option.entry.hanzi))}
       />
       {selected && (
