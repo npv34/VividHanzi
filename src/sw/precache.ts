@@ -5,6 +5,6 @@ const DIRS = ['assets/', 'icons/', 'word-images/']
 /** Files in dist/ (relative, '/' separated) that the service worker precaches. */
 export function precacheList(files: readonly string[]): string[] {
   return files
-    .filter((f) => !f.endsWith('.map') && (SHELL.has(f) || DIRS.some((d) => f.startsWith(d))))
+    .filter((f) => !f.endsWith('.map') && !f.endsWith('.wasm') && (SHELL.has(f) || DIRS.some((d) => f.startsWith(d))))
     .sort()
 }

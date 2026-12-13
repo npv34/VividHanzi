@@ -13,4 +13,8 @@ describe('precacheList', () => {
       'index.html', 'manifest.webmanifest', 'word-images/1f30a.svg',
     ])
   })
+
+  it('drops .wasm files', () => {
+    expect(precacheList(['index.html', 'assets/a.js', 'assets/pronunciada-module-x.wasm'])).toEqual(['assets/a.js', 'index.html'])
+  })
 })
