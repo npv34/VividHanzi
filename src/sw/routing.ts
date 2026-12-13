@@ -13,6 +13,7 @@ export function chooseStrategy(
   if (request.navigate) return 'page'
   const path = url.pathname.slice(base.pathname.length)
   if (precached.has(path)) return 'cache-first'
-  if (path.startsWith('strokes/') || path.startsWith('examples/')) return 'cache-and-store'
+  // The scorer wasm is 10+ MB and fetched on demand, so it is stored on first use, not precached
+  if (path.endsWith('.wasm') || path.startsWith('strokes/') || path.startsWith('examples/')) return 'cache-and-store'
   return 'passthrough'
 }

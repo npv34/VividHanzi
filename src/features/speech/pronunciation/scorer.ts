@@ -33,6 +33,8 @@ export function createScorerClient(deps: {
   makeWorker: () => WorkerLike
   storage: Storage
   decode: (b: Blob) => Promise<Float32Array>
+  /** Calls back with true when the page is hidden or going away, false when visible again; returns an unsubscribe. */
+  onVisibility?: (cb: (hidden: boolean) => void) => () => void
 }): ScorerClient {
   const { storage } = deps
   let state: ScorerState =
@@ -47,7 +49,7 @@ export function createScorerClient(deps: {
     listeners.forEach((l) => l())
   }
   let worker: WorkerLike | null = null
-  let loading: { promise: Promise<void>; done: () => void } | null = null
+  let loading: { promise: Promise<void>; done: () => void; off?: () => void } | null = null
   const progress = new Map<string, { loaded: number; total: number }>()
   const pending = new Map<number, { resolve: (r: ScoreResult) => void; reject: (e: Error) => void }>()
   let nextId = 0
@@ -56,6 +58,7 @@ export function createScorerClient(deps: {
     storage.removeItem(LOADING)
     if (s.status === 'ready') storage.setItem(INSTALLED, '1')
     set(s)
+    loading?.off?.()
     loading?.done()
     loading = null
   }
@@ -68,7 +71,7 @@ export function createScorerClient(deps: {
       progress.forEach((p) => { loaded += p.loaded; total += p.total })
       set({ status: 'downloading', loaded, total })
     } else if (m.type === 'ready') finishLoad({ status: 'ready' })
-    else if (m.type === 'loadError') finishLoad({ status: 'failed', reason: 'download' })
+    else if (m.type === 'loadError') finishLoad({ status: 'failed', reason: m.reason === 'memory' ? 'memory' : 'download' })
     else if (m.type === 'result') {
       pending.get(m.id)?.resolve(m.result)
       pending.delete(m.id)
@@ -101,6 +104,8 @@ export function createScorerClient(deps: {
       loading = { promise, done }
       progress.clear()
       storage.setItem(LOADING, '1')
+      // A phone kills a backgrounded tab: that is not a memory crash, so the flag only stands while visible
+      loading.off = deps.onVisibility?.((hidden) => (hidden ? storage.removeItem(LOADING) : storage.setItem(LOADING, '1')))
       set({ status: 'downloading', loaded: 0, total: 0 })
       worker ??= deps.makeWorker()
       worker.onmessage = (e) => onMessage(e.data)
@@ -136,4 +141,14 @@ export const scorer: ScorerClient = createScorerClient({
   makeWorker: () => new Worker(new URL('./scorer.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
   storage: localStorage,
   decode,
+  onVisibility(cb) {
+    const change = () => cb(document.visibilityState === 'hidden')
+    const hide = () => cb(true)
+    document.addEventListener('visibilitychange', change)
+    window.addEventListener('pagehide', hide)
+    return () => {
+      document.removeEventListener('visibilitychange', change)
+      window.removeEventListener('pagehide', hide)
+    }
+  },
 })

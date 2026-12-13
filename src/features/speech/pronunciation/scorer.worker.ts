@@ -18,9 +18,10 @@ self.onmessage = async (e: MessageEvent) => {
     try {
       await loaded
       self.postMessage({ type: 'ready' })
-    } catch {
+    } catch (err) {
       loaded = null
-      self.postMessage({ type: 'loadError' })
+      const memory = err instanceof RangeError || /memory/i.test(err instanceof Error ? err.message : '')
+      self.postMessage({ type: 'loadError', reason: memory ? 'memory' : 'download' })
     }
   } else if (m.type === 'score') {
     try {

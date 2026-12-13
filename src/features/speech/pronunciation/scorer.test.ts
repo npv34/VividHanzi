@@ -28,8 +28,15 @@ function fakeWorker() {
 function setup(init: Record<string, string> = {}, decode = async () => new Float32Array(1)) {
   const worker = fakeWorker()
   const storage = memoryStorage(init)
-  const client = createScorerClient({ makeWorker: () => worker, storage, decode })
-  return { worker, storage, client }
+  let page: (hidden: boolean) => void = () => {}
+  const off = vi.fn()
+  const client = createScorerClient({
+    makeWorker: () => worker,
+    storage,
+    decode,
+    onVisibility: (cb) => ((page = cb), off),
+  })
+  return { worker, storage, client, off, page: (hidden: boolean) => page(hidden) }
 }
 
 async function ready(s: ReturnType<typeof setup>) {
@@ -76,6 +83,29 @@ describe('scorer client', () => {
     worker.emit({ type: 'ready' })
     await p2
     expect(client.getState()).toEqual({ status: 'ready' })
+  })
+
+  it('a loadError with reason memory gives failed/memory', async () => {
+    const { worker, client } = setup()
+    const p = client.load()
+    worker.emit({ type: 'loadError', reason: 'memory' })
+    await p
+    expect(client.getState()).toEqual({ status: 'failed', reason: 'memory' })
+  })
+
+  it('the loading flag is cleared while the page is hidden during a load, set again when visible, cleared at ready', async () => {
+    const { worker, storage, client, page, off } = setup()
+    const flag = () => storage.getItem('hanzivocab.pronunciation.loading')
+    const p = client.load()
+    expect(flag()).toBe('1')
+    page(true)
+    expect(flag()).toBeNull()
+    page(false)
+    expect(flag()).toBe('1')
+    worker.emit({ type: 'ready' })
+    await p
+    expect(flag()).toBeNull()
+    expect(off).toHaveBeenCalled()
   })
 
   it('a client created while the loading flag is set starts failed/memory and does not post load until load() is called', () => {

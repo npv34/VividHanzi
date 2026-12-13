@@ -6,10 +6,10 @@ import type { LessonSentence } from '../../content/course.ts'
 import type { ScoreResult, ScorerState } from '../../speech/pronunciation/scorer.ts'
 import { ToneCheck } from './ToneCheck.tsx'
 
-const judge = vi.hoisted(() => ({ spy: vi.fn() }))
+const judge = vi.hoisted(() => ({ spy: vi.fn(), throwNext: false }))
 vi.mock('../../speech/pronunciation/judge.ts', async (original) => {
   const real = await original<typeof import('../../speech/pronunciation/judge.ts')>()
-  return { ...real, judgeTones: (...args: Parameters<typeof real.judgeTones>) => (judge.spy(), real.judgeTones(...args)) }
+  return { ...real, judgeTones: (...args: Parameters<typeof real.judgeTones>) => (judge.spy(), judge.throwNext && ((judge.throwNext = false), (() => { throw new Error('x') })()), real.judgeTones(...args)) }
 })
 
 const fake = vi.hoisted(() => {
@@ -90,7 +90,34 @@ describe('ToneCheck', () => {
     expect(screen.getByText('Đang tải bộ chấm… 50%')).toBeInTheDocument()
     fake.state = { status: 'downloading', loaded: 0, total: 0 }
     view.rerender(<ToneCheck sentence={sentence} recording={undefined} />)
-    expect(screen.getByText('Đang tải bộ chấm… 0%')).toBeInTheDocument()
+    expect(screen.getByText('Đang nạp bộ chấm…')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+
+  it('the download progress is outside the live region; result messages are inside', async () => {
+    fake.state = { status: 'downloading', loaded: 38, total: 76 }
+    const view = render(<ToneCheck sentence={sentence} recording={undefined} />)
+    expect(screen.getByText('Đang tải bộ chấm… 50%').closest('[aria-live]')).toBeNull()
+    fake.state = { status: 'ready' }
+    fake.score.mockResolvedValue(scored(syl('四', 4, 4, 0.9)))
+    view.rerender(<ToneCheck sentence={sentence} recording={blob()} />)
+    expect((await screen.findByText('Thanh điệu tốt!')).closest('[aria-live]')).not.toBeNull()
+  })
+
+  it('a sandhi tone is marked: 你 written 3, needed 2', async () => {
+    fake.state = { status: 'ready' }
+    const ni: LessonSentence = { words: [{ text: '你', pinyin: 'nǐ' }], translation: { vi: '', en: '' } }
+    fake.score.mockResolvedValue({ prob: 0.9, words: [{ text: '你', omitted: false, syllables: [syl('你', 2, 3, 0.02)] }] })
+    render(<ToneCheck sentence={ni} recording={blob()} />)
+    expect(await screen.findByText('你 nǐ: bạn đọc thành thanh 3, cần thanh 2 (biến điệu)')).toBeInTheDocument()
+  })
+
+  it('judgeTones throwing shows the scoring-error line', async () => {
+    fake.state = { status: 'ready' }
+    judge.throwNext = true
+    fake.score.mockResolvedValue(wrongSi)
+    render(<ToneCheck sentence={sentence} recording={blob()} />)
+    expect(await screen.findByText('Lần này chưa chấm được, thử ghi lại.')).toBeInTheDocument()
   })
 
   it('ready + recording shows Checking… then the cells and the wrong-tone line', async () => {
@@ -110,8 +137,9 @@ describe('ToneCheck', () => {
   it('neutral tone shows thanh nhẹ', async () => {
     fake.state = { status: 'ready' }
     fake.score.mockResolvedValue(scored(syl('四', 5, 4, 0.02)))
-    render(<ToneCheck sentence={sentence} recording={blob()} />)
-    expect(await screen.findByText('四 sì: bạn đọc thành thanh 4, cần thanh nhẹ')).toBeInTheDocument()
+    const si = { ...sentence, words: [sentence.words[0]!, { text: '四', pinyin: 'si' }] }
+    render(<ToneCheck sentence={si} recording={blob()} />)
+    expect(await screen.findByText('四 si: bạn đọc thành thanh 4, cần thanh nhẹ')).toBeInTheDocument()
   })
 
   it('shows the good line when every tone is right', async () => {

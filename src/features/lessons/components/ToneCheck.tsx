@@ -32,10 +32,8 @@ export function ToneCheck({ sentence, recording }: { sentence: LessonSentence; r
     let stale = false
     scorer
       .score(recording, target)
-      .then(
-        (result) => (stale ? undefined : judgeTones(result, sentence)),
-        () => (stale ? undefined : ('error' as const)),
-      )
+      .then((result) => (stale ? undefined : judgeTones(result, sentence)))
+      .catch(() => (stale ? undefined : ('error' as const)))
       .then((verdict) => {
         if (verdict) setOutcome({ recording, verdict })
       })
@@ -49,6 +47,7 @@ export function ToneCheck({ sentence, recording }: { sentence: LessonSentence; r
   const retry = () => void scorer.load().catch(() => {})
   const current = outcome && outcome.recording === recording ? outcome.verdict : undefined
   let body = null
+  let progress = null
   if (state.status === 'idle') {
     body = (
       <>
@@ -61,12 +60,15 @@ export function ToneCheck({ sentence, recording }: { sentence: LessonSentence; r
   } else if (state.status === 'downloading') {
     // A cache hit stays at 0 of 0 until ready: no percentage to divide
     const percent = state.total > 0 ? Math.round((state.loaded / state.total) * 100) : 0
-    body = (
-      <>
-        <p>{t('lesson.speak.scorer.downloading', { percent })}</p>
-        <ProgressBar value={percent} max={100} label={t('lesson.speak.scorer.downloading', { percent })} />
-      </>
-    )
+    progress =
+      state.total > 0 ? (
+        <>
+          <p>{t('lesson.speak.scorer.downloading', { percent })}</p>
+          <ProgressBar value={percent} max={100} label={t('lesson.speak.scorer.downloading', { percent })} />
+        </>
+      ) : (
+        <p>{t('lesson.speak.scorer.loading')}</p>
+      )
   } else if (state.status === 'failed') {
     body =
       state.reason === 'unsupported' ? (
@@ -104,7 +106,7 @@ export function ToneCheck({ sentence, recording }: { sentence: LessonSentence; r
         {current.status === 'good' && <p className="text-success">{t('lesson.speak.good')}</p>}
         {wrong.map((c, i) => (
           <div key={i} className="flex items-center gap-2">
-            <p>{t('lesson.speak.wrongTone', { char: c.char, pinyin: c.pinyin, heard: tone(c.heard), expected: tone(c.expected) })}</p>
+            <p>{t('lesson.speak.wrongTone', { char: c.char, pinyin: c.pinyin, heard: tone(c.heard), expected: tone(c.expected) }) + (c.written !== undefined && c.written !== (c.expected || 5) ? ` (${t('lesson.speak.toneChange')})` : '')}</p>
             <button
               type="button"
               className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-surface hover:bg-accent-soft"
@@ -120,8 +122,11 @@ export function ToneCheck({ sentence, recording }: { sentence: LessonSentence; r
   }
 
   return (
-    <div aria-live="polite" className="flex flex-col items-center gap-2 border-t border-line pt-4 text-center">
-      {body}
+    <div className="flex flex-col items-center gap-2 border-t border-line pt-4 text-center">
+      {progress}
+      <div aria-live="polite" className="flex flex-col items-center gap-2">
+        {body}
+      </div>
     </div>
   )
 }

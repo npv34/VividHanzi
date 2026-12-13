@@ -21,7 +21,7 @@ describe('judgeTones', () => {
     const v = judgeTones(result(0.1, 0.03), sentence)
     expect(v.status).toBe('mistakes')
     expect(v.chars![0]!.ok).toBe(true)
-    expect(v.chars![1]).toEqual({ char: '四', pinyin: 'sì', ok: false, expected: 4, heard: 1 })
+    expect(v.chars![1]).toEqual({ char: '四', pinyin: 'sì', ok: false, expected: 4, heard: 1, written: 4 })
   })
   it('counts 0.07 as right', () => {
     expect(judgeTones(result(0.07, 0.07), sentence).status).toBe('good')

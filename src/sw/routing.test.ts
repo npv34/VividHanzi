@@ -18,6 +18,9 @@ describe('chooseStrategy', () => {
     expect(chooseStrategy(get('/VividHanzi/strokes/4e00.json'), scope, pre)).toBe('cache-and-store')
     expect(chooseStrategy(get('/VividHanzi/examples/a.json'), scope, pre)).toBe('cache-and-store')
   })
+  it('stores the scorer wasm on first use, without precaching it', () => {
+    expect(chooseStrategy(get('/VividHanzi/assets/pronunciada-module-abc.wasm'), scope, pre)).toBe('cache-and-store')
+  })
   it('leaves alone other origins, non-GET, outside the scope and unknown files', () => {
     expect(chooseStrategy({ url: 'https://x.supabase.co/rest/v1/content', method: 'GET', navigate: false }, scope, pre)).toBe('passthrough')
     expect(chooseStrategy({ ...get('/VividHanzi/assets/a.js'), method: 'POST' }, scope, pre)).toBe('passthrough')
