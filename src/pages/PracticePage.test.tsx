@@ -55,11 +55,11 @@ describe('PracticePage', () => {
     renderWithProviders(<PracticePage />, { storage })
     await startSession(user)
     // Nothing to undo before the first answer
-    expect(screen.queryByRole('button', { name: /Back/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Undo/ })).not.toBeInTheDocument()
 
     await answerCurrentExercise(user)
     await answerCurrentExercise(user)
-    await user.click(screen.getByRole('button', { name: /Back/ }))
+    await user.click(screen.getByRole('button', { name: /Undo/ }))
 
     expect(screen.getByText(/^Card 2 of \d+$/)).toBeInTheDocument()
     expect(Object.keys(loadProgress(storage).items)).toHaveLength(1)
@@ -355,7 +355,7 @@ describe('PracticePage: Learn and Study of a set', () => {
     const total = Number(screen.getByText(/^Item 1 of/).textContent!.split(' of ')[1])
     const first = currentLearnHanzi()!
     await user.click(screen.getByRole('button', { name: "Don't learn" }))
-    await user.click(screen.getByRole('button', { name: /Back/ }))
+    await user.click(screen.getByRole('button', { name: /Undo/ }))
 
     expect(screen.getByText(`Item 1 of ${total}`)).toBeInTheDocument()
     expect(currentLearnHanzi()).toBe(first)
@@ -428,7 +428,7 @@ describe('PracticePage: Learn and Study of a set', () => {
     await user.type(within(panel).getByRole('searchbox', { name: 'Search' }), 'red')
     expect(await within(panel).findByRole('list', { name: 'Results' })).toBeInTheDocument()
     await user.click(within(panel).getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Dictionary' })).not.toBeInTheDocument()
     return { before, after: document.body.textContent }
   }
 

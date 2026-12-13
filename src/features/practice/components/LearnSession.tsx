@@ -115,7 +115,7 @@ export function LearnSession({
       progressText={progressText}
       value={currentIndex}
       max={items.length}
-      onBack={back}
+      onUndo={back}
     >
       {(lookUp) => (
         <>

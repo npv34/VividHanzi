@@ -262,6 +262,8 @@ export const en = {
   'practice.title': 'Practice',
   'session.learn': 'Learn',
   'session.study': 'Study',
+  'session.exit': 'Exit',
+  'session.undo': 'Undo',
   'session.learnDescription': 'Learn new vocabulary',
   'session.studyDescription': "Review vocabulary you've already learned",
   'session.learnNamed': 'Learn {name}',

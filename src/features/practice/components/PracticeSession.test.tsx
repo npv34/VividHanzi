@@ -148,7 +148,7 @@ describe('PracticeSession: dictionary without leaving the session', () => {
 
     await user.click(within(getPanel()).getByRole('button', { name: 'Close' }))
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Dictionary' })).not.toBeInTheDocument()
     // The session is exactly the same: card 2, with the answer revealed
     expect(screen.getByText('Card 2 of 2')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Both' })).toBeInTheDocument()
@@ -175,7 +175,7 @@ describe('PracticeSession: dictionary without leaving the session', () => {
 
     await user.keyboard('{Escape}')
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Dictionary' })).not.toBeInTheDocument()
     expect(screen.getByText('Not quite')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /good; well/ })).toBeDisabled()
     // Looking up does not count as an answer: it is only saved on pressing Continue

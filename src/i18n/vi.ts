@@ -261,6 +261,8 @@ export const vi: Record<MessageKey, string> = {
   'practice.title': 'Luyện tập',
   'session.learn': 'Học',
   'session.study': 'Ôn',
+  'session.exit': 'Thoát',
+  'session.undo': 'Hoàn tác',
   'session.learnDescription': 'Học từ vựng mới',
   'session.studyDescription': 'Ôn lại từ vựng bạn đã học',
   'session.learnNamed': 'Học {name}',

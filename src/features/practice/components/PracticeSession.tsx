@@ -72,7 +72,7 @@ export function PracticeSession({ exercises, dictionary, onResult, onRestart }: 
       progressText={t('practice.progress', { current, total })}
       value={state.currentIndex}
       max={total}
-      onBack={back}
+      onUndo={back}
     >
       {(lookUp) => (
         <>
