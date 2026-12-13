@@ -7,20 +7,20 @@ import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
-import { canRecognize, recognizeOnce, startRecording, type RecognitionResult, type Recording } from '../../speech/recorder.ts'
+import { startRecording, type Recording } from '../../speech/recorder.ts'
 import { speakLines, stopSpeaking } from '../../speech/speech.ts'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { SpeakButtons } from './SpeakButtons.tsx'
+import { ToneCheck } from './ToneCheck.tsx'
 
 /** Longest recording: a lesson sentence takes a few seconds. */
 const MAX_RECORD_MS = 15_000
 
-type Phase = 'idle' | 'starting' | 'recording' | 'listening'
+type Phase = 'idle' | 'starting' | 'recording'
 
 /**
- * Say a sentence: listen to the model, record yourself, play both back. Not
- * graded: the browser can't tell tones apart (see recognizeOnce), so the
- * optional machine check only says which words it understood.
+ * Say a sentence: listen to the model, record yourself, play both back. The
+ * recording can be checked tone by tone on the device (ToneCheck); it is not graded.
  */
 export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; onContinue: () => void }) {
   const { meaningLanguage } = useSettings().settings
@@ -28,9 +28,8 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
   const [phase, setPhase] = useState<Phase>('idle')
   const [audioUrl, setAudioUrl] = useState<string>()
   const [micBlocked, setMicBlocked] = useState(false)
-  const [heard, setHeard] = useState<RecognitionResult>()
+  const [blob, setBlob] = useState<Blob>()
   const recording = useRef<Recording>(undefined)
-  const listening = useRef<AbortController>(undefined)
   const playback = useRef<HTMLAudioElement>(undefined)
   const left = useRef(false)
 
@@ -43,7 +42,6 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
     () => () => {
       left.current = true
       void recording.current?.stop()
-      listening.current?.abort()
       playback.current?.pause()
       stopSpeaking()
     },
@@ -75,10 +73,11 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
     }
   }
   const stop = async () => {
-    const blob = await recording.current?.stop()
+    const recorded = await recording.current?.stop()
     recording.current = undefined
     setPhase('idle')
-    if (blob) setAudioUrl(URL.createObjectURL(blob))
+    setBlob(recorded)
+    if (recorded) setAudioUrl(URL.createObjectURL(recorded))
   }
   /** The element is made during the tap: iOS only lets a page play sound it started from a tap. */
   const prepare = () => {
@@ -107,19 +106,6 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
       if (completed && !left.current && playback.current === audio) void primed.then(() => audio.play().catch(() => {}))
     })
   }
-  const check = async () => {
-    stopSpeaking()
-    playback.current?.pause()
-    setPhase('listening')
-    const controller = new AbortController()
-    listening.current = controller
-    const result = await recognizeOnce(controller.signal)
-    if (left.current) return
-    setMicBlocked('error' in result && result.error === 'blocked')
-    setHeard(result)
-    setPhase('idle')
-  }
-
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-2 text-center">
@@ -161,23 +147,8 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
         </p>
       )}
 
-      {canRecognize() && (
-        <div className="flex flex-col items-center gap-2 border-t border-line pt-4 text-center">
-          <Button className="min-h-11" variant="secondary" disabled={phase !== 'idle'} onClick={() => void check()}>
-            {t('lesson.speak.check')}
-          </Button>
-          {heard !== undefined && !('error' in heard && heard.error === 'blocked') && (
-            <p aria-live="polite" className="text-lg">
-              {'error' in heard
-                ? t('lesson.speak.unavailable')
-                : heard.heard
-                  ? t('lesson.speak.heard', { text: heard.heard })
-                  : t('lesson.speak.heardNothing')}
-            </p>
-          )}
-          <p className="text-sm text-ink-muted">{t('lesson.speak.noTones')}</p>
-        </div>
-      )}
+      <p className="text-center text-sm text-ink-muted">{t('lesson.speak.private')}</p>
+      <ToneCheck sentence={sentence} recording={blob} />
 
       <ActionBar>
         <Button className="min-h-11 w-full" onClick={onContinue}>

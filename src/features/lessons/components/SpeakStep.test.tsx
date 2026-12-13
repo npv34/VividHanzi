@@ -7,10 +7,15 @@ import { SpeakStep } from './SpeakStep.tsx'
 
 const recorder = vi.hoisted(() => ({
   startRecording: vi.fn(),
-  canRecognize: vi.fn(() => false),
-  recognizeOnce: vi.fn(async (_signal?: AbortSignal): Promise<{ heard: string } | { error: 'blocked' | 'unavailable' }> => ({ heard: '' })),
 }))
 vi.mock('../../speech/recorder.ts', () => ({ ...recorder, canRecord: () => true }))
+const tones = vi.hoisted(() => ({ recordings: [] as (Blob | undefined)[] }))
+vi.mock('./ToneCheck.tsx', () => ({
+  ToneCheck: ({ recording }: { recording: Blob | undefined }) => {
+    tones.recordings.push(recording)
+    return null
+  },
+}))
 const voice = vi.hoisted(() => ({ speakLines: vi.fn(), canSpeak: true }))
 vi.mock('../../speech/useCanSpeak.ts', () => ({ useCanSpeak: () => voice.canSpeak }))
 vi.mock('../../speech/speech.ts', async (original) => ({
@@ -41,7 +46,6 @@ beforeEach(() => {
   vi.stubGlobal('Audio', FakeAudio)
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
   recorder.startRecording.mockResolvedValue({ stop: async () => new Blob(['a']) })
-  recorder.canRecognize.mockReturnValue(false)
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -81,19 +85,19 @@ describe('SpeakStep', () => {
     expect(onContinue).toHaveBeenCalledOnce()
   })
 
-  it('offers no machine check without speech recognition', () => {
+  it('has no recognition button and shows the privacy line', () => {
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Does the machine understand?' })).not.toBeInTheDocument()
+    expect(screen.getByText('Your voice stays on this device.')).toBeInTheDocument()
   })
 
-  it('shows what the machine heard, saying tones are not graded', async () => {
-    recorder.canRecognize.mockReturnValue(true)
-    recorder.recognizeOnce.mockResolvedValue({ heard: '我喜欢喝茶' })
+  it('passes the recording to ToneCheck', async () => {
+    const user = userEvent.setup()
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
-
-    expect(screen.getByText(/Tones are not graded/)).toBeInTheDocument()
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Does the machine understand?' }))
-    expect(await screen.findByText('Machine heard: 我喜欢喝茶')).toBeInTheDocument()
+    expect(tones.recordings.at(-1)).toBeUndefined()
+    await user.click(screen.getByRole('button', { name: 'Record' }))
+    await user.click(await screen.findByRole('button', { name: 'Stop' }))
+    await vi.waitFor(() => expect(tones.recordings.at(-1)).toBeInstanceOf(Blob))
   })
 
   it('records once on a double tap, while the microphone is starting', async () => {
@@ -118,33 +122,6 @@ describe('SpeakStep', () => {
     view.unmount()
     open({ stop })
     await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce())
-  })
-
-  it('stops listening when the step is left', async () => {
-    recorder.canRecognize.mockReturnValue(true)
-    let signal: AbortSignal | undefined
-    recorder.recognizeOnce.mockImplementation((s?: AbortSignal) => {
-      signal = s
-      return new Promise(() => {})
-    })
-    const view = renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
-
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Does the machine understand?' }))
-    view.unmount()
-    expect(signal?.aborted).toBe(true)
-  })
-
-  it('tells a blocked microphone or a missing service apart from hearing nothing', async () => {
-    const user = userEvent.setup()
-    recorder.canRecognize.mockReturnValue(true)
-    recorder.recognizeOnce.mockResolvedValueOnce({ error: 'blocked' }).mockResolvedValueOnce({ error: 'unavailable' })
-    renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
-
-    await user.click(screen.getByRole('button', { name: 'Does the machine understand?' }))
-    expect(await screen.findByText('The microphone is blocked or missing. You can go on.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Does the machine understand?' }))
-    expect(await screen.findByText('The speech service is not available right now.')).toBeInTheDocument()
-    expect(screen.queryByText('The machine heard nothing.')).not.toBeInTheDocument()
   })
 
   it('plays the learner after the model only when the model was read to the end', async () => {

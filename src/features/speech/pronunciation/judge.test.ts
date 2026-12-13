@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import type { LessonSentence } from '../../content/course.ts'
+import { judgeTones } from './judge.ts'
+import type { ScoreResult } from './scorer.ts'
+
+const sentence: LessonSentence = {
+  words: [{ text: '我', pinyin: 'wǒ' }, { text: '四', pinyin: 'sì' }, { text: '。' }],
+  translation: { vi: '', en: '' },
+}
+const syl = (text: string, tone_expected: number, tone_heard: number, tone_prob: number) => ({ text, tone_expected, tone_heard, tone_prob })
+const result = (wo: number, si: number, prob = 0.9, omitted = false): ScoreResult => ({
+  prob,
+  words: [
+    { text: '我', omitted, syllables: [syl('我', 3, 3, wo)] },
+    { text: '四', omitted: false, syllables: [syl('四', 4, 1, si)] },
+  ],
+})
+
+describe('judgeTones', () => {
+  it('marks 四 wrong at tone_prob 0.03 and 我 right at 0.10', () => {
+    const v = judgeTones(result(0.1, 0.03), sentence)
+    expect(v.status).toBe('mistakes')
+    expect(v.chars![0]!.ok).toBe(true)
+    expect(v.chars![1]).toEqual({ char: '四', pinyin: 'sì', ok: false, expected: 4, heard: 1 })
+  })
+  it('counts 0.07 as right', () => {
+    expect(judgeTones(result(0.07, 0.07), sentence).status).toBe('good')
+  })
+  it('prob 0.4 is unclear', () => {
+    expect(judgeTones(result(0.9, 0.9, 0.4), sentence)).toEqual({ status: 'unclear' })
+  })
+  it('an omitted word is unclear', () => {
+    expect(judgeTones(result(0.9, 0.9, 0.9, true), sentence).status).toBe('unclear')
+  })
+  it('all at or above 0.1 is good with every char ok', () => {
+    const v = judgeTones(result(0.1, 0.9), sentence)
+    expect(v.status).toBe('good')
+    expect(v.chars!.every((c) => c.ok)).toBe(true)
+  })
+  it('a syllable count that differs from the Han count leaves chars out', () => {
+    const r = result(0.9, 0.9)
+    r.words.pop()
+    expect(judgeTones(r, sentence).chars).toBeUndefined()
+  })
+})
