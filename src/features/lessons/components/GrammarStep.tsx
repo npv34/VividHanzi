@@ -1,4 +1,5 @@
 import { Button } from '../../../components/ui/Button.tsx'
+import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
 import { t } from '../../../i18n/index.ts'
@@ -28,11 +29,11 @@ export function GrammarStep({ note, onContinue }: { note: GrammarNote; onContinu
           </li>
         ))}
       </ul>
-      <div className="sticky bottom-(--mobile-nav-height) w-full md:bottom-0 bg-surface py-2">
+      <ActionBar>
         <Button className="min-h-11 w-full" onClick={onContinue}>
           {t('practice.continue')}
         </Button>
-      </div>
+      </ActionBar>
     </Card>
   )
 }

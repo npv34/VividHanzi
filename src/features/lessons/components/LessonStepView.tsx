@@ -1,5 +1,4 @@
-import { Button } from '../../../components/ui/Button.tsx'
-import { t } from '../../../i18n/index.ts'
+import type { ReactNode } from 'react'
 import { useDictionary } from '../../dictionary/dictionaryContext.ts'
 import { ExerciseView } from '../../practice/components/ExerciseView.tsx'
 import { SessionFrame } from '../../practice/components/SessionFrame.tsx'
@@ -28,15 +27,17 @@ type LessonStepViewProps = {
   onAnswer: (correct: boolean, record?: () => void) => void
   onContinue: () => void
   onExit: () => void
+  /** Shown at the top of the middle part. */
+  notice?: ReactNode
   /** Without it (quiz, preview) practice answers are not recorded. */
   recordResult?: (result: ExerciseResult) => void
 }
 
 /** One lesson step inside its frame; the caller owns the session state. */
-export function LessonStepView({ step, stepKey, progressText, value, max, onAnswer: answer, onContinue: next, onExit, recordResult }: LessonStepViewProps) {
+export function LessonStepView({ step, stepKey, progressText, value, max, onAnswer: answer, onContinue: next, onExit, notice, recordResult }: LessonStepViewProps) {
   const dictionary = useDictionary()
   return (
-    <SessionFrame progressText={progressText} value={value} max={max}>
+    <SessionFrame progressText={progressText} value={value} max={max} onExit={onExit} notice={notice}>
       {(lookUp) => {
         const practice = (exercise: Exercise) => (
           <ExerciseView
@@ -89,14 +90,7 @@ export function LessonStepView({ step, stepKey, progressText, value, max, onAnsw
             }
           }
         }
-        return (
-          <>
-            <Button variant="secondary" className="self-start px-3 py-1.5 text-sm" onClick={onExit}>
-              {t('lesson.exit')}
-            </Button>
-            <div key={stepKey}>{body()}</div>
-          </>
-        )
+        return <div key={stepKey}>{body()}</div>
       }}
     </SessionFrame>
   )

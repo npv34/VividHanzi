@@ -14,8 +14,8 @@ type SessionFrameProps = {
   progressText: string
   value: number
   max: number
-  /** The Exit button. Optional only until every session passes it. */
-  onExit?: () => void
+  /** The ✕ button: leaves the session (answers are already saved). */
+  onExit: () => void
   /** Undoes the last answer; without it (nothing answered yet) there is no Undo button. */
   onUndo?: () => void
   /** Shown at the top of the middle part, e.g. a "no voice" note. */

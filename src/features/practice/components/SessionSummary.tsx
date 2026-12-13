@@ -10,18 +10,16 @@ import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
 import { useMeaning } from '../../meanings/meaningContext.ts'
 import { setMeaningOf } from '../../meanings/resolveMeaning.ts'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
-import { BackButton } from './BackButton.tsx'
+import { ActionBar } from './ActionBar.tsx'
 
 type SessionSummaryProps = {
   summary: Summary
   /** Items the user did not know, to review them at a glance. */
   missedItems: readonly StudyItem[]
   onRestart: () => void
-  /** Goes back to the last card, undoing its answer. */
-  onBack?: () => void
 }
 
-export function SessionSummary({ summary, missedItems, onRestart, onBack }: SessionSummaryProps) {
+export function SessionSummary({ summary, missedItems, onRestart }: SessionSummaryProps) {
   const meanings = useMeaning()
   const language = useMeaningLanguage()
   return (
@@ -50,13 +48,14 @@ export function SessionSummary({ summary, missedItems, onRestart, onBack }: Sess
         <p className="text-center text-success">{t('practice.summary.allKnown')}</p>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <ButtonLink to="/" variant="secondary">
-          {t('notFound.backHome')}
-        </ButtonLink>
-        <Button onClick={onRestart}>{t('practice.again')}</Button>
-        {onBack && <BackButton onBack={onBack} className="sm:col-span-2" />}
-      </div>
+      <ActionBar>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ButtonLink to="/" variant="secondary">
+            {t('notFound.backHome')}
+          </ButtonLink>
+          <Button onClick={onRestart}>{t('practice.again')}</Button>
+        </div>
+      </ActionBar>
     </Card>
   )
 }

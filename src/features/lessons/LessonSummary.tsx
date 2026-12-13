@@ -5,6 +5,7 @@ import { PinyinText } from '../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../dictionary/components/ToneHanzi.tsx'
 import { formatPinyin } from '../dictionary/dictionary.ts'
 import type { StudyItem } from '../dictionary/studyItem.ts'
+import { ActionBar } from '../practice/components/ActionBar.tsx'
 import { useMeaning } from '../meanings/meaningContext.ts'
 import { useProgress } from '../progress/progressContext.ts'
 import { getCurrentStreak } from '../progress/streak.ts'
@@ -80,13 +81,15 @@ export function LessonSummary({ score, newWords, missed, onRetry, onExit, onNext
           </ul>
         </section>
       )}
-      <div className="flex flex-col gap-3">
-        {!passed && <Button onClick={onRetry}>{t('lesson.summary.retry')}</Button>}
-        {passed && onNext && <Button onClick={onNext}>{t('lesson.summary.next')}</Button>}
-        <Button variant={passed && !onNext ? 'primary' : 'secondary'} onClick={onExit}>
-          {t('lesson.summary.later')}
-        </Button>
-      </div>
+      <ActionBar>
+        <div className="flex flex-col gap-3">
+          {!passed && <Button onClick={onRetry}>{t('lesson.summary.retry')}</Button>}
+          {passed && onNext && <Button onClick={onNext}>{t('lesson.summary.next')}</Button>}
+          <Button variant={passed && !onNext ? 'primary' : 'secondary'} onClick={onExit}>
+            {t('lesson.summary.later')}
+          </Button>
+        </div>
+      </ActionBar>
     </Card>
   )
 }

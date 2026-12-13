@@ -55,7 +55,7 @@ function QuizLoader(props: QuizPlayerProps) {
   const meanings = useLessonMeanings(merged)
   return (
     <LoadEntries itemIds={merged.words}>
-      <WaitForVoices>
+      <WaitForVoices onExit={props.onExit}>
         <QuizSession {...props} meanings={meanings} />
       </WaitForVoices>
     </LoadEntries>

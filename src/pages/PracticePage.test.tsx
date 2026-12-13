@@ -1,4 +1,5 @@
 import { act, cleanup, screen, within } from '@testing-library/react'
+import { Route, Routes } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { topicDefinitions } from '../data/topics.ts'
@@ -300,6 +301,20 @@ describe('PracticePage: Learn and Study of a set', () => {
     expect(Object.keys(loadMyStudies(storage).lastStudied)).toEqual(['topic-colors'])
   })
 
+  it("Learn's buttons are in the bottom bar and ✕ leaves to Study when there is no page before", async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <Routes>
+        <Route path="/study/practice" element={<PracticePage />} />
+        <Route path="/study" element={<p>Study page</p>} />
+      </Routes>,
+      { path: '/study/practice?set=topic-colors&mode=learn' },
+    )
+    expect(within(screen.getByTestId('action-bar')).getByRole('button', { name: "I've learned it" })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Exit' }))
+    expect(screen.getByText('Study page')).toBeInTheDocument()
+  })
+
   it('Learn lets you mark an item as already mastered: it is not due for review for a long time', async () => {
     const user = userEvent.setup()
     const storage = renderSession('mode=learn')
@@ -363,7 +378,8 @@ describe('PracticePage: Learn and Study of a set', () => {
 
     for (let i = 0; i < total; i++) await user.click(screen.getByRole('button', { name: "I've learned it" }))
     expect(screen.getByText('Learning session complete')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Back/ }))
+    await user.click(screen.getByRole('button', { name: /Undo/ }))
+    expect(screen.queryByText('Learning session complete')).toBeNull()
     expect(screen.getByText(`Item ${total} of ${total}`)).toBeInTheDocument()
     expect(Object.keys(loadProgress(storage).items)).toHaveLength(total - 1)
   })

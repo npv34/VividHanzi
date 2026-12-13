@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { t } from '../../../i18n/index.ts'
+import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 
 type LessonFeedbackProps = {
@@ -22,39 +23,38 @@ export function LessonFeedback({ correct, answer, translation, speakText, onCont
   }, [correct])
 
   return (
-    <div
-      data-testid="feedback-panel"
-      className={`sticky bottom-(--mobile-nav-height) flex flex-col gap-3 border-t-2 px-4 pt-4 pb-3 md:bottom-0 ${correct ? 'border-success bg-success-soft' : 'border-danger bg-danger-soft'}`}
-    >
-      <div className="flex items-start gap-3">
-        <span
-          data-testid="feedback-icon"
-          aria-hidden
-          className={`flex size-10 shrink-0 items-center justify-center rounded-full text-on-accent ${correct ? 'bg-success' : 'bg-danger'}`}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="size-5">
-            <path d={correct ? 'M5 12.5l4.5 4.5L19 7.5' : 'M6 6l12 12M18 6L6 18'} />
-          </svg>
-        </span>
-        <div id={feedbackId} className="min-w-0 flex-1">
-          <p className={`text-lg font-semibold ${correct ? 'text-success' : 'text-danger'}`}>
-            {t(correct ? 'practice.choice.correct' : 'practice.choice.incorrect')}
-          </p>
-          {!correct && <p className="mt-1 text-sm text-ink-muted">{t('lesson.correctAnswer')}</p>}
-          <p className="mt-1 text-xl">{answer}</p>
-          {translation && <p className="mt-1 text-ink-muted">{translation}</p>}
+    <ActionBar tone={correct ? 'correct' : 'wrong'}>
+      <div data-testid="feedback-panel" className="flex flex-col gap-3">
+        <div className="flex items-start gap-3">
+          <span
+            data-testid="feedback-icon"
+            aria-hidden
+            className={`flex size-10 shrink-0 items-center justify-center rounded-full text-on-accent ${correct ? 'bg-success' : 'bg-danger'}`}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="size-5">
+              <path d={correct ? 'M5 12.5l4.5 4.5L19 7.5' : 'M6 6l12 12M18 6L6 18'} />
+            </svg>
+          </span>
+          <div id={feedbackId} className="min-w-0 flex-1">
+            <p className={`text-lg font-semibold ${correct ? 'text-success' : 'text-danger'}`}>
+              {t(correct ? 'practice.choice.correct' : 'practice.choice.incorrect')}
+            </p>
+            {!correct && <p className="mt-1 text-sm text-ink-muted">{t('lesson.correctAnswer')}</p>}
+            <p className="mt-1 text-xl">{answer}</p>
+            {translation && <p className="mt-1 text-ink-muted">{translation}</p>}
+          </div>
+          {speakText && <SpeakButtons text={speakText} />}
         </div>
-        {speakText && <SpeakButtons text={speakText} />}
+        <button
+          ref={continueRef}
+          type="button"
+          aria-describedby={feedbackId}
+          className={`min-h-11 w-full rounded-xl px-5 py-2.5 text-base font-semibold text-on-accent transition-colors ${correct ? 'bg-success hover:bg-success/85' : 'bg-danger hover:bg-danger/85'}`}
+          onClick={onContinue}
+        >
+          {t('practice.continue')}
+        </button>
       </div>
-      <button
-        ref={continueRef}
-        type="button"
-        aria-describedby={feedbackId}
-        className={`min-h-11 w-full rounded-xl px-5 py-2.5 text-base font-semibold text-on-accent transition-colors ${correct ? 'bg-success hover:bg-success/85' : 'bg-danger hover:bg-danger/85'}`}
-        onClick={onContinue}
-      >
-        {t('practice.continue')}
-      </button>
-    </div>
+    </ActionBar>
   )
 }

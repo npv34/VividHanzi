@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
+import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
 import { t } from '../../../i18n/index.ts'
@@ -178,11 +179,11 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
         </div>
       )}
 
-      <div className="sticky bottom-(--mobile-nav-height) w-full bg-surface py-2 md:bottom-0">
+      <ActionBar>
         <Button className="min-h-11 w-full" onClick={onContinue}>
           {t('practice.continue')}
         </Button>
-      </div>
+      </ActionBar>
     </Card>
   )
 }

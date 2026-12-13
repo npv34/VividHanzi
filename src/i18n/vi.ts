@@ -67,7 +67,6 @@ export const vi: Record<MessageKey, string> = {
   'practice.writingOnlyEmpty': 'Chưa có gì để viết ở đây. Một từ chỉ có thể luyện viết sau khi bạn trả lời đúng trong một dạng bài tập khác.',
   'practice.chooseOtherTypes': 'Chọn dạng bài tập khác',
   'practice.again': 'Luyện lại',
-  'practice.back': 'Quay lại',
   'practice.backHint': 'Huỷ câu trả lời vừa rồi và quay lại câu đó',
   'practice.retry': 'Thử lại lần nữa: trước đó bạn đã sai mục này.',
   'practice.continue': 'Tiếp tục',

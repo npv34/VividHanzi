@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Button } from '../../components/ui/Button.tsx'
 import { seededRandom } from '../../lib/random.ts'
 import { t, type MessageKey } from '../../i18n/index.ts'
 import type { LessonContent } from '../content/course.ts'
@@ -8,6 +9,8 @@ import { LoadEntries } from '../dictionary/components/LoadEntries.tsx'
 import { useDictionary } from '../dictionary/dictionaryContext.ts'
 import { getStudyItem, listStudyItems } from '../dictionary/studyItem.ts'
 import { useGrammarNotes } from '../grammar/useGrammarNotes.ts'
+import { ActionBar } from '../practice/components/ActionBar.tsx'
+import { SessionFrame } from '../practice/components/SessionFrame.tsx'
 import { MeaningResolverContext } from '../meanings/meaningContext.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
 import { useProgress } from '../progress/progressContext.ts'
@@ -48,7 +51,7 @@ export function LessonPlayer(props: LessonPlayerProps) {
   const [attempt, setAttempt] = useState(0)
   return (
     <LoadEntries itemIds={lesson.words}>
-      <WaitForVoices>
+      <WaitForVoices onExit={props.onExit}>
         <LessonSession key={attempt} {...props} meanings={meanings} onRetry={() => setAttempt((n) => n + 1)} />
       </WaitForVoices>
     </LoadEntries>
@@ -68,7 +71,7 @@ function LessonSession(props: LessonPlayerProps & { meanings: MeaningResolver; o
 const voicesSettled = () => canSpeak() || !('speechSynthesis' in globalThis)
 
 /** Steps depend on whether the device can speak, so wait (briefly) until that is known. */
-export function WaitForVoices({ children }: { children: ReactNode }) {
+export function WaitForVoices({ children, onExit }: { children: ReactNode; onExit: () => void }) {
   const [ready, setReady] = useState(voicesSettled)
   useEffect(() => {
     if (ready) return
@@ -85,9 +88,13 @@ export function WaitForVoices({ children }: { children: ReactNode }) {
   }, [ready])
   if (!ready) {
     return (
-      <p role="status" className="text-ink-muted">
-        {t('lesson.loading')}
-      </p>
+      <SessionFrame progressText={t('lesson.loading')} value={0} max={1} onExit={onExit}>
+        {() => (
+          <p role="status" className="text-ink-muted">
+            {t('lesson.loading')}
+          </p>
+        )}
+      </SessionFrame>
     )
   }
   return children
@@ -179,8 +186,15 @@ function LessonSessionBody({
     onFinished?.(finalScore)
   }, [finished, finalScore, course, lesson, teaches, markLessonDone, clearCurrent, introduceItem, onFinished])
 
+  // The last screens fill the progress bar
+  const total = state.queue.length + setup.startAt
+  const endFrame = (content: ReactNode) => (
+    <SessionFrame progressText={t('lesson.progress', { current: total, total })} value={total} max={total} onExit={onExit}>
+      {() => content}
+    </SessionFrame>
+  )
   if (finished) {
-    return (
+    return endFrame(
       <LessonSummary
         score={finalScore}
         newWords={teaches ? lesson.words.length : 0}
@@ -188,16 +202,20 @@ function LessonSessionBody({
         onRetry={onRetry}
         onExit={onExit}
         onNext={onNext}
-      />
+      />,
     )
   }
 
   if (setup.steps.length === 0) {
-    return (
-      <div className="space-y-3">
+    return endFrame(
+      <>
         <p>{t('lesson.noSteps')}</p>
-        <button type="button" onClick={onExit} className="rounded-xl border border-line px-4 py-2">{t('lesson.exit')}</button>
-      </div>
+        <ActionBar>
+          <Button variant="secondary" className="min-h-11 w-full" onClick={onExit}>
+            {t('lesson.exit')}
+          </Button>
+        </ActionBar>
+      </>,
     )
   }
   const step = state.queue[state.index]!
@@ -209,30 +227,28 @@ function LessonSessionBody({
     })
   // Past the lesson's own steps come the redone questions
   const section = state.index >= originalCount ? t('lesson.section.retry') : t(SECTION_LABELS[step.section])
-  const progressText = `${section} · ${t('lesson.progress', { current: state.index + setup.startAt + 1, total: state.queue.length + setup.startAt })}`
+  const progressText = `${section} · ${t('lesson.progress', { current: state.index + setup.startAt + 1, total })}`
 
   return (
-    <>
-      {!setup.speaks && <NoVoiceNote />}
-      <LessonStepView
-        stepKey={state.index}
-        step={step}
-        progressText={progressText}
-        value={state.index + setup.startAt}
-        max={state.queue.length + setup.startAt}
-        onAnswer={answer}
-        onContinue={next}
-        onExit={onExit}
-        recordResult={course !== undefined ? recordResult : undefined}
-      />
-    </>
+    <LessonStepView
+      stepKey={state.index}
+      step={step}
+      progressText={progressText}
+      value={state.index + setup.startAt}
+      max={total}
+      onAnswer={answer}
+      onContinue={next}
+      onExit={onExit}
+      notice={!setup.speaks && <NoVoiceNote />}
+      recordResult={course !== undefined ? recordResult : undefined}
+    />
   )
 }
 
 /** Without a Chinese voice the lesson is silent and has no listening exercises: say why and how to fix it. */
 function NoVoiceNote() {
   return (
-    <div role="note" className="mb-3 rounded-xl border border-line bg-surface p-3 text-sm">
+    <div role="note" className="rounded-xl border border-line bg-surface p-3 text-sm">
       <p>{t('lesson.noVoice')}</p>
       <details className="mt-1">
         <summary className="cursor-pointer text-accent-strong">{t('lesson.noVoiceHow')}</summary>

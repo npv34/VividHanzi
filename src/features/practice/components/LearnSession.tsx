@@ -12,7 +12,7 @@ import type { Dictionary } from '../../dictionary/dictionary.ts'
 import { getStudyItemId, type StudyItem } from '../../dictionary/studyItem.ts'
 import { useMeaning } from '../../meanings/meaningContext.ts'
 import { setMeaningOf } from '../../meanings/resolveMeaning.ts'
-import { BackButton } from './BackButton.tsx'
+import { ActionBar } from './ActionBar.tsx'
 import { SessionFrame } from './SessionFrame.tsx'
 import { useSessionShortcuts } from '../shortcuts.ts'
 
@@ -26,6 +26,8 @@ type LearnSessionProps = {
   onKnown: (item: StudyItem) => void
   /** Called when the user doesn't want to learn the item: Learn stops offering it. */
   onExcluded: (item: StudyItem) => void
+  /** The ✕ button: leaves the session. */
+  onExit: () => void
   /** Actions of the final summary (e.g. review what was learned). */
   summaryActions: ReactNode
   /** Extra content below the entry, e.g. the user's notes in a custom set. */
@@ -39,7 +41,7 @@ type LearnSessionProps = {
  * (the same as in the dictionary) and the user confirms which ones they have
  * learned. There are no questions: that is Study.
  *
- * Back undoes the last choice: the item shows again and its progress goes
+ * Undo undoes the last choice: the item shows again and its progress goes
  * back to how it was before choosing.
  */
 export function LearnSession({
@@ -48,6 +50,7 @@ export function LearnSession({
   onLearned,
   onKnown,
   onExcluded,
+  onExit,
   summaryActions,
   renderExtra,
   extraShowsNotes = false,
@@ -62,7 +65,7 @@ export function LearnSession({
   const excluded = choices.filter(({ choice }) => choice === 'exclude')
 
   const lastChoice = choices.at(-1)
-  const back =
+  const undo =
     lastChoice &&
     (() => {
       restoreProgress(lastChoice.progress, [getStudyItemId(lastChoice.item)])
@@ -70,35 +73,39 @@ export function LearnSession({
     })
 
   if (!item) {
+    const total = items.length
     return (
-      <Card className="mx-auto flex max-w-xl flex-col gap-4 sm:gap-6">
-        <div className="text-center">
-          <h2 className="text-2xl font-semibold tracking-tight">{t('learn.summary.title')}</h2>
-          <p className="mt-2 text-lg text-ink-muted">
-            {t('learn.summary.count', { learned: learned.length, total: items.length })}
-          </p>
-        </div>
-        {learned.length + excluded.length > 0 && (
-          <ul className="divide-y divide-line">
-            {learned.map(({ item: learnedItem, choice }) => (
-              <li key={getStudyItemId(learnedItem)} className="flex items-center justify-between gap-3 py-2">
-                <EntryLabel entry={learnedItem.entry} withMeaning meaning={setMeaningOf(learnedItem, meanings)} />
-                {choice === 'known' && <StatusBadge status="mastered" />}
-              </li>
-            ))}
-            {excluded.map(({ item: excludedItem }) => (
-              <li key={getStudyItemId(excludedItem)} className="flex items-center justify-between gap-3 py-2">
-                <EntryLabel entry={excludedItem.entry} withMeaning meaning={setMeaningOf(excludedItem, meanings)} />
-                <StatusBadge status="excluded" />
-              </li>
-            ))}
-          </ul>
+      <SessionFrame progressText={t('learn.progress', { current: total, total })} value={total} max={total} onExit={onExit} onUndo={undo}>
+        {() => (
+          <Card className="mx-auto flex max-w-xl flex-col gap-4 sm:gap-6">
+            <div className="text-center">
+              <h2 className="text-2xl font-semibold tracking-tight">{t('learn.summary.title')}</h2>
+              <p className="mt-2 text-lg text-ink-muted">
+                {t('learn.summary.count', { learned: learned.length, total: items.length })}
+              </p>
+            </div>
+            {learned.length + excluded.length > 0 && (
+              <ul className="divide-y divide-line">
+                {learned.map(({ item: learnedItem, choice }) => (
+                  <li key={getStudyItemId(learnedItem)} className="flex items-center justify-between gap-3 py-2">
+                    <EntryLabel entry={learnedItem.entry} withMeaning meaning={setMeaningOf(learnedItem, meanings)} />
+                    {choice === 'known' && <StatusBadge status="mastered" />}
+                  </li>
+                ))}
+                {excluded.map(({ item: excludedItem }) => (
+                  <li key={getStudyItemId(excludedItem)} className="flex items-center justify-between gap-3 py-2">
+                    <EntryLabel entry={excludedItem.entry} withMeaning meaning={setMeaningOf(excludedItem, meanings)} />
+                    <StatusBadge status="excluded" />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ActionBar>
+              <div className="grid gap-3 sm:grid-cols-2">{summaryActions}</div>
+            </ActionBar>
+          </Card>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
-          {summaryActions}
-          {back && <BackButton onBack={back} className="sm:col-span-2" />}
-        </div>
-      </Card>
+      </SessionFrame>
     )
   }
 
@@ -115,7 +122,8 @@ export function LearnSession({
       progressText={progressText}
       value={currentIndex}
       max={items.length}
-      onUndo={back}
+      onExit={onExit}
+      onUndo={undo}
     >
       {(lookUp) => (
         <>
@@ -146,21 +154,23 @@ function LearnActions({ onChoice }: { onChoice: (choice: LearnChoice) => void })
 
   return (
     // On mobile "I already know it" takes its own row above the other two
-    <div className="sticky bottom-(--mobile-nav-height) -mx-1 grid grid-cols-2 gap-3 bg-paper px-1 py-3 sm:grid-cols-3 md:bottom-0">
-      <Button variant="secondary" aria-keyshortcuts="1" onClick={() => onChoice('exclude')}>
-        {t('learn.dontLearn')} <Kbd>1</Kbd>
-      </Button>
-      <Button
-        variant="secondary"
-        aria-keyshortcuts="2"
-        className="order-first col-span-2 sm:order-none sm:col-span-1"
-        onClick={() => onChoice('known')}
-      >
-        {t('learn.alreadyKnown')} <Kbd>2</Kbd>
-      </Button>
-      <Button aria-keyshortcuts="3" onClick={() => onChoice('learned')}>
-        {t('learn.gotIt')} <Kbd>3</Kbd>
-      </Button>
-    </div>
+    <ActionBar>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Button variant="secondary" aria-keyshortcuts="1" onClick={() => onChoice('exclude')}>
+          {t('learn.dontLearn')} <Kbd>1</Kbd>
+        </Button>
+        <Button
+          variant="secondary"
+          aria-keyshortcuts="2"
+          className="order-first col-span-2 sm:order-none sm:col-span-1"
+          onClick={() => onChoice('known')}
+        >
+          {t('learn.alreadyKnown')} <Kbd>2</Kbd>
+        </Button>
+        <Button aria-keyshortcuts="3" onClick={() => onChoice('learned')}>
+          {t('learn.gotIt')} <Kbd>3</Kbd>
+        </Button>
+      </div>
+    </ActionBar>
   )
 }

@@ -104,7 +104,8 @@ describe('Lesson page', () => {
     open(storage)
     await play(userEvent.setup())
 
-    expect(screen.getByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('action-bar')).getByRole('button', { name: 'Back to course' })).toBeInTheDocument()
     expect(screen.getByText('100%')).toBeInTheDocument()
     expect(loadCourseProgress(storage).hsk1?.lessons['l1~v1']?.score).toBe(1)
     expect(loadCourseProgress(storage).hsk1?.current).toBeUndefined()
@@ -140,7 +141,7 @@ describe('Lesson page', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Continue' }))
     expect(screen.getAllByText(/ · Step 2 of \d+$/)).not.toHaveLength(0)
-    await user.click(screen.getByRole('button', { name: 'Leave lesson' }))
+    await user.click(screen.getByRole('button', { name: 'Exit' }))
     expect(loadCourseProgress(storage).hsk1?.current?.step).toBe(1)
     first.unmount()
 
@@ -155,7 +156,7 @@ describe('Lesson page', () => {
     const first = open(storage)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Continue' }))
-    await user.click(screen.getByRole('button', { name: 'Leave lesson' }))
+    await user.click(screen.getByRole('button', { name: 'Exit' }))
     expect(loadCourseProgress(storage).hsk1?.current?.step).toBe(1)
     first.unmount()
     vi.unstubAllGlobals()
@@ -167,6 +168,7 @@ describe('Lesson page', () => {
   it('says why the lesson is silent when the device has no Chinese voice', async () => {
     open(memoryStorage())
     expect(await screen.findByText(/no Chinese voice/)).toBeInTheDocument()
+    expect(screen.getByTestId('session-body').firstElementChild).toHaveTextContent(/no Chinese voice/)
     expect(screen.getByText('How to add a Chinese voice')).toBeInTheDocument()
   })
 
@@ -184,7 +186,7 @@ describe('Lesson page', () => {
     vi.stubGlobal('SpeechSynthesisUtterance', class {})
     open(memoryStorage())
     await waitFor(() => expect(listeners).not.toHaveLength(0))
-    expect(screen.getByRole('status')).toHaveTextContent('Loading lesson…')
+    expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('Loading lesson…')
     voices = [{ lang: 'zh-CN' }]
     // The player's own listener may register after the first one seen above: fire until it shows
     await waitFor(() => {
@@ -276,8 +278,8 @@ describe('Lesson page', () => {
       const onExit = vi.fn()
       const storage = memoryStorage()
       renderWithProviders(<LessonPlayer lesson={{ ...base, id: 'l1~s' }} courseSlug="hsk1" persist onExit={onExit} />, { storage })
-      expect(await screen.findByText('This part has no exercises on this device.')).toBeInTheDocument()
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Leave lesson' }))
+      expect(within(await screen.findByRole('dialog')).getByText('This part has no exercises on this device.')).toBeInTheDocument()
+      await userEvent.setup().click(within(screen.getByTestId('action-bar')).getByRole('button', { name: 'Leave lesson' }))
       expect(onExit).toHaveBeenCalled()
       expect(loadCourseProgress(storage)).toEqual({})
     })

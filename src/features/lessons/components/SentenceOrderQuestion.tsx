@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
+import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
 import { t } from '../../../i18n/index.ts'
@@ -76,11 +77,11 @@ export function SentenceOrderQuestion({ exercise, onAnswer }: Props) {
           onContinue={() => onAnswer(correct)}
         />
       ) : (
-        <div className="sticky bottom-(--mobile-nav-height) bg-surface py-2 md:bottom-0">
+        <ActionBar>
           <Button className="min-h-11 w-full" disabled={picked.length === 0} onClick={() => setChecked(true)}>
             {t('lesson.check')}
           </Button>
-        </div>
+        </ActionBar>
       )}
     </Card>
   )

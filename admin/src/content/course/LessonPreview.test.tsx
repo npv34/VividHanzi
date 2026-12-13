@@ -47,7 +47,7 @@ describe('LessonPreview', () => {
     const user = userEvent.setup()
     renderPreview(lesson(['char:你']))
     await user.click(screen.getByRole('button', { name: text.course.preview }))
-    const exit = await screen.findByRole('button', { name: 'Thoát bài học' })
+    const exit = await screen.findByRole('button', { name: 'Thoát' })
     await user.click(exit)
     expect(screen.getByRole('button', { name: text.course.preview })).toBeInTheDocument()
     expect(spy).not.toHaveBeenCalled()

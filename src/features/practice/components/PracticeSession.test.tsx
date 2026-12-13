@@ -15,13 +15,14 @@ const exercises: Exercise[] = [
   { type: 'flashcard', item: { kind: 'word', entry: testWords[2]! } }, // 谢谢
 ]
 
-function renderSession({ onRestart = () => {}, onResult = () => {}, sessionExercises = exercises } = {}) {
+function renderSession({ onRestart = () => {}, onResult = () => {}, onExit = () => {}, sessionExercises = exercises } = {}) {
   renderWithProviders(
     <PracticeSession
       exercises={sessionExercises}
       dictionary={dictionary}
       onResult={onResult}
       onRestart={onRestart}
+      onExit={onExit}
     />,
   )
 }
@@ -100,6 +101,29 @@ describe('PracticeSession', () => {
 
     expect(screen.getByText('You knew 0 of 1.')).toBeInTheDocument()
     expect(screen.getByText('你')).toBeInTheDocument()
+  })
+
+  it('✕ leaves the session, from a card and from the summary', async () => {
+    const user = userEvent.setup()
+    const onExit = vi.fn()
+    renderSession({ onExit, sessionExercises: [exercises[0]!] })
+    await user.click(screen.getByRole('button', { name: 'Exit' }))
+    expect(onExit).toHaveBeenCalledOnce()
+    await answer(user, 'Both')
+    await user.click(screen.getByRole('button', { name: 'Exit' }))
+    expect(onExit).toHaveBeenCalledTimes(2)
+  })
+
+  it('the summary is in the frame, its buttons in the bottom bar, and Undo goes back to the last card', async () => {
+    const user = userEvent.setup()
+    renderSession({ sessionExercises: [exercises[0]!] })
+    await answer(user, 'Both')
+
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Session complete' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('action-bar')).getByRole('button', { name: 'Practice again' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Undo/ }))
+    expect(screen.queryByRole('heading', { name: 'Session complete' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show answer' })).toBeInTheDocument()
   })
 
   it('"Practice again" requests a new session', async () => {

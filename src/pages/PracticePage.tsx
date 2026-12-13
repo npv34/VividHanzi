@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../components/ui/Button.tsx'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
 import { Card } from '../components/ui/Card.tsx'
@@ -75,6 +75,12 @@ function WaitForContent({ children }: { children: ReactNode }) {
  * of the pool that can be written (none if nothing is known well enough to
  * read yet). `poolSize` tells an empty pool apart from nothing to write.
  */
+/** The session's ✕: back to the page before, or to Study when the session was opened directly. */
+function useExitSession() {
+  const navigate = useNavigate()
+  return () => (window.history.length > 1 ? navigate(-1) : navigate('/study'))
+}
+
 function createPracticeSession(pool: readonly StudyItem[], progress: ProgressData, settings: Settings, meanings: MeaningResolver) {
   nextSessionId += 1
   const exercises: Exercise[] = isWritingOnly(settings.exerciseTypes)
@@ -151,6 +157,7 @@ export function PracticePage() {
 
 /** Mixed session over all vocabulary (due reviews and new items). */
 function Practice() {
+  const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { progress, recordResult } = useProgress()
   const { settings } = useSettings()
@@ -180,6 +187,7 @@ function Practice() {
             dictionary={dictionary}
             onResult={recordResult}
             onRestart={() => setSession(createSession())}
+            onExit={exitSession}
           />
         </MeaningResolverContext>
       ) : (
@@ -226,6 +234,7 @@ function TypePractice({ definition }: { definition: ExerciseDefinition }) {
 }
 
 function TypeSession({ itemIds, definition }: { itemIds: readonly StudyItemId[]; definition: ExerciseDefinition }) {
+  const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { progress, recordResult } = useProgress()
   const { sessionSize } = useSettings().settings
@@ -266,6 +275,7 @@ function TypeSession({ itemIds, definition }: { itemIds: readonly StudyItemId[];
         dictionary={dictionary}
         onResult={recordResult}
         onRestart={() => setSession(createSession(progress))}
+        onExit={exitSession}
       />
     </MeaningResolverContext>
   )
@@ -327,6 +337,7 @@ function QuickReviewPractice() {
 
 /** A session over a fixed list of items, or `empty` when none of them can be practiced. */
 function FocusSession({ itemIds, empty }: { itemIds: readonly StudyItemId[]; empty: ReactNode }) {
+  const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { progress, recordResult } = useProgress()
   const { settings } = useSettings()
@@ -365,6 +376,7 @@ function FocusSession({ itemIds, empty }: { itemIds: readonly StudyItemId[]; emp
         dictionary={dictionary}
         onResult={recordResult}
         onRestart={() => setSession(createSession(progress))}
+        onExit={exitSession}
       />
     </MeaningResolverContext>
   )
@@ -397,6 +409,7 @@ function WritingPractice() {
 }
 
 function WritingSession({ itemIds }: { itemIds: readonly StudyItemId[] }) {
+  const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { progress, recordResult } = useProgress()
   const { sessionSize } = useSettings().settings
@@ -428,6 +441,7 @@ function WritingSession({ itemIds }: { itemIds: readonly StudyItemId[] }) {
         dictionary={dictionary}
         onResult={recordResult}
         onRestart={() => setSession(createSession(progress))}
+        onExit={exitSession}
       />
     </MeaningResolverContext>
   )
@@ -450,6 +464,7 @@ function useMarkSetStudied(set: StudySet) {
  * item never slips in.
  */
 function StudyPractice({ set, reviewAll }: { set: StudySet; reviewAll: boolean }) {
+  const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { progress, recordResult } = useProgress()
   const { settings } = useSettings()
@@ -489,26 +504,26 @@ function StudyPractice({ set, reviewAll }: { set: StudySet; reviewAll: boolean }
         }} />
 
   return (
-    <>
-      {reviewAll && <p className="mb-4 text-sm text-ink-muted">{t('session.reviewingAll')}</p>}
-      <MeaningResolverContext value={session.meanings}>
-        <PracticeSession
-          key={session.id}
-          exercises={session.exercises}
-          dictionary={dictionary}
-          onResult={(result) => {
-            recordResult(result)
-            markStudied(session.id)
-          }}
-          onRestart={() => setSession(createSession(progress))}
-        />
-      </MeaningResolverContext>
-    </>
+    <MeaningResolverContext value={session.meanings}>
+      <PracticeSession
+        key={session.id}
+        exercises={session.exercises}
+        dictionary={dictionary}
+        onResult={(result) => {
+          recordResult(result)
+          markStudied(session.id)
+        }}
+        onRestart={() => setSession(createSession(progress))}
+        onExit={exitSession}
+        notice={reviewAll && <p className="text-sm text-ink-muted">{t('session.reviewingAll')}</p>}
+      />
+    </MeaningResolverContext>
   )
 }
 
 /** Learn: introduces set items that have not been learned yet. */
 function LearnPractice({ set }: { set: StudySet }) {
+  const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { progress, introduceItem, markItemKnown, setItemExcluded } = useProgress()
   // In a custom set, the user's notes accompany the entry
@@ -546,6 +561,7 @@ function LearnPractice({ set }: { set: StudySet }) {
           markStudied(session.id)
         }}
         onExcluded={(item) => setItemExcluded(getStudyItemId(item), true)}
+        onExit={exitSession}
         renderExtra={customSet && ((item) => <CustomNotesView set={customSet} item={item} />)}
         extraShowsNotes={customSet !== undefined}
         summaryActions={

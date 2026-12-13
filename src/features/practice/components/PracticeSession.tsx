@@ -1,4 +1,4 @@
-import { useReducer, useState } from 'react'
+import { useReducer, useState, type ReactNode } from 'react'
 import { t } from '../../../i18n/index.ts'
 import type { Dictionary } from '../../dictionary/dictionary.ts'
 import { useProgress } from '../../progress/progressContext.ts'
@@ -23,16 +23,20 @@ type PracticeSessionProps = {
   /** Called with each answer, to save it to progress right away. */
   onResult: (result: ExerciseResult) => void
   onRestart: () => void
+  /** The ✕ button: leaves the session. */
+  onExit: () => void
+  /** Shown at the top of the middle part. */
+  notice?: ReactNode
 }
 
 /**
  * A practice session: shows the exercises one by one and, at the end, the
  * summary. All the logic lives in session.ts; this only renders.
  *
- * Back undoes the last answer: the session returns to that exercise and the
+ * Undo undoes the last answer: the session returns to that exercise and the
  * item's progress goes back to how it was when the exercise was shown.
  */
-export function PracticeSession({ exercises, dictionary, onResult, onRestart }: PracticeSessionProps) {
+export function PracticeSession({ exercises, dictionary, onResult, onRestart, onExit, notice }: PracticeSessionProps) {
   const [state, dispatch] = useReducer(sessionReducer, exercises, createSessionState)
   const { progress, restoreProgress } = useProgress()
   // The progress when the current exercise was shown, to undo its answer later
@@ -42,37 +46,36 @@ export function PracticeSession({ exercises, dictionary, onResult, onRestart }: 
   const exercise = getCurrentExercise(state)
 
   const lastAnswer = getLastAnswer(state)
-  const back =
+  const undo =
     lastAnswer &&
     (() => {
       restoreProgress(lastAnswer.progress, [lastAnswer.itemId])
       dispatch({ type: 'back' })
     })
 
+  const total = state.exercises.length
   if (!exercise) {
     const firstAttempts = getFirstAttemptResults(state)
     const missedItems = firstAttempts.flatMap((result, index) =>
       result.correct ? [] : [state.exercises[index]!.item],
     )
     return (
-      <SessionSummary
-        summary={summarizeResults(firstAttempts)}
-        missedItems={missedItems}
-        onRestart={onRestart}
-        onBack={back}
-      />
+      <SessionFrame progressText={t('practice.progress', { current: total, total })} value={total} max={total} onExit={onExit} onUndo={undo}>
+        {() => <SessionSummary summary={summarizeResults(firstAttempts)} missedItems={missedItems} onRestart={onRestart} />}
+      </SessionFrame>
     )
   }
 
   const current = state.currentIndex + 1
-  const total = state.exercises.length
 
   return (
     <SessionFrame
       progressText={t('practice.progress', { current, total })}
       value={state.currentIndex}
       max={total}
-      onUndo={back}
+      onExit={onExit}
+      onUndo={undo}
+      notice={notice}
     >
       {(lookUp) => (
         <>
