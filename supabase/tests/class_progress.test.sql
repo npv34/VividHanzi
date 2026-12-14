@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(22);
 
 select tests.create_user('t@x.vn', 'teacher') as t \gset
 select tests.create_user('t2@x.vn', 'teacher') as t2 \gset
@@ -94,6 +94,16 @@ select is((select count(*) from public.class_progress(:'c3')), 3::bigint, 'đủ
 select ok((select courses->'courses' ? 'k1' from public.class_progress(:'c3') where email = 'u@x.vn'), 'dòng của U vẫn nguyên');
 select is((select array_agg(courses->'courses') from public.class_progress(:'c3') where email in ('y@x.vn', 'z@x.vn')), array['{}', '{}']::jsonb[], 'courses hỏng -> {}');
 
+-- Nhận xét AI: lấy dòng mới nhất, bỏ dòng viết trước khi vào lớp
+select tests.clear_authentication();
+insert into public.learner_insights (user_id, week, text, actions, created_at) values
+  (:'u', '2026-12-07', 'tuần trước', '{}', now() + interval '1 minute'),
+  (:'u', '2026-12-14', 'tuần này', '{}', now() + interval '2 minutes'),
+  (:'x', '2026-12-14', 'viết trước khi vào lớp', '{}', now() - interval '1 day');
+select tests.authenticate_as(:'t');
+select is((select insight_text from public.class_progress(:'c') where email = 'u@x.vn'), 'tuần này', 'nhận xét mới nhất của U');
+select is((select insight_week from public.class_progress(:'c') where email = 'u@x.vn'), '2026-12-14'::date, 'tuần của nhận xét');
+select is((select insight_text from public.class_progress(:'c') where email = 'x@x.vn'), null, 'nhận xét trước khi vào lớp: null');
 
 select tests.clear_authentication();
 update public.profiles set role = 'user' where id = :'t';
