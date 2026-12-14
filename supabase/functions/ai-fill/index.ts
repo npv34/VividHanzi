@@ -6,6 +6,7 @@ import { buildChatRequest, parseChatReply, splitForProvider } from './provider.t
 import { createProviderCaller, loadActiveProvider, type ProviderOutcome } from '../_shared/aiProvider.ts'
 import { buildLessonRequest, buildOutlineRequest, parseCourseLessonRequest, parseCourseOutlineRequest, parseLessonReply, parseOutlineReply } from './courseImport.ts'
 import { buildGrammarNoteRequest, buildPinyinRequest, buildQuestionsRequest, parseGrammarNoteReply, parseGrammarNoteRequest, parsePinyinReply, parsePinyinRequest, parseQuestionsReply, parseQuestionsRequest } from './reviewFixes.ts'
+import { buildContentReviewRequest, parseContentReviewRequest, parseReviewReply } from './contentReview.ts'
 import { buildGrammarReviewRequest, parseGrammarReviewReply, parseGrammarReviewRequest } from './grammarReview.ts'
 
 const corsHeaders = {
@@ -48,6 +49,7 @@ Deno.serve(async (request: Request) => {
     : bodyKind === 'grammar_note' ? parseGrammarNoteRequest(body)
     : bodyKind === 'questions' ? parseQuestionsRequest(body)
     : bodyKind === 'grammar_review' ? parseGrammarReviewRequest(body)
+    : bodyKind === 'content_review' ? parseContentReviewRequest(body)
     : parseAiFillRequest(body)
   if (!parsed.ok) return respond(parsed.status, { error: parsed.error })
   const requestKind = parsed.kind
@@ -126,6 +128,16 @@ Deno.serve(async (request: Request) => {
     const outcome = await callWithRetry(
       (jsonMode) => buildGrammarReviewRequest(notes, provider.model, { jsonMode }),
       (reply) => parseGrammarReviewReply(reply, askedIds),
+    )
+    return 'result' in outcome ? respond(200, { results: outcome.result }) : failWith(outcome)
+  }
+
+  if (parsed.kind === 'content_review') {
+    const units = parsed.units
+    const askedIds = new Set(units.map((u) => u.id))
+    const outcome = await callWithRetry(
+      (jsonMode) => buildContentReviewRequest(units, provider.model, { jsonMode }),
+      (reply) => parseReviewReply(reply, askedIds),
     )
     return 'result' in outcome ? respond(200, { results: outcome.result }) : failWith(outcome)
   }

@@ -1,13 +1,12 @@
 /** Plain TypeScript (no Deno APIs) so that vitest can test it. AI reads grammar notes and flags what a person should check. */
-import { extractJson, type ChatRequest } from './provider.ts'
+import type { ChatRequest } from './provider.ts'
 import { IMPORT_MAX_TOKENS } from './courseImport.ts'
-import { contentOf, text, withJsonMode } from './reviewFixes.ts'
+import { withJsonMode } from './reviewFixes.ts'
+import { parseReviewReply, type ReviewResult } from './contentReview.ts'
 
 /** One call is one AI charge; ten notes keep the reply well inside max_tokens. */
 export const GRAMMAR_REVIEW_MAX_NOTES = 10
 export const REVIEW_LIMITS = { id: 100, word: 100, pinyin: 200, title: 200, pattern: 300, explanation: 4000, zh: 300, translation: 500, examples: 8 }
-const MAX_ISSUES = 3
-const MAX_ISSUE_LENGTH = 300
 
 export interface ReviewNote {
   id: string
@@ -17,11 +16,6 @@ export interface ReviewNote {
   pattern: string
   explanation: string
   examples: { zh: string; translation: string }[]
-}
-export interface ReviewResult {
-  id: string
-  ok: boolean
-  issues: string[]
 }
 
 const bad = { ok: false, status: 400, error: 'bad_request' } as const
@@ -80,18 +74,4 @@ export function buildGrammarReviewRequest(notes: ReviewNote[], model: string, op
   )
 }
 
-/** Notes the reply leaves out are not in the result: the caller treats them as not reviewed, never as fine. */
-export function parseGrammarReviewReply(body: unknown, askedIds: Set<string>): ReviewResult[] | null {
-  const content = contentOf(body)
-  if (typeof content !== 'string') return null
-  const parsed = extractJson(content) as { results?: unknown } | null
-  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.results)) return null
-  const out: ReviewResult[] = []
-  for (const raw of parsed.results) {
-    const { id, ok, issues } = (raw ?? {}) as { id?: unknown; ok?: unknown; issues?: unknown }
-    if (typeof id !== 'string' || !askedIds.has(id) || typeof ok !== 'boolean' || out.some((r) => r.id === id)) continue
-    const list = ok || !Array.isArray(issues) ? [] : issues.map(text).filter((s) => s !== '').slice(0, MAX_ISSUES).map((s) => s.slice(0, MAX_ISSUE_LENGTH))
-    out.push({ id, ok, issues: list })
-  }
-  return out.length > 0 ? out : null
-}
+export { parseReviewReply as parseGrammarReviewReply, type ReviewResult }
