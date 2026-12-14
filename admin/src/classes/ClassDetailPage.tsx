@@ -7,6 +7,7 @@ import { Dialog } from '../components/Dialog.tsx'
 import { MoreMenu } from '../components/MoreMenu.tsx'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
+import { ClassProgress } from './ClassProgress.tsx'
 import { classErrorText } from './classError.ts'
 import {
   addClassCourse,
@@ -243,6 +244,7 @@ export function ClassDetailPage() {
       </label>
       {archived && <p className="mb-6 rounded-xl bg-paper p-3 text-ink-muted">{text.classArchived}</p>}
       {coursesSection}
+      <ClassProgress client={client} classId={classId} courses={courses} />
       {!archived && (
         <>
           <section className="mb-6">

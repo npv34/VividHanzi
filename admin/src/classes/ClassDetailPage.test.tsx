@@ -58,6 +58,12 @@ beforeEach(() => {
 })
 
 describe('ClassDetailPage', () => {
+  it('shows the progress section after the courses', async () => {
+    setup()
+    const heads = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent)
+    expect(heads.indexOf(text.classes.progress)).toBe(heads.indexOf(text.classes.courses) + 1)
+  })
+
   it('approves a request', async () => {
     setup()
     const row = (await screen.findByText('req@x.com')).closest('li')!

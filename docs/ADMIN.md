@@ -229,6 +229,14 @@ Switching to the new reading storage drops the old `readings` table. If your
 Supabase project still has readings you want to keep, export them to JSON
 before running `supabase db push`.
 
+## Class progress
+
+A class page has a Progress section for the teacher: one row per member, with
+lessons done per class course, the date of the last new lesson (with a warning
+after 7 days without one) and when the member last synced. It is read-only and
+comes from the progress each member's app has synced; only the class courses'
+progress is returned, nothing else in a member's data.
+
 ## Redirect URLs and Google sign-in
 
 The admin app is served from its own address ("your admin URL"), so sign-in
