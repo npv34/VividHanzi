@@ -148,7 +148,7 @@ describe('parseEmails', () => {
 })
 
 describe('class progress api', () => {
-  const progRow = (courses: unknown) => ({ user_id: 'u', email: 'a@x.vn', display_name: null, synced_at: 'd', courses })
+  const progRow = (courses: unknown) => ({ user_id: 'u', email: 'a@x.vn', display_name: null, synced_at: 'd', courses, insight_text: null as string | null, insight_week: null as string | null })
 
   it('getClassProgress maps rows and validates courses', async () => {
     const k1 = { lessons: { a: { status: 'done', at: 'd', score: 1 }, bad: { status: 'x' } } }
@@ -160,6 +160,14 @@ describe('class progress api', () => {
     expect(rows[0]).toMatchObject({ userId: 'u', email: 'a@x.vn', displayName: null, syncedAt: 'd' })
     expect(rows[1]!.courses).toBeNull()
     expect(fake.calls).toEqual(call('class_progress', { p_class: 'c' }))
+    expect(rows[0]).toMatchObject({ insightText: null, insightWeek: null })
+  })
+
+  it('getClassProgress maps the weekly note', async () => {
+    const fake = createFakeSupabase({
+      rpc: { class_progress: () => ({ data: [{ ...progRow(null), insight_text: 'Tốt.', insight_week: '2026-12-14' }] }) },
+    })
+    expect((await getClassProgress(fake, 'c'))[0]).toMatchObject({ insightText: 'Tốt.', insightWeek: '2026-12-14' })
   })
 
   it('getClassProgress drops a wrong version', async () => {

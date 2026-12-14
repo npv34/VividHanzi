@@ -54,6 +54,19 @@ describe('AiProvidersPage', () => {
     expect(primaryButtons().map((b) => b.textContent)).toEqual(['+ Thêm nhà cung cấp'])
   })
 
+  it('shows the weekly learner note switch and saves a change', async () => {
+    const user = userEvent.setup()
+    const { fake, limitUpdates } = setup()
+    const box = await screen.findByRole('checkbox', { name: 'Nhận xét học tập hằng tuần cho học viên' })
+    await waitFor(() => expect(box).not.toBeDisabled())
+    expect(box).not.toBeChecked()
+    expect(screen.getByText('Mỗi học viên có học trong tuần tốn tối đa một lượt AI mỗi tuần.')).toBeInTheDocument()
+    await user.click(box)
+    await waitFor(() => expect(limitUpdates).toEqual([{ learner_insights: true }]))
+    expect(box).toBeChecked()
+    void fake
+  })
+
   it('lists providers and activates one through the rpc', async () => {
     const user = userEvent.setup()
     const { fake } = setup()

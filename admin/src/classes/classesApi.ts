@@ -157,11 +157,13 @@ export interface MemberProgress {
   displayName: string | null
   syncedAt: string | null
   courses: CourseProgress | null
+  insightText: string | null
+  insightWeek: string | null
 }
 
 export async function getClassProgress(client: SupabaseClient, classId: string): Promise<MemberProgress[]> {
   const rows =
-    (await rpc<{ user_id: string; email: string; display_name: string | null; synced_at: string | null; courses: unknown }[] | null>(
+    (await rpc<{ user_id: string; email: string; display_name: string | null; synced_at: string | null; courses: unknown; insight_text: string | null; insight_week: string | null }[] | null>(
       client,
       'class_progress',
       { p_class: classId },
@@ -171,6 +173,8 @@ export async function getClassProgress(client: SupabaseClient, classId: string):
     email: r.email,
     displayName: r.display_name,
     syncedAt: r.synced_at,
+    insightText: r.insight_text ?? null,
+    insightWeek: r.insight_week ?? null,
     // Same validation the app applies to its own storage.
     courses:
       r.courses == null ? null : loadCourseProgress(createMemoryStorage({ [COURSES_STORAGE_KEY]: JSON.stringify(r.courses) })),

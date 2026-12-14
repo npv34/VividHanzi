@@ -15,6 +15,8 @@ export interface ProgressRow {
   notStarted: boolean
   stale: boolean
   cells: CourseCell[]
+  insightText: string | null
+  insightWeek: string | null
 }
 
 /** Whole calendar days in local time, never negative. */
@@ -50,6 +52,8 @@ export function buildProgressRows(
       notStarted,
       stale: !notStarted && daysBetween(lastLessonAt, now) >= STALE_DAYS,
       cells,
+      insightText: m.insightText,
+      insightWeek: m.insightWeek,
     }
   })
   // Never synced, then synced but not started, then oldest activity first.

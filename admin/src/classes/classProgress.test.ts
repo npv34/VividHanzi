@@ -21,6 +21,8 @@ const member = (email: string, courses: CourseProgress | null, syncedAt: string 
   userId: email,
   email,
   displayName: null,
+  insightText: null,
+  insightWeek: null,
   syncedAt,
   courses,
 })

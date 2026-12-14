@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -22,7 +23,7 @@ const content = (n: number): CourseContent => ({
 })
 const cc = (slug: string, title = slug, published = true): api.ClassCourse => ({ contentId: slug, slug, title, published, addedAt: 'd' })
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 86400000).toISOString()
-const member = (email: string, syncedAt: string | null, courses: api.MemberProgress['courses']): api.MemberProgress => ({ userId: email, email, displayName: null, syncedAt, courses })
+const member = (email: string, syncedAt: string | null, courses: api.MemberProgress['courses']): api.MemberProgress => ({ userId: email, email, displayName: null, syncedAt, courses, insightText: null, insightWeek: null })
 const done = (at: string, ...ids: string[]) => ({ lessons: Object.fromEntries(ids.map((i) => [i, { status: 'done' as const, at, score: 1 }])) })
 const client = {} as SupabaseClient
 
@@ -67,6 +68,7 @@ describe('ClassProgress', () => {
       'Khoá Cũ',
       text.classes.progressLastLesson,
       text.classes.progressSynced,
+      text.classes.progressInsight,
     ])
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual(['new@x.com', 'old@x.com', 'fresh@x.com'])
@@ -99,5 +101,24 @@ describe('ClassProgress', () => {
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent)
     expect(heads).toContain('Same · a')
     expect(heads).toContain('Same · b')
+  })
+
+  it('shows the first sentence of the AI note, expands to the full text and week, and dashes when none', async () => {
+    vi.mocked(api.loadCourseContents).mockResolvedValue(new Map([['k1', splitCourse(content(2))]]))
+    vi.mocked(api.getClassProgress).mockResolvedValue([
+      { ...member('a@x.com', iso(0), null), insightText: 'Em học đều. Cần ôn thanh điệu.', insightWeek: '2026-12-14' },
+      member('b@x.com', iso(0), null),
+    ])
+    render(<ClassProgress client={client} classId="c1" courses={[cc('k1')]} />)
+    await screen.findByText('a@x.com')
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(within(rows[1]!).getByText('—')).toBeInTheDocument()
+    const btn = within(rows[0]!).getByRole('button', { name: /Em học đều/ })
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+    expect(within(rows[0]!).queryByText(/Cần ôn thanh điệu/)).toBeNull()
+    await userEvent.setup().click(btn)
+    expect(btn).toHaveAttribute('aria-expanded', 'true')
+    expect(within(rows[0]!).getByText(/Cần ôn thanh điệu/)).toBeInTheDocument()
+    expect(within(rows[0]!).getByText(`tuần ${'14/12/2026'}`)).toBeInTheDocument()
   })
 })

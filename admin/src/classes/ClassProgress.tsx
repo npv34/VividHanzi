@@ -27,6 +27,19 @@ function cell(c: CourseCell, notStarted: boolean) {
   )
 }
 
+function InsightCell({ text: note, week }: { text: string | null; week: string | null }) {
+  const [open, setOpen] = useState(false)
+  if (!note) return '—'
+  // shortcut: first sentence by punctuation only, abbreviations like "TS." cut early; fine for short notes
+  const first = note.match(/^.+?[.!?。！？](?=\s|$)/s)?.[0] ?? note
+  return (
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-left underline-offset-2 hover:underline">
+      {open ? note : first}
+      {open && week && <span className="block text-sm text-ink-muted">{text.classes.progressInsightWeek(new Date(`${week}T12:00:00`).toLocaleDateString('vi-VN'))}</span>}
+    </button>
+  )
+}
+
 export function ClassProgress({ client, classId, courses }: { client: SupabaseClient; classId: string; courses: ClassCourse[] }) {
   const headingId = useId()
   const [data, setData] = useState<Loaded | 'failed' | null>(null)
@@ -64,7 +77,7 @@ export function ClassProgress({ client, classId, courses }: { client: SupabaseCl
     body = (
       <DataTable
         labelledBy={headingId}
-        headers={[text.classes.progressStudent, ...courses.map(title), text.classes.progressLastLesson, text.classes.progressSynced]}
+        headers={[text.classes.progressStudent, ...courses.map(title), text.classes.progressLastLesson, text.classes.progressSynced, text.classes.progressInsight]}
         rows={rows.map((r) => [
           <>
             <div>{r.email}</div>
@@ -84,6 +97,7 @@ export function ClassProgress({ client, classId, courses }: { client: SupabaseCl
             '–'
           ),
           r.syncedAt ? when(r.syncedAt, now) : text.classes.progressNeverSynced,
+          <InsightCell text={r.insightText} week={r.insightWeek} />,
         ])}
       />
     )

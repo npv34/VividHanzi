@@ -7,7 +7,7 @@ import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { Dialog } from '../components/Dialog.tsx'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
-import { deleteAiProvider, getAiDailyLimit, listAiProviders, saveAiProvider, setActiveAiProvider, setAiDailyLimit, type AiProvider } from './aiApi.ts'
+import { deleteAiProvider, getAiDailyLimit, getLearnerInsights, setLearnerInsights, listAiProviders, saveAiProvider, setActiveAiProvider, setAiDailyLimit, type AiProvider } from './aiApi.ts'
 
 const inputClasses = 'w-full rounded-xl border border-line bg-surface px-3 py-2'
 const SAMPLE_URLS = [
@@ -190,6 +190,7 @@ export function AiProvidersPage() {
         </form>
       </Dialog>
       <DailyLimit client={client} />
+      <LearnerInsights client={client} />
       <div className="rounded-xl border border-line bg-surface p-4">
         <p className="text-sm text-ink-muted">
           {text.ai.secretsNote} <code>{text.ai.secretsCommand}</code>
@@ -281,6 +282,48 @@ function DailyLimit({ client }: { client: SupabaseClient }) {
         </form>
       )}
       <p className="mt-2 text-sm text-ink-muted">{text.ai.limitHint}</p>
+    </section>
+  )
+}
+
+function LearnerInsights({ client }: { client: SupabaseClient }) {
+  const toast = useToast()
+  const [on, setOn] = useState<boolean | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    getLearnerInsights(client).then(
+      (v) => !cancelled && setOn(v),
+      () => !cancelled && setLoadFailed(true),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [client])
+
+  const change = async (next: boolean) => {
+    try {
+      await setLearnerInsights(client, next)
+      setOn(next)
+    } catch {
+      toast.error(text.ai.insightsError)
+    }
+  }
+
+  return (
+    <section className="mt-6 rounded-xl border border-line bg-surface p-4">
+      {loadFailed ? (
+        <p role="alert" className="text-danger">
+          {text.ai.insightsLoadError}
+        </p>
+      ) : (
+        <label className="flex items-center gap-2 font-medium">
+          <input type="checkbox" checked={on === true} disabled={on === null} onChange={(event) => void change(event.target.checked)} />
+          {text.ai.insightsLabel}
+        </label>
+      )}
+      <p className="mt-2 text-sm text-ink-muted">{text.ai.insightsHint}</p>
     </section>
   )
 }
