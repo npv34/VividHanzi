@@ -12,6 +12,20 @@ export type ChatRequest = {
 const KEY_SECRET = /^AI_KEY_[A-Z0-9_]+$/
 export const isAllowedKeySecret = (name: string): boolean => KEY_SECRET.test(name)
 
+/** The provider hosts documented in docs/ADMIN.md. The key is only ever sent to one of these. */
+export const ALLOWED_PROVIDER_HOSTS = ['api.openai.com', 'api.deepseek.com', 'generativelanguage.googleapis.com', 'api.groq.com', 'openrouter.ai']
+
+/** https, an allowed host with no port, no credentials; any path. */
+export function isAllowedProviderUrl(url: string): boolean {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return false
+  }
+  return u.protocol === 'https:' && u.username === '' && u.password === '' && ALLOWED_PROVIDER_HOSTS.includes(u.host)
+}
+
 export function extractJson(text: string): unknown {
   const candidates = [text, text.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1], text.match(/\{[\s\S]*\}/)?.[0]]
   for (const c of candidates) {
@@ -51,6 +65,7 @@ export function createProviderCaller(provider: { base_url: string; model: string
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({ ...build(jsonMode), ...providerExtras(String(provider.base_url)) }),
         signal: AbortSignal.timeout(60000),
+        redirect: 'error', // a redirect must not carry the key to another host
       })
       if (!res.ok) {
         // Status only: the provider's body may echo the prompt
@@ -88,11 +103,12 @@ type AdminClient = { from(table: 'ai_providers'): any }
 export async function loadActiveProvider(
   admin: AdminClient,
   env: (name: string) => string | undefined,
-): Promise<{ provider: ProviderRow; key: string } | { error: 'no_provider' | 'missing_key' | 'server_error' }> {
+): Promise<{ provider: ProviderRow; key: string } | { error: 'no_provider' | 'provider_not_allowed' | 'missing_key' | 'server_error' }> {
   const { data, error } = await admin.from('ai_providers').select('base_url, model, key_secret').eq('is_active', true).maybeSingle()
   if (error) return { error: 'server_error' }
   const provider = data as ProviderRow | null
   if (!provider) return { error: 'no_provider' }
+  if (!isAllowedProviderUrl(provider.base_url)) return { error: 'provider_not_allowed' }
   const key = isAllowedKeySecret(provider.key_secret) ? env(provider.key_secret) : undefined
   if (!key) return { error: 'missing_key' }
   return { provider, key }

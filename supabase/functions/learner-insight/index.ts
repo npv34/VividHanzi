@@ -2,7 +2,7 @@
 // active AI provider, at most one per learner per week. Never writes ai_usage.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { createProviderCaller, loadActiveProvider } from '../_shared/aiProvider.ts'
-import { buildInsightRequest, isPeekRequest, parseInsightReply, parseInsightSummary, weekOf } from './insight.ts'
+import { buildInsightRequest, isOverWeeklyLimit, isPeekRequest, parseInsightReply, parseInsightSummary, readInsightBody, weekOf } from './insight.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -40,19 +40,20 @@ Deno.serve(async (request: Request) => {
   if (existingError) return respond(500, { error: 'server_error' })
   if (existing) return respond(200, existing)
 
-  let body: unknown = null
-  try {
-    body = await request.json()
-  } catch {
-    // leave null: rejected as bad_request below
-  }
+  const read = await readInsightBody(request)
+  if ('tooLarge' in read) return respond(413, { error: 'too_large' })
+  const { body } = read
   if (isPeekRequest(body)) return respond(200, { none: true })
   const parsed = parseInsightSummary(body)
   if (!parsed.ok) return respond(400, { error: 'bad_request' })
   const { summary } = parsed
 
   const loaded = await loadActiveProvider(admin, (name) => Deno.env.get(name))
-  if ('error' in loaded) return respond(loaded.error === 'no_provider' ? 409 : 500, { error: loaded.error })
+  if ('error' in loaded) return respond(loaded.error === 'no_provider' || loaded.error === 'provider_not_allowed' ? 409 : 500, { error: loaded.error })
+  // Counted before the call, failures included; the increment is atomic so parallel calls cannot pass the cap.
+  const { data: attempts, error: attemptError } = await admin.rpc('record_insight_attempt', { p_user: userId, p_week: week })
+  if (attemptError || typeof attempts !== 'number') return respond(500, { error: 'server_error' })
+  if (isOverWeeklyLimit(attempts)) return respond(429, { error: 'weekly_limit' })
   const outcome = await createProviderCaller(loaded.provider, loaded.key, 'learner_insight')(
     (jsonMode) => buildInsightRequest(summary, loaded.provider.model, { jsonMode }),
     (reply) => parseInsightReply(reply, summary.actions),

@@ -1,6 +1,6 @@
 // Supabase Edge Function (Deno). Lets an admin ban or unban an account.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { BAN_DURATION, UNBAN_DURATION, parseAdminUsersRequest } from './request.ts'
+import { BAN_DURATION, UNBAN_DURATION, banRefusal, parseAdminUsersRequest } from './request.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -41,6 +41,12 @@ Deno.serve(async (request: Request) => {
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
     auth: { persistSession: false },
   })
+  if (parsed.action === 'ban') {
+    const { data: target, error: roleError } = await admin.from('profiles').select('role').eq('id', parsed.userId).maybeSingle()
+    if (roleError) return respond(500, { error: 'server_error' })
+    const refusal = banRefusal(parsed.action, target?.role)
+    if (refusal) return respond(refusal.status, { error: refusal.error })
+  }
   const { error } = await admin.auth.admin.updateUserById(parsed.userId, {
     ban_duration: parsed.action === 'ban' ? BAN_DURATION : UNBAN_DURATION,
   })

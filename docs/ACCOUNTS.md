@@ -98,5 +98,10 @@ so they also open offline.
    `http://localhost:5173`; redirect URI
    `https://<project>.supabase.co/auth/v1/callback`.
 4. Supabase → Authentication → URL Configuration: site URL your app URL;
-   redirect URLs `<your app URL>/**`, `<your admin URL>/**` (if used),
-   `http://localhost:5173/**` and `http://localhost:5174/**`.
+   redirect URLs `<your app URL>/**` and `<your admin URL>/**` (if used).
+   `localhost` URLs belong only in the local `supabase/config.jsonc`, never in
+   the production project.
+5. Check the hosted settings listed in
+   [`ADMIN.md`](ADMIN.md#hosted-settings-to-check): Confirm email ON, minimum
+   password length 8 or more, MFA for staff, and consider disabling password
+   sign-up.

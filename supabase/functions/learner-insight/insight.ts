@@ -28,6 +28,24 @@ const isIn = <T extends string>(list: readonly T[], v: unknown): v is T => list.
  */
 export const isPeekRequest = (body: unknown): boolean => typeof body === 'object' && body !== null && (body as Record<string, unknown>).peek === true
 
+export const MAX_BODY_CHARS = 16 * 1024
+
+/** The JSON body (null if unreadable), or tooLarge past 16 KB. A too-large Content-Length is refused before reading. */
+export async function readInsightBody(request: Request): Promise<{ body: unknown } | { tooLarge: true }> {
+  if (Number(request.headers.get('Content-Length')) > MAX_BODY_CHARS) return { tooLarge: true }
+  const text = await request.text().catch(() => '')
+  if (text.length > MAX_BODY_CHARS) return { tooLarge: true }
+  try {
+    return { body: JSON.parse(text) }
+  } catch {
+    return { body: null } // rejected as bad_request by the caller
+  }
+}
+
+export const MAX_WEEKLY_ATTEMPTS = 3
+/** `count` is this attempt's number from record_insight_attempt, so the 4th call of a week is refused. */
+export const isOverWeeklyLimit = (count: number): boolean => count > MAX_WEEKLY_ATTEMPTS
+
 /** Every field is copied out by name, so nothing the app sends beyond the summary reaches the provider. */
 export function parseInsightSummary(body: unknown): { ok: true; summary: InsightSummary } | { ok: false } {
   const bad = { ok: false } as const

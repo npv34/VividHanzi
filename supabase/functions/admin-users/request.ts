@@ -18,3 +18,7 @@ export function parseAdminUsersRequest(body: unknown, callerId: string): AdminUs
   if (userId.toLowerCase() === callerId.toLowerCase()) return { ok: false, status: 422, error: 'cannot_ban_self' }
   return { ok: true, action, userId }
 }
+
+/** An admin cannot be banned; demote them first. `targetRole` is profiles.role, read with the service role. */
+export const banRefusal = (action: 'ban' | 'unban', targetRole: unknown): { status: 422; error: 'cannot_ban_admin' } | null =>
+  action === 'ban' && targetRole === 'admin' ? { status: 422, error: 'cannot_ban_admin' } : null

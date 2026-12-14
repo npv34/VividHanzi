@@ -39,8 +39,9 @@ install is needed.
 4. Sign in with an email link. Local email never leaves your machine: open the
    inbox (Inbucket/Mailpit, usually http://127.0.0.1:54324; `supabase status`
    shows the port) and click the link. The local `supabase/config.jsonc` already allows redirects to
-   `http://localhost:5173` and `http://localhost:5174`; a real project needs its
-   own URLs added in the dashboard (see below).
+   `http://localhost:5173` and `http://localhost:5174`. Those `localhost` URLs
+   belong only in local config; a real project lists only its own URLs in the
+   dashboard (see below).
 5. A new account is a `user`, so the admin area refuses it. Make yourself admin
    as described in "First admin" below, using the local database (for example
    Supabase Studio from `supabase status`).
@@ -80,9 +81,10 @@ npx supabase db push
 Migration `20261209000001_drop_readings.sql` drops the old private `readings`
 table, irreversibly: export any old readings before running `db push`.
 
-`admin-users` is the Edge Function that bans and unbans accounts. It is the
-only place that uses the service role key, which Supabase provides to the
-function itself as `SUPABASE_SERVICE_ROLE_KEY`. Never put that key in a `.env`
+`admin-users` is the Edge Function that bans and unbans accounts; it refuses
+to ban an admin (demote them first). The service role key is used only inside
+the Edge Functions `admin-users`, `ai-fill` and `learner-insight`; Supabase
+provides it to them as `SUPABASE_SERVICE_ROLE_KEY`. Never put that key in a `.env`
 file or in browser code. The function is deployed with JWT verification on
 (`supabase/config.jsonc`), and it also checks that the caller is an admin.
 
@@ -118,13 +120,19 @@ Secret names must match `AI_KEY_[A-Z0-9_]+`. Sample base URLs:
 - `https://api.groq.com/openai/v1`
 - `https://openrouter.ai/api/v1`
 
+The functions only call a base URL on one of these five hosts, over https
+(`ALLOWED_PROVIDER_HOSTS` in `supabase/functions/_shared/aiProvider.ts`), and
+never follow a redirect. Any other host answers `provider_not_allowed`; adding
+a provider means adding its host there and redeploying the functions.
+
 Never put a provider key in a `.env` file, in browser code, or in the admin
 UI: the UI only stores the secret's name.
 
 `learner-insight` writes a learner's weekly study note with the same active
 provider. It is off until an admin turns on "Nhận xét học tập hằng tuần cho học
 viên" on the AI page. Each learner who studied that week costs at most one AI
-call per week; these calls do not count against the daily limit. Only the study
+call per week, and at most 3 attempts a week, failed ones included (then
+`429 weekly_limit`); these calls do not count against the daily limit. Only the study
 numbers are sent to the provider, never a name, email or user id.
 
 ## Import a PDF textbook
@@ -250,12 +258,25 @@ The admin app is served from its own address ("your admin URL"), so sign-in
 has to allow it:
 
 - Supabase → Authentication → URL Configuration → Redirect URLs: add
-  `<your admin URL>/**`. For local work also add `http://localhost:5174/**`.
+  `<your admin URL>/**`. Never add `localhost` URLs to the production
+  project; local work uses the local stack, whose `supabase/config.jsonc`
+  already allows them.
 - Google Cloud → the OAuth client → Authorized JavaScript origins: add your
   admin URL (and `http://localhost:5174` for local work). The redirect URI
   stays `https://<project>.supabase.co/auth/v1/callback`.
 
 Keep the learner app's entries too (see [`ACCOUNTS.md`](ACCOUNTS.md)).
+
+### Hosted settings to check
+
+These live in the Supabase dashboard, not in the repository:
+
+- Authentication → Sign In / Providers → Email: "Confirm email" ON.
+- Minimum password length 8 or more.
+- MFA for staff (teachers and admins).
+- Consider disabling password sign-up if everyone signs in with Google or an
+  email link.
+- Redirect URLs list only real app and admin URLs, no `localhost`.
 
 ## Deploy to Cloudflare Pages
 
@@ -287,7 +308,8 @@ fails harmlessly with 404s in the console.
   open the admin URL; without the `admin` role the database refuses the data.
 - Banning an account takes effect when its current access token expires, so
   within 1 hour at most. Until then an already signed-in session keeps working.
-- The service role key exists only inside the `admin-users` Edge Function.
+- The service role key exists only inside the `admin-users`, `ai-fill` and
+  `learner-insight` Edge Functions.
 
 ## Deleting drafts
 

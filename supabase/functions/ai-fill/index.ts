@@ -73,7 +73,7 @@ Deno.serve(async (request: Request) => {
   if (Number(used) > limit) return refundAndRespond(429, 'daily_limit')
 
   const loaded = await loadActiveProvider(admin, (name) => Deno.env.get(name))
-  if ('error' in loaded) return refundAndRespond(loaded.error === 'no_provider' ? 409 : 500, loaded.error)
+  if ('error' in loaded) return refundAndRespond(loaded.error === 'no_provider' || loaded.error === 'provider_not_allowed' ? 409 : 500, loaded.error)
   const { provider } = loaded
   const callWithRetry = createProviderCaller(provider, loaded.key, requestKind)
   // A timeout or an unusable reply may still have been billed, so it keeps the charge.
