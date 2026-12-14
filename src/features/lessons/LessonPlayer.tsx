@@ -233,7 +233,8 @@ function LessonSessionBody({
       advance(answerStep(state, correct))
     })
   // Past the lesson's own steps come the redone questions
-  const section = state.index >= originalCount ? t('lesson.section.retry') : t(SECTION_LABELS[step.section])
+  const retry = state.index >= originalCount
+  const section = retry ? t('lesson.section.retry') : t(SECTION_LABELS[step.section])
   const progressText = `${section} · ${t('lesson.progress', { current: state.index + setup.startAt + 1, total })}`
 
   return (
@@ -247,7 +248,7 @@ function LessonSessionBody({
       onContinue={next}
       onExit={onExit}
       notice={!setup.speaks && <NoVoiceNote />}
-      recordResult={course !== undefined ? recordResult : undefined}
+      recordResult={course !== undefined ? (result) => recordResult({ ...result, ...(retry && { retry: true as const }) }) : undefined}
     />
   )
 }

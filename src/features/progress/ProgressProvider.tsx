@@ -26,11 +26,11 @@ export function ProgressProvider({ children, storage }: ProgressProviderProps) {
     () => ({
       progress,
       recordAnswer: (itemId, correct) => setProgress((current) => recordAnswer(current, itemId, correct, new Date())),
-      recordResult: ({ itemId, exerciseType, correct, skills }) => {
+      recordResult: ({ itemId, exerciseType, correct, skills, retry }) => {
         const skill = EXERCISE_SKILLS[exerciseType]
         setProgress((current) =>
           skill === 'writing'
-            ? recordWritingAnswer(current, itemId, correct, new Date())
+            ? recordWritingAnswer(current, itemId, correct, new Date(), retry)
             : recordAnswer(current, itemId, correct, new Date(), skills ?? { [skill]: correct }),
         )
       },

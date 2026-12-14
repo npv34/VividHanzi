@@ -87,4 +87,6 @@ export interface ExerciseResult {
    * the exercise's skill (EXERCISE_SKILLS).
    */
   skills?: SkillResults
+  /** Answered on an in-session retry of an exercise missed earlier in the session. */
+  retry?: true
 }

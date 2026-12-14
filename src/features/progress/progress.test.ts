@@ -40,6 +40,18 @@ describe('recordWritingAnswer', () => {
     expect('lastWrong' in right.writing['word:谢谢']!).toBe(false)
     expect(right.items).toBe(read.items)
   })
+
+  it('keeps a failed last attempt when the pass is an in-session retry', () => {
+    const wrong = recordWritingAnswer(createEmptyProgress(), 'word:谢谢', false, monday)
+    const retried = recordWritingAnswer(wrong, 'word:谢谢', true, monday, true)
+    expect(retried.writing['word:谢谢']?.lastWrong).toBe(true)
+    expect(retried.writing['word:谢谢']?.timesCorrect).toBe(1)
+    // A fail on a retry still marks it; a first-attempt pass clears it
+    expect(recordWritingAnswer(createEmptyProgress(), 'word:谢谢', false, monday, true).writing['word:谢谢']?.lastWrong).toBe(true)
+    expect(recordWritingAnswer(retried, 'word:谢谢', true, tuesday).writing['word:谢谢']?.lastWrong).toBeUndefined()
+    // A retry pass on a word not marked wrong does not mark it
+    expect(recordWritingAnswer(createEmptyProgress(), 'word:谢谢', true, monday, true).writing['word:谢谢']?.lastWrong).toBeUndefined()
+  })
 })
 
 describe('recordAnswer', () => {

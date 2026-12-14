@@ -66,6 +66,7 @@ Trang `/study/practice` nhận thêm hai nguồn từ:
   - trang luyện viết: chấm bằng `gradeWriting`, tức sai khi cần "Viết giúp tôi" hoặc sai một nét từ 3 lần trở lên;
   - bước viết trong bài: chấm dễ hơn, chỉ sai khi bấm "Viết giúp tôi".
   - Viết đạt một lần ở bất kỳ chỗ nào thì từ ra khỏi danh sách.
+  - Viết đạt ở lượt làm lại ngay trong buổi (retry) **không** đưa từ ra khỏi danh sách; chỉ lần viết đầu (không phải lượt làm lại) mới tính. Viết sai ở lượt làm lại vẫn ghi là sai. *(Quyết định sau lần review cuối: buổi học hỏi lại từ sai cho tới khi đúng, nên nếu không thì danh sách gần như luôn trống.)*
   - Kết quả được ghi ngay trong `recordWritingAnswer`, nơi mọi lần viết đều đi qua. *(Mình tự quyết: một nơi ghi duy nhất, không phân biệt nguồn.)*
 - **Lọc:** toàn chữ Hán, tối đa 4 chữ, có nghĩa. **Không** bắt điều kiện đã thuộc mặt chữ (`masteryLevel ≥ 1`), vì từ viết sai trong bài có thể chưa thuộc mặt chữ. *(Mình tự quyết.)*
 - **Thứ tự:** từ sai nhiều lần nhất lên trước (`timesWrong` của bản ghi viết). Tối đa `sessionSize` từ một buổi.

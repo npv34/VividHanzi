@@ -86,7 +86,7 @@ export function PracticeSession({ exercises, dictionary, onResult, onRestart, on
             exercise={exercise}
             dictionary={dictionary}
             onAnswer={(correct, skills) => {
-              onResult(createExerciseResult(exercise, correct, skills))
+              onResult({ ...createExerciseResult(exercise, correct, skills), ...(isRetry(state) && { retry: true as const }) })
               dispatch({ type: 'answer', correct, skills, progress: shown.progress })
             }}
             onSkip={() => dispatch({ type: 'skip' })}

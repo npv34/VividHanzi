@@ -87,7 +87,7 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
         </>
       )}
       {writingCount > 0 && (
-        <ButtonLink variant="secondary" to={`/study/practice?focus=writing&course=${slug}&lesson=${group.id}`} className="self-start">
+        <ButtonLink variant="secondary" to={`/study/practice?focus=writing&course=${encodeURIComponent(slug)}&lesson=${encodeURIComponent(group.id)}`} className="self-start">
           {t('lessonOverview.practiceWriting', { n: writingCount })}
         </ButtonLink>
       )}

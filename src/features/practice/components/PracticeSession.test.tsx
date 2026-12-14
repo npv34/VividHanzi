@@ -86,9 +86,9 @@ describe('PracticeSession', () => {
     await answer(user, 'Both')
     expect(onResult).toHaveBeenLastCalledWith({ itemId: 'word:谢谢', exerciseType: 'flashcard', correct: true, skills: both })
 
-    // The retry of 你 is an answer too
+    // The retry of 你 is an answer too, marked as a retry
     await answer(user, 'Both')
-    expect(onResult).toHaveBeenLastCalledWith({ itemId: 'char:你', exerciseType: 'flashcard', correct: true, skills: both })
+    expect(onResult).toHaveBeenLastCalledWith({ itemId: 'char:你', exerciseType: 'flashcard', correct: true, skills: both, retry: true })
     expect(onResult).toHaveBeenCalledTimes(3)
   })
 

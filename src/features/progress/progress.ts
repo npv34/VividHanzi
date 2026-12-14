@@ -44,11 +44,15 @@ export function recordAnswer(
  * Like recordAnswer, for a writing exercise: it updates the item's writing
  * record (see ProgressData.writing) and leaves recognition as it was. It
  * counts for the day's activity and the streak like any other answer.
+ * A pass on an in-session `retry` keeps `lastWrong`: the session re-asks a
+ * missed word until it is right, which would otherwise empty the list.
  */
-export function recordWritingAnswer(progress: ProgressData, itemId: StudyItemId, correct: boolean, now: Date): ProgressData {
+export function recordWritingAnswer(progress: ProgressData, itemId: StudyItemId, correct: boolean, now: Date, retry = false): ProgressData {
+  const previous = progress.writing[itemId]
+  const lastWrong = !correct || (retry && previous?.lastWrong === true)
   return {
     ...progress,
-    writing: { ...progress.writing, [itemId]: { ...answeredRecord(progress.writing[itemId], itemId, correct, now), ...(!correct && { lastWrong: true as const }) } },
+    writing: { ...progress.writing, [itemId]: { ...answeredRecord(previous, itemId, correct, now), ...(lastWrong && { lastWrong: true as const }) } },
     activity: addToActivity(progress.activity, correct, now),
   }
 }

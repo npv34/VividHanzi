@@ -73,7 +73,7 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
             </Button>
           ))}
         </div>
-        {review}
+        {review && <div className="flex flex-wrap items-center gap-3">{review}</div>}
       </div>
     )
   }
