@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(19);
 
 select tests.create_user('t@x.vn', 'teacher') as t \gset
 select tests.create_user('t2@x.vn', 'teacher') as t2 \gset
@@ -9,6 +9,8 @@ select tests.create_user('u@x.vn') as u \gset
 select tests.create_user('x@x.vn') as x \gset
 select tests.create_user('w@x.vn') as w \gset
 select tests.create_user('v@x.vn') as v \gset
+select tests.create_user('y@x.vn') as y \gset
+select tests.create_user('z@x.vn') as z \gset
 
 insert into public.content (kind, slug, draft) values ('course', 'k1', '{}') returning id as k1 \gset
 insert into public.content (kind, slug, draft) values ('course', 'k2', '{}') returning id as k2 \gset
@@ -36,12 +38,30 @@ select public.class_decide(:'c', 'x@x.vn', true);
 select public.class_decide(:'c2', 'u@x.vn', true);
 select * from public.class_invite(:'c', array['v@x.vn']);
 
+-- Lớp C: U (hợp lệ) cùng Y, Z có dữ liệu hỏng
+select public.class_create('Lớp C') as c3 \gset
+select public.class_set_code(:'c3', true) as code3 \gset
+select public.class_add_course(:'c3', :'k1');
+select tests.authenticate_as(:'u');
+select public.class_join_by_code(:'code3');
+select tests.authenticate_as(:'y');
+select public.class_join_by_code(:'code3');
+select tests.authenticate_as(:'z');
+select public.class_join_by_code(:'code3');
+select tests.authenticate_as(:'t');
+select public.class_decide(:'c3', 'u@x.vn', true);
+select public.class_decide(:'c3', 'y@x.vn', true);
+select public.class_decide(:'c3', 'z@x.vn', true);
+
 -- Dữ liệu của U: k1, k2 và tiến độ chung; X chưa đồng bộ
 select tests.clear_authentication();
 insert into public.user_data (user_id, data) values (:'u', '{
   "hanzivocab.courses": {"version": 1, "courses": {"k1": {"lessons": {"l1": true}}, "k2": {"lessons": {}}}},
   "hanzivocab.progress": {"secret": true}
 }');
+insert into public.user_data (user_id, data) values
+  (:'y', '{"hanzivocab.courses": {"version": 1, "courses": null}}'),
+  (:'z', '{"hanzivocab.courses": {"version": 1, "courses": [1]}}');
 
 select tests.authenticate_as(:'t');
 select is((select count(*) from public.class_progress(:'c')), 2::bigint, 'chỉ member: 2 dòng');
@@ -66,6 +86,14 @@ select throws_ok(format($$select * from public.class_progress(%L)$$, gen_random_
 select tests.authenticate_as(:'t');
 select public.class_set_archived(:'c', true);
 select is((select count(*) from public.class_progress(:'c')), 2::bigint, 'lớp lưu trữ vẫn xem được');
+
+-- Dữ liệu hỏng của một học viên không làm hỏng cả bảng
+select tests.authenticate_as(:'t');
+select lives_ok(format($$select * from public.class_progress(%L)$$, :'c3'), 'dữ liệu hỏng không làm lỗi cả lớp');
+select is((select count(*) from public.class_progress(:'c3')), 3::bigint, 'đủ 3 dòng');
+select ok((select courses->'courses' ? 'k1' from public.class_progress(:'c3') where email = 'u@x.vn'), 'dòng của U vẫn nguyên');
+select is((select array_agg(courses->'courses') from public.class_progress(:'c3') where email in ('y@x.vn', 'z@x.vn')), array['{}', '{}']::jsonb[], 'courses hỏng -> {}');
+
 
 select tests.clear_authentication();
 update public.profiles set role = 'user' where id = :'t';

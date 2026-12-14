@@ -16,7 +16,8 @@ begin
            'version', d.data->'hanzivocab.courses'->'version',
            'courses', coalesce((
              select jsonb_object_agg(e.key, e.value)
-             from jsonb_each(coalesce(d.data->'hanzivocab.courses'->'courses', '{}')) e
+             from jsonb_each(case when jsonb_typeof(d.data->'hanzivocab.courses'->'courses') = 'object'
+                                then d.data->'hanzivocab.courses'->'courses' else '{}' end) e
              where e.key in (
                select c.slug from public.class_courses cc
                join public.content c on c.id = cc.content_id
