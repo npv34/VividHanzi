@@ -79,7 +79,8 @@ describe('CoursesPage with classes', () => {
     renderWithProviders(<CoursesPage />, { contentConfig: config, fetchFn })
     expect(await screen.findByText('Khoá Trường')).toBeInTheDocument()
     expect(screen.queryByText('Your class courses')).not.toBeInTheDocument()
-    expect(screen.queryByText('All courses')).not.toBeInTheDocument()
+    // The other course sits under its own heading below the big card
+    expect(screen.getByRole('heading', { level: 2, name: 'All courses' })).toBeInTheDocument()
   })
 })
 

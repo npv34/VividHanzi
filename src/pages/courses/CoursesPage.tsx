@@ -47,6 +47,8 @@ export function CoursesPage() {
             {others.length > 0 && <h2 className="text-xl font-semibold">{t('courses.allCourses')}</h2>}
           </>
         )}
+        {/* Below the big card the other courses need their own heading, so they don't read as part of it */}
+        {classOthers.length === 0 && active && others.length > 0 && <h2 className="text-xl font-semibold">{t('courses.allCourses')}</h2>}
         {others.map(({ slug, course }) => (
           <CourseCard key={slug} slug={slug} course={course} />
         ))}
@@ -76,7 +78,8 @@ function ActiveCourseCard({ slug, course, classNames }: { slug: string; course: 
   const next = continueLesson(course, state)
   const index = next ? groups.findIndex((g) => g.id === lessonIdOf(next.id)) : -1
   const group = groups[index]
-  const started = done > 0 || state?.current !== undefined
+  // Any finished part counts: whole lessons alone would read Start halfway through lesson 1
+  const started = Object.keys(state?.lessons ?? {}).length > 0 || state?.current !== undefined
   const base = `/courses/${slug}`
   const lessonTitle = (i: number) => t('courses.continueLesson', { n: i + 1, title: pickLocalized(groups[i]!.title, language) })
   const upNext = index < 0 ? [] : groups.slice(index + 1, index + 1 + UP_NEXT)

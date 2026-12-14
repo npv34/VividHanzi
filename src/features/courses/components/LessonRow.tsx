@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { t } from '../../../i18n/index.ts'
+import { t, type MessageKey } from '../../../i18n/index.ts'
 
 export type LessonRowStatus = 'done' | 'current' | 'todo' | 'locked'
 
@@ -9,7 +9,7 @@ const GLYPH: Record<LessonRowStatus, { mark: string; className: string }> = {
   todo: { mark: '', className: 'border-2 border-line' },
   locked: { mark: '🔒', className: 'bg-line text-ink-muted' },
 }
-const WORD: Record<LessonRowStatus, string> = {
+const WORD: Record<LessonRowStatus, MessageKey> = {
   done: 'courses.done',
   current: 'lessonOverview.status.current',
   todo: 'lessonOverview.partTodo',
@@ -28,7 +28,6 @@ export function LessonRow({ status, title, sub, count, score, to }: { status: Le
         <span className={`block font-medium ${status === 'locked' ? 'text-ink-muted' : ''}`}>{title}</span>
         {sub && <span className="block truncate text-sm text-ink-muted">{sub}</span>}
       </span>
-      <span className="sr-only">{t(WORD[status] as Parameters<typeof t>[0])}</span>
       {(count || score) && (
         <span className="shrink-0 text-right text-sm text-ink-muted">
           {count && <span className="block">{count}</span>}
@@ -38,11 +37,15 @@ export function LessonRow({ status, title, sub, count, score, to }: { status: Le
     </>
   )
   const className = 'flex min-h-14 items-center gap-3 px-1 py-2'
+  // One spoken name, status right after the title: "Từ vựng 1, đang học, 你, 好…, 8 từ"
+  const label = [title, t(WORD[status]), sub, count, score].filter(Boolean).join(', ')
   return to ? (
-    <Link to={to} className={`${className} rounded-xl hover:bg-paper`}>
+    <Link to={to} aria-label={label} className={`${className} rounded-xl hover:bg-paper`}>
       {body}
     </Link>
   ) : (
-    <div className={className}>{body}</div>
+    <div className={className} role="group" aria-label={label}>
+      {body}
+    </div>
   )
 }

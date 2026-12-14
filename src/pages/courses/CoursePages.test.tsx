@@ -110,6 +110,30 @@ describe('Courses list', () => {
     expect(await screen.findByRole('link', { name: 'Review the course' })).toHaveAttribute('href', '/courses/hsk1')
   })
 
+  it('a lesson started but not finished reads Continue, not Start', async () => {
+    const words = Array.from('一二三四五六七八九十百千万亿甲乙丙', (h) => `word:${h}`)
+    const parted = { ...course, chapters: [{ id: 'c1', title: { vi: 'Chương một' }, lessons: [{ ...lesson('p'), words }, lesson('q')] }] }
+    const fetchFn = createFakeFetch([
+      [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'hsk1', version: 1 }])],
+      [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: parted }])],
+    ]).fetch
+    const storage = memoryStorage()
+    saveCourseProgress({ hsk1: doneState('p~v1') }, storage)
+    open('/courses', storage, fetchFn)
+    expect(await screen.findByRole('link', { name: /^Continue: / })).toHaveAttribute('href', '/courses/hsk1/lessons/p')
+    expect(screen.queryByRole('link', { name: /^Start: / })).not.toBeInTheDocument()
+  })
+
+  it('other courses sit under an All courses heading, below the big card', async () => {
+    const two = createFakeFetch([
+      [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'hsk1', version: 1 }, { content_id: 'c2', kind: 'course', slug: 'two', version: 1 }])],
+      [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: course }, { content_id: 'c2', data: { ...course, title: { vi: 'Khoá hai' } } }])],
+    ]).fetch
+    open('/courses', memoryStorage(), two)
+    expect(await screen.findByRole('heading', { level: 2, name: 'All courses' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: /Khoá hai/ })).toBeInTheDocument()
+  })
+
   it('shows loading while the content is still syncing', () => {
     open('/courses', memoryStorage(), (() => new Promise(() => {})) as unknown as typeof fetch)
     expect(screen.getByRole('status')).toHaveTextContent('Loading courses…')

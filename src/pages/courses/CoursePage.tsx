@@ -177,7 +177,7 @@ function Fold({ folded, children }: { folded: boolean; children: ReactNode }) {
   if (!folded) return <>{children}</>
   return (
     <details>
-      <summary className="flex min-h-11 cursor-pointer items-center text-sm text-ink-muted hover:underline">{t('courses.showChapter')}</summary>
+      <summary className="min-h-11 cursor-pointer py-3 text-sm text-ink-muted hover:underline">{t('courses.showChapter')}</summary>
       <div className="mt-4">{children}</div>
     </details>
   )

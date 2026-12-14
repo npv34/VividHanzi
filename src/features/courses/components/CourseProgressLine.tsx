@@ -9,7 +9,9 @@ export function CourseProgressLine({ done, total, unit }: { done: number; total:
       <div className="flex-1">
         <ProgressBar value={done} max={total} label={text} />
       </div>
-      <span className="shrink-0 text-sm text-ink-muted">{text}</span>
+      <span aria-hidden="true" className="shrink-0 text-sm text-ink-muted">
+        {text}
+      </span>
     </div>
   )
 }
