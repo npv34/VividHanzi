@@ -3,11 +3,16 @@ import { flattenOutline, linesFromItems, type PdfBook, type TextItem } from './p
 
 type OutlineNode = Parameters<typeof flattenOutline>[0][number]
 
+// A bigger file is refused before reading: parsing it would freeze the tab
+export const MAX_PDF_BYTES = 50 * 1024 * 1024
+
 export async function readPdf(file: File): Promise<PdfBook> {
+  if (file.size > MAX_PDF_BYTES) throw new Error('pdf_too_large')
   const pdfjs = await import('pdfjs-dist')
   pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
   let task: ReturnType<typeof pdfjs.getDocument> | undefined
   try {
+    // isEvalSupported is gone in pdfjs 6: it no longer compiles fonts with eval, and the CSP has no 'unsafe-eval'
     task = pdfjs.getDocument({ data: await file.arrayBuffer() })
     const pdf = await task.promise
     const pages: string[][] = []

@@ -96,7 +96,8 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
         setBook(read)
         setState({ step: 'outlining', book: read, warning: share >= 0.2 ? text.pdfImport.someTextless(Math.round(share * read.pages.length)) : undefined })
       },
-      () => !cancelled && setState({ step: 'choose', error: text.pdfImport.unreadable }),
+      (e: Error) =>
+        !cancelled && setState({ step: 'choose', error: e.message === 'pdf_too_large' ? text.pdfImport.tooBig : text.pdfImport.unreadable }),
     )
     return () => {
       cancelled = true

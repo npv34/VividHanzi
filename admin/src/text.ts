@@ -145,6 +145,7 @@ export const text = {
     notPdf: 'File này không phải PDF.',
     reading: 'Đang đọc PDF…',
     unreadable: 'Không mở được file PDF này.',
+    tooBig: 'File PDF lớn quá 50 MB, chưa nhập được.',
     noText: 'PDF này không có lớp chữ (có thể là bản scan).',
     tooLong: 'PDF dài quá 2000 trang, chưa nhập được.',
     someTextless: (n: number) => `${n} trang không có chữ (có thể là trang ảnh). Các trang này sẽ bị bỏ qua.`,

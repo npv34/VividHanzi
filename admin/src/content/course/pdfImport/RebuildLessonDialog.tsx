@@ -78,8 +78,8 @@ export function RebuildLessonDialog({ client, contentId, lessonId, lessonTitle, 
       setTo(range ? String(range.to) : '')
       setFile(chosen)
       setBook(read)
-    } catch {
-      if (alive.current) setError(text.pdfImport.unreadable)
+    } catch (e) {
+      if (alive.current) setError((e as Error).message === 'pdf_too_large' ? text.pdfImport.tooBig : text.pdfImport.unreadable)
     } finally {
       if (alive.current) setReading(false)
     }

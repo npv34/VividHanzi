@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { cpSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
+import { cspPlugin } from './scripts/csp/vitePlugin.ts'
 
 const repoRoot = fileURLToPath(new URL('.', import.meta.url))
 const publicDir = fileURLToPath(new URL('public', import.meta.url))
@@ -33,7 +34,7 @@ export default defineConfig(({ command }) => ({
   // Example sentences (examples/hsk1..4.json) come from the learner app's
   // public/: served whole in dev, and only they are copied into the build
   publicDir: command === 'serve' ? publicDir : false,
-  plugins: [react(), tailwindcss(), copyExamples()],
+  plugins: [react(), tailwindcss(), copyExamples(), cspPlugin()],
   build: {
     outDir,
     emptyOutDir: true,

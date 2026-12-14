@@ -144,6 +144,14 @@ describe('PdfImportDialog', () => {
     expect(await screen.findByText('Không mở được file PDF này.')).toBeInTheDocument()
   })
 
+  it('shows a too-big message for a PDF over 50 MB', async () => {
+    const user = userEvent.setup()
+    readPdf.mockRejectedValue(new Error('pdf_too_large'))
+    renderDialog()
+    await choose(user)
+    expect(await screen.findByText('File PDF lớn quá 50 MB, chưa nhập được.')).toBeInTheDocument()
+  })
+
   it('shows the daily-limit message and retries only the AI call', async () => {
     const user = userEvent.setup()
     callCourseOutline.mockRejectedValueOnce(new AiFillError('daily_limit'))
