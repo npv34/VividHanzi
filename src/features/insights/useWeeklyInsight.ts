@@ -33,7 +33,7 @@ export function useWeeklyInsight(): WeeklyInsight | undefined {
   useEffect(() => {
     latest.current = { progress, courseProgress, courses, dictionary, language }
   })
-  const ready = status !== 'syncing'
+  const ready = status === 'ready'
 
   useEffect(() => {
     const config = getSupabaseConfig()

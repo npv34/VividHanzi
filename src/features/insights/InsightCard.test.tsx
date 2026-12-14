@@ -1,8 +1,10 @@
-import { screen } from '@testing-library/react'
+import { useSyncExternalStore } from 'react'
+import { act, configure, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountContext } from '../account/accountContext.ts'
 import * as classesApi from '../classes/classesApi.ts'
 import { createEmptyProgress, recordAnswer } from '../progress/progress.ts'
+import { saveCourseProgress } from '../courses/progress.ts'
 import { saveProgress } from '../progress/storage.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
@@ -21,11 +23,30 @@ vi.mock('../account/supabase.ts', async (original) => ({
       functions: { invoke },
     }),
 }))
+const content = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  const state = { value: { status: 'ready', courses: [] as unknown[] } }
+  return {
+    state,
+    set(value: typeof state.value) {
+      state.value = value
+      listeners.forEach((l) => l())
+    },
+    subscribe(l: () => void) {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+  }
+})
+vi.mock('../courses/usePublishedCourses.ts', () => ({
+  usePublishedCourses: () => useSyncExternalStore(content.subscribe, () => content.state.value),
+}))
 vi.mock('../classes/classesApi.ts', () => ({ myClasses: vi.fn(() => Promise.resolve([])) }))
 
 const noop = () => Promise.resolve()
 function renderCard(signedIn = true, answered = 10) {
   const storage = memoryStorage()
+  saveCourseProgress({ hsk1: { lessons: {} } }, storage)
   let progress = createEmptyProgress()
   for (let i = 0; i < answered; i++) progress = recordAnswer(progress, 'word:你好', true, new Date())
   saveProgress(progress, storage)
@@ -38,6 +59,7 @@ function renderCard(signedIn = true, answered = 10) {
 }
 
 beforeEach(() => {
+  content.state.value = { status: 'ready', courses: [] }
   config.value = { url: 'u', publishableKey: 'k' }
   rows.value = []
   invoke.mockReset().mockResolvedValue({ data: { text: 'Fresh note', actions: ['quick_review'], week: weekOf(new Date()) }, error: null })
@@ -99,5 +121,35 @@ describe('InsightCard', () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(invoke).not.toHaveBeenCalled()
     expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+  })
+
+  it('calls once under StrictMode', async () => {
+    // Wraps the whole root in <StrictMode> (a <StrictMode> inside the app's Suspense does not re-run effects)
+    configure({ reactStrictMode: true })
+    try {
+      renderCard()
+      expect(await screen.findByText('Fresh note')).toBeInTheDocument()
+      await new Promise((r) => setTimeout(r, 20)) // a second call, if any, would be in flight by now
+      expect(invoke).toHaveBeenCalledTimes(1)
+    } finally {
+      configure({ reactStrictMode: false })
+    }
+  })
+
+  it('waits for the content to be ready, so the summary has the course', async () => {
+    const lesson = { id: 'l1', title: { vi: 'Bài 1', en: 'Lesson 1' }, words: [], grammar: [], sentences: [], questions: [] }
+    const course = { title: { vi: 'Khoá', en: 'Course' }, description: { vi: '' }, level: 1, chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [lesson] }] }
+    content.state.value = { status: 'idle', courses: [] }
+    renderCard()
+    await vi.waitFor(() => expect(classesApi.myClasses).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(invoke).not.toHaveBeenCalled()
+
+    act(() => content.set({ status: 'ready', courses: [{ contentId: 'x', slug: 'hsk1', course, retired: false }] }))
+
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
+    const body = invoke.mock.calls[0]![1].body
+    expect(body.course).toMatchObject({ title: 'Course', next: 'Lesson 1' })
+    expect(body.actions).toContain('next_lesson')
   })
 })

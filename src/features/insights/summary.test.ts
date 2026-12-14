@@ -58,6 +58,27 @@ describe('buildInsightSummary', () => {
   })
 })
 
+describe('server limits', () => {
+  it('cuts long strings to what the server accepts', () => {
+    const long = (n: number) => 'x'.repeat(n)
+    const base = answers(createEmptyProgress(), 'word:你好', 10)
+    const p = answers(base, 'word:难', 4, false)
+    const lesson = { id: 'l1', title: { vi: long(150), en: long(150) }, words: [], grammar: [], sentences: [], questions: [] }
+    const course = { title: { vi: long(150), en: long(150) }, description: { vi: '' }, level: 1, chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [lesson] }] }
+    const s = buildInsightSummary({
+      progress: p,
+      courseProgress: { hsk1: { lessons: {} } },
+      courses: [{ slug: 'hsk1', course: course as never }],
+      describe: () => ({ hanzi: long(60), pinyin: long(60), meaning: long(60) }),
+      language: 'en',
+      now,
+    })
+    expect(s?.weakWords[0]).toMatchObject({ hanzi: long(40), pinyin: long(40), meaning: long(40) })
+    expect(s?.course?.title).toHaveLength(120)
+    expect(s?.course?.next).toHaveLength(120)
+  })
+})
+
 describe('weekOf', () => {
   it('is the Monday in Vietnam time', () => {
     expect(weekOf(new Date('2026-12-13T16:59:00Z'))).toBe('2026-12-07') // Sunday 23:59 in Vietnam
