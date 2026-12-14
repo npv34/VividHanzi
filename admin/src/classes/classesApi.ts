@@ -1,5 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { toAdminApiError } from '../lib/apiError.ts'
+import { parseCourseContent, type CourseContent } from '../../../src/features/content/course.ts'
+import { COURSES_STORAGE_KEY, loadCourseProgress, type CourseProgress } from '../../../src/features/courses/progress.ts'
+import { splitCourse } from '../../../src/features/courses/lessonParts.ts'
+import { createMemoryStorage } from '../../../src/lib/storage.ts'
 
 export interface TeacherClass {
   id: string
@@ -142,6 +146,48 @@ export async function listPublishedCourses(client: SupabaseClient): Promise<Publ
     return ((data ?? []) as { content_id: string; slug: string; title: unknown }[])
       .map((r) => ({ contentId: r.content_id, slug: r.slug, title: courseTitle(r.title, r.slug) }))
       .sort((a, b) => a.title.localeCompare(b.title, 'vi'))
+  } catch (error) {
+    throw toAdminApiError(error)
+  }
+}
+
+export interface MemberProgress {
+  userId: string
+  email: string
+  displayName: string | null
+  syncedAt: string | null
+  courses: CourseProgress | null
+}
+
+export async function getClassProgress(client: SupabaseClient, classId: string): Promise<MemberProgress[]> {
+  const rows =
+    (await rpc<{ user_id: string; email: string; display_name: string | null; synced_at: string | null; courses: unknown }[] | null>(
+      client,
+      'class_progress',
+      { p_class: classId },
+    )) ?? []
+  return rows.map((r) => ({
+    userId: r.user_id,
+    email: r.email,
+    displayName: r.display_name,
+    syncedAt: r.synced_at,
+    // Same validation the app applies to its own storage.
+    courses:
+      r.courses == null ? null : loadCourseProgress(createMemoryStorage({ [COURSES_STORAGE_KEY]: JSON.stringify(r.courses) })),
+  }))
+}
+
+export async function loadCourseContents(client: SupabaseClient, slugs: string[]): Promise<Map<string, CourseContent>> {
+  try {
+    const { data, error } = await client.from('content_published').select('slug,data').eq('kind', 'course')
+    if (error) throw error
+    const out = new Map<string, CourseContent>()
+    for (const r of (data ?? []) as { slug: string; data: unknown }[]) {
+      if (!slugs.includes(r.slug)) continue
+      const course = parseCourseContent(r.data)
+      if (course) out.set(r.slug, splitCourse(course))
+    }
+    return out
   } catch (error) {
     throw toAdminApiError(error)
   }

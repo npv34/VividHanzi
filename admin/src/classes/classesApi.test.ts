@@ -9,7 +9,9 @@ import {
   decideRequest,
   getRoster,
   inviteEmails,
+  getClassProgress,
   listClasses,
+  loadCourseContents,
   parseEmails,
   removeMember,
   renameClass,
@@ -142,5 +144,40 @@ describe('parseEmails', () => {
   it('splits, lowercases and dedupes', () => {
     expect(parseEmails('A@x.vn, b@x.vn\nA@x.vn;c@x.vn')).toEqual(['a@x.vn', 'b@x.vn', 'c@x.vn'])
     expect(parseEmails('  ')).toEqual([])
+  })
+
+  const progRow = (courses: unknown) => ({ user_id: 'u', email: 'a@x.vn', display_name: null, synced_at: 'd', courses })
+
+  it('getClassProgress maps rows and validates courses', async () => {
+    const k1 = { lessons: { a: { status: 'done', at: 'd', score: 1 }, bad: { status: 'x' } } }
+    const fake = createFakeSupabase({
+      rpc: { class_progress: () => ({ data: [progRow({ version: 1, courses: { k1 } }), { ...progRow(null), user_id: 'v' }] }) },
+    })
+    const rows = await getClassProgress(fake, 'c')
+    expect(Object.keys(rows[0]!.courses!.k1!.lessons)).toEqual(['a'])
+    expect(rows[0]).toMatchObject({ userId: 'u', email: 'a@x.vn', displayName: null, syncedAt: 'd' })
+    expect(rows[1]!.courses).toBeNull()
+    expect(fake.calls).toEqual(call('class_progress', { p_class: 'c' }))
+  })
+
+  it('getClassProgress drops a wrong version', async () => {
+    const k1 = { lessons: { a: { status: 'done', at: 'd', score: 1 } } }
+    const fake = createFakeSupabase({ rpc: { class_progress: () => ({ data: [progRow({ version: 9, courses: { k1 } })] }) } })
+    expect((await getClassProgress(fake, 'c'))[0]!.courses).toEqual({})
+  })
+
+  it('loadCourseContents keeps only the asked slugs', async () => {
+    const data = { title: { vi: 't' }, description: { vi: '' }, level: 1, chapters: [] }
+    const fake = createFakeSupabase({
+      tables: {
+        content_published: [
+          { kind: 'course', slug: 'k1', data },
+          { kind: 'course', slug: 'k2', data },
+        ],
+      },
+    })
+    const map = await loadCourseContents(fake, ['k1'])
+    expect([...map.keys()]).toEqual(['k1'])
+    expect(map.get('k1')!.chapters).toEqual([])
   })
 })
