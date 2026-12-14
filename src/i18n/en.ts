@@ -116,7 +116,6 @@ export const en = {
   'lesson.section.retry': 'Try again',
   'lesson.speak.title': 'Say this sentence',
   'lesson.speak.record': 'Record',
-  'lesson.speak.recording': 'Recording… tap to stop',
   'lesson.speak.tapToStart': 'Tap to start',
   'lesson.speak.listening': 'Listening… tap to stop',
   'lesson.speak.analysing': 'Checking your pronunciation…',

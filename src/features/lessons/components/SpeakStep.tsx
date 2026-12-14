@@ -12,21 +12,23 @@ import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { PlayIcon } from '../../speech/icons.tsx'
 import { useVoiceRecording } from '../../speech/useVoiceRecording.ts'
 import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
-import { RecordButton, RecordStatus, ROUND } from './RecordButton.tsx'
+import { PronunciationPractice } from './PronunciationPractice.tsx'
+
+const ROUND = 'flex items-center justify-center rounded-full disabled:opacity-50'
 import { SpeakButtons } from './SpeakButtons.tsx'
-import { ToneCheck } from './ToneCheck.tsx'
 
 
 /**
  * Say a sentence: listen to the model, record yourself, play both back. The
- * recording can be checked tone by tone on the device (ToneCheck); it is not graded.
+ * recording can be checked tone by tone on the device (PronunciationPractice); it is not graded.
  */
 export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; onContinue: () => void }) {
   const { meaningLanguage } = useSettings().settings
   const canSpeak = useCanSpeak()
   const playback = useRef<HTMLAudioElement>(undefined)
   // The last playback must not end up in the recording
-  const { phase, micBlocked, blob, record, stop, left } = useVoiceRecording(() => playback.current?.pause())
+  const rec = useVoiceRecording(() => playback.current?.pause())
+  const { blob, left } = rec
 
   const text = sentence.words.map((word) => word.text).join('')
   const pinyin = sentence.words.flatMap((word) => (word.pinyin ? [word.pinyin] : [])).join(' ')
@@ -87,26 +89,27 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
         <SpeakButtons text={text} />
       </div>
 
-      <div className="flex items-center justify-center gap-3">
-        <RecordButton phase={phase} onRecord={() => void record()} onStop={() => void stop()} />
-        {audioUrl && phase === 'idle' && (
-          <>
-            <button type="button" className={`${ROUND} size-12 border border-line bg-surface`} aria-label={t('lesson.speak.playMine')} title={t('lesson.speak.playMine')} onClick={playMine}>
-              <PlayIcon />
-            </button>
-            {canSpeak && (
-              <button type="button" className={`${ROUND} h-12 border border-line bg-surface px-3`} aria-label={t('lesson.speak.compare')} title={t('lesson.speak.compare')} onClick={compare}>
-                <SpeakerIcon />
+      <PronunciationPractice
+        sentence={sentence}
+        rec={rec}
+        readyTip={t('lesson.speak.sentenceTip')}
+        ownVoice={
+          audioUrl && (
+            <>
+              <button type="button" className={`${ROUND} size-12 border border-line bg-surface`} aria-label={t('lesson.speak.playMine')} title={t('lesson.speak.playMine')} onClick={playMine}>
                 <PlayIcon />
               </button>
-            )}
-          </>
-        )}
-      </div>
-      <RecordStatus phase={phase} micBlocked={micBlocked} />
-
+              {canSpeak && (
+                <button type="button" className={`${ROUND} h-12 border border-line bg-surface px-3`} aria-label={t('lesson.speak.compare')} title={t('lesson.speak.compare')} onClick={compare}>
+                  <SpeakerIcon />
+                  <PlayIcon />
+                </button>
+              )}
+            </>
+          )
+        }
+      />
       <p className="text-center text-sm text-ink-muted">{t('lesson.speak.private')}</p>
-      <ToneCheck sentence={sentence} recording={blob} />
 
       <ActionBar>
         <Button className="min-h-11 w-full" onClick={onContinue}>

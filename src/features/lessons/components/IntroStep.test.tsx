@@ -7,11 +7,18 @@ import { IntroStep } from './IntroStep.tsx'
 
 const recorder = vi.hoisted(() => ({ startRecording: vi.fn(async () => ({ stop: async () => new Blob(['a']) })) }))
 vi.mock('../../speech/recorder.ts', () => ({ ...recorder, canRecord: () => true }))
-const tones = vi.hoisted(() => ({ calls: [] as { word?: boolean; text: string; pinyin?: string }[] }))
-vi.mock('./ToneCheck.tsx', () => ({
-  ToneCheck: ({ word, sentence }: { word?: boolean; sentence: { words: { text: string; pinyin?: string }[] } }) => {
-    tones.calls.push({ word, text: sentence.words[0]!.text, pinyin: sentence.words[0]!.pinyin })
-    return <p>tone check</p>
+const tones = vi.hoisted(() => ({ calls: [] as { word?: boolean; text: string; pinyin?: string; readyTip?: string }[] }))
+vi.mock('./PronunciationPractice.tsx', () => ({
+  PronunciationPractice: ({ word, sentence, readyTip, ownVoice, rec }: { word?: boolean; sentence: { words: { text: string; pinyin?: string }[] }; readyTip?: string; ownVoice?: React.ReactNode; rec: { record: () => void; stop: () => void; blob?: Blob } }) => {
+    tones.calls.push({ word, text: sentence.words[0]!.text, pinyin: sentence.words[0]!.pinyin, readyTip })
+    return (
+      <div>
+        <button type="button" onClick={() => void rec.record()}>Record</button>
+        <button type="button" onClick={() => void rec.stop()}>Stop</button>
+        {rec.blob && <p>recorded</p>}
+        {ownVoice}
+      </div>
+    )
   },
 }))
 
@@ -29,17 +36,18 @@ describe('IntroStep', () => {
     expect(screen.getByText('love')).toBeInTheDocument()
     expect(container.querySelector('img')).toBeNull()
   })
-  it('records the word and checks its tones as a word; nothing before the first recording', async () => {
+  it('practises the word as a word, with the tone tip of its first syllable and my voice after recording', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
     const user = userEvent.setup()
     const item = { kind: 'character', entry: { id: '好', hanzi: '好', pinyin: ['hǎo', 'hào'], meanings: { en: ['good'] } } } as never
     renderWithProviders(<IntroStep item={item} onContinue={() => {}} />)
-    expect(screen.queryByText('tone check')).not.toBeInTheDocument()
-
+    expect(tones.calls.at(-1)).toEqual({ word: true, text: '好', pinyin: 'hǎo', readyTip: 'Dip low, then come up a little.' })
+    expect(screen.queryByRole('button', { name: 'Play my voice' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Record' }))
-    await user.click(await screen.findByRole('button', { name: 'Stop' }))
-
-    expect(await screen.findByText('tone check')).toBeInTheDocument()
-    // the first reading of a character with several
-    expect(tones.calls.at(-1)).toEqual({ word: true, text: '好', pinyin: 'hǎo' })
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(await screen.findByText('recorded')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Play my voice' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
   })
+
 })

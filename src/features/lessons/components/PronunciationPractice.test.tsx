@@ -146,4 +146,26 @@ describe('PronunciationPractice', () => {
     expect(error).not.toHaveBeenCalled()
     error.mockRestore()
   })
+
+  it('downloading shows the percent (no NaN on a cache hit); an installed checker loads by itself', () => {
+    fake.state = { status: 'downloading', loaded: 38, total: 76 }
+    const view = render(<PronunciationPractice sentence={sentence} rec={rec('idle')} />)
+    expect(screen.getByText('Downloading the checker… 50%')).toBeInTheDocument()
+    fake.state = { status: 'downloading', loaded: 0, total: 0 }
+    view.rerender(<PronunciationPractice sentence={sentence} rec={rec('idle')} />)
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    view.unmount()
+    fake.state = { status: 'idle' }
+    fake.installed = true
+    render(<PronunciationPractice sentence={sentence} rec={rec('idle')} />)
+    expect(fake.load).toHaveBeenCalledOnce()
+  })
+
+  it('marks a tone change: 你 written 3, needed 2', async () => {
+    const ni: LessonSentence = { words: [{ text: '你', pinyin: 'nǐ' }], translation: { vi: '', en: '' } }
+    fake.score.mockResolvedValue({ prob: 0.9, words: [{ text: '你', omitted: false, syllables: [syl('你', 2, 3, 0.02)] }] })
+    render(<PronunciationPractice sentence={ni} rec={rec('idle', new Blob(['a']))} />)
+    expect(await screen.findByText('你 nǐ: sounded like tone 3 (tone change)')).toBeInTheDocument()
+    expect(screen.getByText('Target: Rise from mid to high, like asking a question.')).toBeInTheDocument()
+  })
 })

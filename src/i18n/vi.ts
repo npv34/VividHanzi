@@ -115,7 +115,6 @@ export const vi: Record<MessageKey, string> = {
   'lesson.section.retry': 'Làm lại câu sai',
   'lesson.speak.title': 'Nói câu này',
   'lesson.speak.record': 'Ghi âm',
-  'lesson.speak.recording': 'Đang ghi âm… nhấn để dừng',
   'lesson.speak.tapToStart': 'Chạm để bắt đầu',
   'lesson.speak.listening': 'Đang nghe… chạm để dừng',
   'lesson.speak.analysing': 'Đang phân tích phát âm của bạn…',

@@ -9,13 +9,6 @@ const recorder = vi.hoisted(() => ({
   startRecording: vi.fn(),
 }))
 vi.mock('../../speech/recorder.ts', () => ({ ...recorder, canRecord: () => true }))
-const tones = vi.hoisted(() => ({ recordings: [] as (Blob | undefined)[] }))
-vi.mock('./ToneCheck.tsx', () => ({
-  ToneCheck: ({ recording }: { recording: Blob | undefined }) => {
-    tones.recordings.push(recording)
-    return null
-  },
-}))
 const voice = vi.hoisted(() => ({ speakLines: vi.fn(), canSpeak: true }))
 vi.mock('../../speech/useCanSpeak.ts', () => ({ useCanSpeak: () => voice.canSpeak }))
 vi.mock('../../speech/speech.ts', async (original) => ({
@@ -70,10 +63,11 @@ describe('SpeakStep', () => {
     const recordButton = screen.getByRole('button', { name: 'Record' })
     expect(recordButton.textContent).toBe('') // icon only; the name lives in aria-label
     await user.click(recordButton)
-    expect(await screen.findByRole('status')).toHaveTextContent('Recording… tap to stop')
+    expect(await screen.findByText('Listening… tap to stop')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(await screen.findByRole('button', { name: 'Play my voice' })).toBeInTheDocument()
-    expect(screen.queryByText('Recording… tap to stop')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Model, then me' })).toBeInTheDocument()
+    expect(screen.queryByText('Listening… tap to stop')).not.toBeInTheDocument()
     expect(recorder.startRecording).toHaveBeenCalledWith(15_000)
   })
 
@@ -95,13 +89,16 @@ describe('SpeakStep', () => {
     expect(screen.getByText('Your voice stays on this device.')).toBeInTheDocument()
   })
 
-  it('passes the recording to ToneCheck', async () => {
+  it('starts ready with the sentence tip and Tap to start; Continue works in every state', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
-    expect(tones.recordings.at(-1)).toBeUndefined()
+    const onContinue = vi.fn()
+    renderWithProviders(<SpeakStep sentence={sentence} onContinue={onContinue} />)
+    expect(screen.getByText('Tip: Listen to the model first, then say the whole sentence.')).toBeInTheDocument()
+    expect(screen.getByText('Tap to start')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Record' }))
-    await user.click(await screen.findByRole('button', { name: 'Stop' }))
-    await vi.waitFor(() => expect(tones.recordings.at(-1)).toBeInstanceOf(Blob))
+    await screen.findByText('Listening… tap to stop')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(onContinue).toHaveBeenCalledOnce()
   })
 
   it('records once on a double tap, while the microphone is starting', async () => {
