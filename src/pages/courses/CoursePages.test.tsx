@@ -183,6 +183,29 @@ describe('Course page', () => {
     expect(screen.getByRole('link', { name: 'Test out' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2/test')
   })
 
+  it('marks where you are, counts lessons per chapter and folds a finished chapter before the current one', async () => {
+    const storage = memoryStorage()
+    saveCourseProgress({ hsk1: doneState(...req('l1', 'l2')) }, storage)
+    const { container } = open('/courses/hsk1', storage)
+    expect(await screen.findByText('You are here')).toBeInTheDocument()
+    expect(screen.getByText('2/2 lessons')).toBeInTheDocument()
+    expect(screen.getByText('0/2 lessons')).toBeInTheDocument()
+    const folded = container.querySelector('details')
+    expect(folded).not.toBeNull()
+    expect(folded).not.toHaveAttribute('open')
+    expect(folded).toHaveTextContent('Show finished lessons')
+    expect(screen.getAllByRole('link', { name: 'Continue' })).toHaveLength(1)
+  })
+
+  it('a finished course folds no chapter', async () => {
+    const storage = memoryStorage()
+    saveCourseProgress({ hsk1: doneState(...req('l1', 'l2', 'l3', 'l4')) }, storage)
+    const { container } = open('/courses/hsk1', storage)
+    expect(await screen.findByText('4/4 lessons')).toBeInTheDocument()
+    expect(container.querySelector('details')).toBeNull()
+    expect(screen.queryByText('You are here')).not.toBeInTheDocument()
+  })
+
   it('numbers lessons across the whole course, not per chapter', async () => {
     const storage = memoryStorage()
     saveCourseProgress({ hsk1: doneState(...req('l1', 'l2')) }, storage)
@@ -204,7 +227,8 @@ describe('Course page', () => {
     expect(await screen.findByText('Từ vựng 2 · 1/5 parts')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /Bài p$/ })).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/p')
-    expect(screen.getByText('0/1 lessons')).toBeInTheDocument()
+    // once for the course, once for its only chapter
+    expect(screen.getAllByText('0/1 lessons')).toHaveLength(2)
   })
 
   it('partial legacy progress does not offer placement again', async () => {

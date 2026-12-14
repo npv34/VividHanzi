@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { ProgressBar } from '../../components/ui/ProgressBar.tsx'
 import { pickLocalized } from '../../features/content/localized.ts'
-import { courseProgress, groupParts, partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
+import { courseProgress, groupParts, isGroupDone, partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { continueLesson, courseLessons, groupStatus, withLegacyParts } from '../../features/courses/path.ts'
 import { useProgress } from '../../features/progress/progressContext.ts'
@@ -39,7 +40,9 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
   const next = continueLesson(course, state)
   const base = `/courses/${slug}`
   const { done, total } = courseProgress(course, state)
-  const description = pickLocalized(course.description, language)
+  const rawDescription = pickLocalized(course.description, language).trim()
+  // A description that only repeats the title says nothing
+  const description = rawDescription !== pickLocalized(course.title, language).trim() ? rawDescription : ''
   const streak = getCurrentStreak(studyProgress.activity, new Date())
   const noProgress = courseLessons(course).every((l) => state?.lessons[l.id] === undefined) && Object.keys(progress[slug]?.lessons ?? {}).length === 0
   return (
@@ -82,14 +85,22 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
           // Lessons are numbered across the whole course, as in the book
           const before = course.chapters.slice(0, chapterIndex).reduce((n, c) => n + groupParts(c).length, 0)
           const isCurrentChapter = groups.some((g) => g.parts.some((p) => p.id === next?.id))
+          const chapterDone = groups.filter((g) => isGroupDone(g, state)).length
+          // A finished chapter before the one being studied folds away; nothing folds once the course is done
+          const currentIndex = next ? course.chapters.findIndex((c) => groupParts(c).some((g) => g.parts.some((p) => p.id === next.id))) : -1
+          const folded = currentIndex > chapterIndex && chapterDone === groups.length
           return (
             <section key={chapter.id} aria-labelledby={`chapter-${chapter.id}`} className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
               <h2
                 id={`chapter-${chapter.id}`}
                 className={`-mx-2 mb-4 rounded-xl px-3 py-2 text-lg font-semibold ${isCurrentChapter ? 'bg-accent text-on-accent' : 'bg-paper'}`}
               >
-                {pickLocalized(chapter.title, language)}
+                <span className="flex items-baseline justify-between gap-2">
+                  <span>{pickLocalized(chapter.title, language)}</span>
+                  <span className="shrink-0 text-sm font-normal opacity-80">{t('courses.lessonsDone', { done: chapterDone, total: groups.length })}</span>
+                </span>
               </h2>
+              <Fold folded={folded}>
               <ol className="flex flex-col items-center gap-6">
                 {groups.map((group) => {
                   const title = pickLocalized(group.title, language)
@@ -111,6 +122,9 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                     status === 'done' ? <CheckIcon /> : status === 'locked' ? <LockIcon /> : <span className="text-2xl font-bold">{label ?? before + groups.indexOf(group) + 1}</span>
                   return (
                     <li key={group.id} className="flex w-full max-w-sm flex-col items-center gap-2">
+                      {isCurrent && next && (
+                        <p className="rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{t('courses.hereNow')}</p>
+                      )}
                       {isCurrent && next && (
                         <div className="w-full rounded-2xl border border-line bg-surface p-4 shadow-md">
                           <p className="font-semibold">{title}</p>
@@ -149,10 +163,22 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                   )
                 })}
               </ol>
+              </Fold>
             </section>
           )
         })}
       </div>
     </>
+  )
+}
+
+/** Folds a finished chapter behind a "show" toggle; renders it as is otherwise. */
+function Fold({ folded, children }: { folded: boolean; children: ReactNode }) {
+  if (!folded) return <>{children}</>
+  return (
+    <details>
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm text-ink-muted hover:underline">{t('courses.showChapter')}</summary>
+      <div className="mt-4">{children}</div>
+    </details>
   )
 }

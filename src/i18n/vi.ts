@@ -640,7 +640,7 @@ export const vi: Record<MessageKey, string> = {
   'lessonOverview.partLabel': '{name}, {status}',
   'lessonOverview.partDone': 'đã xong, {percent}%',
   'lessonOverview.partTodo': 'chưa học',
-  'lessonOverview.textSub': 'Hội thoại · {count} câu',
+  'lessonOverview.textSub': 'Hội thoại',
   'lessonOverview.reviewSub': 'Ôn lại cả bài',
   'lessonOverview.speakSub': 'Không tính vào tiến độ',
   'courses.continueLesson': 'Bài {n} · {title}',

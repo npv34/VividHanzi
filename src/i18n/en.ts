@@ -642,7 +642,7 @@ export const en = {
   'lessonOverview.partLabel': '{name}, {status}',
   'lessonOverview.partDone': 'done, {percent}%',
   'lessonOverview.partTodo': 'not started',
-  'lessonOverview.textSub': 'Dialogue · {count} lines',
+  'lessonOverview.textSub': 'Dialogue',
   'lessonOverview.reviewSub': 'Review the whole lesson',
   'lessonOverview.speakSub': "Doesn't count towards progress",
   'courses.continueLesson': 'Lesson {n} · {title}',

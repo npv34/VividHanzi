@@ -56,8 +56,7 @@ describe('Lesson page', () => {
   it('shows the speaking part when it can record, without counting it', async () => {
     vi.mocked(canRecord).mockReturnValueOnce(true).mockReturnValue(true)
     open('/courses/k/lessons/l1')
-    expect(await screen.findByRole('link', { name: 'Luyện nói, not started' })).toBeInTheDocument()
-    expect(screen.getByText("Doesn't count towards progress")).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Luyện nói.*optional.*not started.*1 sentences/ })).toBeInTheDocument()
     expect(screen.getByText('0/5 parts')).toBeInTheDocument()
     vi.mocked(canRecord).mockReturnValue(false)
   })
@@ -70,20 +69,30 @@ describe('Lesson page', () => {
   it('lists the parts with the required count', async () => {
     open('/courses/k/lessons/l1')
     expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 1 · Bài một' })).toBeInTheDocument()
-    for (const name of ['Từ vựng 1', 'Từ vựng 2', 'Ngữ pháp', 'Bài khoá', 'Kiểm tra']) {
-      expect(screen.getByRole('link', { name: `${name}, not started` })).toBeInTheDocument()
-    }
+    // The first part is the current one, the others not started; each with its count
+    expect(screen.getByRole('link', { name: /^Từ vựng 1.*in progress.*5 words/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Từ vựng 2.*not started.*5 words/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Ngữ pháp.*not started/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Bài khoá.*Dialogue.*not started.*3 sentences/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Kiểm tra.*not started.*10 sentences/ })).toBeInTheDocument()
     expect(screen.getByText('0/5 parts')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '← Khoá K' })).toHaveAttribute('href', '/courses/k')
-    expect(screen.getByText('Dialogue · 3 lines')).toBeInTheDocument()
     expect(screen.getByText('一, 二, 三, 四, 五')).toBeInTheDocument()
+    // 10 words + 3 dialogue lines × 0.5 + 10 review questions × 0.5 = 16.5 → 20; grammar note unpublished
+    expect(screen.getByText('About 20 min · 5 parts')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'In this lesson' })).toBeInTheDocument()
+    // Writing practice comes after the list of parts
+    const list = screen.getByRole('list', { name: 'In this lesson' })
+    const writing = screen.getByRole('link', { name: /Practice writing/ })
+    expect(list.compareDocumentPosition(writing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('shows a done part with its score and continues at the first unfinished part', async () => {
     const storage = memoryStorage()
     saveCourseProgress({ k: done('l1~v1') }, storage)
     open('/courses/k/lessons/l1', storage)
-    expect(await screen.findByRole('link', { name: 'Từ vựng 1, done, 88%' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Từ vựng 1.*Done.*88%/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Từ vựng 2.*in progress/ })).toBeInTheDocument()
     expect(screen.getByText('1/5 parts')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Continue: Từ vựng 2' })).toHaveAttribute('href', '/courses/k/lessons/l1~v2')
   })
@@ -92,7 +101,8 @@ describe('Lesson page', () => {
     open('/courses/k/lessons/l2')
     expect(await screen.findByText('Finish the previous lesson to open this one.')).toBeInTheDocument()
     expect(screen.getByText('Bài khoá')).toBeInTheDocument()
-    expect(screen.queryAllByRole('link', { name: /not started/ })).toHaveLength(0)
+    expect(screen.queryAllByRole('link', { name: /not started|in progress/ })).toHaveLength(0)
+    expect(screen.getAllByText('Locked').length).toBeGreaterThan(0)
   })
 
   it('offers writing practice for the lesson, open or locked, with the count of writable words', async () => {
@@ -144,7 +154,7 @@ describe('Lesson page', () => {
     open('/courses/k', storage)
     expect(await screen.findByRole('link', { name: /Bài một/ })).toHaveTextContent('Done')
     expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/k/lessons/l2')
-    expect(screen.getByText('1/2 lessons')).toBeInTheDocument()
+    expect(screen.getAllByText('1/2 lessons')).toHaveLength(2) // course and its only chapter
   })
 
   it('finishing the last required part offers the next lesson', async () => {

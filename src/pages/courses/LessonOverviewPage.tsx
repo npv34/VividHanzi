@@ -7,6 +7,8 @@ import { pickLocalized } from '../../features/content/localized.ts'
 import { partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { partKind } from '../../features/courses/lessonParts.ts'
+import { lessonMinutes, partCount } from '../../features/courses/lessonStats.ts'
+import { LessonRow } from '../../features/courses/components/LessonRow.tsx'
 import { groupsOf, findGroup, firstUndone, groupStatus, withLegacyParts } from '../../features/courses/path.ts'
 import { lessonWritingIds } from '../../features/practice/writing.ts'
 import { useGrammarNotes } from '../../features/grammar/useGrammarNotes.ts'
@@ -38,6 +40,8 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
   const next = firstUndone(group, state)
   const test = testOutPart(group)
   const writingCount = lessonWritingIds(group).length
+  const publishedGrammar = new Set(notes.map((n) => n.id))
+  const minutes = lessonMinutes(group, publishedGrammar)
   const name = (p: LessonContent) => partName(p, language)
   const sub = (p: LessonContent) => {
     switch (partKind(p.id)) {
@@ -48,11 +52,11 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
         return first && (notes.find((n) => n.id === first)?.title ?? first)
       }
       case 'text':
-        return t('lessonOverview.textSub', { count: p.dialogue?.paragraphs.reduce((n, para) => n + para.sentences.length, 0) ?? 0 })
+        return t('lessonOverview.textSub')
       case 'review':
         return t('lessonOverview.reviewSub')
       case 'speak':
-        return t('lessonOverview.speakSub')
+        return t('lessonOverview.optional')
       default:
         return undefined
     }
@@ -63,7 +67,10 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
       <Link to={base} className="flex min-h-11 items-center self-start text-sm text-ink-muted hover:underline">
         {t('lessonOverview.back', { course: pickLocalized(course.title, language) })}
       </Link>
-      <h1 className="text-2xl font-semibold">{t('lessonOverview.title', { n: number, title })}</h1>
+      <div>
+        <h1 className="text-2xl font-semibold">{t('lessonOverview.title', { n: number, title })}</h1>
+        <p className="text-sm text-ink-muted">{t('lessonOverview.estimate', { minutes, parts: required.length })}</p>
+      </div>
       <div className="flex items-center gap-3">
         <div className="flex-1">
           <ProgressBar value={doneCount} max={required.length} label={t('lessonOverview.progressLabel')} />
@@ -86,43 +93,44 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
           )}
         </>
       )}
-      {writingCount > 0 && (
-        <ButtonLink variant="secondary" to={`/study/practice?focus=writing&course=${encodeURIComponent(slug)}&lesson=${encodeURIComponent(group.id)}`} className="self-start">
-          {t('lessonOverview.practiceWriting', { n: writingCount })}
-        </ButtonLink>
-      )}
       <Card>
-        <ul className="flex flex-col divide-y divide-line">
+        <h2 id="in-this-lesson" className="mb-1 font-semibold">
+          {t('lessonOverview.inThisLesson')}
+        </h2>
+        <ul aria-labelledby="in-this-lesson" className="flex flex-col divide-y divide-line">
           {group.parts.filter((p) => partKind(p.id) !== 'speak' || canRecord()).map((p) => {
             const result = state?.lessons[p.id]
-            const status = result ? t('lessonOverview.partDone', { percent: Math.round(result.score * 100) }) : t('lessonOverview.partTodo')
-            const body = (
-              <>
-                <span className="flex-1">
-                  <span className="block font-medium">{name(p)}</span>
-                  <span className="block text-sm text-ink-muted">{sub(p)}</span>
-                </span>
-                <span className="text-sm text-ink-muted">{result ? `✓ ${Math.round(result.score * 100)}%` : '—'}</span>
-              </>
-            )
+            const rowStatus = locked ? 'locked' : result ? 'done' : p.id === next?.id ? 'current' : 'todo'
+            const count = partCount(p, publishedGrammar)
+            const kind = partKind(p.id)
+            const countText =
+              count === undefined || count === 0
+                ? undefined
+                : kind === 'vocab'
+                  ? t('lessonOverview.count.vocab', { n: count })
+                  : kind === 'grammar'
+                    ? t('lessonOverview.count.grammar', { n: count })
+                    : t('lessonOverview.count.sentences', { n: count })
             return (
               <li key={p.id}>
-                {locked ? (
-                  <div className="flex min-h-11 items-center gap-3 py-2 text-ink-muted">{body}</div>
-                ) : (
-                  <Link
-                    to={`${base}/lessons/${p.id}`}
-                    aria-label={t('lessonOverview.partLabel', { name: name(p), status })}
-                    className="flex min-h-11 items-center gap-3 py-2 hover:underline"
-                  >
-                    {body}
-                  </Link>
-                )}
+                <LessonRow
+                  status={rowStatus}
+                  title={name(p)}
+                  sub={sub(p)}
+                  count={countText}
+                  score={result ? `${Math.round(result.score * 100)}%` : undefined}
+                  to={locked ? undefined : `${base}/lessons/${p.id}`}
+                />
               </li>
             )
           })}
         </ul>
       </Card>
+      {writingCount > 0 && (
+        <ButtonLink variant="secondary" to={`/study/practice?focus=writing&course=${encodeURIComponent(slug)}&lesson=${encodeURIComponent(group.id)}`} className="self-start">
+          {t('lessonOverview.practiceWriting', { n: writingCount })}
+        </ButtonLink>
+      )}
     </div>
   )
 }
