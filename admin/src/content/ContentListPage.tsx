@@ -4,8 +4,9 @@ import { Button } from '../../../src/components/ui/Button.tsx'
 import { ButtonLink } from '../../../src/components/ui/ButtonLink.tsx'
 import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
 import type { ContentKind, ContentStatus } from '../../../src/features/content/types.ts'
-import { aiErrorMessage, callGrammarReview } from '../ai/aiApi.ts'
-import { labelFor, loadReviews, runReview, saveReviews, type ReviewLabel, type StoredReview } from '../ai/grammarReview.ts'
+import { aiErrorMessage, callContentReview } from '../ai/aiApi.ts'
+import { runContentReview } from '../ai/contentReview.ts'
+import { labelFor, loadReviews, saveReviews, type ReviewLabel, type StoredReview } from '../ai/grammarReview.ts'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
@@ -136,7 +137,7 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
     stopReview.current = controller
     const total = pendingRows.length
     setReviewing({ done: 0, total, stopping: false })
-    const { error } = await runReview(pendingRows, (notes) => callGrammarReview(client, notes), {
+    const { error } = await runContentReview(pendingRows, (units) => callContentReview(client, units), {
       signal: controller.signal,
       onBatch: (batch, done) => {
         // Saved here, not in a state updater: the results are paid for even if the page is gone

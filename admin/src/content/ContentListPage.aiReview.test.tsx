@@ -7,7 +7,7 @@ import { text } from '../text.ts'
 import * as aiApi from '../ai/aiApi.ts'
 import { saveReviews } from '../ai/grammarReview.ts'
 
-vi.mock('../ai/aiApi.ts', async (original) => ({ ...(await original<typeof import('../ai/aiApi.ts')>()), callGrammarReview: vi.fn() }))
+vi.mock('../ai/aiApi.ts', async (original) => ({ ...(await original<typeof import('../ai/aiApi.ts')>()), callContentReview: vi.fn() }))
 
 const base = { kind: 'grammar', review_note: null, source: '', source_confirmed: true, updated_by: null, author_id: 'me', created_at: '2026-12-01T00:00:00+00:00', status: 'in_review' }
 const note = (id: string, title: string) => ({ ...base, id, slug: id, draft: { word: '是', pinyin: 'shi', alsoShownOn: [], title: { vi: title }, pattern: '', explanation: { vi: 'x' }, examples: [], reference: null }, updated_at: `2026-12-05T10:00:0${id.length}+00:00` })
@@ -19,14 +19,14 @@ const rowOf = async (title: string) => (await screen.findByRole('link', { name: 
 
 beforeEach(() => {
   localStorage.clear()
-  vi.mocked(aiApi.callGrammarReview).mockReset()
+  vi.mocked(aiApi.callContentReview).mockReset()
 })
 
 describe('AI review in the review queue', () => {
   it('labels each grammar note, leaves a skipped one pending, and selects the fine ones', async () => {
-    vi.mocked(aiApi.callGrammarReview).mockResolvedValue([
-      { id: 'g1', ok: true, issues: [] },
-      { id: 'g2', ok: false, issues: ['Sai ví dụ'] },
+    vi.mocked(aiApi.callContentReview).mockResolvedValue([
+      { id: 'g1#0', ok: true, issues: [] },
+      { id: 'g2#0', ok: false, issues: ['Sai ví dụ'] },
     ])
     const user = userEvent.setup()
     setup('admin')
@@ -35,7 +35,7 @@ describe('AI review in the review queue', () => {
     expect(within(await rowOf('Câu hai')).getByText('Sai ví dụ')).toBeInTheDocument()
     expect(within(await rowOf('Câu ba')).getByText(text.aiReview.pending)).toBeInTheDocument()
     expect(within(await rowOf('Đồ ăn')).queryByText(text.aiReview.pending)).not.toBeInTheDocument()
-    expect(vi.mocked(aiApi.callGrammarReview).mock.calls[0]![1].map((n) => n.id).sort()).toEqual(['g1', 'g2', 'g3'])
+    expect(vi.mocked(aiApi.callContentReview).mock.calls[0]![1].map((n) => n.id).sort()).toEqual(['g1#0', 'g2#0', 'g3#0'])
 
     await user.click(screen.getByRole('button', { name: text.aiReview.selectOk(1) }))
     expect(within(await rowOf('Câu một')).getByRole('checkbox')).toBeChecked()
@@ -59,19 +59,19 @@ describe('AI review in the review queue', () => {
 
   it('keeps paid results and sends nothing more when the page is left mid-run', async () => {
     let finish!: (r: { id: string; ok: boolean; issues: string[] }[]) => void
-    vi.mocked(aiApi.callGrammarReview).mockReturnValueOnce(new Promise((r) => (finish = r)))
+    vi.mocked(aiApi.callContentReview).mockReturnValueOnce(new Promise((r) => (finish = r)))
     const many = Array.from({ length: 12 }, (_, i) => note(`n${i}`, `Ghi chú ${i}`))
     const user = userEvent.setup()
     const view = renderAdmin('/review-queue', createFakeSupabase({ session: { userId: 'me', email: 'me@example.com' }, role: 'admin', tables: { content: many }, rpc: { staff_names: () => ({ data: [] }) } }))
     await user.click(await screen.findByRole('button', { name: text.aiReview.run(12) }))
     view.unmount()
-    finish([{ id: 'n0', ok: true, issues: [] }])
+    finish([{ id: 'n0#0', ok: true, issues: [] }])
     await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('vividhanzi.admin.grammarReview') ?? '{}')).toHaveProperty('n0'))
-    expect(aiApi.callGrammarReview).toHaveBeenCalledTimes(1)
+    expect(aiApi.callContentReview).toHaveBeenCalledTimes(1)
   })
 
   it('shows that it is stopping after Stop', async () => {
-    vi.mocked(aiApi.callGrammarReview).mockReturnValue(new Promise(() => {}))
+    vi.mocked(aiApi.callContentReview).mockReturnValue(new Promise(() => {}))
     const user = userEvent.setup()
     setup('admin')
     await user.click(await screen.findByRole('button', { name: text.aiReview.run(3) }))

@@ -1,9 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { CourseContent } from '../../../../src/features/content/course.ts'
 import type { StudyItemId } from '../../../../src/features/dictionary/studyItem.ts'
-import { AiFillError, aiErrorMessage, callAiFill, callGrammarReview, callQuestions } from '../../ai/aiApi.ts'
+import { AiFillError, aiErrorMessage, callAiFill, callContentReview, callQuestions } from '../../ai/aiApi.ts'
 import { chunkItems, courseBlanks } from '../../ai/aiFill.ts'
-import { labelFor, loadReviews, runReview, saveReviews } from '../../ai/grammarReview.ts'
+import { runContentReview } from '../../ai/contentReview.ts'
+import { labelFor, loadReviews, saveReviews } from '../../ai/grammarReview.ts'
 import { text } from '../../text.ts'
 import { contentTitle, listContent, saveContent, submitContent, type ContentRow } from '../contentApi.ts'
 import { toFailure } from '../contentFailure.ts'
@@ -135,7 +136,7 @@ export function completionSteps(d: StepDeps): CompletionSteps {
       track(async (r) => {
         const stored = loadReviews()
         const pending = (await notes()).filter((n) => labelFor(n, stored).state === 'pending')
-        const { error } = await runReview(pending, (batch) => callGrammarReview(client, batch), {
+        const { error } = await runContentReview(pending, (batch) => callContentReview(client, batch), {
           signal,
           onBatch: (batch, n) => {
             saveReviews({ ...loadReviews(), ...batch })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeSupabase } from '../test/fakeSupabase.ts'
 import { text } from '../text.ts'
-import { AiFillError, aiErrorMessage, callAiFill, callCourseLesson, callGrammarReview, callCourseOutline, deleteAiProvider, saveAiProvider, setActiveAiProvider } from './aiApi.ts'
+import { AiFillError, aiErrorMessage, callAiFill, callCourseLesson, callContentReview, callCourseOutline, deleteAiProvider, saveAiProvider, setActiveAiProvider } from './aiApi.ts'
 
 const items = [{ id: 'a', zh: '我' }]
 
@@ -37,19 +37,19 @@ describe('callAiFill', () => {
   })
 })
 
-describe('callGrammarReview', () => {
-  const notes = [{ id: 'g1', word: '是', pinyin: 'shi', title: 'T', pattern: 'P', explanation: 'E', examples: [] }]
+describe('callContentReview', () => {
+  const units = [{ id: 'g1#0', kind: 'grammar' as const, content: '{}' }]
 
-  it('sends the notes and returns well-formed results only', async () => {
+  it('sends the units and returns well-formed results only', async () => {
     const results = [{ id: 'g1', ok: false, issues: ['Sai'] }, { id: 'g2', ok: 'x', issues: [] }, { id: 'g3', ok: true }]
     const fake = createFakeSupabase({ functions: { 'ai-fill': () => ({ data: { results } }) } })
-    expect(await callGrammarReview(fake, notes)).toEqual([{ id: 'g1', ok: false, issues: ['Sai'] }])
-    expect(fake.calls).toEqual([{ type: 'invoke', name: 'ai-fill', args: { kind: 'grammar_review', notes } }])
+    expect(await callContentReview(fake, units)).toEqual([{ id: 'g1', ok: false, issues: ['Sai'] }])
+    expect(fake.calls).toEqual([{ type: 'invoke', name: 'ai-fill', args: { kind: 'content_review', units } }])
   })
 
   it('rejects a reply without results as provider_error', async () => {
     const fake = createFakeSupabase({ functions: { 'ai-fill': () => ({ data: {} }) } })
-    await expect(callGrammarReview(fake, notes)).rejects.toMatchObject({ code: 'provider_error' })
+    await expect(callContentReview(fake, units)).rejects.toMatchObject({ code: 'provider_error' })
   })
 })
 

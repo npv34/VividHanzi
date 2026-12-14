@@ -1,6 +1,6 @@
 import type { CourseContent, LessonContent } from '../../../../src/features/content/course.ts'
 import type { StudyItemId } from '../../../../src/features/dictionary/studyItem.ts'
-import { GRAMMAR_REVIEW_MAX_NOTES } from '../../../../supabase/functions/ai-fill/grammarReview.ts'
+import { CALL_MAX_UNITS } from '../../../../supabase/functions/ai-fill/contentReview.ts'
 import { PINYIN_MAX_ITEMS } from '../../../../supabase/functions/ai-fill/reviewFixes.ts'
 import type { AiFillItem } from '../../../../supabase/functions/ai-fill/request.ts'
 import { chunkItems, courseBlanks } from '../../ai/aiFill.ts'
@@ -54,6 +54,6 @@ export function estimateCalls(plan: CompletionPlan, notesToReview: number): numb
     plan.pinyinBatches +
     plan.grammarPoints.length +
     plan.questionLessons.length +
-    Math.ceil((notesToReview + plan.grammarPoints.length) / GRAMMAR_REVIEW_MAX_NOTES)
+    Math.ceil((notesToReview + plan.grammarPoints.length) / CALL_MAX_UNITS)
   )
 }

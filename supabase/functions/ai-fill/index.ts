@@ -7,7 +7,6 @@ import { createProviderCaller, loadActiveProvider, type ProviderOutcome } from '
 import { buildLessonRequest, buildOutlineRequest, parseCourseLessonRequest, parseCourseOutlineRequest, parseLessonReply, parseOutlineReply } from './courseImport.ts'
 import { buildGrammarNoteRequest, buildPinyinRequest, buildQuestionsRequest, parseGrammarNoteReply, parseGrammarNoteRequest, parsePinyinReply, parsePinyinRequest, parseQuestionsReply, parseQuestionsRequest } from './reviewFixes.ts'
 import { buildContentReviewRequest, parseContentReviewRequest, parseReviewReply } from './contentReview.ts'
-import { buildGrammarReviewRequest, parseGrammarReviewReply, parseGrammarReviewRequest } from './grammarReview.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -48,7 +47,6 @@ Deno.serve(async (request: Request) => {
     : bodyKind === 'pinyin' ? parsePinyinRequest(body)
     : bodyKind === 'grammar_note' ? parseGrammarNoteRequest(body)
     : bodyKind === 'questions' ? parseQuestionsRequest(body)
-    : bodyKind === 'grammar_review' ? parseGrammarReviewRequest(body)
     : bodyKind === 'content_review' ? parseContentReviewRequest(body)
     : parseAiFillRequest(body)
   if (!parsed.ok) return respond(parsed.status, { error: parsed.error })
@@ -120,16 +118,6 @@ Deno.serve(async (request: Request) => {
       parseGrammarNoteReply,
     )
     return 'result' in outcome ? respond(200, { note: outcome.result }) : failWith(outcome)
-  }
-
-  if (parsed.kind === 'grammar_review') {
-    const notes = parsed.notes
-    const askedIds = new Set(notes.map((n) => n.id))
-    const outcome = await callWithRetry(
-      (jsonMode) => buildGrammarReviewRequest(notes, provider.model, { jsonMode }),
-      (reply) => parseGrammarReviewReply(reply, askedIds),
-    )
-    return 'result' in outcome ? respond(200, { results: outcome.result }) : failWith(outcome)
   }
 
   if (parsed.kind === 'content_review') {

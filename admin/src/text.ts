@@ -595,6 +595,8 @@ export const text = {
     flagged: 'Nên xem lại',
     pending: 'Chưa soát',
     noReason: 'AI không nêu lý do',
+    tooLong: (where: string) => `${where} quá dài, AI không đọc hết.`,
+    notePrefix: 'AI soát thấy:',
     selectOk: (k: number) => `Chọn các mục AI thấy ổn (${k})`,
   },
   bulk: {
