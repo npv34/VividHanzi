@@ -224,8 +224,7 @@ can be sent back to its teacher with AI's reasons pre-filled in the note.
 - [ ] **Step 3: Implement.**
   - `reviewable` becomes every row of every kind on the queue, for admins.
   - The label for a row: tooLong takes priority; otherwise use `labelFor`.
-  - Run with `runContentReview` and `callContentReview`. Over `CONFIRM_CALLS` (30), open a confirm built on `Dialog` inside `ContentListPage`
-    calls.
+  - Run with `runContentReview` and `callContentReview`. Over `CONFIRM_CALLS` (30), open a confirm built on `Dialog` inside `ContentListPage`.
   - `ReviewBadge` gets an optional `onSendBack`.
 - [ ] **Step 4: Run** `npm run check`. Expected: PASS.
 - [ ] **Step 5: Commit.** Message: "Review queue: AI reviews every kind, asks before a large run, Trả lại with AI's
