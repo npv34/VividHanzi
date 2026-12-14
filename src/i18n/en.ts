@@ -124,6 +124,7 @@ export const en = {
   'lesson.speak.scoreError': "Couldn't check this time; try recording again.",
   'lesson.speak.good': 'Good tones!',
   'lesson.speak.unclear': "Couldn't hear the whole sentence; try recording again.",
+  'lesson.speak.unclearWord': "Couldn't hear it clearly; try recording again.",
   'lesson.speak.wrongTone': '{char} {pinyin}: you said {heard}, it needs {expected}',
   'lesson.speak.tone': 'tone {n}',
   'lesson.speak.toneChange': 'tone change',

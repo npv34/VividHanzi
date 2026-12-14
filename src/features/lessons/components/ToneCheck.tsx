@@ -14,8 +14,8 @@ type Outcome = { recording: Blob; verdict: ToneVerdict | 'error' }
 
 const tone = (n: number) => (n === 5 || n === 0 ? t('lesson.speak.toneNeutral') : t('lesson.speak.tone', { n }))
 
-/** Checks the tones of a recording on the device, one verdict per character. */
-export function ToneCheck({ sentence, recording }: { sentence: LessonSentence; recording: Blob | undefined }) {
+/** Checks the tones of a recording on the device, one verdict per character. `word`: a single word, judged with the word threshold and without the ✓/✗ row. */
+export function ToneCheck({ sentence, recording, word = false }: { sentence: LessonSentence; recording: Blob | undefined; word?: boolean }) {
   const state = useScorer()
   const [outcome, setOutcome] = useState<Outcome>()
   const supported = sentenceTarget(sentence) !== null
@@ -32,7 +32,7 @@ export function ToneCheck({ sentence, recording }: { sentence: LessonSentence; r
     let stale = false
     scorer
       .score(recording, target)
-      .then((result) => (stale ? undefined : judgeTones(result, sentence)))
+      .then((result) => (stale ? undefined : judgeTones(result, sentence, word ? 'word' : 'sentence')))
       .catch(() => (stale ? undefined : ('error' as const)))
       .then((verdict) => {
         if (verdict) setOutcome({ recording, verdict })
@@ -40,7 +40,7 @@ export function ToneCheck({ sentence, recording }: { sentence: LessonSentence; r
     return () => {
       stale = true
     }
-  }, [ready, recording, sentence])
+  }, [ready, recording, sentence, word])
 
   if (!supported) return null
 
@@ -86,12 +86,12 @@ export function ToneCheck({ sentence, recording }: { sentence: LessonSentence; r
   } else if (current === 'error') {
     body = <p>{t('lesson.speak.scoreError')}</p>
   } else if (current?.status === 'unclear') {
-    body = <p>{t('lesson.speak.unclear')}</p>
+    body = <p>{t(word ? 'lesson.speak.unclearWord' : 'lesson.speak.unclear')}</p>
   } else if (current) {
     const wrong = current.chars?.filter((c) => !c.ok) ?? []
     body = (
       <>
-        {current.chars && (
+        {current.chars && !word && (
           <ul className="flex flex-wrap justify-center gap-3 text-2xl">
             {current.chars.map((c, i) => (
               <li key={i} aria-label={`${c.char} ${t(c.ok ? 'lesson.speak.charOk' : 'lesson.speak.charWrong')}`}>

@@ -123,6 +123,7 @@ export const vi: Record<MessageKey, string> = {
   'lesson.speak.scoreError': 'Lần này chưa chấm được, thử ghi lại.',
   'lesson.speak.good': 'Thanh điệu tốt!',
   'lesson.speak.unclear': 'Máy chưa nghe rõ cả câu, thử ghi lại.',
+  'lesson.speak.unclearWord': 'Máy chưa nghe rõ, thử ghi lại.',
   'lesson.speak.wrongTone': '{char} {pinyin}: bạn đọc thành {heard}, cần {expected}',
   'lesson.speak.tone': 'thanh {n}',
   'lesson.speak.toneChange': 'biến điệu',

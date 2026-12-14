@@ -43,3 +43,19 @@ describe('judgeTones', () => {
     expect(judgeTones(r, sentence).chars).toBeUndefined()
   })
 })
+
+describe('judgeTones for a single word', () => {
+  // 四 read as 丝 (heard 1) at 0.06, the sentence threshold would miss it
+  it('marks a heard different tone below 0.4 wrong', () => {
+    const v = judgeTones(result(0.9, 0.35), sentence, 'word')
+    expect(v.status).toBe('mistakes')
+    expect(v.chars![1]!.ok).toBe(false)
+  })
+  it('keeps the expected tone right even at a low tone_prob', () => {
+    // 我 heard 3 as expected: low confidence alone is not an error
+    expect(judgeTones(result(0.2, 0.9), sentence, 'word').status).toBe('good')
+  })
+  it('counts a different heard tone at 0.4 or more as right', () => {
+    expect(judgeTones(result(0.9, 0.4), sentence, 'word').status).toBe('good')
+  })
+})
