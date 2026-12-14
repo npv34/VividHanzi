@@ -10,7 +10,15 @@ export interface Recording {
   stop: () => Promise<Blob>
 }
 
-/** Starts recording the microphone; stops by itself after `maxMs`. Rejects when the microphone is blocked or missing. */
+/** Stop keeps recording this long: the last syllable still rings when the learner taps (a cut edge reads as an omitted word). */
+export const STOP_TAIL_MS = 300
+
+/**
+ * Starts recording the microphone; resolves once audio is really captured, so the
+ * "recording" cue does not come before the microphone (a lost first word makes the
+ * scorer call the sentence unclear). Stops by itself after `maxMs`. Rejects when the
+ * microphone is blocked or missing.
+ */
 export async function startRecording(maxMs: number): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   const recorder = new MediaRecorder(stream)
@@ -22,12 +30,16 @@ export async function startRecording(maxMs: number): Promise<Recording> {
       resolve(new Blob(chunks, { type: recorder.mimeType }))
     }
   })
+  const started = new Promise<void>((resolve) => {
+    recorder.onstart = () => resolve()
+  })
   recorder.start()
+  await started
   const timer = setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), maxMs)
   return {
     stop: () => {
       clearTimeout(timer)
-      if (recorder.state !== 'inactive') recorder.stop()
+      setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), STOP_TAIL_MS)
       return done
     },
   }
