@@ -138,9 +138,9 @@ export function completionSteps(d: StepDeps): CompletionSteps {
         const pending = (await notes()).filter((n) => labelFor(n, stored).state === 'pending')
         const { error } = await runContentReview(pending, (batch) => callContentReview(client, batch), {
           signal,
-          onBatch: (batch, n) => {
+          onBatch: (batch) => {
             saveReviews({ ...loadReviews(), ...batch })
-            d.onProgress((r.done = n), pending.length)
+            d.onProgress((r.done += Object.keys(batch).length), pending.length)
           },
         })
         if (error) skipOrThrow(error, r.failed, text.course.complete.reviewBatch)

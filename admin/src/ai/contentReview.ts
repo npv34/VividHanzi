@@ -1,6 +1,6 @@
 import type { LessonContent } from '../../../src/features/content/course.ts'
 import { parseCourseContent } from '../../../src/features/content/course.ts'
-import { parseGrammarContent } from '../../../src/features/content/grammar.ts'
+import { isRecord } from '../../../src/lib/guards.ts'
 import { parseReadingContent, type ReadingContentSentence, type ReadingContentWord } from '../../../src/features/content/reading.ts'
 import { parseTopicSetContent } from '../../../src/features/content/topicSet.ts'
 import { CALL_MAX_CHARS, CALL_MAX_UNITS, UNIT_MAX_CHARS, type ReviewResult, type ReviewUnit } from '../../../supabase/functions/ai-fill/contentReview.ts'
@@ -27,18 +27,21 @@ const joined = (words: ReadingContentWord[]) => words.map((w) => w.text).join(''
 const sentence = (s: ReadingContentSentence) => ({ zh: joined(s.words), pinyin: s.words.map((w) => w.pinyin ?? '').join(' ').trim(), vi: s.translation.vi })
 const vocab = (w: ReadingContentWord) => ({ zh: w.text, pinyin: w.pinyin ?? '', vi: w.meaning?.vi ?? '' })
 
+/** Read leniently, as the old per-note review did: a half-written note is still worth a look. */
 function grammarPieces(row: ContentRow): Piece[] {
-  const g = parseGrammarContent(row.draft)
-  if (!g) return []
+  const d = (isRecord(row.draft) ? row.draft : {}) as Record<string, unknown>
+  const str = (v: unknown) => (typeof v === 'string' ? v : '')
+  const vi = (v: unknown) => str(isRecord(v) ? v.vi : undefined)
+  const title = vi(d.title)
   const content = JSON.stringify({
-    word: g.word,
-    pinyin: g.pinyin,
-    title: g.title.vi,
-    pattern: g.pattern,
-    explanation: g.explanation.vi,
-    examples: g.examples.map((e) => ({ zh: e.zh, translation: e.translation.vi })),
+    word: str(d.word),
+    pinyin: str(d.pinyin),
+    title,
+    pattern: str(d.pattern),
+    explanation: vi(d.explanation),
+    examples: (Array.isArray(d.examples) ? d.examples : []).map((e) => ({ zh: str(isRecord(e) ? e.zh : undefined), translation: vi(isRecord(e) ? e.translation : undefined) })),
   })
-  return [{ where: g.title.vi.trim() || contentTitle(row.kind, row.draft), content }]
+  return [{ where: title.trim() || contentTitle(row.kind, row.draft), content }]
 }
 
 function topicSetPieces(row: ContentRow): Piece[] {

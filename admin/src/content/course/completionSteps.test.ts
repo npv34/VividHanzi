@@ -117,6 +117,23 @@ describe('completionSteps submit', () => {
   })
 })
 
+describe('completionSteps review progress', () => {
+  it('counts notes, not calls: 15 notes over 2 calls end at 15/15 and done 15', async () => {
+    const slugs = Array.from({ length: 15 }, (_, i) => `s${i}`)
+    const lessonCourse = { ...course, chapters: [{ ...course.chapters[0]!, lessons: [{ ...course.chapters[0]!.lessons[0]!, grammar: slugs }] }] } as unknown as CourseContent
+    localStorage.clear()
+    vi.mocked(api.listContent).mockResolvedValue(slugs.map((slug) => ({ id: slug, kind: 'grammar', slug, status: 'draft', draft: { word: slug }, source: '', updatedAt: 'u' }) as unknown as ContentRow))
+    const fake = createFakeSupabase()
+    let calls = 0
+    fake.functions.invoke = (async (_n: string, o: { body: { units: { id: string }[] } }) => (calls++, { data: { results: o.body.units.map((u) => ({ id: u.id, ok: true, issues: [] })) } })) as unknown as typeof fake.functions.invoke
+    const progress: [number, number][] = []
+    const result = await completionSteps(deps(fake, { course: () => lessonCourse, listed: new Set(slugs), onProgress: (d, t) => progress.push([d, t]) })).review()
+    expect(calls).toBe(2)
+    expect(progress.at(-1)).toEqual([15, 15])
+    expect(result.done).toBe(15)
+  })
+})
+
 describe('completionSteps partial results', () => {
   it('attaches what was done to the error that stops a step', async () => {
     const plan = { ...deps(createFakeSupabase()).plan, grammarPoints: [{ detail: 'A', items: [] }, { detail: 'B', items: [] }, { detail: 'C', items: [] }] } as CompletionPlan

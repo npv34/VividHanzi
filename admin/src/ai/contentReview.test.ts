@@ -72,8 +72,14 @@ describe('planRow', () => {
     expect(JSON.parse(p.units[1]!.content)).toMatchObject({ name: 'Đồ ăn', description: 'Mô tả' })
   })
 
+  it('still reads a half-written grammar note', () => {
+    const p = planRow(row('g1', 'grammar', { word: '是' }))
+    expect(p.tooLong).toEqual([])
+    expect(p.units.map((u) => JSON.parse(u.content))).toEqual([{ word: '是', pinyin: '', title: '', pattern: '', explanation: '', examples: [] }])
+  })
+
   it('gives an unreadable draft no units and nothing too long', () => {
-    for (const kind of ['grammar', 'topic_set', 'reading', 'course'] as const) expect(planRow(row('x', kind, 'junk'))).toEqual({ rowId: 'x', units: [], tooLong: [] })
+    for (const kind of ['topic_set', 'reading', 'course'] as const) expect(planRow(row('x', kind, 'junk'))).toEqual({ rowId: 'x', units: [], tooLong: [] })
   })
 })
 
