@@ -609,6 +609,7 @@ export const en = {
   'courses.classCourses': 'Your class courses',
   'courses.fromClass': 'Class: {names}',
   'courses.allCourses': 'All courses',
+  'today.focus': "Today's focus: {skill} ({percent}% right)",
   'today.classCourse': 'Course of class {name}',
   'courses.level': 'HSK {level}',
   'courses.lessonsDone': '{done}/{total} lessons',

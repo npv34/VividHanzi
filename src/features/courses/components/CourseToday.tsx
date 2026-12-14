@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router'
 import { Button } from '../../../components/ui/Button.tsx'
 import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { t } from '../../../i18n/index.ts'
+import { focusSkill } from '../../practice/adaptive.ts'
 import { getWritingMistakeIds } from '../../practice/writing.ts'
 import { useProgress } from '../../progress/progressContext.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
@@ -22,12 +23,20 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
   const { courses } = usePublishedCourses()
   const { progress, startCourse } = useCourseProgress()
   const { settings, updateSettings } = useSettings()
-  const wrong = getWritingMistakeIds(useProgress().progress).length
+  const { progress: learned } = useProgress()
+  const wrong = getWritingMistakeIds(learned).length
+  // Sessions already lean towards this skill (see skillFactors): the line says so
+  const focus = focusSkill(learned, settings.exerciseTypes)
   const navigate = useNavigate()
   const lowest = courses.find((c) => !c.retired && c.course.chapters.some((ch) => ch.lessons.length > 0))
   // Due words get counted; with none due, anything learned still makes a quick review
   const review = (dueCount > 0 || canReview || wrong > 0) && (
     <>
+      {(dueCount > 0 || canReview) && focus && (
+        <p className="basis-full text-sm text-ink-muted">
+          {t('today.focus', { skill: t(`skills.${focus.skill}`), percent: Math.round(focus.accuracy * 100) })}
+        </p>
+      )}
       {(dueCount > 0 || canReview) && (
         <ButtonLink variant="secondary" to="/study/practice?focus=review">
           {dueCount > 0 ? t('today.review', { count: dueCount }) : t('today.quickReview')}

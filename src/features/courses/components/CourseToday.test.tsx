@@ -6,9 +6,9 @@ import { AppRoutes } from '../../../app/AppRoutes.tsx'
 import { createFakeFetch, jsonResponse } from '../../../test/fakeFetch.ts'
 import { memoryStorage } from '../../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
-import { createEmptyProgress, recordWritingAnswer } from '../../progress/progress.ts'
+import { createEmptyProgress, recordAnswer, recordWritingAnswer } from '../../progress/progress.ts'
 import { saveProgress } from '../../progress/storage.ts'
-import { loadSettings } from '../../settings/settings.ts'
+import { loadSettings, saveSettings } from '../../settings/settings.ts'
 import { loadCourseProgress, saveCourseProgress } from '../progress.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
 import { CourseToday } from './CourseToday.tsx'
@@ -173,6 +173,41 @@ describe('CourseToday', () => {
       open(storage)
       await screen.findByText('courses loaded')
       expect(screen.queryByRole('link', { name: /written wrong/ })).not.toBeInTheDocument()
+    })
+  })
+
+  describe("today's focus", () => {
+    /** Tones right 11 times out of 20: 55%. */
+    const weakTones = () => {
+      let progress = createEmptyProgress()
+      for (let i = 0; i < 20; i++) progress = recordAnswer(progress, 'word:你好', i < 11, new Date(), { tones: i < 11 })
+      return progress
+    }
+
+    it('names the weakest skill above the review button', async () => {
+      const storage = memoryStorage()
+      saveProgress(weakTones(), storage)
+      open(storage, 3)
+      await screen.findByText('courses loaded')
+      expect(screen.getByText("Today's focus: Tones (55% right)")).toBeInTheDocument()
+    })
+    it('says nothing when no skill is under 80%', async () => {
+      const storage = memoryStorage()
+      let progress = createEmptyProgress()
+      for (let i = 0; i < 20; i++) progress = recordAnswer(progress, 'word:你好', i < 18, new Date(), { tones: i < 18 })
+      saveProgress(progress, storage)
+      open(storage, 3)
+      await screen.findByText('courses loaded')
+      expect(screen.queryByText(/Today's focus/)).not.toBeInTheDocument()
+    })
+    it('skips tones when every tone exercise is turned off', async () => {
+      const storage = memoryStorage()
+      saveProgress(weakTones(), storage)
+      const settings = loadSettings(storage)
+      saveSettings({ ...settings, exerciseTypes: settings.exerciseTypes.filter((type) => type !== 'tone-choice') }, storage)
+      open(storage, 3)
+      await screen.findByText('courses loaded')
+      expect(screen.queryByText(/Today's focus/)).not.toBeInTheDocument()
     })
   })
 })

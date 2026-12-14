@@ -607,6 +607,7 @@ export const vi: Record<MessageKey, string> = {
   'courses.classCourses': 'Khoá của lớp bạn',
   'courses.fromClass': 'Lớp: {names}',
   'courses.allCourses': 'Tất cả khoá học',
+  'today.focus': 'Hôm nay tập trung: {skill} ({percent}% đúng)',
   'today.classCourse': 'Khoá của lớp {name}',
   'courses.level': 'HSK {level}',
   'courses.lessonsDone': '{done}/{total} bài',
