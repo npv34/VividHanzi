@@ -29,6 +29,11 @@ export interface ItemProgress {
    * in Learn have none. Writing keeps its own record in ProgressData.writing.
    */
   skills?: Partial<Record<RecognitionSkill, SkillStats>>
+  /**
+   * Only on writing records: the last writing attempt failed. Omitted when it
+   * passed. One passing attempt removes it (see recordWritingAnswer).
+   */
+  lastWrong?: true
 }
 
 /**

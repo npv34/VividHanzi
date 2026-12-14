@@ -29,6 +29,17 @@ describe('recordWritingAnswer', () => {
     expect(written.writing['word:谢谢']).toMatchObject({ timesSeen: 1, timesWrong: 1, masteryLevel: 0 })
     expect(written.activity['2026-09-29']).toEqual({ answers: 1, correct: 0 })
   })
+
+  it('remembers a failed last attempt and forgets it on a pass', () => {
+    const read = recordAnswer(createEmptyProgress(), 'word:谢谢', true, monday)
+    const wrong = recordWritingAnswer(read, 'word:谢谢', false, monday)
+    expect(wrong.writing['word:谢谢']?.lastWrong).toBe(true)
+
+    const right = recordWritingAnswer(wrong, 'word:谢谢', true, tuesday)
+    expect(right.writing['word:谢谢']?.lastWrong).toBeUndefined()
+    expect('lastWrong' in right.writing['word:谢谢']!).toBe(false)
+    expect(right.items).toBe(read.items)
+  })
 })
 
 describe('recordAnswer', () => {

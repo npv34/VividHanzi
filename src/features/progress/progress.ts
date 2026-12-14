@@ -48,7 +48,7 @@ export function recordAnswer(
 export function recordWritingAnswer(progress: ProgressData, itemId: StudyItemId, correct: boolean, now: Date): ProgressData {
   return {
     ...progress,
-    writing: { ...progress.writing, [itemId]: answeredRecord(progress.writing[itemId], itemId, correct, now) },
+    writing: { ...progress.writing, [itemId]: { ...answeredRecord(progress.writing[itemId], itemId, correct, now), ...(!correct && { lastWrong: true as const }) } },
     activity: addToActivity(progress.activity, correct, now),
   }
 }

@@ -4,7 +4,7 @@ import type { Word } from '../dictionary/types.ts'
 import { testWords } from '../dictionary/testData.ts'
 import { createEmptyProgress, markCharactersTaught, recordAnswer, recordWritingAnswer } from '../progress/progress.ts'
 import type { ProgressData } from '../progress/types.ts'
-import { canWrite, getCharactersToTeach, gradeWriting, isWritingDue, NO_HELP, selectWritingItems } from './writing.ts'
+import { canWrite, getCharactersToTeach, getWritingMistakeIds, gradeWriting, hanziOfId, isWritingDue, NO_HELP, selectWritingItems } from './writing.ts'
 
 const monday = new Date(2026, 8, 28, 10, 0)
 const thursday = new Date(2026, 9, 1, 10, 0)
@@ -104,5 +104,26 @@ describe('getCharactersToTeach', () => {
     expect(getCharactersToTeach(word('长大'), wrong)).toEqual(['长', '大'])
     const right = recordWritingAnswer(wrong, 'word:长[cháng]', true, monday)
     expect(getCharactersToTeach(word('长大'), right)).toEqual(['大'])
+  })
+})
+
+describe('getWritingMistakeIds', () => {
+  it('lists writable words whose last writing attempt failed, most wrong first', () => {
+    let progress = createEmptyProgress()
+    progress = recordWritingAnswer(progress, 'word:你好', false, monday)
+    for (let i = 0; i < 3; i++) progress = recordWritingAnswer(progress, 'word:谢谢', false, monday)
+    progress = recordWritingAnswer(progress, 'word:长[cháng]', false, monday)
+    progress = recordWritingAnswer(progress, 'word:好', false, monday)
+    progress = recordWritingAnswer(progress, 'word:好', true, monday)
+    progress = recordWritingAnswer(progress, 'word:abc', false, monday)
+    progress = recordWritingAnswer(progress, 'word:一二三四五', false, monday)
+    progress = recordAnswer(progress, 'word:大', false, monday)
+
+    expect(getWritingMistakeIds(progress)).toEqual(['word:谢谢', 'word:你好', 'word:长[cháng]'])
+  })
+
+  it('hanziOfId drops the prefix and the reading', () => {
+    expect(hanziOfId('word:长[cháng]')).toBe('长')
+    expect(hanziOfId('char:你')).toBe('你')
   })
 })

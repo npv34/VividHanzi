@@ -1,7 +1,7 @@
 import { shuffle, type RandomFn } from '../../lib/random.ts'
-import { getStudyItemId, type StudyItem } from '../dictionary/studyItem.ts'
+import { getStudyItemId, type StudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
 import { isDue } from '../progress/progress.ts'
-import type { ProgressData } from '../progress/types.ts'
+import type { ItemProgress, ProgressData } from '../progress/types.ts'
 import { getMeaningLabel } from './choiceExercises.ts'
 
 /** Longer words (chengyu, names) are not asked in writing. */
@@ -90,6 +90,26 @@ export const NO_HELP: WritingHelp = { hintUsed: false, revealed: false, maxMisse
  */
 export function gradeWriting(help: WritingHelp): boolean {
   return !help.hintUsed && !help.revealed && help.maxMissesOnStroke < AUTO_HINT_AFTER_MISSES
+}
+
+/** The hanzi of an item id: after the `:` and before any `[reading]`. */
+export function hanziOfId(id: StudyItemId): string {
+  return id.slice(id.indexOf(':') + 1).split('[')[0]!
+}
+
+/**
+ * The words written wrong: writable by text, whose last writing attempt
+ * failed. Most wrong first, then by id.
+ */
+export function getWritingMistakeIds(progress: ProgressData): StudyItemId[] {
+  return Object.values(progress.writing)
+    .filter((record): record is ItemProgress => {
+      if (record?.lastWrong !== true) return false
+      const hanzi = hanziOfId(record.itemId)
+      return HAN_ONLY.test(hanzi) && Array.from(hanzi).length <= MAX_WRITING_LENGTH
+    })
+    .sort((a, b) => b.timesWrong - a.timesWrong || a.itemId.localeCompare(b.itemId))
+    .map((record) => record.itemId)
 }
 
 const HAN_CHARACTER = /\p{Script=Han}/u

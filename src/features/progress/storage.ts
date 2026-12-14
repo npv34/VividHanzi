@@ -30,7 +30,7 @@ export function loadProgress(storage?: KeyValueStorage): ProgressData {
   return {
     items: keepValid(saved.items, isItemProgress),
     // Writing progress came later: data saved before it has none, and that's fine
-    writing: isRecord(saved.writing) ? keepValid(saved.writing, isItemProgress) : {},
+    writing: isRecord(saved.writing) ? withValidLastWrong(keepValid(saved.writing, isItemProgress)) : {},
     // Same for the characters taught for writing
     writingTaught: isRecord(saved.writingTaught) ? keepValid(saved.writingTaught, isString) : {},
     activity: keepValid(saved.activity, isDailyActivity),
@@ -46,6 +46,14 @@ function keepValid<T>(record: Record<string, unknown>, isValid: (value: unknown)
     if (isValid(value)) result[key] = value
   }
   return result
+}
+
+/** Drops a `lastWrong` that is not `true`, keeping the record. */
+function withValidLastWrong(records: Record<string, ItemProgress>): Record<string, ItemProgress> {
+  for (const record of Object.values(records)) {
+    if ('lastWrong' in record && record.lastWrong !== true) delete record.lastWrong
+  }
+  return records
 }
 
 function isItemProgress(value: unknown): value is ItemProgress {

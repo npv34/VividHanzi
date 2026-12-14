@@ -35,6 +35,15 @@ describe('mergeProgress', () => {
     expect(mergeProgress({ excluded: {}, items: { 'char:你': newer }, writingTaught: {}, writing: {}, activity: {} }, { excluded: {}, items: { 'char:你': older }, writingTaught: {}, writing: {}, activity: {} }).items['char:你']).toBe(newer)
   })
 
+  it('writing: lastWrong follows the record reviewed later', () => {
+    const wrong: ItemProgress = { ...item('char:你', '2026-09-29T10:00:00.000Z'), lastWrong: true }
+    const old = item('char:你', '2026-09-28T10:00:00.000Z')
+    const side = (record: ItemProgress) => ({ excluded: {}, items: {}, writingTaught: {}, writing: { 'char:你': record }, activity: {} })
+    expect(mergeProgress(side(wrong), side(old)).writing['char:你']?.lastWrong).toBe(true)
+    const passed = item('char:你', '2026-09-30T10:00:00.000Z')
+    expect(mergeProgress(side(wrong), side(passed)).writing['char:你']?.lastWrong).toBeUndefined()
+  })
+
   it('on the same review time, keeps the one seen more times', () => {
     const date = '2026-09-28T10:00:00.000Z'
     const more = item('char:你', date, 4)

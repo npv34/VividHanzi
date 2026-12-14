@@ -22,6 +22,21 @@ describe('saveProgress / loadProgress', () => {
     expect(loadProgress(storage).writing).toEqual(progress.writing)
   })
 
+  it('keeps lastWrong on a writing record, and drops it when it is not true, keeping the record', () => {
+    const record = { itemId: 'word:谢谢', timesSeen: 1, timesCorrect: 0, timesWrong: 1, masteryLevel: 0, lastReviewedAt: 'a', nextReviewAt: 'b' }
+    const storage = memoryStorage({
+      'hanzivocab.progress': JSON.stringify({
+        version: 1,
+        items: {},
+        activity: {},
+        writing: { 'word:谢谢': { ...record, lastWrong: true }, 'word:你好': { ...record, itemId: 'word:你好', lastWrong: 'x' } },
+      }),
+    })
+    const { writing } = loadProgress(storage)
+    expect(writing['word:谢谢']?.lastWrong).toBe(true)
+    expect(writing['word:你好']).toEqual({ ...record, itemId: 'word:你好' })
+  })
+
   it('also keeps the characters taught for writing, dropping malformed ones', () => {
     const storage = memoryStorage({
       'hanzivocab.progress': JSON.stringify({ version: 1, items: {}, activity: {}, writingTaught: { 你: '2026-09-28T10:00:00.000Z', 好: 3 } }),
