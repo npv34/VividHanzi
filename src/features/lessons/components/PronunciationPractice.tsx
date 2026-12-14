@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { ProgressBar } from '../../../components/ui/ProgressBar.tsx'
 import { t } from '../../../i18n/index.ts'
@@ -33,6 +33,15 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
   const [dismissedFor, setDismissedFor] = useState<Blob>()
   const target = sentenceTarget(sentence)
   const ready = scorerState.status === 'ready'
+  const micRef = useRef<HTMLButtonElement>(null)
+  // Putting the result away removes the focused button: focus goes back to the microphone
+  const wantFocus = useRef(false)
+  useEffect(() => {
+    if (wantFocus.current && micRef.current && !micRef.current.disabled) {
+      micRef.current.focus()
+      wantFocus.current = false
+    }
+  })
   const { blob, phase } = rec
 
   useEffect(() => {
@@ -40,6 +49,7 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
   }, [target])
 
   useEffect(() => {
+    const target = sentenceTarget(sentence)
     if (!ready || !blob || !target) return
     // A newer recording, or leaving, makes this result stale
     let stale = false
@@ -53,8 +63,6 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
     return () => {
       stale = true
     }
-    // target is derived from sentence
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, blob, sentence, word])
 
   const stopping = stoppingFor !== undefined && stoppingFor === (blob ?? 'none')
@@ -70,17 +78,34 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
   }
   const record = () => {
     setStoppingFor(undefined)
+    // A new try starts from ready: a blocked microphone must not bring the old verdict back
+    if (blob) setDismissedFor(blob)
+    wantFocus.current = true
     void rec.record()
   }
-  const dismiss = () => blob && setDismissedFor(blob)
+  const dismiss = () => {
+    if (blob) setDismissedFor(blob)
+    wantFocus.current = true
+  }
+  const announcement =
+    state === 'recording'
+      ? t('lesson.speak.listening')
+      : state === 'analysing'
+        ? t('lesson.speak.analysing')
+        : state === 'result' && verdict
+          ? resultText(verdict, word)
+          : target && (blob || !word)
+            ? scorerText(scorerState)
+            : ''
 
   const mic =
     state === 'recording' ? (
-      <button type="button" className={`${ROUND} bg-danger text-on-accent`} aria-label={t('lesson.speak.stop')} title={t('lesson.speak.stop')} onClick={stop}>
+      <button ref={micRef} type="button" className={`${ROUND} bg-danger text-on-accent`} aria-label={t('lesson.speak.stop')} title={t('lesson.speak.stop')} onClick={stop}>
         <StopIcon />
       </button>
     ) : (
       <button
+        ref={micRef}
         type="button"
         className={`${ROUND} ${state === 'analysing' ? 'bg-line text-ink-muted' : 'bg-accent text-on-accent'}`}
         aria-label={t('lesson.speak.record')}
@@ -101,12 +126,16 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
         <>
           {state === 'ready' && readyTip && <p className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-accent-strong">{t('lesson.speak.tipPrefix', { tip: readyTip })}</p>}
           {mic}
-          <p aria-live="polite" className="text-sm text-ink-muted">
-            {statusLine}
-          </p>
-          {state === 'ready' && blob && ownVoice && <div className="flex justify-center gap-3">{ownVoice}</div>}
         </>
       )}
+      {/* One region, always there, so each change is announced: the status line under the
+          microphone, and only for screen readers while the result frame shows */}
+      <p aria-live="polite" className={state === 'result' ? 'sr-only' : 'text-sm text-ink-muted'}>
+        {state === 'result' ? announcement : statusLine}
+        {state === 'ready' && announcement && <span className="sr-only"> {announcement}</span>}
+      </p>
+      {/* Not while the microphone opens: playback would end up in the new recording */}
+      {state === 'ready' && phase === 'idle' && blob && ownVoice && <div className="flex justify-center gap-3">{ownVoice}</div>}
       {rec.micBlocked && (
         <p role="alert" className="text-danger">
           {t('lesson.speak.micBlocked')}
@@ -116,6 +145,30 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
       {target && (blob || !word) && <ScorerStatus />}
     </div>
   )
+}
+
+/** What the live region says about the checker while it is not ready (the progress bar itself is not read out). */
+function scorerText(state: ReturnType<typeof useScorer>): string {
+  if (state.status === 'failed')
+    return state.reason === 'unsupported' ? t('lesson.speak.scorer.unsupported') : t(state.reason === 'memory' ? 'lesson.speak.scorer.memory' : 'lesson.speak.scorer.failed')
+  if (state.status === 'downloading' && state.total === 0) return t('lesson.speak.scorer.loading')
+  return ''
+}
+
+function verdictTitle(verdict: ToneVerdict | 'error', word: boolean): string {
+  if (verdict === 'error') return t('lesson.speak.scoreError')
+  if (verdict.status === 'good') return t('lesson.speak.correct')
+  if (verdict.status === 'unclear') return t(word ? 'lesson.speak.unclearWord' : 'lesson.speak.unclear')
+  return t('lesson.speak.almost')
+}
+
+const heardLine = (c: NonNullable<ToneVerdict['chars']>[number]) =>
+  t('lesson.speak.heardAs', { char: c.char, pinyin: c.pinyin, heard: tone(c.heard) }) + (c.written !== undefined && c.written !== (c.expected || 5) ? ` (${t('lesson.speak.toneChange')})` : '')
+
+/** The verdict as one announcement: title, then what was heard for each wrong character. */
+function resultText(verdict: ToneVerdict | 'error', word: boolean): string {
+  const wrong = verdict !== 'error' && verdict.status === 'mistakes' ? (verdict.chars?.filter((c) => !c.ok) ?? []) : []
+  return [verdictTitle(verdict, word), ...wrong.map(heardLine)].join('. ')
 }
 
 /** Download offer, progress, or failure of the on-device checker; nothing once it is ready. */
@@ -160,17 +213,10 @@ function ScorerStatus() {
 function Result({ verdict, word, ownVoice, onTryAgain, onDismiss }: { verdict: ToneVerdict | 'error'; word: boolean; ownVoice?: ReactNode; onTryAgain: () => void; onDismiss: () => void }) {
   const good = verdict !== 'error' && verdict.status === 'good'
   const wrong = verdict !== 'error' && verdict.status === 'mistakes' ? (verdict.chars?.filter((c) => !c.ok) ?? []) : []
-  const title =
-    verdict === 'error'
-      ? t('lesson.speak.scoreError')
-      : verdict.status === 'good'
-        ? t('lesson.speak.correct')
-        : verdict.status === 'unclear'
-          ? t(word ? 'lesson.speak.unclearWord' : 'lesson.speak.unclear')
-          : t('lesson.speak.almost')
+  const title = verdictTitle(verdict, word)
   const first = wrong[0]
   return (
-    <div aria-live="polite" className={`w-full rounded-2xl border p-4 text-left ${good ? 'border-success bg-success/10' : 'border-danger bg-danger/10'}`}>
+    <div className={`w-full rounded-2xl border p-4 text-left ${good ? 'border-success bg-success/10' : 'border-danger bg-danger/10'}`}>
       <p className={`font-semibold ${good ? 'text-success' : 'text-danger'}`}>
         <span aria-hidden="true">{good ? '✓ ' : '✕ '}</span>
         {title}
@@ -192,10 +238,7 @@ function Result({ verdict, word, ownVoice, onTryAgain, onDismiss }: { verdict: T
           )}
           {wrong.map((c, i) => (
             <div key={i} className="flex items-center gap-2 text-sm">
-              <p className="flex-1">
-                {t('lesson.speak.heardAs', { char: c.char, pinyin: c.pinyin, heard: tone(c.heard) }) +
-                  (c.written !== undefined && c.written !== (c.expected || 5) ? ` (${t('lesson.speak.toneChange')})` : '')}
-              </p>
+              <p className="flex-1">{heardLine(c)}</p>
               <button
                 type="button"
                 className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-surface hover:bg-accent-soft"

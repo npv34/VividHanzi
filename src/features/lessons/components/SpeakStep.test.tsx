@@ -89,7 +89,7 @@ describe('SpeakStep', () => {
     expect(screen.getByText('Your voice stays on this device.')).toBeInTheDocument()
   })
 
-  it('starts ready with the sentence tip and Tap to start; Continue works in every state', async () => {
+  it('starts ready with the sentence tip and Tap to start; Continue works while ready and while recording', async () => {
     const user = userEvent.setup()
     const onContinue = vi.fn()
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={onContinue} />)
