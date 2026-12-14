@@ -10,6 +10,7 @@ import { DailyGoal } from '../features/progress/components/DailyGoal.tsx'
 import { useProgress } from '../features/progress/progressContext.ts'
 import { summarizeItems } from '../features/progress/stats.ts'
 import { getCurrentStreak } from '../features/progress/streak.ts'
+import { InsightCard } from '../features/insights/InsightCard.tsx'
 import { TodaysWord } from '../features/todaysWord/TodaysWord.tsx'
 import { t } from '../i18n/index.ts'
 
@@ -41,6 +42,8 @@ export function DashboardPage() {
             <DailyGoal now={now} />
           </div>
         </Card>
+
+        <InsightCard />
 
         <TodaysWord now={now} />
       </div>

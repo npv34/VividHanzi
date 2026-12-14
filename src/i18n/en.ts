@@ -16,6 +16,13 @@ export const en = {
 
   'dashboard.startSession': 'Start session',
   'dashboard.today': 'Today',
+  'insight.title': "This week's note",
+  'insight.disclaimer': 'Written by AI from your study numbers.',
+  'insight.disclaimerClass': 'Written by AI from your study numbers. Your class teacher can see it too.',
+  'insight.action.quick_review': 'Quick review',
+  'insight.action.difficult': 'Difficult words',
+  'insight.action.writing_mistakes': 'Rewrite wrong characters',
+  'insight.action.next_lesson': 'Next lesson',
   'dashboard.characters': 'Characters',
   'dashboard.words': 'Words',
   'stats.streak': 'Day streak',

@@ -15,6 +15,13 @@ export const vi: Record<MessageKey, string> = {
 
   'dashboard.startSession': 'Bắt đầu buổi học',
   'dashboard.today': 'Hôm nay',
+  'insight.title': 'Nhận xét tuần này',
+  'insight.disclaimer': 'Do AI viết từ số liệu học của bạn.',
+  'insight.disclaimerClass': 'Do AI viết từ số liệu học của bạn. Giáo viên lớp bạn cũng xem được.',
+  'insight.action.quick_review': 'Ôn nhanh',
+  'insight.action.difficult': 'Ôn từ khó',
+  'insight.action.writing_mistakes': 'Viết lại chữ sai',
+  'insight.action.next_lesson': 'Học bài tiếp',
   'dashboard.characters': 'Chữ Hán',
   'dashboard.words': 'Từ vựng',
   'stats.streak': 'Chuỗi ngày học',
