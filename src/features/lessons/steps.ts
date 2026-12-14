@@ -47,7 +47,7 @@ const HAN = /\p{Script=Han}/u
 /** Lower is kept first. Intros are never dropped; teacher-written content outranks per-word drills. */
 const RANK = { intro: 0, teacher: 1, grammar: 2, speak: 4, writing: 5, order: 6, drill: 7 } as const
 
-const MAX_SPEAK_STEPS = 5
+export const MAX_SPEAK_STEPS = 5
 
 /** Steps of one part, by the kind in its id. An id without a suffix gets every kind of step but the check. */
 export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps = MAX_STEPS): LessonStep[] {
