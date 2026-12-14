@@ -6,11 +6,11 @@ import { AppRoutes } from '../../../app/AppRoutes.tsx'
 import { createFakeFetch, jsonResponse } from '../../../test/fakeFetch.ts'
 import { memoryStorage } from '../../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
-import { createEmptyProgress } from '../../progress/progress.ts'
+import { createEmptyProgress, recordWritingAnswer } from '../../progress/progress.ts'
 import { saveProgress } from '../../progress/storage.ts'
-import { recordWritingAnswer } from '../../progress/progress.ts'
 import { loadSettings } from '../../settings/settings.ts'
 import { loadCourseProgress, saveCourseProgress } from '../progress.ts'
+import { usePublishedCourses } from '../usePublishedCourses.ts'
 import { CourseToday } from './CourseToday.tsx'
 
 const config = { url: 'https://x.supabase.co', publishableKey: 'k' }
@@ -46,10 +46,15 @@ const fetchFn = createFakeFetch([
   ],
 ]).fetch
 
+/** Shows once the published courses are in, so tests can tell the loading render from the real one. */
+function CoursesLoaded() {
+  return usePublishedCourses().courses.length > 0 ? <p>courses loaded</p> : null
+}
 const open = (storage = memoryStorage(), dueCount = 0) =>
   renderWithProviders(
     <>
       <CourseToday dueCount={dueCount} canReview={dueCount > 0} />
+      <CoursesLoaded />
       <AppRoutes />
     </>,
     { path: '/nowhere', storage, contentConfig: config, fetchFn },
@@ -126,22 +131,48 @@ describe('CourseToday', () => {
 
     it('links to them with the count', async () => {
       open(wrongStorage(2), 3)
-      expect(await screen.findByRole('link', { name })).toHaveAttribute('href', '/study/practice?focus=writing-mistakes')
+      await screen.findByText('courses loaded')
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/study/practice?focus=writing-mistakes')
     })
 
     it('has no link when there are none', async () => {
       open(memoryStorage(), 3)
-      await screen.findByRole('link', { name: 'Review today: 3 words' })
+      await screen.findByText('courses loaded')
+      expect(screen.getByRole('link', { name: 'Review today: 3 words' })).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: /written wrong/ })).not.toBeInTheDocument()
+    })
+
+    it('day one: shows it next to the start choices', async () => {
+      open(wrongStorage(2))
+      await screen.findByText('courses loaded')
+      expect(screen.getByRole('button', { name: "I'm a beginner" })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name })).toBeInTheDocument()
     })
 
     it('shows it with a lesson to continue and nothing due', async () => {
       const storage = wrongStorage(2)
       saveCourseProgress({ hsk1: done('l1~d') }, storage)
       open(storage)
-      // drawn while courses load, then again once they are in
-      await waitFor(() => expect(screen.getByRole('link', { name })).toBeInTheDocument())
-      expect(screen.queryByRole('link', { name: /^Continue/ })).not.toBeInTheDocument()
+      await screen.findByText('courses loaded')
+      expect(screen.getByRole('link', { name })).toBeInTheDocument()
+      expect(screen.queryByText("You've finished this course.")).not.toBeInTheDocument()
+    })
+
+    it('shows it once the course is finished', async () => {
+      const storage = wrongStorage(2)
+      saveCourseProgress({ hsk1: done('l1~d', 'l1~t', 'l2~d', 'l2~t') }, storage)
+      open(storage)
+      await screen.findByText('courses loaded')
+      expect(screen.getByText("You've finished this course.")).toBeInTheDocument()
+      expect(screen.getByRole('link', { name })).toBeInTheDocument()
+    })
+
+    it('shows nothing with a lesson to continue, nothing due and no mistakes', async () => {
+      const storage = memoryStorage()
+      saveCourseProgress({ hsk1: done('l1~d') }, storage)
+      open(storage)
+      await screen.findByText('courses loaded')
+      expect(screen.queryByRole('link', { name: /written wrong/ })).not.toBeInTheDocument()
     })
   })
 })
