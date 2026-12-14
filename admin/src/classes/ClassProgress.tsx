@@ -22,7 +22,7 @@ function cell(c: CourseCell, notStarted: boolean) {
   return (
     <div className="ml-auto flex w-32 flex-col gap-1">
       <ProgressBar value={c.done} max={c.total} label={text.classes.progressLessons(c.done, c.total)} />
-      <span className="text-sm">{text.classes.progressLessons(c.done, c.total)}</span>
+      <span className="text-sm" aria-hidden="true">{text.classes.progressLessons(c.done, c.total)}</span>
     </div>
   )
 }
@@ -31,18 +31,21 @@ export function ClassProgress({ client, classId, courses }: { client: SupabaseCl
   const headingId = useId()
   const [data, setData] = useState<Loaded | 'failed' | null>(null)
 
+  // Stable key: page reloads hand us a new but equal array; refetch only when the course list really changes.
+  const coursesKey = courses.map((c) => `${c.slug}:${c.published}`).join('|')
+
   useEffect(() => {
-    if (courses.length === 0) return
+    if (!coursesKey) return
     let cancelled = false
-    setData(null)
-    Promise.all([getClassProgress(client, classId), loadCourseContents(client, courses.map((c) => c.slug))]).then(
+    // Keep showing the previous data while refetching; only the first load shows "loading".
+    Promise.all([getClassProgress(client, classId), loadCourseContents(client, coursesKey.split('|').map((k) => k.split(':')[0]!))]).then(
       ([members, contents]) => !cancelled && setData({ members, contents }),
       () => !cancelled && setData('failed'),
     )
     return () => {
       cancelled = true
     }
-  }, [client, classId, courses])
+  }, [client, classId, coursesKey])
 
   let body
   if (courses.length === 0) body = <p className="text-ink-muted">{text.classes.progressNoCourses}</p>

@@ -178,12 +178,12 @@ export async function getClassProgress(client: SupabaseClient, classId: string):
 }
 
 export async function loadCourseContents(client: SupabaseClient, slugs: string[]): Promise<Map<string, CourseContent>> {
+  if (slugs.length === 0) return new Map()
   try {
-    const { data, error } = await client.from('content_published').select('slug,data').eq('kind', 'course')
+    const { data, error } = await client.from('content_published').select('slug,data').eq('kind', 'course').in('slug', slugs)
     if (error) throw error
     const out = new Map<string, CourseContent>()
     for (const r of (data ?? []) as { slug: string; data: unknown }[]) {
-      if (!slugs.includes(r.slug)) continue
       const course = parseCourseContent(r.data)
       if (course) out.set(r.slug, splitCourse(course))
     }

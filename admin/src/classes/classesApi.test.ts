@@ -145,7 +145,9 @@ describe('parseEmails', () => {
     expect(parseEmails('A@x.vn, b@x.vn\nA@x.vn;c@x.vn')).toEqual(['a@x.vn', 'b@x.vn', 'c@x.vn'])
     expect(parseEmails('  ')).toEqual([])
   })
+})
 
+describe('class progress api', () => {
   const progRow = (courses: unknown) => ({ user_id: 'u', email: 'a@x.vn', display_name: null, synced_at: 'd', courses })
 
   it('getClassProgress maps rows and validates courses', async () => {
@@ -179,5 +181,6 @@ describe('parseEmails', () => {
     const map = await loadCourseContents(fake, ['k1'])
     expect([...map.keys()]).toEqual(['k1'])
     expect(map.get('k1')!.chapters).toEqual([])
+    expect((await loadCourseContents(fake, [])).size).toBe(0)
   })
 })

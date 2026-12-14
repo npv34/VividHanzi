@@ -91,7 +91,7 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}): FakeSupab
 }
 
 /**
- * A PostgREST-like query over fixed rows: filters with `eq`, ends with
+ * A PostgREST-like query over fixed rows: filters with `eq`/`in`, ends with
  * `maybeSingle`/`single` or `await`. `failure()` is checked when the query runs.
  */
 function query(rows: unknown[], failure: () => FakeError | null) {
@@ -104,6 +104,11 @@ function query(rows: unknown[], failure: () => FakeError | null) {
     eq: (column: string, value: unknown) =>
       query(
         rows.filter((row) => (row as Record<string, unknown>)[column] === value),
+        failure,
+      ),
+    in: (column: string, values: unknown[]) =>
+      query(
+        rows.filter((row) => values.includes((row as Record<string, unknown>)[column])),
         failure,
       ),
     order: (column: string, options?: { ascending?: boolean }) =>

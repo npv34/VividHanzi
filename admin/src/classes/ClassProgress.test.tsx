@@ -73,12 +73,23 @@ describe('ClassProgress', () => {
     expect(within(rows[0]!).getByText(text.classes.progressNeverSynced)).toBeInTheDocument()
     expect(within(rows[0]!).getByText(text.classes.progressNotStarted)).toBeInTheDocument()
     expect(within(rows[1]!).getByText(text.classes.progressLessons(1, 24))).toBeInTheDocument()
-    expect(within(rows[1]!).getByRole('progressbar')).toBeInTheDocument()
+    expect(within(rows[1]!).getByRole('progressbar', { name: text.classes.progressLessons(1, 24) })).toBeInTheDocument()
     expect(within(rows[1]!).getByText(text.classes.progressUnpublished)).toBeInTheDocument()
     expect(within(rows[1]!).getByText(text.classes.ago(10))).toBeInTheDocument()
     expect(within(rows[1]!).getByLabelText(text.classes.progressStale)).toBeInTheDocument()
     expect(within(rows[2]!).getByText(text.classes.justNow)).toBeInTheDocument()
     expect(within(rows[2]!).queryByLabelText(text.classes.progressStale)).toBeNull()
+  })
+
+  it('refetches only when the course list changes, not its identity', async () => {
+    const view = (courses: api.ClassCourse[]) => <ClassProgress client={client} classId="c1" courses={courses} />
+    const { rerender } = render(view([cc('k1')]))
+    await screen.findByText(text.classes.progressNoMembers)
+    rerender(view([cc('k1')]))
+    expect(api.getClassProgress).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(text.classes.progressNoMembers)).toBeInTheDocument()
+    rerender(view([cc('k1'), cc('k2')]))
+    await vi.waitFor(() => expect(api.getClassProgress).toHaveBeenCalledTimes(2))
   })
 
   it('tells same-titled courses apart', async () => {
