@@ -1,22 +1,33 @@
 import { Link } from 'react-router'
+import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { Card } from '../../components/ui/Card.tsx'
 import { PageHeader } from '../../components/ui/PageHeader.tsx'
 import { useClassCourses } from '../../features/classes/useClassCourses.ts'
 import type { CourseContent } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
-import { courseProgress } from '../../features/courses/coursePath.ts'
+import { CourseProgressLine } from '../../features/courses/components/CourseProgressLine.tsx'
+import { LessonRow } from '../../features/courses/components/LessonRow.tsx'
+import { courseProgress, partName } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
-import { withLegacyParts } from '../../features/courses/path.ts'
+import { lessonIdOf } from '../../features/courses/lessonParts.ts'
+import { continueLesson, groupsOf, groupStatus, withLegacyParts } from '../../features/courses/path.ts'
+import { useActiveCourse } from '../../features/courses/useActiveCourse.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { useSettings } from '../../features/settings/settingsContext.ts'
 import { t } from '../../i18n/index.ts'
 
-/** The published courses, by level; the learner's class courses first. */
+/** How many lessons "Up next" lists under the current one. */
+const UP_NEXT = 2
+
+/** The course being studied first, as a big card; then the class courses and the rest as compact cards. */
 export function CoursesPage() {
   const { courses: all, status } = usePublishedCourses()
   const courses = all.filter((c) => !c.retired)
   const fromClasses = useClassCourses()
-  const others = courses.filter((c) => !fromClasses.some((k) => k.slug === c.slug))
+  const active = useActiveCourse(courses, { fallbackToFirst: true })
+  const classNamesOf = (slug: string) => fromClasses.find((c) => c.slug === slug)?.classNames
+  const classOthers = fromClasses.filter((c) => c.slug !== active?.slug)
+  const others = courses.filter((c) => c.slug !== active?.slug && !fromClasses.some((k) => k.slug === c.slug))
   return (
     <>
       <PageHeader title={t('nav.courses')} description={t('courses.description')} />
@@ -26,42 +37,108 @@ export function CoursesPage() {
             {status === 'ready' ? t('courses.empty') : t('courses.loading')}
           </p>
         )}
-        {fromClasses.length > 0 && (
+        {active && <ActiveCourseCard slug={active.slug} course={active.course} classNames={classNamesOf(active.slug)} />}
+        {classOthers.length > 0 && (
           <>
             <h2 className="text-xl font-semibold">{t('courses.classCourses')}</h2>
-            {fromClasses.map(({ slug, course, classNames }) => (
-              <CourseCard key={slug} slug={slug} course={course} classNames={classNames} nested />
+            {classOthers.map(({ slug, course, classNames }) => (
+              <CourseCard key={slug} slug={slug} course={course} classNames={classNames} />
             ))}
             {others.length > 0 && <h2 className="text-xl font-semibold">{t('courses.allCourses')}</h2>}
           </>
         )}
         {others.map(({ slug, course }) => (
-          <CourseCard key={slug} slug={slug} course={course} nested={fromClasses.length > 0} />
+          <CourseCard key={slug} slug={slug} course={course} />
         ))}
       </div>
     </>
   )
 }
 
-/** `nested`: under a section heading, so the title is one level down. */
-function CourseCard({ slug, course, classNames, nested = false }: { slug: string; course: CourseContent; classNames?: string[]; nested?: boolean }) {
-  const Heading = nested ? 'h3' : 'h2'
+/** "Class: A · HSK 1": who gave the course, and its level. */
+function CourseMeta({ course, classNames }: { course: CourseContent; classNames?: string[] }) {
+  const parts = [classNames && t('courses.fromClass', { names: classNames.join(', ') }), course.level !== null && t('courses.level', { level: course.level })].filter(Boolean)
+  return parts.length > 0 ? <p className="text-sm font-medium text-accent-strong">{parts.join(' · ')}</p> : null
+}
+
+/** The description, only when it says more than the title. */
+function Description({ course, language }: { course: CourseContent; language: Parameters<typeof pickLocalized>[1] }) {
+  const description = pickLocalized(course.description, language).trim()
+  return description && description !== pickLocalized(course.title, language).trim() ? <p className="line-clamp-2 text-sm text-ink-muted">{description}</p> : null
+}
+
+function ActiveCourseCard({ slug, course, classNames }: { slug: string; course: CourseContent; classNames?: string[] }) {
   const { progress } = useCourseProgress()
-  const { settings } = useSettings()
-  const language = settings.meaningLanguage
+  const language = useSettings().settings.meaningLanguage
+  const state = withLegacyParts(course, progress[slug])
+  const { done, total } = courseProgress(course, state)
+  const groups = groupsOf(course)
+  const next = continueLesson(course, state)
+  const index = next ? groups.findIndex((g) => g.id === lessonIdOf(next.id)) : -1
+  const group = groups[index]
+  const started = done > 0 || state?.current !== undefined
+  const base = `/courses/${slug}`
+  const lessonTitle = (i: number) => t('courses.continueLesson', { n: i + 1, title: pickLocalized(groups[i]!.title, language) })
+  const upNext = index < 0 ? [] : groups.slice(index + 1, index + 1 + UP_NEXT)
+  return (
+    <section className="flex flex-col gap-3">
+      <Card className="flex flex-col gap-3">
+        <CourseMeta course={course} classNames={classNames} />
+        <h2 className="text-xl font-semibold">
+          <Link to={base} className="hover:underline">
+            {pickLocalized(course.title, language)}
+          </Link>
+        </h2>
+        {group && <p className="font-medium">{lessonTitle(index)}</p>}
+        <CourseProgressLine done={done} total={total} unit="lessons" />
+        {next && group ? (
+          <ButtonLink to={`${base}/lessons/${group.id}`} className="w-full">
+            {started ? t('lessonOverview.continue', { part: partName(next, language) }) : t('courses.start', { title: pickLocalized(group.title, language) })}
+          </ButtonLink>
+        ) : (
+          <ButtonLink to={base} variant="secondary" className="w-full">
+            {t('courses.reviewCourse')}
+          </ButtonLink>
+        )}
+      </Card>
+      {upNext.length > 0 && (
+        <div>
+          <h3 className="mb-1 text-sm font-semibold text-ink-muted">{t('courses.upNext')}</h3>
+          <ul>
+            {upNext.map((g) => {
+              const status = groupStatus(course, state, g.id)
+              return (
+                <li key={g.id}>
+                  <LessonRow status={status === 'done' ? 'done' : status === 'locked' ? 'locked' : 'todo'} title={lessonTitle(groups.indexOf(g))} to={`${base}/lessons/${g.id}`} />
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** A compact course: meta, title (stretched over the card), progress. */
+function CourseCard({ slug, course, classNames }: { slug: string; course: CourseContent; classNames?: string[] }) {
+  const { progress } = useCourseProgress()
+  const language = useSettings().settings.meaningLanguage
   const { done, total } = courseProgress(course, withLegacyParts(course, progress[slug]))
   return (
     <Card className="relative flex flex-col gap-2 hover:border-accent">
-      <Heading className="text-lg font-semibold">
+      <CourseMeta course={course} classNames={classNames} />
+      <h3 className="flex items-center justify-between gap-2 text-lg font-semibold">
         {/* after:inset-0 stretches the link over the whole card */}
         <Link to={`/courses/${slug}`} className="after:absolute after:inset-0 after:rounded-[inherit] hover:underline">
           {pickLocalized(course.title, language)}
         </Link>
-      </Heading>
-      {classNames && <p className="text-sm font-medium text-accent-strong">{t('courses.fromClass', { names: classNames.join(', ') })}</p>}
-      {course.level !== null && <p className="text-sm text-ink-muted">{t('courses.level', { level: course.level })}</p>}
-      <p>{pickLocalized(course.description, language)}</p>
-      <p className="text-sm text-ink-muted">{t('courses.lessonsDone', { done, total })}</p>
+        <span aria-hidden="true" className="text-ink-muted">
+          ›
+        </span>
+      </h3>
+      <Description course={course} language={language} />
+      <CourseProgressLine done={done} total={total} unit="lessons" />
     </Card>
   )
 }

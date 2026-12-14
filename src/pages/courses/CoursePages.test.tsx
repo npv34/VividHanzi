@@ -70,6 +70,46 @@ describe('Courses list', () => {
     expect(screen.getByText('0/4 lessons')).toBeInTheDocument()
   })
 
+  it('big card before any progress: lesson 1, Start, and up next lessons 2 and 3 locked but open as links', async () => {
+    open('/courses')
+    expect(await screen.findByText('Lesson 1 · Bài l1')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start: Bài l1' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1')
+    expect(screen.getByText('Up next')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Lesson 2 · Bài l2.*Locked/ })).toHaveAttribute('href', '/courses/hsk1/lessons/l2')
+    expect(screen.getByRole('link', { name: /Lesson 3 · Bài l3.*Locked/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Lesson 4/)).not.toBeInTheDocument()
+  })
+
+  it('big card mid-course: Continue with the part, the description is shown when it differs from the title', async () => {
+    const storage = memoryStorage()
+    saveCourseProgress({ hsk1: doneState(...req('l1')) }, storage)
+    open('/courses', storage)
+    expect(await screen.findByText('Lesson 2 · Bài l2')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Continue: / })).toHaveAttribute('href', '/courses/hsk1/lessons/l2')
+    expect(screen.getByText('1/4 lessons')).toBeInTheDocument()
+  })
+
+  it('after placement, the lessons up next read done, not locked', async () => {
+    const storage = memoryStorage()
+    saveCourseProgress({ hsk1: doneState(...req('l2', 'l3')) }, storage)
+    open('/courses', storage)
+    expect(await screen.findByText('Lesson 1 · Bài l1')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Lesson 2 · Bài l2.*Done/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Lesson 3 · Bài l3.*Done/ })).toBeInTheDocument()
+  })
+
+  it('on the last lesson there is no up next; a finished course offers a review', async () => {
+    const storage = memoryStorage()
+    saveCourseProgress({ hsk1: doneState(...req('l1', 'l2', 'l3')) }, storage)
+    const first = open('/courses', storage)
+    expect(await screen.findByText('Lesson 4 · Bài l4')).toBeInTheDocument()
+    expect(screen.queryByText('Up next')).not.toBeInTheDocument()
+    first.unmount()
+    saveCourseProgress({ hsk1: doneState(...req('l1', 'l2', 'l3', 'l4')) }, storage)
+    open('/courses', storage)
+    expect(await screen.findByRole('link', { name: 'Review the course' })).toHaveAttribute('href', '/courses/hsk1')
+  })
+
   it('shows loading while the content is still syncing', () => {
     open('/courses', memoryStorage(), (() => new Promise(() => {})) as unknown as typeof fetch)
     expect(screen.getByRole('status')).toHaveTextContent('Loading courses…')

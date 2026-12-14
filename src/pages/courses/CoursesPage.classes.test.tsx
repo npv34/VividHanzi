@@ -43,14 +43,35 @@ const classes = (list: MyClass[], error: 'network' | null = null) =>
 beforeEach(() => classes([]))
 
 describe('CoursesPage with classes', () => {
-  it('shows class courses first, with class names, and does not repeat them', async () => {
+  it('puts the class course in the big card, with class names, and does not repeat it', async () => {
     classes([member('Lớp A', ['k2']), member('Lớp B', ['k2'])])
     renderWithProviders(<CoursesPage />, { contentConfig: config, fetchFn })
-    expect(await screen.findByText('Your class courses')).toBeInTheDocument()
-    expect(screen.getByText('Class: Lớp A, Lớp B')).toBeInTheDocument()
-    expect(screen.getByText('All courses')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Khoá Trường' })).toBeInTheDocument()
+    expect(screen.getByText('Class: Lớp A, Lớp B · HSK 2')).toBeInTheDocument()
     expect(screen.getAllByText('Khoá Trường')).toHaveLength(1)
-    expect(screen.getByText('Khoá HSK 1')).toBeInTheDocument()
+    // The only class course is the big card, so no class heading; the other course is a compact card
+    expect(screen.queryByText('Your class courses')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: /Khoá HSK 1/ })).toBeInTheDocument()
+  })
+
+  it('a compact card links as a whole and hides a description that repeats the title', async () => {
+    const sameFetch = createFakeFetch([
+      [/select=content_id,kind/, jsonResponse([{ content_id: 'k1', kind: 'course', slug: 'hsk1', version: 1 }, { content_id: 'k3', kind: 'course', slug: 'two', version: 1 }])],
+      [/select=content_id,data/, jsonResponse([{ content_id: 'k1', data: course('Khoá HSK 1', 1) }, { content_id: 'k3', data: { ...course('Sơ cấp II', 3), description: { vi: 'Sơ cấp II' } } }])],
+    ]).fetch
+    renderWithProviders(<CoursesPage />, { contentConfig: config, fetchFn: sameFetch })
+    const link = await screen.findByRole('link', { name: 'Sơ cấp II' })
+    expect(link).toHaveAttribute('href', '/courses/two')
+    expect(link.className).toContain('after:inset-0')
+    expect(screen.getAllByText('Sơ cấp II')).toHaveLength(1)
+  })
+
+  it('lists the other class courses under their heading', async () => {
+    classes([member('Lớp A', ['k2', 'k1'])])
+    renderWithProviders(<CoursesPage />, { contentConfig: config, fetchFn })
+    expect(await screen.findByText('Your class courses')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: /Khoá HSK 1/ })).toBeInTheDocument()
+    expect(screen.queryByText('All courses')).not.toBeInTheDocument()
   })
 
   it('is unchanged without classes or when loading classes failed', async () => {
