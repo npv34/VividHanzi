@@ -67,9 +67,13 @@ describe('SpeakStep', () => {
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
 
     expect(screen.queryByRole('button', { name: 'Play my voice' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Record' }))
-    await user.click(await screen.findByRole('button', { name: 'Stop' }))
+    const recordButton = screen.getByRole('button', { name: 'Record' })
+    expect(recordButton.textContent).toBe('') // icon only; the name lives in aria-label
+    await user.click(recordButton)
+    expect(await screen.findByRole('status')).toHaveTextContent('Recording… tap to stop')
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(await screen.findByRole('button', { name: 'Play my voice' })).toBeInTheDocument()
+    expect(screen.queryByText('Recording… tap to stop')).not.toBeInTheDocument()
     expect(recorder.startRecording).toHaveBeenCalledWith(15_000)
   })
 

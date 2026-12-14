@@ -8,6 +8,7 @@ import { getWordHskLevel } from '../../readings/wordEntry.ts'
 import { WordButton, WordDetails } from '../../readings/components/ReadingView.tsx'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { SLOW_RATE, speakLines, stopSpeaking } from '../../speech/speech.ts'
+import { StopIcon } from '../../speech/icons.tsx'
 import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { dialogueTurns, wordAt } from '../dialogueLayout.ts'
@@ -103,8 +104,14 @@ export function DialogueView({ content }: { content: ReadingContent }) {
       )}
       <div className="flex flex-wrap gap-2">
         {canSpeak && turns.length > 1 && (
-          <Button variant="secondary" onClick={toggleAll}>
-            <span aria-hidden="true">{playingAll ? '⏹' : '🔊'}</span> {t(playingAll ? 'lesson.stopListening' : 'lesson.listenFromStart')}
+          <Button
+            variant="secondary"
+            className="min-w-11"
+            aria-label={t(playingAll ? 'lesson.stopListening' : 'lesson.listenFromStart')}
+            title={t(playingAll ? 'lesson.stopListening' : 'lesson.listenFromStart')}
+            onClick={toggleAll}
+          >
+            {playingAll ? <StopIcon /> : <SpeakerIcon />}
           </Button>
         )}
         {visible < turns.length && (

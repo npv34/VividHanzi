@@ -168,7 +168,7 @@ describe('DialogueStep', () => {
     it('starts with no line and a hint, and counts the hidden ones', () => {
       render()
       expect(screen.queryAllByRole('listitem')).toHaveLength(0)
-      expect(screen.getByText('Tap Listen from the start or Next line to begin.')).toBeInTheDocument()
+      expect(screen.getByText('Tap 🔊 or Next line to begin.')).toBeInTheDocument()
       expect(screen.getByText('3 more lines')).toBeInTheDocument()
     })
 

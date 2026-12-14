@@ -10,6 +10,8 @@ import { useSettings } from '../../settings/settingsContext.ts'
 import { startRecording, type Recording } from '../../speech/recorder.ts'
 import { speakLines, stopSpeaking } from '../../speech/speech.ts'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
+import { MicIcon, PlayIcon, StopIcon } from '../../speech/icons.tsx'
+import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { ToneCheck } from './ToneCheck.tsx'
 
@@ -17,6 +19,8 @@ import { ToneCheck } from './ToneCheck.tsx'
 const MAX_RECORD_MS = 15_000
 
 type Phase = 'idle' | 'starting' | 'recording'
+
+const ROUND = 'flex items-center justify-center rounded-full disabled:opacity-50'
 
 /**
  * Say a sentence: listen to the model, record yourself, play both back. The
@@ -118,29 +122,42 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
         <SpeakButtons text={text} />
       </div>
 
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="flex items-center justify-center gap-3">
         {phase === 'recording' ? (
-          <Button className="min-h-11" onClick={() => void stop()}>
-            {t('lesson.speak.stop')}
-          </Button>
+          <button type="button" className={`${ROUND} size-16 bg-danger text-on-accent`} aria-label={t('lesson.speak.stop')} title={t('lesson.speak.stop')} onClick={() => void stop()}>
+            <StopIcon />
+          </button>
         ) : (
-          <Button className="min-h-11" variant="secondary" disabled={phase !== 'idle'} onClick={() => void record()}>
-            {t('lesson.speak.record')}
-          </Button>
+          <button
+            type="button"
+            className={`${ROUND} size-16 bg-accent text-on-accent`}
+            aria-label={t('lesson.speak.record')}
+            title={t('lesson.speak.record')}
+            disabled={phase !== 'idle'}
+            onClick={() => void record()}
+          >
+            <MicIcon />
+          </button>
         )}
         {audioUrl && phase === 'idle' && (
           <>
-            <Button className="min-h-11" variant="secondary" onClick={playMine}>
-              {t('lesson.speak.playMine')}
-            </Button>
+            <button type="button" className={`${ROUND} size-12 border border-line bg-surface`} aria-label={t('lesson.speak.playMine')} title={t('lesson.speak.playMine')} onClick={playMine}>
+              <PlayIcon />
+            </button>
             {canSpeak && (
-              <Button className="min-h-11" variant="secondary" onClick={compare}>
-                {t('lesson.speak.compare')}
-              </Button>
+              <button type="button" className={`${ROUND} h-12 border border-line bg-surface px-3`} aria-label={t('lesson.speak.compare')} title={t('lesson.speak.compare')} onClick={compare}>
+                <SpeakerIcon />
+                <PlayIcon />
+              </button>
             )}
           </>
         )}
       </div>
+      {phase === 'recording' && (
+        <p role="status" className="text-center text-sm text-ink-muted">
+          {t('lesson.speak.recording')}
+        </p>
+      )}
       {micBlocked && (
         <p role="alert" className="text-center text-danger">
           {t('lesson.speak.micBlocked')}
