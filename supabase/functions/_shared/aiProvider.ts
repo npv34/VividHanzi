@@ -80,10 +80,9 @@ export function createProviderCaller(provider: { base_url: string; model: string
 }
 
 type ProviderRow = { base_url: string; model: string; key_secret: string }
-// Just the part of the service-role client used here (method syntax keeps supabase-js assignable).
-type AdminClient = {
-  from(table: string): { select(columns: string): { eq(column: string, value: boolean): { maybeSingle(): PromiseLike<{ data: unknown; error: unknown }> } } }
-}
+// Loosely typed on purpose: matching the generic SupabaseClient against a structural type hits TS2589.
+// oxlint-disable-next-line typescript/no-explicit-any
+type AdminClient = { from(table: 'ai_providers'): any }
 
 /** The active provider and its key. `env` reads a function secret (Deno.env.get), passed in to keep this file Deno-free. */
 export async function loadActiveProvider(
