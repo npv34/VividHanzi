@@ -2,6 +2,8 @@ import { useNavigate } from 'react-router'
 import { Button } from '../../../components/ui/Button.tsx'
 import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { t } from '../../../i18n/index.ts'
+import { getWritingMistakeIds } from '../../practice/writing.ts'
+import { useProgress } from '../../progress/progressContext.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
 import { lessonIdOf } from '../lessonParts.ts'
@@ -20,13 +22,23 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
   const { courses } = usePublishedCourses()
   const { progress, startCourse } = useCourseProgress()
   const { settings, updateSettings } = useSettings()
+  const wrong = getWritingMistakeIds(useProgress().progress).length
   const navigate = useNavigate()
   const lowest = courses.find((c) => !c.retired && c.course.chapters.some((ch) => ch.lessons.length > 0))
   // Due words get counted; with none due, anything learned still makes a quick review
-  const review = (dueCount > 0 || canReview) && (
-    <ButtonLink variant="secondary" to="/study/practice?focus=review">
-      {dueCount > 0 ? t('today.review', { count: dueCount }) : t('today.quickReview')}
-    </ButtonLink>
+  const review = (dueCount > 0 || canReview || wrong > 0) && (
+    <>
+      {(dueCount > 0 || canReview) && (
+        <ButtonLink variant="secondary" to="/study/practice?focus=review">
+          {dueCount > 0 ? t('today.review', { count: dueCount }) : t('today.quickReview')}
+        </ButtonLink>
+      )}
+      {wrong > 0 && (
+        <ButtonLink variant="secondary" to="/study/practice?focus=writing-mistakes">
+          {t('today.writingMistakes', { n: wrong })}
+        </ButtonLink>
+      )}
+    </>
   )
   // No course to learn: the due review is still Home's only way into practice
   if (courses.length === 0 || !lowest) return review && <div className="mt-4 border-t border-line pt-4">{review}</div>

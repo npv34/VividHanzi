@@ -32,7 +32,7 @@ const course = {
           dialogue,
           questions,
         },
-        { id: 'l2', title: { vi: 'Bài hai' }, words: [], grammar: [], sentences: [], dialogue, questions },
+        { id: 'l2', title: { vi: 'Bài hai' }, words: ['word:你好', 'word:再见', 'word:Hi'], grammar: [], sentences: [], dialogue, questions },
       ],
     },
   ],
@@ -93,6 +93,39 @@ describe('Lesson page', () => {
     expect(await screen.findByText('Finish the previous lesson to open this one.')).toBeInTheDocument()
     expect(screen.getByText('Bài khoá')).toBeInTheDocument()
     expect(screen.queryAllByRole('link', { name: /not started/ })).toHaveLength(0)
+  })
+
+  it('offers writing practice for the lesson, open or locked, with the count of writable words', async () => {
+    open('/courses/k/lessons/l1')
+    expect(await screen.findByRole('link', { name: 'Practice writing this lesson (10 words)' })).toHaveAttribute(
+      'href',
+      '/study/practice?focus=writing&course=k&lesson=l1',
+    )
+  })
+
+  it('offers writing practice on a locked lesson too', async () => {
+    open('/courses/k/lessons/l2')
+    expect(await screen.findByText('Finish the previous lesson to open this one.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Practice writing this lesson (2 words)' })).toHaveAttribute(
+      'href',
+      '/study/practice?focus=writing&course=k&lesson=l2',
+    )
+    expect(screen.queryAllByRole('link', { name: /not started/ })).toHaveLength(0)
+  })
+
+  it('has no writing practice link when no word is writable', async () => {
+    const none = { ...course, chapters: [{ ...course.chapters[0]!, lessons: [{ ...course.chapters[0]!.lessons[0]!, words: ['word:Hi'] }] }] }
+    renderWithProviders(<AppRoutes />, {
+      path: '/courses/k/lessons/l1',
+      storage: memoryStorage(),
+      contentConfig: config,
+      fetchFn: createFakeFetch([
+        [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'k', version: 1 }])],
+        [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: none }])],
+      ]).fetch,
+    })
+    await screen.findByRole('progressbar', { name: 'Lesson progress' })
+    expect(screen.queryByRole('link', { name: /Practice writing/ })).not.toBeInTheDocument()
   })
 
   it('an unknown lesson is not found', async () => {

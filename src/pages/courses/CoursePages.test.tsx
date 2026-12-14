@@ -105,7 +105,7 @@ describe('Course page', () => {
   it('l1 is current, the rest locked, Continue goes to l1, placement offered', async () => {
     open('/courses/hsk1')
     expect(await screen.findByRole('link', { name: /Bài l1/ })).toHaveAttribute('href', '/courses/hsk1/lessons/l1')
-    expect(screen.queryByRole('link', { name: /Bài l2/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Bài l2.*Locked/ })).toHaveAttribute('href', '/courses/hsk1/lessons/l2')
     expect(screen.getAllByText('Locked')).toHaveLength(3)
     expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1')
     expect(screen.getByRole('link', { name: 'Placement test' })).toHaveAttribute('href', '/courses/hsk1/placement')

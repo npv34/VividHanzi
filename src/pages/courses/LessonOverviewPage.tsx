@@ -8,6 +8,7 @@ import { partName, requiredParts, testOutPart } from '../../features/courses/cou
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { partKind } from '../../features/courses/lessonParts.ts'
 import { groupsOf, findGroup, firstUndone, groupStatus, withLegacyParts } from '../../features/courses/path.ts'
+import { lessonWritingIds } from '../../features/practice/writing.ts'
 import { useGrammarNotes } from '../../features/grammar/useGrammarNotes.ts'
 import { canRecord } from '../../features/speech/recorder.ts'
 import { useSettings } from '../../features/settings/settingsContext.ts'
@@ -36,6 +37,7 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
   const doneCount = required.filter((p) => state?.lessons[p.id]).length
   const next = firstUndone(group, state)
   const test = testOutPart(group)
+  const writingCount = lessonWritingIds(group).length
   const name = (p: LessonContent) => partName(p, language)
   const sub = (p: LessonContent) => {
     switch (partKind(p.id)) {
@@ -83,6 +85,11 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
             </Link>
           )}
         </>
+      )}
+      {writingCount > 0 && (
+        <ButtonLink variant="secondary" to={`/study/practice?focus=writing&course=${slug}&lesson=${group.id}`} className="self-start">
+          {t('lessonOverview.practiceWriting', { n: writingCount })}
+        </ButtonLink>
       )}
       <Card>
         <ul className="flex flex-col divide-y divide-line">

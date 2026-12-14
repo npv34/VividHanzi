@@ -6,6 +6,9 @@ import { AppRoutes } from '../../../app/AppRoutes.tsx'
 import { createFakeFetch, jsonResponse } from '../../../test/fakeFetch.ts'
 import { memoryStorage } from '../../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
+import { createEmptyProgress } from '../../progress/progress.ts'
+import { saveProgress } from '../../progress/storage.ts'
+import { recordWritingAnswer } from '../../progress/progress.ts'
 import { loadSettings } from '../../settings/settings.ts'
 import { loadCourseProgress, saveCourseProgress } from '../progress.ts'
 import { CourseToday } from './CourseToday.tsx'
@@ -109,5 +112,36 @@ describe('CourseToday', () => {
   it('links to the review when words are due', async () => {
     open(memoryStorage(), 3)
     expect(await screen.findByRole('link', { name: 'Review today: 3 words' })).toHaveAttribute('href', '/study/practice?focus=review')
+  })
+
+  describe('words written wrong', () => {
+    const wrongStorage = (n: number) => {
+      const storage = memoryStorage()
+      let progress = createEmptyProgress()
+      for (const id of (['word:你好', 'word:再见'] as const).slice(0, n)) progress = recordWritingAnswer(progress, id, false, new Date('2026-01-01'))
+      saveProgress(progress, storage)
+      return storage
+    }
+    const name = 'Review words written wrong (2)'
+
+    it('links to them with the count', async () => {
+      open(wrongStorage(2), 3)
+      expect(await screen.findByRole('link', { name })).toHaveAttribute('href', '/study/practice?focus=writing-mistakes')
+    })
+
+    it('has no link when there are none', async () => {
+      open(memoryStorage(), 3)
+      await screen.findByRole('link', { name: 'Review today: 3 words' })
+      expect(screen.queryByRole('link', { name: /written wrong/ })).not.toBeInTheDocument()
+    })
+
+    it('shows it with a lesson to continue and nothing due', async () => {
+      const storage = wrongStorage(2)
+      saveCourseProgress({ hsk1: done('l1~d') }, storage)
+      open(storage)
+      // drawn while courses load, then again once they are in
+      await waitFor(() => expect(screen.getByRole('link', { name })).toBeInTheDocument())
+      expect(screen.queryByRole('link', { name: /^Continue/ })).not.toBeInTheDocument()
+    })
   })
 })

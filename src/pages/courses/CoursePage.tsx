@@ -133,11 +133,11 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                         </div>
                       )}
                       {status === 'locked' ? (
-                        <div aria-disabled="true" className="flex flex-col items-center gap-2 text-center text-ink-muted">
+                        <Link to={`${base}/lessons/${group.id}`} className="flex min-h-11 flex-col items-center gap-2 text-center text-ink-muted">
                           <span className={nodeClass}>{inner}</span>
                           <span className="font-medium">{title}</span>
                           <span className="sr-only">{t('courses.locked')}</span>
-                        </div>
+                        </Link>
                       ) : (
                         <Link to={`${base}/lessons/${group.id}`} className="flex min-h-11 flex-col items-center gap-2 text-center">
                           <span className={nodeClass}>{inner}</span>
