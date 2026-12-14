@@ -1,0 +1,76 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(15);
+
+select tests.create_user('t@x.vn', 'teacher') as t \gset
+select tests.create_user('t2@x.vn', 'teacher') as t2 \gset
+select tests.create_user('ad@x.vn', 'admin') as ad \gset
+select tests.create_user('u@x.vn') as u \gset
+select tests.create_user('x@x.vn') as x \gset
+select tests.create_user('w@x.vn') as w \gset
+select tests.create_user('v@x.vn') as v \gset
+
+insert into public.content (kind, slug, draft) values ('course', 'k1', '{}') returning id as k1 \gset
+insert into public.content (kind, slug, draft) values ('course', 'k2', '{}') returning id as k2 \gset
+insert into public.content_published (content_id, kind, slug, data, version, published_at) values
+  (:'k1', 'course', 'k1', '{}', 1, now()),
+  (:'k2', 'course', 'k2', '{}', 1, now());
+
+-- Lớp A (gắn k1): U, X là member; W requested; V invited
+select tests.authenticate_as(:'t');
+select public.class_create('Lớp A') as c \gset
+select public.class_create('Lớp B') as c2 \gset
+select public.class_set_code(:'c', true) as code \gset
+select public.class_set_code(:'c2', true) as code2 \gset
+select public.class_add_course(:'c', :'k1');
+select tests.authenticate_as(:'u');
+select public.class_join_by_code(:'code');
+select public.class_join_by_code(:'code2');
+select tests.authenticate_as(:'x');
+select public.class_join_by_code(:'code');
+select tests.authenticate_as(:'w');
+select public.class_join_by_code(:'code');
+select tests.authenticate_as(:'t');
+select public.class_decide(:'c', 'u@x.vn', true);
+select public.class_decide(:'c', 'x@x.vn', true);
+select public.class_decide(:'c2', 'u@x.vn', true);
+select * from public.class_invite(:'c', array['v@x.vn']);
+
+-- Dữ liệu của U: k1, k2 và tiến độ chung; X chưa đồng bộ
+select tests.clear_authentication();
+insert into public.user_data (user_id, data) values (:'u', '{
+  "hanzivocab.courses": {"version": 1, "courses": {"k1": {"lessons": {"l1": true}}, "k2": {"lessons": {}}}},
+  "hanzivocab.progress": {"secret": true}
+}');
+
+select tests.authenticate_as(:'t');
+select is((select count(*) from public.class_progress(:'c')), 2::bigint, 'chỉ member: 2 dòng');
+select is((select array_agg(email order by email) from public.class_progress(:'c')), array['u@x.vn', 'x@x.vn'], 'sắp xếp theo email');
+select ok((select courses->'courses' ? 'k1' from public.class_progress(:'c') where email = 'u@x.vn'), 'U có k1');
+select ok(not (select courses->'courses' ? 'k2' from public.class_progress(:'c') where email = 'u@x.vn'), 'U không lộ k2 (ngoài lớp)');
+select is((select array_agg(k order by k) from public.class_progress(:'c') p, jsonb_object_keys(p.courses) k where p.email = 'u@x.vn'), array['courses', 'version'], 'chỉ có version và courses');
+select is((select courses->'version' from public.class_progress(:'c') where email = 'u@x.vn'), '1'::jsonb, 'version = 1');
+select is((select synced_at from public.class_progress(:'c') where email = 'x@x.vn'), null, 'X chưa đồng bộ: synced_at null');
+select is((select courses from public.class_progress(:'c') where email = 'x@x.vn'), null, 'X chưa đồng bộ: courses null');
+select is((select courses->'courses' from public.class_progress(:'c2') where email = 'u@x.vn'), '{}'::jsonb, 'lớp chưa gắn khoá: courses = {}');
+
+select tests.authenticate_as(:'t2');
+select throws_ok(format($$select * from public.class_progress(%L)$$, :'c'), '42501', 'forbidden', 'T2 không xem được');
+select tests.authenticate_as(:'u');
+select throws_ok(format($$select * from public.class_progress(%L)$$, :'c'), '42501', 'forbidden', 'member không xem được');
+
+select tests.authenticate_as(:'ad');
+select is((select count(*) from public.class_progress(:'c')), 2::bigint, 'admin xem được');
+select throws_ok(format($$select * from public.class_progress(%L)$$, gen_random_uuid()), 'PT422', 'not_found', 'id lạ: not_found');
+
+select tests.authenticate_as(:'t');
+select public.class_set_archived(:'c', true);
+select is((select count(*) from public.class_progress(:'c')), 2::bigint, 'lớp lưu trữ vẫn xem được');
+
+select tests.clear_authentication();
+update public.profiles set role = 'user' where id = :'t';
+select tests.authenticate_as(:'t');
+select throws_ok(format($$select * from public.class_progress(%L)$$, :'c'), '42501', 'forbidden', 'T bị hạ quyền: không xem được');
+
+select * from finish();
+rollback;
