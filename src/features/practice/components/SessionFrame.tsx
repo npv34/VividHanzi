@@ -42,15 +42,15 @@ function UndoButton({ onUndo }: { onUndo: () => void }) {
 
 /**
  * What Learn, Study and lesson sessions share: a full-screen frame with a fixed
- * top bar (exit, progress, undo, Dictionary), a scrolling middle and a bottom bar
- * that `ActionBar` fills. The dictionary panel opens on top of the session: the
- * content stays mounted underneath, with its state, and on close all is as it was.
+ * top bar (exit, progress, undo), a scrolling middle and a bottom bar that
+ * `ActionBar` fills. A look-up opens the dictionary panel on top of the session:
+ * the content stays mounted underneath, with its state, and on close all is as it was.
  */
 export function SessionFrame({ progressText, value, max, onExit, onUndo, notice, children }: SessionFrameProps) {
-  const [dictionaryOpen, setDictionaryOpen] = useState<{ item?: StudyItem }>()
+  // `opener`: the look-up button that opened the panel gets focus back on close
+  const [dictionaryOpen, setDictionaryOpen] = useState<{ item: StudyItem; opener: HTMLElement | null }>()
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null)
   const frameRef = useRef<HTMLDivElement>(null)
-  const dictionaryButtonRef = useRef<HTMLButtonElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -67,8 +67,11 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
   }, [])
 
   const closeDictionary = () => {
+    dictionaryOpen?.opener?.focus()
     setDictionaryOpen(undefined)
-    dictionaryButtonRef.current?.focus()
+  }
+  const lookUp = (item: StudyItem) => {
+    setDictionaryOpen({ item, opener: document.activeElement instanceof HTMLElement ? document.activeElement : null })
   }
   // With the dictionary open on desktop, the session moves to the left so both are visible
   const shift = dictionaryOpen ? 'md:pr-[28rem]' : ''
@@ -96,21 +99,7 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
                   {progressText}
                 </p>
               </div>
-              <div className="flex gap-2">
-                {onUndo && <UndoButton onUndo={onUndo} />}
-                <Button
-                  ref={dictionaryButtonRef}
-                  variant="secondary"
-                  className="min-h-11 min-w-11 px-3 py-1.5 text-sm"
-                  aria-expanded={dictionaryOpen !== undefined}
-                  onClick={() => (dictionaryOpen ? closeDictionary() : setDictionaryOpen({}))}
-                >
-                  <span aria-hidden="true" className="font-hanzi">
-                    典
-                  </span>
-                  {t('dictionary.panelTitle')}
-                </Button>
-              </div>
+              {onUndo && <UndoButton onUndo={onUndo} />}
             </div>
             <div className="mx-auto w-full max-w-xl">
               <ProgressBar value={value} max={max} label={progressText} />
@@ -120,7 +109,7 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
             <div className="mx-auto flex w-full max-w-xl flex-col gap-3 sm:gap-4">
               {notice}
               {/* children wait for the bottom bar, so an ActionBar can take focus on mount */}
-              {actionSlot && children((item) => setDictionaryOpen({ item }))}
+              {actionSlot && children(lookUp)}
             </div>
           </div>
           <div
@@ -133,7 +122,7 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
       {dictionaryOpen && (
         <DictionaryPanel
           // key: looking up another item opens its entry even if the panel was already open
-          key={dictionaryOpen.item ? getStudyItemId(dictionaryOpen.item) : 'search'}
+          key={getStudyItemId(dictionaryOpen.item)}
           initialItem={dictionaryOpen.item}
           onClose={closeDictionary}
         />

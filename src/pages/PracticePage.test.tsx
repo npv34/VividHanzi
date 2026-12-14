@@ -476,45 +476,6 @@ describe('PracticePage: Learn and Study of a set', () => {
 
     expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
   })
-
-  /** Opens the dictionary, searches and closes: returns the page text before and after. */
-  async function openAndCloseDictionary(user: ReturnType<typeof userEvent.setup>) {
-    const before = document.body.textContent
-    await user.click(screen.getByRole('button', { name: 'Dictionary' }))
-    const panel = screen.getByRole('dialog', { name: 'Dictionary' })
-    await user.type(within(panel).getByRole('searchbox', { name: 'Search' }), 'red')
-    expect(await within(panel).findByRole('list', { name: 'Results' })).toBeInTheDocument()
-    await user.click(within(panel).getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('dialog', { name: 'Dictionary' })).not.toBeInTheDocument()
-    return { before, after: document.body.textContent }
-  }
-
-  it('in Learn the dictionary works and after closing it the same item and session type remain', async () => {
-    const user = userEvent.setup()
-    renderSession('mode=learn')
-    await user.click(screen.getByRole('button', { name: "I've learned it" }))
-    const hanzi = currentLearnHanzi()
-
-    const { before, after } = await openAndCloseDictionary(user)
-
-    expect(after).toBe(before)
-    expect(screen.getByText('Learn new vocabulary')).toBeInTheDocument()
-    expect(screen.getByText('Item 2 of 7')).toBeInTheDocument()
-    expect(currentLearnHanzi()).toBe(hanzi)
-  })
-
-  it('in Study the dictionary works and after closing it the same card and session type remain', async () => {
-    const user = userEvent.setup()
-    renderSession('mode=study', colorIds.reduce((result, itemId) => introduceItem(result, itemId, now), createEmptyProgress()))
-    await startSession(user)
-    await answerCurrentExercise(user)
-
-    const { before, after } = await openAndCloseDictionary(user)
-
-    expect(after).toBe(before)
-    expect(screen.getByText("Review vocabulary you've already learned")).toBeInTheDocument()
-    expect(screen.getByText(/^Card 2 of \d+$/)).toBeInTheDocument()
-  })
 })
 
 describe('PracticePage: meaning language', () => {

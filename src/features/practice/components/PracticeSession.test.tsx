@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDictionary } from '../../dictionary/dictionary.ts'
 import { testCharacters, testWords } from '../../dictionary/testData.ts'
 import type { Exercise } from '../types.ts'
-import { hanzi } from '../../../test/hanzi.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { PracticeSession } from './PracticeSession.tsx'
 import { playSound } from '../../sounds/sounds.ts'
@@ -159,32 +158,6 @@ describe('PracticeSession: dictionary without leaving the session', () => {
     return screen.getByRole('dialog', { name: 'Dictionary' })
   }
 
-  it('opens the dictionary, searches a character and on close stays on the same card', async () => {
-    const user = userEvent.setup()
-    renderSession()
-    await answer(user, 'Both') // moves to card 2: 谢谢
-    await user.click(screen.getByRole('button', { name: 'Show answer' }))
-
-    await user.click(screen.getByRole('button', { name: 'Dictionary' }))
-    const search = within(getPanel()).getByRole('searchbox', { name: 'Search' })
-    expect(search).toHaveFocus()
-
-    await user.type(search, '你')
-    const results = await within(getPanel()).findByRole('list', { name: 'Results' })
-    await user.click(within(results).getAllByRole('button')[0]!)
-    // The entry opens inside the panel, without changing page
-    expect(within(getPanel()).getByRole('heading', { name: 'Meanings' })).toBeInTheDocument()
-    expect(within(getPanel()).getByText(hanzi('你'), { selector: '.text-6xl' })).toBeInTheDocument()
-
-    await user.click(within(getPanel()).getByRole('button', { name: 'Close' }))
-
-    expect(screen.queryByRole('dialog', { name: 'Dictionary' })).not.toBeInTheDocument()
-    // The session is exactly the same: card 2, with the answer revealed
-    expect(screen.getByText('Card 2 of 2')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Both' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Dictionary' })).toHaveFocus()
-  })
-
   it('looks up a character from the answer and after closing with Escape the chosen answer is still there', async () => {
     const user = userEvent.setup()
     const onResult = vi.fn()
@@ -218,24 +191,27 @@ describe('PracticeSession: dictionary without leaving the session', () => {
   it('keyboard shortcuts are off while the dictionary is open', async () => {
     const user = userEvent.setup()
     const onResult = vi.fn()
-    renderSession({ onResult })
-    await user.keyboard(' ')
+    const characters = testCharacters.map((entry) => ({ kind: 'character' as const, entry }))
+    renderSession({ onResult, sessionExercises: [{ type: 'meaning-choice', item: characters[2]!, options: characters, meaningSource: 'dictionary' }] }) // 谢
+    await user.click(screen.getByRole('button', { name: 'good; well' }))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
 
-    await user.click(screen.getByRole('button', { name: 'Dictionary' }))
+    await user.click(screen.getByRole('button', { name: 'Look up 谢 in the dictionary' }))
     ;(document.activeElement as HTMLElement).blur()
-    await user.keyboard('2')
+    await user.keyboard('{Enter}')
     expect(onResult).not.toHaveBeenCalled()
 
     await user.click(within(getPanel()).getByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('button', { name: 'Look up 谢 in the dictionary' })).toHaveFocus()
     ;(document.activeElement as HTMLElement).blur()
-    await user.keyboard('2')
+    await user.keyboard('{Enter}')
     expect(onResult).toHaveBeenCalledOnce()
   })
 
   it('does not offer to look up the item before answering, so as not to give away the answer', () => {
     renderSession()
     expect(screen.queryByRole('button', { name: /^Look up/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Dictionary' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dictionary' })).not.toBeInTheDocument()
   })
 
   it('for a word offers to look up the word and each character', async () => {

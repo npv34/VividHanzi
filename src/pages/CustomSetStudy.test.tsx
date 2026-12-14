@@ -110,19 +110,6 @@ describe('Learn and Study with a custom set', () => {
     }
   })
 
-  it('the dictionary works inside the custom set session', async () => {
-    const user = userEvent.setup()
-    renderAt('/study/practice?set=custom-mine&mode=learn', savedMyChinese())
-
-    await user.click(screen.getByRole('button', { name: 'Dictionary' }))
-    const panel = screen.getByRole('dialog', { name: 'Dictionary' })
-    await user.type(within(panel).getByRole('searchbox', { name: 'Search' }), 'airport')
-    expect(await within(panel).findByRole('list', { name: 'Results' })).toHaveTextContent('机场')
-    await user.click(within(panel).getByRole('button', { name: 'Close' }))
-
-    expect(screen.getByText('Item 1 of 3')).toBeInTheDocument()
-  })
-
   it('Learn and Study work with non-HSK words', async () => {
     const user = userEvent.setup()
     const storage = memoryStorage()

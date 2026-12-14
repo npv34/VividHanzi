@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LessonExercise } from '../types.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import type { StudyItem } from '../../dictionary/studyItem.ts'
+import { SessionFrame } from '../../practice/components/SessionFrame.tsx'
 import { inSessionFrame } from '../../../test/inSessionFrame.tsx'
 import { ListenChoiceQuestion } from './ListenChoiceQuestion.tsx'
 
@@ -101,8 +102,19 @@ describe('ListenChoiceQuestion', () => {
 
   it('keys 1-4 do not pick while the dictionary is open', async () => {
     const user = userEvent.setup()
-    renderWithProviders(inSessionFrame(<ListenChoiceQuestion exercise={exercise} onAnswer={() => {}} />))
-    await user.click(screen.getByRole('button', { name: /Dictionary/ }))
+    renderWithProviders(
+      <SessionFrame progressText="Card 1 of 1" value={0} max={1} onExit={() => {}}>
+        {(lookUp) => (
+          <>
+            <button type="button" onClick={() => lookUp(exercise.item)}>
+              Look up
+            </button>
+            <ListenChoiceQuestion exercise={exercise} onAnswer={() => {}} />
+          </>
+        )}
+      </SessionFrame>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Look up' }))
     fireEvent.keyDown(document, { key: '2' })
     expect(screen.getByRole('button', { name: /谢谢/, hidden: true })).toHaveAttribute('aria-pressed', 'false')
   })
