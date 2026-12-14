@@ -97,7 +97,7 @@ export function ClassProgress({ client, classId, courses }: { client: SupabaseCl
             '–'
           ),
           r.syncedAt ? when(r.syncedAt, now) : text.classes.progressNeverSynced,
-          <InsightCell text={r.insightText} week={r.insightWeek} />,
+          <InsightCell key="insight" text={r.insightText} week={r.insightWeek} />,
         ])}
       />
     )

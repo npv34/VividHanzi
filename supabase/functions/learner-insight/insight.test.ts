@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildInsightRequest, parseInsightReply, parseInsightSummary, weekOf, type InsightSummary } from './insight.ts'
+import { buildInsightRequest, isPeekRequest, parseInsightReply, parseInsightSummary, weekOf, type InsightSummary } from './insight.ts'
 
 const example = {
   language: 'vi',
@@ -43,6 +43,16 @@ describe('parseInsightSummary', () => {
   })
 })
 
+describe('isPeekRequest', () => {
+  it('is true only for peek: true', () => {
+    expect(isPeekRequest({ peek: true })).toBe(true)
+    expect(isPeekRequest({ peek: 'true' })).toBe(false)
+    expect(isPeekRequest({})).toBe(false)
+    expect(isPeekRequest(example)).toBe(false)
+    expect(isPeekRequest(null)).toBe(false)
+  })
+})
+
 describe('buildInsightRequest', () => {
   const r = buildInsightRequest(summaryOf(example), 'deepseek-chat', { jsonMode: true })
   const all = r.messages.map((m) => m.content).join('\n')
@@ -66,6 +76,11 @@ describe('buildInsightRequest', () => {
     expect(text).toContain('next_lesson')
     expect(text).not.toContain('quick_review')
     expect(text).not.toContain('writing_mistakes')
+  })
+  it('states the 600-character limit in both languages', () => {
+    expect(all).toContain('dưới 600 ký tự')
+    const en = buildInsightRequest({ ...summaryOf(example), language: 'en' }, 'm', { jsonMode: true })
+    expect(en.messages.map((m) => m.content).join('\n')).toContain('under 600 characters')
   })
   it('contains no user or email key', () => {
     expect(all).not.toMatch(/"(user|user_id|userId|email|name)"/)

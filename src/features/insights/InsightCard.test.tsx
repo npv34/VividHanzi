@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { act, configure, screen } from '@testing-library/react'
+import { act, cleanup, configure, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountContext } from '../account/accountContext.ts'
 import * as classesApi from '../classes/classesApi.ts'
@@ -9,17 +9,19 @@ import { saveProgress } from '../progress/storage.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
 import { InsightCard } from './InsightCard.tsx'
+import { toDateKey } from '../../lib/dates.ts'
 import { weekOf } from './summary.ts'
 
 const config = vi.hoisted(() => ({ value: { url: 'u', publishableKey: 'k' } as { url: string; publishableKey: string } | null }))
 const invoke = vi.hoisted(() => vi.fn())
-const rows = vi.hoisted(() => ({ value: [] as unknown[] }))
 vi.mock('../account/supabase.ts', async (original) => ({
   ...(await original<typeof import('../account/supabase.ts')>()),
   getSupabaseConfig: () => config.value,
   loadSupabaseClient: () =>
     Promise.resolve({
-      from: () => ({ select: () => ({ order: () => ({ limit: () => Promise.resolve({ data: rows.value, error: null }) }) }) }),
+      from: () => {
+        throw new Error('the note comes only through the function')
+      },
       functions: { invoke },
     }),
 }))
@@ -61,46 +63,85 @@ function renderCard(signedIn = true, answered = 10) {
 beforeEach(() => {
   content.state.value = { status: 'ready', courses: [] }
   config.value = { url: 'u', publishableKey: 'k' }
-  rows.value = []
   invoke.mockReset().mockResolvedValue({ data: { text: 'Fresh note', actions: ['quick_review'], week: weekOf(new Date()) }, error: null })
   vi.mocked(classesApi.myClasses).mockReset().mockResolvedValue([])
 })
 
 describe('InsightCard', () => {
-  it('shows this week\'s row with its buttons and the disclaimer, without calling the function', async () => {
-    rows.value = [{ text: 'Saved note', actions: ['quick_review', 'difficult', 'bogus'], week: weekOf(new Date()) }]
+  it("shows the row the function returns, with its buttons and the disclaimer", async () => {
+    invoke.mockResolvedValue({ data: { text: 'Saved note', actions: ['quick_review', 'difficult', 'bogus'], week: weekOf(new Date()) }, error: null })
     renderCard()
 
     expect(await screen.findByText('Saved note')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Quick review' })).toHaveAttribute('href', '/study/practice?focus=review')
     expect(screen.getByRole('link', { name: 'Difficult words' })).toHaveAttribute('href', '/study/practice?focus=difficult')
     expect(screen.getByText('Written by AI from your study numbers.')).toBeInTheDocument()
-    expect(invoke).not.toHaveBeenCalled()
   })
 
   it('tells a class member the teacher can see it', async () => {
     vi.mocked(classesApi.myClasses).mockResolvedValue([{ classId: 'c', name: 'N', teacherName: 'T', status: 'member', archived: false, courseIds: [] }])
-    rows.value = [{ text: 'Saved note', actions: [], week: weekOf(new Date()) }]
     renderCard()
 
     expect(await screen.findByText('Written by AI from your study numbers. Your class teacher can see it too.')).toBeInTheDocument()
-    expect(invoke).not.toHaveBeenCalled()
   })
 
-  it('asks the function once when there is no row for this week', async () => {
-    rows.value = [{ text: 'Last week', actions: [], week: '2020-01-06' }]
+  it('sends the summary once when eligible', async () => {
     renderCard()
 
     expect(await screen.findByText('Fresh note')).toBeInTheDocument()
-    expect(screen.queryByText('Last week')).not.toBeInTheDocument()
     expect(invoke).toHaveBeenCalledTimes(1)
     expect(invoke).toHaveBeenCalledWith('learner-insight', { body: expect.objectContaining({ language: 'en', answers: 10, actions: ['quick_review'] }) })
   })
 
-  it('does not call with fewer than 10 answers', async () => {
+  it('with fewer than 10 answers only peeks, and shows a stored row', async () => {
+    invoke.mockResolvedValue({ data: { text: 'Saved note', actions: [], week: weekOf(new Date()) }, error: null })
     renderCard(true, 9)
-    await vi.waitFor(() => expect(classesApi.myClasses).toHaveBeenCalled())
-    expect(invoke).not.toHaveBeenCalled()
+
+    expect(await screen.findByText('Saved note')).toBeInTheDocument()
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(invoke).toHaveBeenCalledWith('learner-insight', { body: { peek: true } })
+  })
+
+  it('renders nothing when a peek finds no row', async () => {
+    invoke.mockResolvedValue({ data: { none: true }, error: null })
+    renderCard(true, 9)
+
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a 502', { context: new Response('{}', { status: 502 }) }],
+    ['a network error', { context: new TypeError('fetch failed') }],
+  ])('after %s, only peeks for the rest of the day', async (_name, failure) => {
+    invoke.mockResolvedValue({ data: null, error: Object.assign(new Error('failed'), failure) })
+    renderCard()
+    await vi.waitFor(() => expect(localStorage.getItem('hanzivocab.insightAttempt.u')).toBe(JSON.stringify(toDateKey(new Date()))))
+    cleanup()
+
+    invoke.mockClear()
+    renderCard()
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
+    expect(invoke).toHaveBeenCalledWith('learner-insight', { body: { peek: true } })
+  })
+
+  it('sends the summary again the next day', async () => {
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+    localStorage.setItem('hanzivocab.insightAttempt.u', JSON.stringify(toDateKey(yesterday)))
+    renderCard()
+
+    expect(await screen.findByText('Fresh note')).toBeInTheDocument()
+    expect(invoke).toHaveBeenCalledWith('learner-insight', { body: expect.objectContaining({ answers: 10 }) })
+  })
+
+  it('does not mark an attempt on 409 (no AI was called)', async () => {
+    invoke.mockResolvedValue({ data: null, error: Object.assign(new Error('409'), { context: new Response('{}', { status: 409 }) }) })
+    renderCard()
+
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(localStorage.getItem('hanzivocab.insightAttempt.u')).toBeNull()
     expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
   })
 

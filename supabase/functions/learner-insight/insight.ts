@@ -21,6 +21,13 @@ const isStr = (v: unknown, max: number): v is string => typeof v === 'string' &&
 const isList = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && v.length <= max
 const isIn = <T extends string>(list: readonly T[], v: unknown): v is T => list.includes(v as T)
 
+/**
+ * Request contract: the body is either an InsightSummary (return this week's row, else ask the AI)
+ * or `{ "peek": true }` (return this week's row, never ask the AI). Both answer 409 `disabled`
+ * when the feature is off; a peek with no row answers 200 `{ "none": true }`.
+ */
+export const isPeekRequest = (body: unknown): boolean => typeof body === 'object' && body !== null && (body as Record<string, unknown>).peek === true
+
 /** Every field is copied out by name, so nothing the app sends beyond the summary reaches the provider. */
 export function parseInsightSummary(body: unknown): { ok: true; summary: InsightSummary } | { ok: false } {
   const bad = { ok: false } as const
@@ -64,7 +71,7 @@ Dữ liệu là bản tóm tắt JSON:
 - "daysActive" (số ngày có học) và "answers" (số câu đã trả lời) tính trong 7 ngày qua.
 - "skills" là độ chính xác từng kỹ năng (meaning: nghĩa, pinyin, tones: thanh điệu) tính từ trước tới nay, không phải riêng tuần này; "accuracy" từ 0 đến 1.
 - "weakWords" là các từ hay sai ("wrong" là số lần sai), "writingMistakes" là các chữ viết sai, "course" là khoá đang học ("done"/"total" bài, "next" là bài tiếp theo).
-Viết 2–3 câu tiếng Việt, giọng khích lệ và cụ thể. Chỉ nói về số liệu có trong bản tóm tắt, không bịa thêm.
+Viết 2–3 câu tiếng Việt, tổng cộng dưới 600 ký tự, giọng khích lệ và cụ thể. Chỉ nói về số liệu có trong bản tóm tắt, không bịa thêm.
 Chọn tối đa 2 mã gợi ý, chỉ trong các mã: ${codes}.
 Chỉ trả về JSON đúng dạng {"text":"…","actions":["…"]}, không thêm chữ nào khác.`,
   en: (codes: string) => `You are a Chinese teacher writing a weekly study note for one learner.
@@ -72,7 +79,7 @@ The data is a JSON summary:
 - "daysActive" (days studied) and "answers" (questions answered) cover the last 7 days.
 - "skills" is the accuracy per skill (meaning, pinyin, tones) over all time (all-time, not just this week); "accuracy" is from 0 to 1.
 - "weakWords" are often-missed words ("wrong" is the number of mistakes), "writingMistakes" are characters written wrong, "course" is the current course ("done"/"total" lessons, "next" is the next lesson).
-Write 2–3 sentences in English, encouraging and specific. Only mention numbers that are in the summary; do not invent any.
+Write 2–3 sentences in English, under 600 characters in total, encouraging and specific. Only mention numbers that are in the summary; do not invent any.
 Pick at most 2 action codes, only from: ${codes}.
 Return only JSON shaped exactly {"text":"…","actions":["…"]}, with no other words.`,
 }

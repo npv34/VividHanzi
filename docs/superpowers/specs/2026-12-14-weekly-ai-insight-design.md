@@ -105,6 +105,7 @@ Chủ dự án muốn AI đưa ra gợi ý ôn tập phù hợp năng lực và 
 - **Kiểm tra trước khi gọi AI:**
   - `ai_settings.learner_insights` đang tắt thì trả `409 disabled`;
   - tuần này đã có dòng thì trả lại dòng đó, **không gọi AI**;
+  - thân yêu cầu là `{ "peek": true }` (chỉ hỏi, không gọi AI) mà tuần này chưa có dòng thì trả `200 { "none": true }`;
   - bản tóm tắt sai cấu trúc, hoặc vượt giới hạn kích thước hay số phần tử ở trên, thì trả `400`.
 - **Gọi nhà cung cấp AI** đang bật.
   - `buildChatRequest` và `parseChatReply` trong `ai-fill/provider.ts` gắn với việc dịch nghĩa, nên không dùng lại được.
@@ -112,7 +113,7 @@ Chủ dự án muốn AI đưa ra gợi ý ôn tập phù hợp năng lực và 
   - `ai-fill` chuyển sang import từ `_shared/`, hành vi giữ nguyên, và test của `ai-fill` vẫn phải qua.
   - `learner-insight` viết riêng phần dựng prompt và đọc kết quả. *(Mình tự quyết, sau bước đọc thử.)*
   - **Prompt tiếng Việt** (hoặc tiếng Anh nếu `language: "en"`) yêu cầu trả về JSON `{ "text": "...", "actions": ["..."] }`:
-    - 2–3 câu, giọng khích lệ, cụ thể;
+    - 2–3 câu, dưới 600 ký tự, giọng khích lệ, cụ thể;
     - chỉ nói về số liệu có trong bản tóm tắt;
     - chọn tối đa 2 mã nút, và chỉ lấy trong `actions` đã gửi.
 - **Kiểm tra kết quả AI:**
@@ -129,10 +130,10 @@ Chủ dự án muốn AI đưa ra gợi ý ôn tập phù hợp năng lực và 
   - Gọi hàm bằng `client.functions.invoke`. Phiên đăng nhập lấy từ phần tài khoản sẵn có. Hiện app chưa có chỗ nào gọi hàm máy chủ, đây là chỗ đầu tiên.
   - **Tuần:** máy chủ tính theo giờ Việt Nam, còn app tính 7 ngày theo giờ trên máy. Học viên ở nước khác có thể lệch một ngày ở ranh giới tuần. Chấp nhận được. *(Mình tự quyết.)*
 - **Khi mở trang chủ:**
-  1. Đọc nhận xét tuần này từ bảng, qua RLS.
-  2. Chưa có, và đủ điều kiện gọi, thì gọi `learner-insight` ở nền.
-  3. Đang chờ thì **không** hiện gì.
-  4. Lỗi, hoặc tính năng đang tắt, cũng không hiện gì, và lần mở trang chủ sau sẽ thử lại.
+  1. Luôn lấy nhận xét **qua hàm** `learner-insight` (không đọc bảng trực tiếp), mỗi lần mở trang chủ gọi tối đa một lần. Nhờ vậy admin tắt tính năng thì thẻ ẩn ngay (`409`).
+  2. Đủ điều kiện gọi và hôm nay chưa thử hỏng thì gửi bản tóm tắt: hàm trả dòng tuần này nếu có, chưa có thì gọi AI. Ngược lại gửi `{ "peek": true }`: hàm chỉ trả dòng đã lưu, không gọi AI.
+  3. Đang chờ thì **không** hiện gì. Chỉ hiện thẻ khi hàm trả về một dòng.
+  4. Lỗi, hoặc tính năng đang tắt, cũng không hiện gì. **Mỗi học viên chỉ thử gọi AI hỏng một lần mỗi ngày:** lỗi `5xx` (vd. `502 provider_error`) hoặc lỗi mạng thì app lưu `hanzivocab.insightAttempt.<userId>` = ngày hôm nay (giờ trên máy), và tới hết ngày chỉ gửi `peek`. Lỗi `4xx` (tắt, chưa có nhà cung cấp) không gọi AI nên không đánh dấu.
 - **Cuối thẻ có dòng nhỏ:** "Do AI viết từ số liệu học của bạn. Giáo viên lớp bạn cũng xem được."
   - Vế sau chỉ hiện khi học viên là **thành viên (`status = 'member'`) của ít nhất một lớp**, kể cả lớp đã lưu trữ (giáo viên vẫn xem được tiến độ của lớp đã lưu trữ). Dùng `useMyClasses()`.
 - **Nút gợi ý** dùng nhãn cố định trong app, theo mã nút. AI chỉ chọn nút, không viết nhãn.
@@ -180,5 +181,5 @@ Tiếng Việt, kèm tiếng Anh cho app học viên.
 ## Để người làm tự quyết
 
 - Đặt hàm mới ở thư mục riêng `supabase/functions/learner-insight/` hay import chung code nhà cung cấp từ `ai-fill`. Ưu tiên import đường dẫn tương đối, nếu Supabase CLI đóng gói được.
-- Cách đọc nhận xét tuần này: query bảng trực tiếp hay để hàm trả về luôn.
+- ~~Cách đọc nhận xét tuần này: query bảng trực tiếp hay để hàm trả về luôn.~~ Đã chốt: luôn qua hàm (chế độ `peek`).
 - Câu chữ cụ thể của prompt.

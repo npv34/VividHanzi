@@ -2,7 +2,7 @@
 // active AI provider, at most one per learner per week. Never writes ai_usage.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { createProviderCaller, loadActiveProvider } from '../_shared/aiProvider.ts'
-import { buildInsightRequest, parseInsightReply, parseInsightSummary, weekOf } from './insight.ts'
+import { buildInsightRequest, isPeekRequest, parseInsightReply, parseInsightSummary, weekOf } from './insight.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -46,6 +46,7 @@ Deno.serve(async (request: Request) => {
   } catch {
     // leave null: rejected as bad_request below
   }
+  if (isPeekRequest(body)) return respond(200, { none: true })
   const parsed = parseInsightSummary(body)
   if (!parsed.ok) return respond(400, { error: 'bad_request' })
   const { summary } = parsed

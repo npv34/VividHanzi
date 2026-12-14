@@ -8,15 +8,21 @@ import { useDictionary } from '../dictionary/dictionaryContext.ts'
 import { getStudyItem } from '../dictionary/studyItem.ts'
 import { useProgress } from '../progress/progressContext.ts'
 import { useMeaningLanguage } from '../settings/settingsContext.ts'
-import { ACTION_CODES, buildInsightSummary, weekOf, type ActionCode } from './summary.ts'
+import { toDateKey } from '../../lib/dates.ts'
+import { readJson, writeJson } from '../../lib/storage.ts'
+import { ACTION_CODES, buildInsightSummary, type ActionCode } from './summary.ts'
 
 export type WeeklyInsight = { text: string; actions: ActionCode[] }
 
 const asActions = (raw: unknown): ActionCode[] => (Array.isArray(raw) ? raw.filter((a): a is ActionCode => ACTION_CODES.includes(a as ActionCode)) : [])
 
+/** Set (to the local day) after a call where the AI may have been billed and failed: no second try that day. */
+const attemptKey = (userId: string) => `hanzivocab.insightAttempt.${userId}`
+
 /**
- * This week's AI note: this week's saved row, else one asked from the function when the
- * last 7 days have enough answers. Undefined while loading, signed out, or on any failure.
+ * This week's AI note, always through the function (so turning the feature off hides it):
+ * the summary when eligible and not already failed today, else a peek that never calls AI.
+ * Undefined while loading, signed out, or on any failure.
  */
 export function useWeeklyInsight(): WeeklyInsight | undefined {
   const { enabled, user } = useAccount()
@@ -43,13 +49,6 @@ export function useWeeklyInsight(): WeeklyInsight | undefined {
       try {
         const client = await loadSupabaseClient(config)
         const now = new Date()
-        const { data: rows, error } = await client.from('learner_insights').select('text,actions,week').order('week', { ascending: false }).limit(1)
-        if (error) return
-        const row = rows?.[0] as { text: string; actions: unknown; week: string } | undefined
-        if (row && row.week === weekOf(now)) {
-          setInsight({ text: row.text, actions: asActions(row.actions) })
-          return
-        }
         const v = latest.current
         const summary = buildInsightSummary({
           progress: v.progress,
@@ -62,9 +61,16 @@ export function useWeeklyInsight(): WeeklyInsight | undefined {
             return item && { hanzi: item.entry.hanzi, pinyin: formatPinyin(item.entry), meaning: getMeanings(item.entry.meanings, v.language)[0] ?? '' }
           },
         })
-        if (!summary) return
-        const { data, error: invokeError } = await client.functions.invoke<{ text: string; actions: unknown }>('learner-insight', { body: summary })
-        if (invokeError || typeof data?.text !== 'string') return
+        const today = toDateKey(now)
+        const ask = summary !== null && readJson(attemptKey(userId)) !== today
+        const { data, error } = await client.functions.invoke<{ text?: unknown; actions?: unknown }>('learner-insight', { body: ask ? summary : { peek: true } })
+        if (error) {
+          // A 4xx (disabled, no provider, bad request) never reached the AI; a 5xx or no response may have
+          const status = (error as { context?: { status?: unknown } }).context?.status
+          if (ask && !(typeof status === 'number' && status < 500)) writeJson(attemptKey(userId), today)
+          return
+        }
+        if (typeof data?.text !== 'string') return
         setInsight({ text: data.text, actions: asActions(data.actions) })
       } catch {
         // No note is better than a broken Home
