@@ -4,7 +4,7 @@ import { getStudyItemId, listStudyItems, type StudyItem } from '../dictionary/st
 import { testCharacters, testWords } from '../dictionary/testData.ts'
 import { seededRandom } from '../../test/random.ts'
 import type { ExerciseDefinition } from './exerciseDefinitions.ts'
-import { applyHskLevel, createEmptyProgress, introduceItem, recordAnswer, recordWritingAnswer } from '../progress/progress.ts'
+import { applyHskLevel, createEmptyProgress, introduceItem, markItemKnown, recordAnswer, recordWritingAnswer } from '../progress/progress.ts'
 import type { ProgressData } from '../progress/types.ts'
 import { hskStudyItems } from '../dictionary/hskDictionary.ts'
 import { meaningChoiceDefinition } from './choiceExercises.ts'
@@ -404,6 +404,9 @@ describe('createSessionExercises by difficulty', () => {
   })
   it('asks tones once the word was answered right twice', () => {
     expect(types(rightTimes(2), all).has('tone-choice')).toBe(true)
+  })
+  it('asks every type of a word marked known without an answer (HSK level, "I know this")', () => {
+    expect(types(markItemKnown(createEmptyProgress(), itemId, new Date()), all).has('tone-choice')).toBe(true)
   })
   it('still asks the word when only hard types can be built', () => {
     expect(types(rightTimes(0), [fake('tone-choice'), fake('hanzi-choice')], 1).size).toBe(1)

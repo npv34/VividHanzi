@@ -69,7 +69,9 @@ export function createSessionExercises(
     }
     const buildable = definitions.filter((definition) => definition.canBuild(item, distractorPool))
     // A single-type session is the learner's choice; an item with no type left at its level keeps them all
-    const timesCorrect = progress.items[getStudyItemId(item)]?.timesCorrect ?? 0
+    // Marked known (HSK level, "I know this") without ever being answered: every level is open
+    const record = progress.items[getStudyItemId(item)]
+    const timesCorrect = record && record.timesSeen === 0 && record.masteryLevel > 0 ? Infinity : (record?.timesCorrect ?? 0)
     const fitting = definitions.length === 1 ? buildable : buildable.filter((definition) => allowedByDifficulty(definition.type, timesCorrect))
     const candidates = fitting.length > 0 ? fitting : buildable
     const definition = pickDefinition(candidates, item, progress, random, factors)
