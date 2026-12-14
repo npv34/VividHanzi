@@ -96,6 +96,7 @@ the admin UI; the key itself is a Supabase secret.
 ```bash
 npx supabase db push                               # 1. creates the AI tables
 npx supabase functions deploy ai-fill
+npx supabase functions deploy learner-insight      # weekly study notes for learners
 npx supabase secrets set AI_KEY_OPENAI=sk-...      # name must match key_secret
 ```
 
@@ -119,6 +120,12 @@ Secret names must match `AI_KEY_[A-Z0-9_]+`. Sample base URLs:
 
 Never put a provider key in a `.env` file, in browser code, or in the admin
 UI: the UI only stores the secret's name.
+
+`learner-insight` writes a learner's weekly study note with the same active
+provider. It is off until an admin turns on "Nhận xét học tập hằng tuần cho học
+viên" on the AI page. Each learner who studied that week costs at most one AI
+call per week; these calls do not count against the daily limit. Only the study
+numbers are sent to the provider, never a name, email or user id.
 
 ## Import a PDF textbook
 

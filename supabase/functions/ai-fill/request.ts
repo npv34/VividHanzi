@@ -10,9 +10,7 @@ export type AiFillRequest =
   | { ok: true; kind: AiFillKind; items: AiFillItem[] }
   | { ok: false; status: 400; error: 'bad_request' }
 
-// Same pattern as the SQL check on the key_secret column.
-const KEY_SECRET = /^AI_KEY_[A-Z0-9_]+$/
-export const isAllowedKeySecret = (name: string): boolean => KEY_SECRET.test(name)
+export { isAllowedKeySecret } from '../_shared/aiProvider.ts'
 
 export function parseAiFillRequest(body: unknown): AiFillRequest {
   const bad = { ok: false, status: 400, error: 'bad_request' } as const

@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest'
+import { buildInsightRequest, parseInsightReply, parseInsightSummary, weekOf, type InsightSummary } from './insight.ts'
+
+const example = {
+  language: 'vi',
+  daysActive: 4,
+  answers: 86,
+  skills: [{ skill: 'tones', accuracy: 0.55, answers: 40 }],
+  weakWords: [{ hanzi: '好', pinyin: 'hǎo', meaning: 'tốt', wrong: 5 }],
+  writingMistakes: ['学', '师'],
+  course: { title: 'Tiếng Trung sơ cấp 1', done: 3, total: 12, next: 'Bài 4 · Gia đình' },
+  actions: ['quick_review', 'difficult', 'writing_mistakes', 'next_lesson'],
+}
+
+const summaryOf = (body: unknown): InsightSummary => {
+  const parsed = parseInsightSummary(body)
+  if (!parsed.ok) throw new Error('rejected')
+  return parsed.summary
+}
+
+describe('parseInsightSummary', () => {
+  it("accepts the spec's example", () => {
+    expect(summaryOf(example)).toEqual(example)
+  })
+  it('accepts a summary without a course', () => {
+    const { course: _course, ...rest } = example
+    expect(parseInsightSummary(rest).ok).toBe(true)
+  })
+  it.each([
+    ['11 weak words', { ...example, weakWords: Array.from({ length: 11 }, () => example.weakWords[0]) }],
+    ['language fr', { ...example, language: 'fr' }],
+    ['daysActive 8', { ...example, daysActive: 8 }],
+    ['an unknown action', { ...example, actions: ['quick_review', 'chat'] }],
+    ['empty actions', { ...example, actions: [] }],
+    ['a fractional answers', { ...example, answers: 1.5 }],
+    ['an accuracy over 1', { ...example, skills: [{ skill: 'tones', accuracy: 1.2, answers: 4 }] }],
+    ['an unknown skill', { ...example, skills: [{ skill: 'writing', accuracy: 0.5, answers: 4 }] }],
+    ['a long writing mistake', { ...example, writingMistakes: ['学学学学学学学学学'] }],
+    ['a long course title', { ...example, course: { ...example.course, title: 'x'.repeat(121) } }],
+    ['null', null],
+  ])('rejects %s', (_name, body) => {
+    expect(parseInsightSummary(body).ok).toBe(false)
+  })
+})
+
+describe('buildInsightRequest', () => {
+  const r = buildInsightRequest(summaryOf(example), 'deepseek-chat', { jsonMode: true })
+  const all = r.messages.map((m) => m.content).join('\n')
+  it('sends the numbers', () => {
+    expect(r.model).toBe('deepseek-chat')
+    for (const n of ['86', '0.55', '40', '好', '学']) expect(all).toContain(n)
+    expect(r.response_format).toEqual({ type: 'json_object' })
+  })
+  it('says skill accuracy is all-time and the answers are the last 7 days', () => {
+    expect(all).toMatch(/từ trước tới nay/)
+    expect(all).toMatch(/7 ngày qua/)
+    const en = buildInsightRequest({ ...summaryOf(example), language: 'en' }, 'm', { jsonMode: true })
+    const enAll = en.messages.map((m) => m.content).join('\n')
+    expect(enAll).toMatch(/all-time/i)
+    expect(enAll).toMatch(/last 7 days/i)
+  })
+  it('lists exactly the allowed codes', () => {
+    const two = buildInsightRequest({ ...summaryOf(example), actions: ['difficult', 'next_lesson'] }, 'm', { jsonMode: true })
+    const text = two.messages.map((m) => m.content).join('\n')
+    expect(text).toContain('difficult')
+    expect(text).toContain('next_lesson')
+    expect(text).not.toContain('quick_review')
+    expect(text).not.toContain('writing_mistakes')
+  })
+  it('contains no user or email key', () => {
+    expect(all).not.toMatch(/"(user|user_id|userId|email|name)"/)
+  })
+  it('omits response_format without JSON mode', () => {
+    expect('response_format' in buildInsightRequest(summaryOf(example), 'm', { jsonMode: false })).toBe(false)
+  })
+})
+
+describe('parseInsightReply', () => {
+  const reply = (content: unknown) => ({ choices: [{ message: { content } }] })
+  const allowed = ['quick_review', 'difficult'] as const
+  it('parses a fenced JSON reply', () => {
+    const json = JSON.stringify({ text: ' Tuần này bạn học tốt. ', actions: ['difficult'] })
+    expect(parseInsightReply(reply('Đây:\n```json\n' + json + '\n```'), allowed)).toEqual({ text: 'Tuần này bạn học tốt.', actions: ['difficult'] })
+  })
+  it('drops an unknown code and cuts to 2', () => {
+    const c = JSON.stringify({ text: 'ok', actions: ['next_lesson', 'difficult', 'quick_review', 'difficult'] })
+    expect(parseInsightReply(reply(c), allowed)?.actions).toEqual(['difficult', 'quick_review'])
+    const three = JSON.stringify({ text: 'ok', actions: ['quick_review', 'difficult', 'writing_mistakes'] })
+    expect(parseInsightReply(reply(three), ['quick_review', 'difficult', 'writing_mistakes'])?.actions).toEqual(['quick_review', 'difficult'])
+  })
+  it('gives null for an empty or 601-character text, or garbage', () => {
+    expect(parseInsightReply(reply(JSON.stringify({ text: '  ', actions: [] })), allowed)).toBeNull()
+    expect(parseInsightReply(reply(JSON.stringify({ text: 'x'.repeat(601), actions: [] })), allowed)).toBeNull()
+    expect(parseInsightReply(reply(JSON.stringify({ text: 'x'.repeat(600) })), allowed)).toEqual({ text: 'x'.repeat(600), actions: [] })
+    expect(parseInsightReply(reply('không có json'), allowed)).toBeNull()
+    expect(parseInsightReply(null, allowed)).toBeNull()
+  })
+})
+
+describe('weekOf', () => {
+  it('is the Monday in Asia/Ho_Chi_Minh', () => {
+    expect(weekOf(new Date('2026-12-13T17:30:00Z'))).toBe('2026-12-14')
+    expect(weekOf(new Date('2026-12-13T16:30:00Z'))).toBe('2026-12-07')
+    expect(weekOf(new Date('2026-12-20T16:59:00Z'))).toBe('2026-12-14')
+    expect(weekOf(new Date('2027-01-01T03:00:00Z'))).toBe('2026-12-28')
+  })
+})

@@ -459,6 +459,9 @@
     },
     "ai-fill": {
       "verify_jwt": true
+    },
+    "learner-insight": {
+      "verify_jwt": true
     }
   },
 

@@ -1,8 +1,9 @@
 // Supabase Edge Function (Deno). Fills Vietnamese meanings through an
 // OpenAI-compatible provider chosen by an admin. Keys live in function secrets.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { isAllowedKeySecret, parseAiFillRequest } from './request.ts'
-import { buildChatRequest, parseChatReply, providerExtras, splitForProvider, type ChatRequest } from './provider.ts'
+import { parseAiFillRequest } from './request.ts'
+import { buildChatRequest, parseChatReply, splitForProvider } from './provider.ts'
+import { createProviderCaller, loadActiveProvider, type ProviderOutcome } from '../_shared/aiProvider.ts'
 import { buildLessonRequest, buildOutlineRequest, parseCourseLessonRequest, parseCourseOutlineRequest, parseLessonReply, parseOutlineReply } from './courseImport.ts'
 import { buildGrammarNoteRequest, buildPinyinRequest, buildQuestionsRequest, parseGrammarNoteReply, parseGrammarNoteRequest, parsePinyinReply, parsePinyinRequest, parseQuestionsReply, parseQuestionsRequest } from './reviewFixes.ts'
 import { buildGrammarReviewRequest, parseGrammarReviewReply, parseGrammarReviewRequest } from './grammarReview.ts'
@@ -71,53 +72,12 @@ Deno.serve(async (request: Request) => {
   }
   if (Number(used) > limit) return refundAndRespond(429, 'daily_limit')
 
-  const { data: provider, error: providerError } = await admin
-    .from('ai_providers')
-    .select('base_url, model, key_secret')
-    .eq('is_active', true)
-    .maybeSingle()
-  if (providerError) return refundAndRespond(500, 'server_error')
-  if (!provider) return refundAndRespond(409, 'no_provider')
-
-  const key = isAllowedKeySecret(provider.key_secret) ? Deno.env.get(provider.key_secret) : undefined
-  if (!key) return refundAndRespond(500, 'missing_key')
-
-  type Outcome<T> = { result: T } | { failure: 'http' | 'fetch' | 'timeout' | 'unparseable'; status?: number }
-  const callProvider = async <T>(build: (jsonMode: boolean) => ChatRequest, parse: (reply: unknown) => T | null, jsonMode: boolean): Promise<Outcome<T>> => {
-    try {
-      const res = await fetch(`${String(provider.base_url).replace(/\/$/, '')}/chat/completions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ ...build(jsonMode), ...providerExtras(String(provider.base_url)) }),
-        signal: AbortSignal.timeout(60000),
-      })
-      if (!res.ok) {
-        // Status only: the provider's body may echo the prompt
-        console.error('provider http error', requestKind, res.status)
-        return { failure: 'http', status: res.status }
-      }
-      const reply = await res.json()
-      const result = parse(reply)
-      if (!result) {
-        const choice = (reply as { choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] } | null)?.choices?.[0]
-        const content = choice?.message?.content
-        console.error('provider reply unusable', requestKind, choice?.finish_reason, typeof content === 'string' ? content.length : typeof content)
-      }
-      return result ? { result } : { failure: 'unparseable' }
-    } catch (e) {
-      console.error('provider fetch failed', requestKind, (e as Error)?.name)
-      return { failure: (e as Error)?.name === 'TimeoutError' ? 'timeout' : 'fetch' }
-    }
-  }
-  const callWithRetry = async <T>(build: (jsonMode: boolean) => ChatRequest, parse: (reply: unknown) => T | null) => {
-    const outcome = await callProvider(build, parse, true)
-    if ('failure' in outcome && outcome.failure === 'http' && outcome.status === 400) {
-      return callProvider(build, parse, false) // some providers reject response_format
-    }
-    return outcome
-  }
+  const loaded = await loadActiveProvider(admin, (name) => Deno.env.get(name))
+  if ('error' in loaded) return refundAndRespond(loaded.error === 'no_provider' ? 409 : 500, loaded.error)
+  const { provider } = loaded
+  const callWithRetry = createProviderCaller(provider, loaded.key, requestKind)
   // A timeout or an unusable reply may still have been billed, so it keeps the charge.
-  const failWith = (failure: Extract<Outcome<unknown>, { failure: string }> | null) => {
+  const failWith = (failure: Extract<ProviderOutcome<unknown>, { failure: string }> | null) => {
     const charged = failure?.failure === 'timeout' || failure?.failure === 'unparseable'
     return charged ? respond(502, { error: 'provider_error' }) : refundAndRespond(502, 'provider_error')
   }
@@ -181,7 +141,7 @@ Deno.serve(async (request: Request) => {
 
   const { kind, items } = parsed
   const collected: { id: string; vi: string }[] = []
-  let firstFailure: Extract<Outcome<unknown>, { failure: string }> | null = null
+  let firstFailure: Extract<ProviderOutcome<unknown>, { failure: string }> | null = null
   for (const batch of splitForProvider(items)) {
     const askedIds = new Set(batch.map((i) => i.id))
     const outcome = await callWithRetry(

@@ -1,5 +1,9 @@
 /** Plain TypeScript (no Deno APIs) so that vitest can test it. */
 import type { AiFillItem, AiFillKind } from './request.ts'
+import { extractJson } from '../_shared/aiProvider.ts'
+
+// Moved to _shared; re-exported so the other ai-fill modules and tests keep their imports.
+export { extractJson, providerExtras } from '../_shared/aiProvider.ts'
 
 const SYSTEM_PROMPT = `Bạn là trợ lý dịch tiếng Trung sang tiếng Việt cho giáo viên.
 Với mỗi mục có "pinyin" (là từ): viết nghĩa tiếng Việt ngắn gọn, đúng với câu trong "context" nếu có.
@@ -29,35 +33,7 @@ export function buildChatRequest(kind: AiFillKind, items: AiFillItem[], model: s
   return opts.jsonMode === false ? request : { ...request, response_format: { type: 'json_object' as const } }
 }
 
-export function extractJson(text: string): unknown {
-  const candidates = [text, text.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1], text.match(/\{[\s\S]*\}/)?.[0]]
-  for (const c of candidates) {
-    if (!c) continue
-    try {
-      return JSON.parse(c)
-    } catch {
-      // try the next candidate
-    }
-  }
-  return null
-}
-
 export type ChatRequest = ReturnType<typeof buildChatRequest>
-
-/**
- * Provider-specific fields added to every request. DeepSeek models think by
- * default and their thinking counts against max_tokens: a long extraction then
- * ends with finish_reason "length" and no answer, so thinking is turned off.
- */
-export function providerExtras(baseUrl: string): Record<string, unknown> {
-  let host = ''
-  try {
-    host = new URL(baseUrl).hostname
-  } catch {
-    return {}
-  }
-  return host === 'api.deepseek.com' ? { thinking: { type: 'disabled' } } : {}
-}
 
 export function parseChatReply(body: unknown, askedIds: ReadonlySet<string>): { id: string; vi: string }[] | null {
   const content = (body as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content
