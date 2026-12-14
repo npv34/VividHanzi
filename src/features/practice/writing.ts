@@ -1,5 +1,6 @@
 import { shuffle, type RandomFn } from '../../lib/random.ts'
 import { getStudyItemId, type StudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
+import type { LessonGroup } from '../courses/coursePath.ts'
 import { isDue } from '../progress/progress.ts'
 import type { ItemProgress, ProgressData } from '../progress/types.ts'
 import { getMeaningLabel } from './choiceExercises.ts'
@@ -19,19 +20,15 @@ export const AUTO_HINT_AFTER_MISSES = 3
 
 const HAN_ONLY = /^\p{Script=Han}+$/u
 
-/**
- * Can this item be asked in writing? Only hanzi, at most 4 of them, with a
- * meaning to use as the prompt, and already known well enough to read.
- */
-export function canWrite(item: StudyItem, progress: ProgressData): boolean {
+/** Can this item be asked in writing? Only hanzi, at most 4, with a meaning to use as the prompt. */
+export function isWritable(item: StudyItem): boolean {
   const { hanzi } = item.entry
-  const recognition = progress.items[getStudyItemId(item)]
-  return (
-    HAN_ONLY.test(hanzi) &&
-    Array.from(hanzi).length <= MAX_WRITING_LENGTH &&
-    getMeaningLabel(item) !== '' &&
-    (recognition?.masteryLevel ?? 0) >= WRITING_MIN_LEVEL
-  )
+  return HAN_ONLY.test(hanzi) && Array.from(hanzi).length <= MAX_WRITING_LENGTH && getMeaningLabel(item) !== ''
+}
+
+/** Writable, and already known well enough to read. */
+export function canWrite(item: StudyItem, progress: ProgressData): boolean {
+  return isWritable(item) && (progress.items[getStudyItemId(item)]?.masteryLevel ?? 0) >= WRITING_MIN_LEVEL
 }
 
 /**
@@ -110,6 +107,14 @@ export function getWritingMistakeIds(progress: ProgressData): StudyItemId[] {
     })
     .sort((a, b) => b.timesWrong - a.timesWrong || a.itemId.localeCompare(b.itemId))
     .map((record) => record.itemId)
+}
+
+/** The writable words of a lesson (by their hanzi), every part in order, each once. */
+export function lessonWritingIds(group: LessonGroup): StudyItemId[] {
+  return [...new Set(group.parts.flatMap((part) => part.words))].filter((id) => {
+    const hanzi = hanziOfId(id)
+    return HAN_ONLY.test(hanzi) && Array.from(hanzi).length <= MAX_WRITING_LENGTH
+  })
 }
 
 const HAN_CHARACTER = /\p{Script=Han}/u

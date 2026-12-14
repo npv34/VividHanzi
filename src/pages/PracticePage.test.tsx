@@ -254,6 +254,58 @@ describe('PracticePage: practice writing', () => {
   })
 })
 
+describe('PracticePage: writing a lesson and the words written wrong', () => {
+  const config = { url: 'https://x.supabase.co', publishableKey: 'k' }
+  const lesson = (id: string, title: string, words: string[]) => ({
+    id, title: { vi: title, en: title }, words, grammar: [], sentences: [], questions: [],
+    dialogue: { words: [], translation: { vi: '' } },
+  })
+  const course = {
+    title: { vi: 'Khoá 1' },
+    description: { vi: 'Mô tả' },
+    level: 1,
+    chapters: [{ id: 'c', title: { vi: 'Chương' }, lessons: [lesson('l1~v1', 'Chào hỏi', ['word:朋友', 'word:谢谢']), lesson('l1~v2', 'Chào hỏi', ['word:再见', 'word:朋友', 'word:一二三四五'])] }],
+  }
+  const fetchFn = createFakeFetch([
+    [/select=content_id,kind/, jsonResponse([{ content_id: 'b', kind: 'course', slug: 'hsk1', version: 1 }])],
+    [/select=content_id,data/, jsonResponse([{ content_id: 'b', data: course }])],
+  ]).fetch
+
+  it('writes the lesson words in order, with no mastery needed', async () => {
+    const storage = memoryStorage()
+    saveSettings({ ...DEFAULT_SETTINGS, meaningLanguage: 'en' }, storage)
+    renderWithProviders(<PracticePage />, { storage, contentConfig: config, fetchFn, path: '/study/practice?focus=writing&course=hsk1&lesson=l1' })
+
+    expect(await screen.findByText('Card 1 of 3')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Writing: Chào hỏi' })).toBeInTheDocument()
+    expect(screen.getByText(/friend/i)).toBeInTheDocument()
+  })
+
+  it('a missing lesson is not found', async () => {
+    renderWithProviders(<PracticePage />, { contentConfig: config, fetchFn, path: '/study/practice?focus=writing&course=hsk1&lesson=nope' })
+    expect(await screen.findByRole('heading', { name: /not found/i })).toBeInTheDocument()
+  })
+
+  it('starts the words written wrong with the most wrong one', async () => {
+    const storage = memoryStorage()
+    let progress = createEmptyProgress()
+    progress = { ...progress, writing: { 'word:朋友': { ...recordAnswer(createEmptyProgress(), 'word:朋友', false, new Date()).items['word:朋友']!, timesWrong: 1, lastWrong: true }, 'word:谢谢': { ...recordAnswer(createEmptyProgress(), 'word:谢谢', false, new Date()).items['word:谢谢']!, timesWrong: 3, lastWrong: true } } }
+    saveProgress(progress, storage)
+    saveSettings({ ...DEFAULT_SETTINGS, meaningLanguage: 'en' }, storage)
+    renderWithProviders(<PracticePage />, { storage, path: '/study/practice?focus=writing-mistakes' })
+
+    expect(screen.getByRole('heading', { name: 'Words written wrong' })).toBeInTheDocument()
+    expect(await screen.findByText('Card 1 of 2')).toBeInTheDocument()
+    expect(screen.getByText(/thank/i)).toBeInTheDocument()
+  })
+
+  it('with no words written wrong says so and links Home', () => {
+    renderWithProviders(<PracticePage />, { path: '/study/practice?focus=writing-mistakes' })
+    expect(screen.getByText('No words written wrong left.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
+  })
+})
+
 describe('PracticePage: Learn and Study of a set', () => {
   const colorIds = topicDefinitions.find((topic) => topic.id === 'colors')!.words.map((word) => `word:${word}` as const)
   const now = new Date()

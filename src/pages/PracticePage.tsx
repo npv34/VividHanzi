@@ -18,11 +18,14 @@ import { EXERCISE_DEFINITIONS, getDefinitions, type ExerciseDefinition } from '.
 import { EXERCISE_TYPE_LABELS } from '../features/practice/exerciseLabels.ts'
 import { MeaningResolverContext } from '../features/meanings/meaningContext.ts'
 import type { MeaningResolver } from '../features/meanings/resolveMeaning.ts'
+import { findGroup } from '../features/courses/path.ts'
+import { usePublishedCourses } from '../features/courses/usePublishedCourses.ts'
+import { pickLocalized } from '../features/content/localized.ts'
 import { useMeaningResolverFactory } from '../features/meanings/useMeaningResolver.ts'
 import { createSessionExercises } from '../features/practice/session.ts'
 import { selectQuickReview } from '../features/practice/quickReview.ts'
 import type { Exercise } from '../features/practice/types.ts'
-import { selectWritingItems, WRITING_MIN_LEVEL } from '../features/practice/writing.ts'
+import { getWritingMistakeIds, isWritable, lessonWritingIds, selectWritingItems, WRITING_MIN_LEVEL } from '../features/practice/writing.ts'
 import { useProgress } from '../features/progress/progressContext.ts'
 import { getDifficultItems } from '../features/progress/stats.ts'
 import type { ProgressData } from '../features/progress/types.ts'
@@ -116,7 +119,11 @@ export function PracticePage() {
   if (searchParams.get('focus') === 'difficult') return <DifficultPractice />
   if (searchParams.get('focus') === 'review') return <QuickReviewPractice />
   const type = searchParams.get('type')
-  if (searchParams.get('focus') === 'writing' || type === 'writing') return <WritingPractice />
+  if (searchParams.get('focus') === 'writing-mistakes') return <WritingPractice source={{ kind: 'mistakes' }} />
+  const course = searchParams.get('course')
+  const lesson = searchParams.get('lesson')
+  if (searchParams.get('focus') === 'writing' && course !== null && lesson !== null) return <LessonWriting slug={course} lessonId={lesson} />
+  if (searchParams.get('focus') === 'writing' || type === 'writing') return <WritingPractice source={{ kind: 'known' }} />
   if (type !== null) {
     const definition = EXERCISE_DEFINITIONS.find((candidate) => candidate.type === type)
     return definition ? <TypePractice key={type} definition={definition} /> : <NotFoundPage />
@@ -382,33 +389,59 @@ function FocusSession({ itemIds, empty }: { itemIds: readonly StudyItemId[]; emp
   )
 }
 
+type WritingSource = { kind: 'known' } | { kind: 'lesson'; title: string; itemIds: StudyItemId[] } | { kind: 'mistakes' }
+
+/** The words of a course lesson; a missing course or lesson is not found. */
+function LessonWriting({ slug, lessonId }: { slug: string; lessonId: string }) {
+  const { courses, status } = usePublishedCourses()
+  const language = useSettings().settings.meaningLanguage
+  const course = courses.find((candidate) => candidate.slug === slug)
+  const group = course && findGroup(course.course, lessonId)
+  if (!group) {
+    if (status !== 'ready') return <p role="status" className="text-ink-muted">{t('dictionary.loadingEntries')}</p>
+    return <NotFoundPage />
+  }
+  return <WritingPractice source={{ kind: 'lesson', title: pickLocalized(group.title, language), itemIds: lessonWritingIds(group) }} />
+}
+
 /**
  * Practice writing: only writing exercises, whenever the user wants, with
- * everything they can already read (any set, so entries may need loading).
+ * everything they can already read (any set, so entries may need loading),
+ * or the words of a course lesson, or the words last written wrong.
  * It doesn't depend on the Settings switch, which is about Study sessions.
  */
-function WritingPractice() {
+function WritingPractice({ source }: { source: WritingSource }) {
   const { progress } = useProgress()
   const [itemIds] = useState(() =>
-    Object.values(progress.items)
-      .filter((item) => item !== undefined)
-      .filter((item) => item.masteryLevel >= WRITING_MIN_LEVEL)
-      .map((item) => item.itemId),
+    source.kind === 'lesson'
+      ? source.itemIds
+      : source.kind === 'mistakes'
+        ? getWritingMistakeIds(progress)
+        : Object.values(progress.items)
+            .filter((item) => item !== undefined)
+            .filter((item) => item.masteryLevel >= WRITING_MIN_LEVEL)
+            .map((item) => item.itemId),
   )
+  const title =
+    source.kind === 'lesson'
+      ? t('practice.writingLessonTitle', { lesson: source.title })
+      : source.kind === 'mistakes'
+        ? t('practice.writingMistakesTitle')
+        : t('practice.writingTitle')
 
   return (
     <>
-      <PageHeader title={t('practice.writingTitle')} description={t('practice.writingDescription')} />
+      <PageHeader title={title} description={t('practice.writingDescription')} />
       <WaitForContent>
         <LoadEntries itemIds={itemIds}>
-          <WritingSession itemIds={itemIds} />
+          <WritingSession itemIds={itemIds} source={source} />
         </LoadEntries>
       </WaitForContent>
     </>
   )
 }
 
-function WritingSession({ itemIds }: { itemIds: readonly StudyItemId[] }) {
+function WritingSession({ itemIds, source }: { itemIds: readonly StudyItemId[]; source: WritingSource }) {
   const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { progress, recordResult } = useProgress()
@@ -417,7 +450,16 @@ function WritingSession({ itemIds }: { itemIds: readonly StudyItemId[] }) {
   const createSession = (current: ProgressData) => {
     nextSessionId += 1
     const pool = itemIds.flatMap((itemId) => getStudyItem(dictionary, itemId) ?? [])
-    const items = selectWritingItems(pool, current, new Date(), sessionSize)
+    // Lesson: the lesson's own order, all of it. Mistakes: the ones still wrong now, most wrong first.
+    const items =
+      source.kind === 'lesson'
+        ? pool.filter(isWritable)
+        : source.kind === 'mistakes'
+          ? getWritingMistakeIds(current)
+              .flatMap((itemId) => getStudyItem(dictionary, itemId) ?? [])
+              .filter(isWritable)
+              .slice(0, sessionSize)
+          : selectWritingItems(pool, current, new Date(), sessionSize)
     return { id: nextSessionId, exercises: items.map((item) => ({ type: 'writing' as const, item })), meanings: newMeanings() }
   }
   const [session, setSession] = useState(() => createSession(progress))
@@ -425,9 +467,9 @@ function WritingSession({ itemIds }: { itemIds: readonly StudyItemId[] }) {
   if (session.exercises.length === 0) {
     return (
       <Card className="mx-auto flex max-w-xl flex-col items-start gap-4">
-        <p className="text-lg">{t('practice.writingEmpty')}</p>
-        <ButtonLink to="/study" variant="secondary">
-          {t('nav.study')}
+        <p className="text-lg">{t(source.kind === 'mistakes' ? 'practice.writingMistakesEmpty' : 'practice.writingEmpty')}</p>
+        <ButtonLink to={source.kind === 'mistakes' ? '/' : '/study'} variant="secondary">
+          {t(source.kind === 'mistakes' ? 'nav.dashboard' : 'nav.study')}
         </ButtonLink>
       </Card>
     )

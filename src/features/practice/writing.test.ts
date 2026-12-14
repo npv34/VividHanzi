@@ -4,7 +4,8 @@ import type { Word } from '../dictionary/types.ts'
 import { testWords } from '../dictionary/testData.ts'
 import { createEmptyProgress, markCharactersTaught, recordAnswer, recordWritingAnswer } from '../progress/progress.ts'
 import type { ProgressData } from '../progress/types.ts'
-import { canWrite, getCharactersToTeach, getWritingMistakeIds, gradeWriting, hanziOfId, isWritingDue, NO_HELP, selectWritingItems } from './writing.ts'
+import type { LessonGroup } from '../courses/coursePath.ts'
+import { canWrite, getCharactersToTeach, getWritingMistakeIds, gradeWriting, hanziOfId, isWritingDue, lessonWritingIds, NO_HELP, selectWritingItems } from './writing.ts'
 
 const monday = new Date(2026, 8, 28, 10, 0)
 const thursday = new Date(2026, 9, 1, 10, 0)
@@ -125,5 +126,18 @@ describe('getWritingMistakeIds', () => {
   it('hanziOfId drops the prefix and the reading', () => {
     expect(hanziOfId('word:长[cháng]')).toBe('长')
     expect(hanziOfId('char:你')).toBe('你')
+  })
+})
+
+describe('lessonWritingIds', () => {
+  const group = (...parts: string[][]) =>
+    ({ id: 'l1', title: { vi: 'B' }, parts: parts.map((words, i) => ({ id: `l1~${i}`, words })) }) as unknown as LessonGroup
+
+  it('keeps the order across parts and dedupes a word in two parts', () => {
+    expect(lessonWritingIds(group(['word:你好', 'word:水'], ['word:茶', 'word:你好']))).toEqual(['word:你好', 'word:水', 'word:茶'])
+  })
+
+  it('skips words over 4 characters and non-Han words, and keeps a disambiguated id', () => {
+    expect(lessonWritingIds(group(['word:一二三四五', 'word:ABC', 'word:长[cháng]', 'word:水']))).toEqual(['word:长[cháng]', 'word:水'])
   })
 })
