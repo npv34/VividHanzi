@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(26);
 
 select tests.create_user('t@x.vn', 'teacher') as t \gset
 select tests.create_user('t2@x.vn', 'teacher') as t2 \gset
@@ -11,6 +11,8 @@ select tests.create_user('w@x.vn') as w \gset
 select tests.create_user('v@x.vn') as v \gset
 select tests.create_user('y@x.vn') as y \gset
 select tests.create_user('z@x.vn') as z \gset
+select tests.create_user('p@x.vn') as p \gset
+select tests.create_user('q@x.vn') as q \gset
 
 insert into public.content (kind, slug, draft) values ('course', 'k1', '{}') returning id as k1 \gset
 insert into public.content (kind, slug, draft) values ('course', 'k2', '{}') returning id as k2 \gset
@@ -104,6 +106,36 @@ select tests.authenticate_as(:'t');
 select is((select insight_text from public.class_progress(:'c') where email = 'u@x.vn'), 'tuần này', 'nhận xét mới nhất của U');
 select is((select insight_week from public.class_progress(:'c') where email = 'u@x.vn'), '2026-12-14'::date, 'tuần của nhận xét');
 select is((select insight_text from public.class_progress(:'c') where email = 'x@x.vn'), null, 'nhận xét trước khi vào lớp: null');
+
+-- Nhận xét viết khi còn chờ duyệt / mới được mời: sau khi vào lớp giáo viên không thấy
+select tests.authenticate_as(:'t');
+select public.class_create('Lớp D') as c4 \gset
+select public.class_set_code(:'c4', true) as code4 \gset
+select tests.authenticate_as(:'p');
+select public.class_join_by_code(:'code4');
+select tests.authenticate_as(:'t');
+select * from public.class_invite(:'c4', array['q@x.vn']);
+select tests.clear_authentication();
+insert into public.learner_insights (user_id, week, text, actions, created_at) values
+  (:'p', '2026-12-07', 'p khi chờ duyệt', '{}', now() + interval '1 minute'),
+  (:'q', '2026-12-07', 'q khi mới được mời', '{}', now() + interval '1 minute');
+select tests.authenticate_as(:'t');
+select public.class_decide(:'c4', 'p@x.vn', true);
+select tests.authenticate_as(:'q');
+select public.class_accept_invite(:'c4');
+-- mọi giao dịch cùng một now(): đẩy thời điểm vào lớp lên để mô phỏng thời gian trôi
+select tests.clear_authentication();
+update public.class_members set updated_at = now() + interval '5 minutes' where class_id = :'c4';
+select tests.authenticate_as(:'t');
+select is((select insight_text from public.class_progress(:'c4') where email = 'p@x.vn'), null, 'viết khi chờ duyệt: null sau khi duyệt');
+select is((select insight_text from public.class_progress(:'c4') where email = 'q@x.vn'), null, 'viết khi mới được mời: null sau khi nhận lời');
+select tests.clear_authentication();
+insert into public.learner_insights (user_id, week, text, actions, created_at) values
+  (:'p', '2026-12-14', 'p sau khi vào lớp', '{}', now() + interval '10 minutes'),
+  (:'q', '2026-12-14', 'q sau khi vào lớp', '{}', now() + interval '10 minutes');
+select tests.authenticate_as(:'t');
+select is((select insight_text from public.class_progress(:'c4') where email = 'p@x.vn'), 'p sau khi vào lớp', 'viết sau khi được duyệt: hiện');
+select is((select insight_text from public.class_progress(:'c4') where email = 'q@x.vn'), 'q sau khi vào lớp', 'viết sau khi nhận lời: hiện');
 
 select tests.clear_authentication();
 update public.profiles set role = 'user' where id = :'t';

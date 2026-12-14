@@ -1,5 +1,5 @@
 -- Nhận xét AI hằng tuần cho học viên. Edge Function ghi bằng service role; học viên chỉ đọc dòng của mình.
--- Giáo viên lớp xem nhận xét mới nhất qua class_progress (chỉ dòng viết sau khi học viên vào lớp).
+-- Giáo viên lớp xem nhận xét mới nhất qua class_progress (chỉ dòng viết sau khi học viên được duyệt/nhận lời vào lớp: class_members.updated_at).
 -- Bật/tắt bằng ai_settings.learner_insights (mặc định tắt).
 
 create table public.learner_insights (
@@ -50,7 +50,7 @@ begin
   left join public.user_data d on d.user_id = m.user_id
   left join lateral (
     select li.text, li.week from public.learner_insights li
-    where li.user_id = m.user_id and li.created_at >= m.created_at
+    where li.user_id = m.user_id and li.created_at >= m.updated_at
     order by li.week desc limit 1
   ) i on true
   where m.class_id = p_class and m.status = 'member'
