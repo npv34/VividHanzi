@@ -55,7 +55,7 @@ select lives_ok(format($$select public.class_add_course(%L, %L)$$, :'c', :'k3'),
 -- Học viên
 select tests.authenticate_as(:'u');
 select is((select course_ids from public.my_classes() where class_id = :'c'), array[:'k1', :'k3']::uuid[], 'member thấy khoá theo thứ tự gắn');
-select is((select count(*) from public.class_courses), 0::bigint, 'học viên không đọc thẳng class_courses');
+select throws_ok($$select * from public.class_courses$$, '42501', null, 'học viên không đọc thẳng class_courses');
 select throws_ok(format($$insert into public.class_courses (class_id, content_id) values (%L, %L)$$, :'c', :'k2'), '42501', null, 'không ghi thẳng được');
 select tests.authenticate_as(:'w');
 select is((select course_ids from public.my_classes() where class_id = :'c'), '{}'::uuid[], 'requested không thấy khoá');

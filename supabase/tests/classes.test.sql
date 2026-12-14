@@ -29,7 +29,7 @@ select throws_ok(format($$select public.class_decide(%L, 'u@x.vn', true)$$, :'c'
 select throws_ok(format($$select public.class_remove(%L, 'u@x.vn')$$, :'c'), '42501', 'forbidden', 'T2 không xoá được');
 select throws_ok(format($$select public.class_set_archived(%L, true)$$, :'c'), '42501', 'forbidden', 'T2 không lưu trữ được');
 select is((select count(*) from public.teacher_classes()), 0::bigint, 'T2 không thấy lớp của T');
-select is((select count(*) from public.classes), 0::bigint, 'T2 không đọc bảng classes của T');
+select throws_ok($$select * from public.classes$$, '42501', null, 'T2 không đọc thẳng bảng classes');
 
 select tests.authenticate_as(:'ad');
 select is((select teacher_email from public.teacher_classes() where id = :'c'), 't@x.vn', 'admin thấy lớp của T');
@@ -88,7 +88,8 @@ select tests.authenticate_as(:'nw');
 select is((select status from public.my_classes() where class_id = :'c'), 'invited', 'người mới thấy lời mời');
 select is((select teacher_name from public.my_classes() where class_id = :'c'), 't@x.vn', 'teacher_name rơi về email');
 select public.class_accept_invite(:'c');
-select is((select status || ':' || user_id from public.class_members where class_id = :'c'), 'member:' || :'nw'::text, 'nhận lời thành member, gán user_id');
+select tests.clear_authentication();
+select is((select status || ':' || user_id from public.class_members where class_id = :'c' and email = 'new@x.vn'), 'member:' || :'nw'::text, 'nhận lời thành member, gán user_id');
 
 -- Email chưa xác nhận
 select tests.authenticate_as(:'t');
@@ -97,7 +98,7 @@ select tests.authenticate_as(:'n2');
 select throws_ok(format($$select public.class_accept_invite(%L)$$, :'c'), 'PT422', 'email_unconfirmed', 'chưa xác nhận không nhận lời được');
 select throws_ok(format($$select public.class_join_by_code(%L)$$, :'code3'), 'PT422', 'email_unconfirmed', 'chưa xác nhận không nhập mã được');
 select is((select count(*) from public.my_classes()), 0::bigint, 'chưa xác nhận không thấy lời mời');
-select is((select count(*) from public.class_members), 0::bigint, 'chưa xác nhận không đọc được dòng mời');
+select throws_ok($$select * from public.class_members$$, '42501', null, 'chưa xác nhận không đọc thẳng class_members');
 
 -- Đã xin vào rồi được mời
 select tests.authenticate_as(:'w');
@@ -117,8 +118,8 @@ select is((select display_name from public.class_roster(:'c') where email = 'v@x
 
 -- RLS
 select tests.authenticate_as(:'u');
-select results_eq($$select email from public.class_members$$, $$values ('u@x.vn'::text)$$, 'U chỉ thấy dòng của mình');
-select is((select count(*) from public.classes), 0::bigint, 'U không đọc thẳng classes');
+select throws_ok($$select * from public.class_members$$, '42501', null, 'U không đọc thẳng class_members');
+select throws_ok($$select * from public.classes$$, '42501', null, 'U không đọc thẳng classes');
 select throws_ok(format($$insert into public.class_members (class_id, user_id, email, status) values (%L, %L, 'u2@x.vn', 'member')$$, :'c', :'u'),
   '42501', null, 'U không tự chèn dòng');
 

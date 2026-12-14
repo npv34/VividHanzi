@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 select tests.create_user('ta@x.vn', 'teacher') as ta \gset
 select tests.create_user('tb@x.vn', 'teacher') as tb \gset
@@ -11,11 +11,15 @@ select id as cid, updated_at as ts0 from public.create_content('topic_set', 'gia
 select is((select status from public.content where id = :'cid'), 'draft', 'tạo -> draft');
 select is((select author_id from public.content where id = :'cid'), :'ta'::uuid, 'author = A');
 
--- B lưu nội dung của A
+-- B không lưu được nội dung của A; admin thì được
 select tests.authenticate_as(:'tb');
+select throws_ok(format($$select public.save_content(%L, '{"name":{"vi":"x"},"description":{"vi":"y"}}', '', false, %L)$$, :'cid', :'ts0'),
+  '42501', 'forbidden', 'B lưu nội dung của A -> forbidden');
+select tests.authenticate_as(:'ad');
 select updated_at as ts1 from public.save_content(:'cid', '{"name":{"vi":"Gia đình 2"},"description":{"vi":"Mô tả"}}', '', false, :'ts0') \gset
-select is((select updated_by from public.content where id = :'cid'), :'tb'::uuid, 'updated_by = B');
+select is((select updated_by from public.content where id = :'cid'), :'ad'::uuid, 'updated_by = admin');
 select is((select author_id from public.content where id = :'cid'), :'ta'::uuid, 'author vẫn là A');
+select tests.authenticate_as(:'ta');
 select throws_ok(format($$select public.save_content(%L, '{"name":{"vi":"x"},"description":{"vi":"y"}}', '', false, %L)$$, :'cid', :'ts0'),
   'PT409', 'conflict', 'lưu với updated_at cũ -> conflict');
 

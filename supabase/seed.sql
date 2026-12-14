@@ -57,4 +57,7 @@ begin
 end;
 $$;
 
-grant execute on all functions in schema tests to anon, authenticated;
+-- create_user is security definer: only postgres (the test runner) may call it.
+revoke execute on all functions in schema tests from public, anon, authenticated;
+grant execute on function tests.authenticate_as(uuid), tests.authenticate_anon(), tests.clear_authentication()
+  to anon, authenticated;
