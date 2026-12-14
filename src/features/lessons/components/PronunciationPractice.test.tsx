@@ -1,0 +1,149 @@
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setUiLocale } from '../../../i18n/index.ts'
+import type { LessonSentence } from '../../content/course.ts'
+import type { ScoreResult, ScorerState } from '../../speech/pronunciation/scorer.ts'
+import type { RecordPhase } from '../../speech/useVoiceRecording.ts'
+import { PronunciationPractice } from './PronunciationPractice.tsx'
+
+const fake = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  return { state: { status: 'ready' } as ScorerState, listeners, load: vi.fn(async () => {}), score: vi.fn(), installed: false }
+})
+vi.mock('../../speech/pronunciation/scorer.ts', () => ({
+  scorer: {
+    getState: () => fake.state,
+    subscribe: (l: () => void) => (fake.listeners.add(l), () => fake.listeners.delete(l)),
+    load: fake.load,
+    score: fake.score,
+  },
+  wasInstalled: () => fake.installed,
+}))
+vi.mock('../../speech/speech.ts', () => ({ speak: vi.fn() }))
+
+const sentence: LessonSentence = { words: [{ text: '我', pinyin: 'wǒ' }, { text: '四', pinyin: 'sì' }, { text: '。' }], translation: { vi: '', en: '' } }
+const syl = (text: string, e: number, h: number, p: number) => ({ text, tone_expected: e, tone_heard: h, tone_prob: p })
+const scored = (si: ReturnType<typeof syl>, prob = 0.9): ScoreResult => ({
+  prob,
+  words: [
+    { text: '我', omitted: false, syllables: [syl('我', 3, 3, 0.9)] },
+    { text: '四', omitted: false, syllables: [si] },
+  ],
+})
+
+/** A stand-in for useVoiceRecording's result, re-rendered by each test. */
+const rec = (phase: RecordPhase, blob?: Blob) => ({ phase, micBlocked: false, blob, record: vi.fn(async () => undefined), stop: vi.fn(async () => {}), left: { current: false } })
+const own = <button type="button">mine</button>
+
+beforeEach(() => {
+  fake.state = { status: 'ready' }
+  fake.installed = false
+  fake.score.mockReset()
+  fake.load.mockClear()
+  setUiLocale('en')
+})
+afterEach(() => setUiLocale('en'))
+
+describe('PronunciationPractice', () => {
+  it('ready: tip and Tap to start; recording: Listening and a Stop button', async () => {
+    const r = rec('idle')
+    const view = render(<PronunciationPractice sentence={sentence} rec={r} readyTip="Keep it level." ownVoice={own} />)
+    expect(screen.getByText('Tip: Keep it level.')).toBeInTheDocument()
+    expect(screen.getByText('Tap to start')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'mine' })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Record' }))
+    expect(r.record).toHaveBeenCalledOnce()
+    view.rerender(<PronunciationPractice sentence={sentence} rec={rec('recording')} />)
+    expect(screen.getByText('Listening… tap to stop')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+  })
+
+  it('analysing right after Stop, then Correct with my voice and Say it again', async () => {
+    const user = userEvent.setup()
+    let resolve!: (r: ScoreResult) => void
+    fake.score.mockReturnValue(new Promise<ScoreResult>((r) => (resolve = r)))
+    const recording = rec('recording')
+    const view = render(<PronunciationPractice sentence={sentence} rec={recording} ownVoice={own} />)
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(recording.stop).toHaveBeenCalledOnce()
+    expect(screen.getByText('Checking your pronunciation…')).toBeInTheDocument()
+    view.rerender(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} ownVoice={own} />)
+    expect(screen.getByText('Checking your pronunciation…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Record' })).toBeDisabled()
+    await act(async () => resolve(scored(syl('四', 4, 4, 0.9))))
+    expect(screen.getByText('Correct!')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Say it again' }))
+    expect(screen.getByText('Tap to start')).toBeInTheDocument()
+  })
+
+  it('mistakes: what was heard, a target from the expected tone, Try again records, Later dismisses', async () => {
+    const user = userEvent.setup()
+    fake.score.mockResolvedValue(scored(syl('四', 4, 1, 0.02)))
+    const r = rec('idle', new Blob(['a']))
+    render(<PronunciationPractice sentence={sentence} rec={r} ownVoice={own} />)
+    expect(await screen.findByText('Almost — try again!')).toBeInTheDocument()
+    expect(screen.getByText('四 sì: sounded like tone 1')).toBeInTheDocument()
+    expect(screen.getByText('Target: Fall quickly and firmly.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(r.record).toHaveBeenCalledOnce()
+    await user.click(screen.getByRole('button', { name: 'Later' }))
+    expect(screen.getByText('Tap to start')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
+  })
+
+  it('without per-character results the target is the general one', async () => {
+    fake.score.mockResolvedValue({ prob: 0.9, words: [{ text: '我四', omitted: false, syllables: [syl('我', 3, 1, 0.02)] }] })
+    render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
+    expect(await screen.findByText('Target: Listen to the model, then say each character slowly.')).toBeInTheDocument()
+  })
+
+  it('unclear offers Try again; a sentence the scorer cannot read stays ready with my voice', async () => {
+    fake.score.mockResolvedValue(scored(syl('四', 4, 4, 0.9), 0.2))
+    const view = render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    const erhua: LessonSentence = { words: [{ text: '花儿', pinyin: 'huā r' }], translation: { vi: '', en: '' } }
+    view.rerender(<PronunciationPractice sentence={erhua} rec={rec('idle', new Blob(['b']))} ownVoice={own} />)
+    expect(screen.getByText('Tap to start')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
+    expect(screen.queryByText('Checking your pronunciation…')).not.toBeInTheDocument()
+  })
+
+  it('model not installed: after a recording the offer shows and the mic stays usable', () => {
+    fake.state = { status: 'idle' }
+    render(<PronunciationPractice word sentence={sentence} rec={rec('idle', new Blob(['a']))} ownVoice={own} />)
+    expect(screen.getByRole('button', { name: /Download/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Record' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
+  })
+
+  it('a word shows no ✓/✗ row; a sentence does', async () => {
+    fake.score.mockResolvedValue(scored(syl('四', 4, 1, 0.02)))
+    const view = render(<PronunciationPractice word sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
+    await screen.findByText('Almost — try again!')
+    expect(screen.queryByText('✗')).not.toBeInTheDocument()
+    view.rerender(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['c']))} />)
+    expect(await screen.findByText('✗')).toBeInTheDocument()
+  })
+
+  it('a new recording does not show the old verdict while it is checked', async () => {
+    fake.score.mockResolvedValueOnce(scored(syl('四', 4, 1, 0.02))).mockReturnValueOnce(new Promise(() => {}))
+    const view = render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
+    await screen.findByText('Almost — try again!')
+    view.rerender(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['b']))} />)
+    expect(screen.queryByText('Almost — try again!')).not.toBeInTheDocument()
+    expect(screen.getByText('Checking your pronunciation…')).toBeInTheDocument()
+  })
+
+  it('leaving mid-check ignores the late verdict', async () => {
+    let resolve!: (r: ScoreResult) => void
+    fake.score.mockReturnValue(new Promise<ScoreResult>((r) => (resolve = r)))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const view = render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
+    view.unmount()
+    await act(async () => resolve(scored(syl('四', 4, 4, 0.9))))
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+})
