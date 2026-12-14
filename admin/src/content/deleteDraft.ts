@@ -6,3 +6,7 @@ export const isNeverPublished = (result: { published: unknown | null; revisions:
 /** Only the author or an admin may delete, and only a never-published draft. */
 export const canDeleteDraft = (neverPublished: boolean, auth: AdminAuthState, authorId: string | null) =>
   neverPublished && auth.status === 'ready' && (auth.role === 'admin' || authorId === auth.userId)
+
+/** Only the author or an admin may save or submit a draft (save_content / submit_content refuse others). */
+export const canEditDraft = (auth: AdminAuthState, authorId: string | null) =>
+  auth.status === 'ready' && (auth.role === 'admin' || authorId === auth.userId)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeSupabase } from '../test/fakeSupabase.ts'
-import { AiFillError, callAiFill, callCourseLesson, callGrammarReview, callCourseOutline, deleteAiProvider, saveAiProvider, setActiveAiProvider } from './aiApi.ts'
+import { text } from '../text.ts'
+import { AiFillError, aiErrorMessage, callAiFill, callCourseLesson, callGrammarReview, callCourseOutline, deleteAiProvider, saveAiProvider, setActiveAiProvider } from './aiApi.ts'
 
 const items = [{ id: 'a', zh: '我' }]
 
@@ -18,13 +19,17 @@ describe('callAiFill', () => {
     expect(fake.calls).toEqual([{ type: 'invoke', name: 'ai-fill', args: { kind: 'reading', items } }])
   })
 
-  it.each([['daily_limit', 429], ['no_provider', 409], ['missing_key', 500], ['provider_error', 502], ['server_error', 500]])(
+  it.each([['daily_limit', 429], ['no_provider', 409], ['missing_key', 500], ['provider_not_allowed', 409], ['provider_error', 502], ['server_error', 500]])(
     'maps the %s body to an AiFillError',
     async (code, status) => {
       const fake = failing(new Response(JSON.stringify({ error: code }), { status }))
       await expect(callAiFill(fake, 'reading', items)).rejects.toMatchObject({ name: 'AiFillError', code })
     },
   )
+
+  it('explains a provider address outside the allowed list', () => {
+    expect(aiErrorMessage(new AiFillError('provider_not_allowed'))).toBe(text.ai.errors.provider_not_allowed)
+  })
 
   it('reports a failed fetch as network', async () => {
     await expect(callAiFill(failing(null), 'topic_set', items)).rejects.toBeInstanceOf(AiFillError)

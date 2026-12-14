@@ -10,7 +10,7 @@ import { useAdminAuth } from '../../auth/adminAuthContext.ts'
 import { text } from '../../text.ts'
 import { LIST_PATHS } from '../listPaths.ts'
 import { DeleteContentDialog } from '../DeleteContentDialog.tsx'
-import { canDeleteDraft, isNeverPublished } from '../deleteDraft.ts'
+import { canDeleteDraft, canEditDraft, isNeverPublished } from '../deleteDraft.ts'
 import { DeleteDraftMenuItem } from '../DeleteDraftMenuItem.tsx'
 import { useToast } from '../../components/toastContext.ts'
 import { toFailure, type Failure } from '../contentFailure.ts'
@@ -113,6 +113,7 @@ export function CourseEditorPage() {
           published={loaded.published}
           canReview={auth.status === 'ready' && auth.role === 'admin'}
           canDelete={canDeleteDraft(loaded.neverPublished, auth, loaded.row.authorId)}
+          canEdit={canEditDraft(auth, loaded.row.authorId)}
           onReload={reload}
         />
       )
@@ -125,10 +126,12 @@ type CourseEditorProps = {
   published: CourseContent | null
   canReview: boolean
   canDelete: boolean
+  /** False for a teacher who is not the author: the server refuses their saves. */
+  canEdit: boolean
   onReload: () => void
 }
 
-function CourseEditor({ client, initialRow, published, canReview, canDelete, onReload }: CourseEditorProps) {
+function CourseEditor({ client, initialRow, published, canReview, canDelete, canEdit, onReload }: CourseEditorProps) {
   const id = useId()
   const navigate = useNavigate()
   const [deleting, setDeleting] = useState(false)
@@ -310,7 +313,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
           {text.course.progress(ready, lessons)}
         </label>
       )}
-      {(row.status === 'draft' || row.status === 'changes_requested') && (
+      {canEdit && (row.status === 'draft' || row.status === 'changes_requested') && (
         <Button variant="secondary" onClick={() => {
             setImporting(true)
             setImportUsed(true)
@@ -318,13 +321,13 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
           {text.pdfImport.open}
         </Button>
       )}
-      <Button variant="secondary" disabled={busy || building} onClick={() => void run(false)}>
+      <Button variant="secondary" disabled={!canEdit || busy || building} onClick={() => void run(false)}>
         {text.topicSet.save}
       </Button>
-      <Button variant="secondary" disabled={aiBusy || busy || building} onClick={() => void openComplete()}>
+      <Button variant="secondary" disabled={!canEdit || aiBusy || busy || building} onClick={() => void openComplete()}>
         {text.course.complete.button}
       </Button>
-      <Button variant="primary" disabled={!canSubmit || building || rebuilding !== null} onClick={() => void run(true)}>
+      <Button variant="primary" disabled={!canEdit || !canSubmit || building || rebuilding !== null} onClick={() => void run(true)}>
         {text.topicSet.submit}
       </Button>
       <MoreMenu label={text.course.more}>
@@ -447,6 +450,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
 
   return (
     <EditorShell
+      locked={!canEdit}
       title={contentTitle(row.kind, content)}
       subtitle={text.course.savedAt(new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(new Date(row.updatedAt)))}
       status={row.status}
@@ -539,7 +543,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, onR
             <LessonEditor
               lesson={lesson}
               client={client}
-              onRebuild={(row.status === 'draft' || row.status === 'changes_requested') && !building ? () => setRebuilding(lesson.id) : undefined}
+              onRebuild={canEdit && (row.status === 'draft' || row.status === 'changes_requested') && !building ? () => setRebuilding(lesson.id) : undefined}
               focus={reviewFocus?.lessonId === lesson.id ? reviewFocus : undefined}
               onChange={(update) =>
                 setContent((current) => {

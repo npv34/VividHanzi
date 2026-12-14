@@ -306,8 +306,11 @@ fails harmlessly with 404s in the console.
 - Permissions are enforced by row level security and SQL functions in the
   database, not by hiding the admin address or by the admin UI. Anyone can
   open the admin URL; without the `admin` role the database refuses the data.
-- Banning an account takes effect when its current access token expires, so
-  within 1 hour at most. Until then an already signed-in session keeps working.
+- A banned teacher loses staff rights at once: `is_teacher_or_admin()` checks
+  the ban on every call. Signing the account out still waits for its current
+  access token to expire (1 hour at most), so the learner app keeps working
+  until then. Admins cannot be banned; demote them first.
+- A teacher can save and submit only drafts they wrote; admins can edit any.
 - The service role key exists only inside the `admin-users`, `ai-fill` and
   `learner-insight` Edge Functions.
 

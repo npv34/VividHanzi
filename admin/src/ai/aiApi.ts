@@ -8,9 +8,9 @@ import { toAdminApiError } from '../lib/apiError.ts'
 import { text } from '../text.ts'
 
 export type AiFillErrorCode =
-  | 'daily_limit' | 'no_provider' | 'missing_key' | 'provider_error' | 'bad_request' | 'forbidden' | 'server_error' | 'network'
+  | 'daily_limit' | 'no_provider' | 'missing_key' | 'provider_not_allowed' | 'provider_error' | 'bad_request' | 'forbidden' | 'server_error' | 'network'
 
-const CODES: readonly string[] = ['daily_limit', 'no_provider', 'missing_key', 'provider_error', 'bad_request', 'forbidden', 'server_error']
+const CODES: readonly string[] = ['daily_limit', 'no_provider', 'missing_key', 'provider_not_allowed', 'provider_error', 'bad_request', 'forbidden', 'server_error']
 
 export class AiFillError extends Error {
   code: AiFillErrorCode
@@ -23,7 +23,7 @@ export class AiFillError extends Error {
 
 export function aiErrorMessage(error: unknown): string {
   const code = error instanceof AiFillError ? error.code : undefined
-  return code === 'daily_limit' || code === 'no_provider' || code === 'missing_key' ? text.ai.errors[code] : text.ai.errors.other
+  return code === 'daily_limit' || code === 'no_provider' || code === 'missing_key' || code === 'provider_not_allowed' ? text.ai.errors[code] : text.ai.errors.other
 }
 
 async function errorCode(error: unknown): Promise<AiFillErrorCode> {

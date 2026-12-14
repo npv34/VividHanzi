@@ -36,7 +36,7 @@ export interface StepDeps {
 }
 
 // An AI error on one item skips it; the daily limit, an AI that cannot run at all and save errors stop the run
-const STOPPING = ['daily_limit', 'no_provider', 'missing_key']
+const STOPPING = ['daily_limit', 'no_provider', 'missing_key', 'provider_not_allowed']
 const skipOrThrow = (error: unknown, failed: StepResult['failed'], name: string) => {
   if (!(error instanceof AiFillError) || STOPPING.includes(error.code)) throw error
   failed.push({ name, reason: aiErrorMessage(error) })

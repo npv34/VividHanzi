@@ -368,6 +368,14 @@ describe('delete', () => {
     expect(screen.queryByRole('button', { name: text.course.more })).not.toBeInTheDocument()
   })
 
+  it('tells another teacher only the author can edit, and locks save and submit', async () => {
+    setup('/content/c1', { row: { ...baseRow, author_id: 'someone-else' } })
+    await screen.findByLabelText('Tên (tiếng Việt)')
+    expect(screen.getByText(text.editor.authorOnly)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.topicSet.save })).toBeDisabled()
+    expect(screen.getByRole('button', { name: text.topicSet.submit })).toBeDisabled()
+  })
+
   it('has no delete item for another teacher', async () => {
     setup('/content/c1', { row: { ...baseRow, author_id: 'someone-else' } })
     await screen.findByLabelText('Tên (tiếng Việt)')

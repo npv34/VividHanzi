@@ -13,6 +13,8 @@ type EditorShellProps = {
   subtitle?: string
   /** Save, submit, review and back: the right side of the sticky header. */
   actions: ReactNode
+  /** Another teacher's draft: says only its author can edit it. */
+  locked?: boolean
   /** Save notices, conflicts, errors and review notes, under the header. */
   messages?: ReactNode
   /** Left column (the course outline); left out by editors without one. */
@@ -24,7 +26,7 @@ type EditorShellProps = {
 }
 
 /** The frame every content editor shares (spec 2026-12-09-admin-ui-design §5). */
-export function EditorShell({ title, status, slug, subtitle, actions, messages, outline, outlineLabel, check, preview, children }: EditorShellProps) {
+export function EditorShell({ title, status, slug, subtitle, actions, locked, messages, outline, outlineLabel, check, preview, children }: EditorShellProps) {
   const [side, setSide] = useState('check')
   return (
     <div className="@container flex flex-col gap-4">
@@ -39,6 +41,7 @@ export function EditorShell({ title, status, slug, subtitle, actions, messages, 
         <span className="font-mono text-sm text-ink-muted">{slug}</span>
         <div className="ml-auto flex flex-wrap items-center gap-3">{actions}</div>
       </header>
+      {locked && <p className="rounded-lg border border-line bg-surface px-4 py-2 text-sm text-ink-muted">{text.editor.authorOnly}</p>}
       {messages}
       {/* Columns follow the room the editor really has (container query): hiding the sidebar can bring the third column */}
       <div

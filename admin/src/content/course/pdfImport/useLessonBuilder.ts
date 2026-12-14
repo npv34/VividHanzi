@@ -23,7 +23,7 @@ export type BuildStatus = {
 }
 const idle: BuildStatus = { running: false, index: 0, total: 0, title: '', built: 0, failed: [], finished: false, message: null }
 // Stop the whole build; any other code only spoils one lesson
-const STOPPING = ['daily_limit', 'no_provider', 'missing_key']
+const STOPPING = ['daily_limit', 'no_provider', 'missing_key', 'provider_not_allowed']
 
 /** The grammar notes the AI may pick from: the built-in ones and the ones teachers wrote. */
 export async function loadGrammarCatalog(client: SupabaseClient) {

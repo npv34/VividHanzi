@@ -131,4 +131,13 @@ describe('completionSteps partial results', () => {
     expect(error.partial.done).toBe(1)
     expect(error.partial.failed.map((f: { name: string }) => f.name)).toEqual(['B'])
   })
+
+  it('stops on a provider outside the allowed list instead of skipping the item', async () => {
+    const plan = { ...deps(createFakeSupabase()).plan, grammarPoints: [{ detail: 'A', items: [] }, { detail: 'B', items: [] }] } as CompletionPlan
+    const writeNote = async () => {
+      throw new AiFillError('provider_not_allowed')
+    }
+    const error = await completionSteps(deps(createFakeSupabase(), { plan, writeNote })).grammar().catch((e) => e)
+    expect(error.code).toBe('provider_not_allowed')
+  })
 })

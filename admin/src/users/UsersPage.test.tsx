@@ -140,6 +140,21 @@ describe('UsersPage', () => {
     expect(await errorToast().findByText(text.users.banActionError('boom'))).toBeInTheDocument()
   })
 
+  it('has no ban button for another admin', async () => {
+    setup({ admin_list_users: () => ({ data: [rows[0], { ...rows[1], role: 'admin', banned_until: null }] }) })
+    const other = (await screen.findByRole('link', { name: 'other@example.com' })).closest('tr')!
+    expect(within(other).queryByRole('button', { name: text.users.ban })).not.toBeInTheDocument()
+  })
+
+  it('says why an admin cannot be banned when the server refuses', async () => {
+    setup({ admin_list_users: () => ({ data: activeRows }) }, {
+      'admin-users': () => ({ error: { code: '', message: 'cannot_ban_admin' } }),
+    })
+    const other = (await screen.findByRole('link', { name: 'other@example.com' })).closest('tr')!
+    await userEvent.click(within(other).getByRole('button', { name: text.users.ban }))
+    expect(await errorToast().findByText(text.users.cannotBanAdmin)).toBeInTheDocument()
+  })
+
   it('explains that banned accounts are signed out when the session expires', async () => {
     setup()
     expect(await screen.findByText(text.users.banNote)).toBeInTheDocument()

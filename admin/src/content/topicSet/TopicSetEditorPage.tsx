@@ -21,7 +21,7 @@ import { AdminApiError } from '../../lib/apiError.ts'
 import { text } from '../../text.ts'
 import { LIST_PATHS } from '../listPaths.ts'
 import { DeleteContentDialog } from '../DeleteContentDialog.tsx'
-import { canDeleteDraft, isNeverPublished } from '../deleteDraft.ts'
+import { canDeleteDraft, canEditDraft, isNeverPublished } from '../deleteDraft.ts'
 import { DeleteDraftMenuItem } from '../DeleteDraftMenuItem.tsx'
 import { useToast } from '../../components/toastContext.ts'
 import { toFailure, type Failure } from '../contentFailure.ts'
@@ -165,6 +165,7 @@ export function TopicSetEditorPage() {
           initialRow={loaded.row}
           canReview={auth.status === 'ready' && auth.role === 'admin'}
           canDelete={canDeleteDraft(loaded.neverPublished, auth, loaded.row.authorId)}
+          canEdit={canEditDraft(auth, loaded.row.authorId)}
           onReload={reload}
         />
       )
@@ -177,10 +178,12 @@ type TopicSetEditorProps = {
   /** Admins get a link to the review page. */
   canReview: boolean
   canDelete: boolean
+  /** False for a teacher who is not the author: the server refuses their saves. */
+  canEdit: boolean
   onReload: () => void
 }
 
-function TopicSetEditor({ client, initialRow, canReview, canDelete, onReload }: TopicSetEditorProps) {
+function TopicSetEditor({ client, initialRow, canReview, canDelete, canEdit, onReload }: TopicSetEditorProps) {
   const id = useId()
   const dictionary = useDictionary()
   const navigate = useNavigate()
@@ -265,10 +268,10 @@ function TopicSetEditor({ client, initialRow, canReview, canDelete, onReload }: 
 
   const actions = (
     <>
-      <Button variant="secondary" disabled={busy} onClick={() => void run(false)}>
+      <Button variant="secondary" disabled={!canEdit || busy} onClick={() => void run(false)}>
         {text.topicSet.save}
       </Button>
-      <Button variant="primary" disabled={!canSubmit} onClick={() => void run(true)}>
+      <Button variant="primary" disabled={!canEdit || !canSubmit} onClick={() => void run(true)}>
         {text.topicSet.submit}
       </Button>
       {canReview && (
@@ -327,6 +330,7 @@ function TopicSetEditor({ client, initialRow, canReview, canDelete, onReload }: 
 
   return (
     <EditorShell
+      locked={!canEdit}
       title={contentTitle(row.kind, draft)}
       status={row.status}
       slug={row.slug}

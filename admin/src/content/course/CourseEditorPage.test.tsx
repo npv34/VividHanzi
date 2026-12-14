@@ -725,6 +725,16 @@ describe('CourseEditorPage delete', () => {
     expect(menu.queryByRole('menuitem', { name: text.deleteContent.menuItem })).not.toBeInTheDocument()
   })
 
+  it('tells another teacher only the author can edit, and locks save and submit', async () => {
+    setup('/content/c1', { row: { ...baseRow, author_id: 'someone-else' } })
+    await screen.findByRole('button', { name: text.course.complete.button })
+    expect(screen.getByText(text.editor.authorOnly)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.topicSet.save })).toBeDisabled()
+    expect(screen.getByRole('button', { name: text.topicSet.submit })).toBeDisabled()
+    expect(screen.getByRole('button', { name: text.course.complete.button })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: text.pdfImport.open })).not.toBeInTheDocument()
+  })
+
   it('has no delete item for another teacher', async () => {
     const user = userEvent.setup()
     setup('/content/c1', { row: { ...baseRow, author_id: 'someone-else' } })

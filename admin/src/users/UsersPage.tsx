@@ -87,7 +87,8 @@ export function UsersPage() {
         toast.success(banned ? text.users.userBanned(user.email) : text.users.userUnbanned(user.email))
         setReload((n) => n + 1)
       } catch (error) {
-        toast.error(text.users.banActionError(error instanceof Error ? error.message : ''))
+        const message = error instanceof Error ? error.message : ''
+        toast.error(message === 'cannot_ban_admin' ? text.users.cannotBanAdmin : text.users.banActionError(message))
       } finally {
         setPending((ids) => {
           const next = new Set(ids)
@@ -197,7 +198,8 @@ export function UsersPage() {
                         <ButtonLink to={`/users/${user.id}`} variant="secondary" aria-label={text.users.view(user.email)}>
                           {text.users.viewButton}
                         </ButtonLink>
-                        {!mine && (
+                        {/* The server refuses to ban an admin: change the role first */}
+                        {!mine && (banned || user.role !== 'admin') && (
                           <Button
                             variant={banned ? 'secondary' : 'danger-quiet'}
                             disabled={pending.has(user.id)}
