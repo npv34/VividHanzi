@@ -30,8 +30,8 @@ export interface ItemProgress {
    */
   skills?: Partial<Record<RecognitionSkill, SkillStats>>
   /**
-   * Only on writing records: the last writing attempt failed. Omitted when it
-   * passed. One passing attempt removes it (see recordWritingAnswer).
+   * Only on writing records: the last writing attempt failed. A pass on a first
+   * attempt removes it; a pass on an in-session retry keeps it (see recordWritingAnswer).
    */
   lastWrong?: true
 }
