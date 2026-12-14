@@ -371,4 +371,44 @@ describe('pickDefinition', () => {
     expect(pickDefinition(definitions, item, progress, () => 0.19)?.type).toBe('meaning-choice')
     expect(pickDefinition(definitions, item, progress, () => 0.21)?.type).toBe('tone-choice')
   })
+
+  it('leans towards the learner\'s weak skill overall, keeping every type possible', () => {
+    const factors = { meaning: 1, pinyin: 1, tones: 1.9 }
+    // Weights: meaning 1, tones 1.9 → meaning only below 1/2.9
+    expect(pickDefinition(definitions, item, createEmptyProgress(), () => 0.34, factors)?.type).toBe('meaning-choice')
+    expect(pickDefinition(definitions, item, createEmptyProgress(), () => 0.35, factors)?.type).toBe('tone-choice')
+  })
+})
+
+describe('createSessionExercises by difficulty', () => {
+  const item = pool.find((candidate) => candidate.kind === 'word')!
+  const itemId = getStudyItemId(item)
+  const fake = (type: string) => ({ type, canBuild: () => true, build: () => ({ type, item }) }) as unknown as ExerciseDefinition
+  const all = ['flashcard', 'meaning-choice', 'hanzi-choice', 'pinyin-choice', 'tone-choice'].map(fake)
+  const rightTimes = (n: number) => {
+    let progress = introduceItem(createEmptyProgress(), itemId, new Date())
+    for (let i = 0; i < n; i++) progress = recordAnswer(progress, itemId, true, new Date(), { meaning: true })
+    return progress
+  }
+  const types = (progress: ProgressData, definitions: ExerciseDefinition[], runs = 50) =>
+    new Set(
+      Array.from({ length: runs }, (_, seed) =>
+        createSessionExercises([item], { progress, definitions, random: seededRandom(seed + 1), meanings: dictionaryMeanings, size: 1 }).map((e) => e.type),
+      ).flat(),
+    )
+
+  it('asks a word never answered right only the easy types', () => {
+    const asked = types(rightTimes(0), all)
+    expect(asked.has('tone-choice') || asked.has('hanzi-choice') || asked.has('pinyin-choice')).toBe(false)
+    expect(asked.size).toBeGreaterThan(0)
+  })
+  it('asks tones once the word was answered right twice', () => {
+    expect(types(rightTimes(2), all).has('tone-choice')).toBe(true)
+  })
+  it('still asks the word when only hard types can be built', () => {
+    expect(types(rightTimes(0), [fake('tone-choice'), fake('hanzi-choice')], 1).size).toBe(1)
+  })
+  it('does not filter a single-type session', () => {
+    expect([...types(rightTimes(0), [fake('tone-choice')], 1)]).toEqual(['tone-choice'])
+  })
 })

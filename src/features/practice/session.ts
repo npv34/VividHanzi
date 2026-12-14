@@ -1,6 +1,7 @@
 import { compareByFrequency, getStudyItemId, type StudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
 import { createEmptyProgress, isDue } from '../progress/progress.ts'
-import { EXERCISE_SKILLS, getSkillStreak, type SkillResults } from '../progress/skills.ts'
+import { EXERCISE_SKILLS, getSkillStreak, type RecognitionSkill, type SkillResults } from '../progress/skills.ts'
+import { allowedByDifficulty, skillFactors } from './adaptive.ts'
 import type { ProgressData } from '../progress/types.ts'
 import { shuffle, type RandomFn } from '../../lib/random.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
@@ -60,13 +61,18 @@ export function createSessionExercises(
   const learnedPool = [...new Set([...pool, ...distractorPool])].filter(
     (candidate) => progress.items[getStudyItemId(candidate)] !== undefined,
   )
+  const factors = skillFactors(progress)
   for (const item of selectSessionItems(pool, progress, now, size, random)) {
     if (writing && isWritingDue(item, progress, now)) {
       exercises.push({ type: 'writing', item })
       continue
     }
-    const candidates = definitions.filter((definition) => definition.canBuild(item, distractorPool))
-    const definition = pickDefinition(candidates, item, progress, random)
+    const buildable = definitions.filter((definition) => definition.canBuild(item, distractorPool))
+    // A single-type session is the learner's choice; an item with no type left at its level keeps them all
+    const timesCorrect = progress.items[getStudyItemId(item)]?.timesCorrect ?? 0
+    const fitting = definitions.length === 1 ? buildable : buildable.filter((definition) => allowedByDifficulty(definition.type, timesCorrect))
+    const candidates = fitting.length > 0 ? fitting : buildable
+    const definition = pickDefinition(candidates, item, progress, random, factors)
     if (!definition) continue
     const prefersLearned = MATCH_TYPES.has(definition.type) && definition.canBuild(item, learnedPool)
     exercises.push(definition.build(item, prefersLearned ? learnedPool : distractorPool, random, meanings, pool))
@@ -78,16 +84,22 @@ export function createSessionExercises(
  * Picks an exercise type for an item. Each type weighs 1 / (1 + correct
  * answers in a row of its skill): a skill never practiced or just missed
  * comes up more often than one the item already knows well, but every type
- * keeps some chance.
+ * keeps some chance. `factors` (see skillFactors) also lean towards the
+ * learner's weak skills overall.
  */
 export function pickDefinition(
   candidates: readonly ExerciseDefinition[],
   item: StudyItem,
   progress: ProgressData,
   random: RandomFn,
+  factors?: Record<RecognitionSkill, number>,
 ): ExerciseDefinition | undefined {
   const itemId = getStudyItemId(item)
-  const weights = candidates.map((definition) => 1 / (1 + getSkillStreak(progress, itemId, EXERCISE_SKILLS[definition.type])))
+  const weights = candidates.map((definition) => {
+    const skill = EXERCISE_SKILLS[definition.type]
+    const factor = skill === 'writing' ? 1 : (factors?.[skill] ?? 1)
+    return factor / (1 + getSkillStreak(progress, itemId, skill))
+  })
   let target = random() * weights.reduce((sum, weight) => sum + weight, 0)
   for (const [index, weight] of weights.entries()) {
     target -= weight
