@@ -50,7 +50,7 @@ conventions and what to check before opening a pull request.
 
 ## Running it locally
 
-Requires Node.js 20.19 or later (22 recommended).
+Requires Node.js 22.22 or later.
 
 ```bash
 npm install
