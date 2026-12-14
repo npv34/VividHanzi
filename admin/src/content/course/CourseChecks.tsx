@@ -264,7 +264,7 @@ export function CourseChecks({
                         </option>
                       ))}
                     </select>
-                    <Button variant="secondary" disabled={!picked[detail]} onClick={() => onAttachGrammar(picked[detail]!, found)}>
+                    <Button variant="secondary" disabled={aiBusy || !picked[detail]} onClick={() => onAttachGrammar(picked[detail]!, found)}>
                       {t.grammarAttach(new Set(found.map((r) => r.lessonId)).size)}
                     </Button>
                   </span>

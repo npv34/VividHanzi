@@ -735,6 +735,12 @@ describe('CourseEditorPage delete', () => {
     expect(screen.queryByRole('button', { name: text.pdfImport.open })).not.toBeInTheDocument()
   })
 
+  it('locks the check panel AI for another teacher', async () => {
+    const draft = { ...liveDraft, chapters: [{ ...liveDraft.chapters[0]!, lessons: [{ ...lesson('l1', 'Bài'), sentences: [{ words: [{ text: '你好', pinyin: 'nǐ hǎo' }], translation: { vi: '' } }] }] }] }
+    setup('/content/c1', { row: { ...baseRow, draft: draft as Record<string, unknown>, author_id: 'someone-else' } })
+    expect(await screen.findByRole('button', { name: text.ai.fillButton })).toBeDisabled()
+  })
+
   it('has no delete item for another teacher', async () => {
     const user = userEvent.setup()
     setup('/content/c1', { row: { ...baseRow, author_id: 'someone-else' } })

@@ -391,7 +391,8 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
         onAttachGrammar={(slug, items) => void attachGrammar(slug, items)}
         onAiGrammar={(points) => void writeNotes(points)}
         aiGrammarProgress={aiGrammarProgress}
-        aiBusy={aiBusy}
+        // Another teacher's draft: every AI action here saves, and the server refuses the save
+        aiBusy={!canEdit || aiBusy}
         onOpenReview={(item) => {
           setSelection({ type: 'lesson', id: item.lessonId })
           setReviewFocus((f) => ({ lessonId: item.lessonId, text: item.detail, n: (f?.n ?? 0) + 1 }))
@@ -408,7 +409,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
         kind="reading"
         blanks={courseBlanks(content, (itemId) => getStudyItem(dictionary, itemId)?.entry.hanzi)}
         onResults={applyAiFill}
-        disabled={writing || pinyinRunning}
+        disabled={!canEdit || writing || pinyinRunning}
         onRunningChange={setFillRunning}
       />
       <SourceFields source={source} confirmed={sourceConfirmed} onSourceChange={setSource} onConfirmedChange={setSourceConfirmed} />
