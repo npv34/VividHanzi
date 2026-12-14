@@ -67,7 +67,7 @@ describe('ContinueCard with classes', () => {
     classes([member('Lớp A', ['k2'])])
     renderWithProviders(<ContinueCard />, { contentConfig: config, fetchFn })
     expect(await screen.findByText('Course of class Lớp A')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/school/lessons/l1~d')
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/school/lessons/l1')
   })
 
   it('keeps the course being studied', async () => {

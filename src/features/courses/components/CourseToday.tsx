@@ -4,6 +4,7 @@ import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { t } from '../../../i18n/index.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
+import { lessonIdOf } from '../lessonParts.ts'
 import { activeCourseSlug, continueLesson, withLegacyParts } from '../path.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
 
@@ -39,7 +40,7 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
           <Button
             onClick={() => {
               startCourse(lowest.slug)
-              if (first) navigate(`/courses/${lowest.slug}/lessons/${first.id}`)
+              if (first) navigate(`/courses/${lowest.slug}/lessons/${lessonIdOf(first.id)}`)
             }}
           >
             {t('today.beginner')}

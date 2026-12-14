@@ -5,6 +5,7 @@ import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { courseProgress, groupParts, partName, requiredParts } from '../coursePath.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
+import { lessonIdOf } from '../lessonParts.ts'
 import { activeCourseSlug, continueLesson, withLegacyParts } from '../path.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
 
@@ -50,7 +51,7 @@ export function ContinueCard() {
       >
         <div className="h-full rounded-full bg-on-accent" style={{ width: `${total > 0 ? Math.round((done / total) * 100) : 0}%` }} />
       </div>
-      <ButtonLink to={`/courses/${active.slug}/lessons/${next.id}`} variant="secondary" className="mt-4 w-full">
+      <ButtonLink to={`/courses/${active.slug}/lessons/${lessonIdOf(next.id)}`} variant="secondary" className="mt-4 w-full">
         {t('courses.continue')}
       </ButtonLink>
     </section>

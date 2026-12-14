@@ -110,7 +110,7 @@ describe('Lesson page', () => {
     saveCourseProgress({ k: done('l1~1', 'l1~2') }, storage)
     open('/courses/k', storage)
     expect(await screen.findByRole('link', { name: /Bài một/ })).toHaveTextContent('Done')
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/k/lessons/l2~d')
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/k/lessons/l2')
     expect(screen.getByText('1/2 lessons')).toBeInTheDocument()
   })
 

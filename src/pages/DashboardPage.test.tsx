@@ -158,7 +158,7 @@ describe('DashboardPage', () => {
     saveCourseProgress({ hsk1: { lessons: { 'l1~d': { status: 'done', score: 1, at: '2026-01-01T00:00:00.000Z' } } } }, storage)
     renderWithProviders(<DashboardPage />, { storage, contentConfig, fetchFn: oneCourseFetch() })
 
-    expect(await screen.findByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2~d')
+    expect(await screen.findByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2')
     expect(screen.queryByRole('button', { name: "I'm a beginner" })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
   })

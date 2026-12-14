@@ -51,9 +51,10 @@ function CourseCard({ slug, course, classNames, nested = false }: { slug: string
   const language = settings.meaningLanguage
   const { done, total } = courseProgress(course, withLegacyParts(course, progress[slug]))
   return (
-    <Card className="flex flex-col gap-2">
+    <Card className="relative flex flex-col gap-2 hover:border-accent">
       <Heading className="text-lg font-semibold">
-        <Link to={`/courses/${slug}`} className="hover:underline">
+        {/* after:inset-0 stretches the link over the whole card */}
+        <Link to={`/courses/${slug}`} className="after:absolute after:inset-0 after:rounded-[inherit] hover:underline">
           {pickLocalized(course.title, language)}
         </Link>
       </Heading>

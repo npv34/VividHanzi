@@ -67,9 +67,8 @@ describe('CourseToday', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: "I'm a beginner" }))
     await waitFor(() => expect(loadCourseProgress(storage).hsk1).toBeDefined())
-    // landed on lesson 1: its dialogue, then the first question
-    await user.click(await screen.findByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('button', { name: 'Đúng' })).toBeInTheDocument()
+    // landed on lesson 1's list of parts, not inside a part
+    expect(await screen.findByRole('link', { name: /^Continue:/ })).toHaveAttribute('href', expect.stringMatching(/^\/courses\/hsk1\/lessons\/l1~/))
     expect(loadCourseProgress(storage).hsk2).toBeUndefined()
   })
 
