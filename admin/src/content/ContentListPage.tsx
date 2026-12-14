@@ -5,8 +5,8 @@ import { ButtonLink } from '../../../src/components/ui/ButtonLink.tsx'
 import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
 import type { ContentKind, ContentStatus } from '../../../src/features/content/types.ts'
 import { aiErrorMessage, callContentReview } from '../ai/aiApi.ts'
-import { packCalls, planRow, runContentReview, verdict } from '../ai/contentReview.ts'
-import { labelFor, loadReviews, saveReviews, type ReviewLabel, type StoredReview } from '../ai/grammarReview.ts'
+import { packCalls, planRow, rowLabel, runContentReview } from '../ai/contentReview.ts'
+import { loadReviews, saveReviews, type ReviewLabel, type StoredReview } from '../ai/grammarReview.ts'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { Dialog } from '../components/Dialog.tsx'
 import { useToast } from '../components/toastContext.ts'
@@ -136,10 +136,7 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
   const plans = new Map(reviewable.map((row) => [row.id, planRow(row)]))
   // A part AI cannot read whole is flagged at once, whatever was stored before
   const labels = new Map<string, ReviewLabel>(
-    reviewable.map((row) => {
-      const plan = plans.get(row.id)!
-      return [row.id, plan.tooLong.length > 0 ? { state: 'flagged', issues: verdict(plan, new Map())!.issues } : labelFor(row, reviews)]
-    }),
+    reviewable.map((row) => [row.id, rowLabel(row, reviews, plans.get(row.id))]),
   )
   const pendingRows = reviewable.filter((row) => labels.get(row.id)?.state === 'pending')
   const okRows = reviewable.filter((row) => labels.get(row.id)?.state === 'ok')

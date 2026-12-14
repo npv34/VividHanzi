@@ -6,6 +6,8 @@ import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
 import type { ContentStatus } from '../../../src/features/content/types.ts'
 import { useDictionary, useLoadItems } from '../../../src/features/dictionary/dictionaryContext.ts'
 import { getStudyItem } from '../../../src/features/dictionary/studyItem.ts'
+import { rowLabel, sendBackNote } from '../ai/contentReview.ts'
+import { loadReviews } from '../ai/grammarReview.ts'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
@@ -128,7 +130,10 @@ function ContentReview({ adapter, client, data, onDone, onReload }: ContentRevie
   const entries = useLoadItems(adapter.itemIds(draft))
   const [busy, setBusy] = useState(false)
   const [conflict, setConflict] = useState(false)
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(() => {
+    const label = rowLabel(row, loadReviews())
+    return label.state === 'flagged' ? sendBackNote(label.issues) : ''
+  })
   const [confirmUnpublish, setConfirmUnpublish] = useState(false)
   const [confirmRestore, setConfirmRestore] = useState<number | null>(null)
 

@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Role } from '../auth/roles.ts'
 import { createFakeSupabase, type FakeCall, type FakeSupabaseOptions } from '../test/fakeSupabase.ts'
+import { sendBackNote } from '../ai/contentReview.ts'
+import { REVIEW_STORAGE_KEY } from '../ai/grammarReview.ts'
 import { renderAdmin } from '../test/renderAdmin.tsx'
 import { text } from '../text.ts'
 
@@ -156,6 +158,28 @@ describe('ReviewPage', () => {
     const draft = await screen.findByRole('region', { name: 'Bản nháp' })
     expect(await within(draft).findByText('Thiếu tên tiếng Việt')).toBeInTheDocument()
     expect(await publishButton()).toBeDisabled()
+  })
+
+  describe('send-back note pre-fill', () => {
+    const noteBox = async () => (await screen.findByLabelText('Ghi chú cho người soạn')) as HTMLTextAreaElement
+    const store = (review: { updatedAt: string; ok: boolean; issues: string[] }) =>
+      localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify({ c1: review }))
+
+    it('starts with the AI reasons when the stored review flagged this version', async () => {
+      store({ updatedAt: LOADED_AT, ok: false, issues: ['Thiếu nghĩa', 'Sai chính tả'] })
+      setup()
+      expect((await noteBox()).value).toBe(sendBackNote(['Thiếu nghĩa', 'Sai chính tả']))
+    })
+
+    it.each([
+      ['ok', { updatedAt: LOADED_AT, ok: true, issues: [] }],
+      ['stale', { updatedAt: NEWER_AT, ok: false, issues: ['Cũ'] }],
+      ['missing', null],
+    ])('starts empty with a %s review', async (_name, review) => {
+      if (review) store(review)
+      setup()
+      expect((await noteBox()).value).toBe('')
+    })
   })
 
   it('asks for changes only with a note', async () => {

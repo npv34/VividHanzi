@@ -6,7 +6,7 @@ import { parseTopicSetContent } from '../../../src/features/content/topicSet.ts'
 import { CALL_MAX_CHARS, CALL_MAX_UNITS, UNIT_MAX_CHARS, type ReviewResult, type ReviewUnit } from '../../../supabase/functions/ai-fill/contentReview.ts'
 import { contentTitle, type ContentRow } from '../content/contentApi.ts'
 import { text } from '../text.ts'
-import type { StoredReview } from './grammarReview.ts'
+import { labelFor, type ReviewLabel, type StoredReview } from './grammarReview.ts'
 
 export const ROW_MAX_ISSUES = 10
 
@@ -151,6 +151,11 @@ export function verdict(plan: RowPlan, results: Map<string, ReviewResult>): { ok
     ...plan.units.flatMap((u) => (results.get(u.id)?.issues ?? []).map((i) => (u.where ? `${u.where} · ${i}` : i))),
   ].slice(0, ROW_MAX_ISSUES)
   return { ok: !flagged && !missing, issues: flagged ? issues : [] }
+}
+
+/** What the queue shows for a row: a part AI cannot read whole is flagged at once, whatever was stored before. */
+export function rowLabel(row: ContentRow, reviews: Record<string, StoredReview>, plan = planRow(row)): ReviewLabel {
+  return plan.tooLong.length > 0 ? { state: 'flagged', issues: verdict(plan, new Map())!.issues } : labelFor(row, reviews)
 }
 
 export const sendBackNote = (issues: string[]): string => [text.aiReview.notePrefix, ...issues.map((i) => `- ${i}`)].join('\n')
