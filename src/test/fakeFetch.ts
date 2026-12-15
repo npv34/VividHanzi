@@ -19,6 +19,19 @@ export function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   })
 }
 
+const bodies = new WeakMap<Response, Promise<string>>()
+
+/**
+ * A new Response with the same content. Not `clone()`: once Node collects an
+ * unread clone, the original can't be read or cloned any more, and tests
+ * failed at random.
+ */
+async function copyOf(reply: Response): Promise<Response> {
+  if (!bodies.has(reply)) bodies.set(reply, reply.text())
+  const body = await bodies.get(reply)!
+  return new Response(body || null, { status: reply.status, statusText: reply.statusText, headers: reply.headers })
+}
+
 export function createFakeFetch(routes: [match: string | RegExp, reply: Reply][] = []): FakeFetch {
   const requested: string[] = []
   const fetchFn = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -28,7 +41,7 @@ export function createFakeFetch(routes: [match: string | RegExp, reply: Reply][]
     const route = routes.find(([match]) => (typeof match === 'string' ? url.startsWith(match) : match.test(url)))
     if (!route) throw new TypeError('Failed to fetch')
     const reply = route[1]
-    return typeof reply === 'function' ? reply() : reply.clone()
+    return typeof reply === 'function' ? reply() : copyOf(reply)
   }
   return { fetch: fetchFn as typeof fetch, requested }
 }
