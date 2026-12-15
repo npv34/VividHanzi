@@ -3,6 +3,14 @@ export type TextItem = { str: string; x: number; y: number; hasEOL: boolean }
 
 export const DIGEST_LIMIT = 38000
 
+// The supplement radicals that stand for a whole simplified character; NFKC leaves these as they are.
+const RADICALS: Record<string, string> = Object.fromEntries(
+  Array.from('⻅见⻆角⻉贝⻋车⻓长⻔门⻘青⻙韦⻚页⻛风⻜飞⻝食⻢马⻣骨⻤鬼⻥鱼⻦鸟⻧卤⻨麦⻩黄⻪黾⻬齐⻮齿⻰龙'.matchAll(/(.)(.)/gu), (m) => [m[1], m[2]]),
+)
+
+/** Some PDF fonts give look-alike radicals (⼀, ⻋) for ordinary characters (一, 车), which no dictionary lookup matches. */
+export const plainHan = (s: string): string => s.replace(/[\u2e80-\u2fdf]/g, (c) => RADICALS[c] ?? c.normalize('NFKC'))
+
 export function linesFromItems(items: TextItem[]): string[] {
   const rows: { y: number; parts: TextItem[] }[] = []
   for (const it of items) {
@@ -12,7 +20,7 @@ export function linesFromItems(items: TextItem[]): string[] {
   }
   return rows
     .sort((a, b) => b.y - a.y)
-    .map((r) => r.parts.sort((a, b) => a.x - b.x).map((p) => p.str).join(' ').trim())
+    .map((r) => r.parts.sort((a, b) => a.x - b.x).map((p) => plainHan(p.str)).join(' ').trim())
     .filter(Boolean)
 }
 
