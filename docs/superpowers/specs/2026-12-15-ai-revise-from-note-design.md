@@ -1,6 +1,6 @@
 # AI sửa khoá theo ghi chú của người duyệt
 
-Ngày: 2026-12-15 · Trạng thái: **chờ chủ dự án duyệt**.
+Ngày: 2026-12-15 · Trạng thái: chủ dự án đã duyệt.
 
 ## Vì sao
 
@@ -57,7 +57,7 @@ Dưới ghi chú của người duyệt trên trang soạn khoá có nút **"AI 
 | Tên bài, nghĩa của từ, bản dịch của câu | không rỗng, trong giới hạn độ dài |
 | Câu hỏi: đề, lựa chọn, đáp án đúng | đáp án là một trong các lựa chọn, không có hai lựa chọn giống nhau |
 | Câu tiếng Trung (câu mẫu, hội thoại) | có chữ Hán; máy tách từ và ghi pinyin lại bằng bộ có sẵn, nghĩa riêng của từ nào còn thì giữ |
-| Pinyin của một từ | đúng số âm tiết theo quy tắc hiện có |
+| Tách từ, pinyin và nghĩa từng từ của một câu | ghép lại đúng câu cũ, mỗi từ đúng số âm tiết theo quy tắc hiện có |
 
 Tên khoá, mô tả và tên chương không có trong danh sách, vì ngắn và dễ sửa tay. *(Claude)*
 
