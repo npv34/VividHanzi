@@ -208,6 +208,14 @@ published, the learner app picks the content up the next time it opens and
 caches it, so it keeps working offline. Unpublishing a built-in topic set
 brings back the app's original version for learners.
 
+In the review queue an admin can have AI read every kind of content (topic
+sets, grammar notes, readings, courses) and flag what needs a look. A long
+course is read lesson by lesson and can take many AI calls; a run of more
+than 30 calls asks first. Each call counts against the daily AI limit. A flagged item can be sent
+back with AI's reasons already filled into the note, and the admin can edit it
+before sending. AI only flags; nothing is published or sent back without a
+click. The labels are kept in this browser only.
+
 Grammar notes work the same way: a note has a title, a sentence pattern, an
 explanation and examples. Tatoeba examples keep their id, author and English
 text, because the Tatoeba license (CC BY 2.0 FR) requires attribution; a

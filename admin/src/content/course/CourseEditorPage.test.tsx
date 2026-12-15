@@ -800,14 +800,14 @@ describe('CourseEditorPage AI completes the course', () => {
     const user = userEvent.setup()
     const fake = start()
     const kinds: string[] = []
-    fake.functions.invoke = (async (_n: string, o: { body: { kind: string; items?: { id: string }[]; notes?: { id: string }[] } }) => {
+    fake.functions.invoke = (async (_n: string, o: { body: { kind: string; items?: { id: string }[]; units?: { id: string }[] } }) => {
       kinds.push(o.body.kind)
-      if (o.body.kind === 'grammar_review') return { data: { results: o.body.notes!.map((n) => ({ id: n.id, ok: true, issues: [] })) } }
+      if (o.body.kind === 'content_review') return { data: { results: o.body.units!.map((n) => ({ id: n.id, ok: true, issues: [] })) } }
       return { data: { items: o.body.items!.map((i) => ({ id: i.id, vi: 'Xin chào' })) } }
     }) as typeof fake.functions.invoke
     await go(user)
     expect(await screen.findByText(new RegExp(`✓ ${t.steps.submit}`))).toBeInTheDocument()
-    expect(kinds).toEqual(['reading', 'grammar_review'])
+    expect(kinds).toEqual(['reading', 'content_review'])
     const noteSave = rpcCalls(fake.calls, 'save_content').find((c) => (c.args as { p_id: string }).p_id === 'n1')!
     expect(noteSave.args).toMatchObject({ p_source: text.bulk.defaultSource, p_source_confirmed: true })
     const courseSaves = rpcCalls(fake.calls, 'save_content').filter((c) => (c.args as { p_id: string }).p_id === 'c1')
@@ -836,10 +836,10 @@ describe('CourseEditorPage AI completes the course', () => {
       'vividhanzi-admin:pdf-import:c1:f.pdf:1:1',
       JSON.stringify({ fingerprint: 'f.pdf:1:1', outline: { chapters: [], skipped: [], pageCount: 1 }, built: {}, chapters: {}, review, seen: [] }),
     )
-  type Body = { kind: string; items?: { id: string }[]; notes?: { id: string }[] }
+  type Body = { kind: string; items?: { id: string }[]; units?: { id: string }[] }
   const answer = (body: Body) =>
-    body.kind === 'grammar_review'
-      ? { data: { results: body.notes!.map((n) => ({ id: n.id, ok: true, issues: [] })) } }
+    body.kind === 'content_review'
+      ? { data: { results: body.units!.map((n) => ({ id: n.id, ok: true, issues: [] })) } }
       : body.kind === 'grammar_note'
         ? { data: { note: { slug: 'new-note', word: '吗', pinyin: 'mā', title: 'Câu hỏi 吗', pattern: 'S + 吗', explanation: 'G', examples: [{ zh: '你好吗', vi: 'K' }] } } }
         : body.kind === 'pinyin'

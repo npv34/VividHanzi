@@ -4,17 +4,22 @@ import { Button } from '../../../src/components/ui/Button.tsx'
 import { ButtonLink } from '../../../src/components/ui/ButtonLink.tsx'
 import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
 import type { ContentKind, ContentStatus } from '../../../src/features/content/types.ts'
-import { aiErrorMessage, callGrammarReview } from '../ai/aiApi.ts'
-import { labelFor, loadReviews, runReview, saveReviews, type ReviewLabel, type StoredReview } from '../ai/grammarReview.ts'
+import { aiErrorMessage, callContentReview } from '../ai/aiApi.ts'
+import { packCalls, planRow, rowLabel, runContentReview } from '../ai/contentReview.ts'
+import { loadReviews, saveReviews, type ReviewLabel, type StoredReview } from '../ai/grammarReview.ts'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
+import { Dialog } from '../components/Dialog.tsx'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
 import { BulkSubmitDialog } from './BulkSubmitDialog.tsx'
 import { contentTitle, listContent, listStaffNames, type ContentRow } from './contentApi.ts'
 import { CreateMenu } from './CreateMenu.tsx'
+import { SendBackDialog } from './SendBackDialog.tsx'
 import { StatusBadge } from './StatusBadge.tsx'
 
 const STATUSES: ContentStatus[] = ['draft', 'in_review', 'changes_requested', 'published', 'archived']
+/** A run of more calls than this asks first. */
+const CONFIRM_CALLS = 30
 const KINDS: ContentKind[] = ['course', 'topic_set', 'grammar', 'reading']
 
 /** The create link of a page that lists one kind. */
@@ -68,6 +73,8 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
   const toast = useToast()
   const [reviews, setReviews] = useState<Record<string, StoredReview>>(() => loadReviews())
   const [reviewing, setReviewing] = useState<{ done: number; total: number; stopping: boolean } | null>(null)
+  const [confirmCalls, setConfirmCalls] = useState<number | null>(null)
+  const [sendingBack, setSendingBack] = useState<{ row: ContentRow; issues: string[] } | null>(null)
   const stopReview = useRef<AbortController | null>(null)
   // Leaving the page stops the review: no more paid calls nobody will see
   useEffect(() => () => stopReview.current?.abort(), [])
@@ -124,19 +131,24 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
   const canBulk = publish || (kind === 'grammar' && !!fixedKind)
   const pickable = publish ? rows : canBulk ? rows.filter((row) => (row.status === 'draft' || row.status === 'changes_requested') && (auth.role === 'admin' || row.authorId === auth.userId)) : []
   const chosen = pickable.filter((row) => selected.has(row.id))
-  // Review queue, admins: AI reads the grammar notes shown and flags the ones to look at
-  const reviewable = publish && auth.role === 'admin' ? rows.filter((row) => row.kind === 'grammar') : []
-  const labels = new Map<string, ReviewLabel>(reviewable.map((row) => [row.id, labelFor(row, reviews)]))
+  // Review queue, admins: AI reads every row shown and flags the ones to look at
+  const reviewable = publish && auth.role === 'admin' ? rows : []
+  const plans = new Map(reviewable.map((row) => [row.id, planRow(row)]))
+  // A part AI cannot read whole is flagged at once, whatever was stored before
+  const labels = new Map<string, ReviewLabel>(
+    reviewable.map((row) => [row.id, rowLabel(row, reviews, plans.get(row.id))]),
+  )
   const pendingRows = reviewable.filter((row) => labels.get(row.id)?.state === 'pending')
   const okRows = reviewable.filter((row) => labels.get(row.id)?.state === 'ok')
   const flaggedCount = reviewable.filter((row) => labels.get(row.id)?.state === 'flagged').length
+  const callCount = packCalls(pendingRows.map((row) => plans.get(row.id)!)).length
   const startReview = async () => {
     if (!client || reviewing || pendingRows.length === 0) return
     const controller = new AbortController()
     stopReview.current = controller
-    const total = pendingRows.length
+    const total = callCount
     setReviewing({ done: 0, total, stopping: false })
-    const { error } = await runReview(pendingRows, (notes) => callGrammarReview(client, notes), {
+    const { error } = await runContentReview(pendingRows, (units) => callContentReview(client, units), {
       signal: controller.signal,
       onBatch: (batch, done) => {
         // Saved here, not in a state updater: the results are paid for even if the page is gone
@@ -253,8 +265,8 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
               </Button>
             </>
           ) : (
-            <Button variant="secondary" disabled={pendingRows.length === 0} onClick={() => void startReview()}>
-              {text.aiReview.run(pendingRows.length)}
+            <Button variant="secondary" disabled={pendingRows.length === 0} onClick={() => (callCount > CONFIRM_CALLS ? setConfirmCalls(callCount) : void startReview())}>
+              {text.aiReview.run(pendingRows.length, callCount)}
             </Button>
           )}
           <span className="text-sm text-ink-muted">{text.aiReview.summary(reviewable.length - pendingRows.length, reviewable.length, flaggedCount)}</span>
@@ -314,7 +326,7 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
                       {contentTitle(row.kind, row.draft)}
                     </Link>
                     <span className="block text-sm text-ink-muted">{row.slug}</span>
-                    {labels.has(row.id) && <ReviewBadge label={labels.get(row.id)!} />}
+                    {labels.has(row.id) && <ReviewBadge label={labels.get(row.id)!} onSendBack={(issues) => setSendingBack({ row, issues })} />}
                   </td>
                   <td className="px-4 py-2">{text.kindNames[row.kind]}</td>
                   <td className="px-4 py-2">
@@ -338,6 +350,33 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
           </table>
         </div>
       )}
+      <Dialog title={text.aiReview.confirmTitle} open={confirmCalls !== null} onClose={() => setConfirmCalls(null)}>
+        <div className="flex flex-col gap-3">
+          <p>{text.aiReview.confirmBody(confirmCalls ?? 0)}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirmCalls(null)}>
+              {text.bulk.cancel}
+            </Button>
+            <Button
+              onClick={() => {
+                setConfirmCalls(null)
+                void startReview()
+              }}
+            >
+              {text.aiReview.confirmRun}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+      {sendingBack && client && (
+        <SendBackDialog
+          client={client}
+          row={sendingBack.row}
+          issues={sendingBack.issues}
+          onClose={() => setSendingBack(null)}
+          onDone={() => setReload((n) => n + 1)}
+        />
+      )}
       {bulkOpen && client && (
         <BulkSubmitDialog
           client={client}
@@ -354,7 +393,7 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
   )
 }
 
-function ReviewBadge({ label }: { label: ReviewLabel }) {
+function ReviewBadge({ label, onSendBack }: { label: ReviewLabel; onSendBack: (issues: string[]) => void }) {
   if (label.state === 'ok') {
     return (
       <span className="mt-1 block text-sm text-success">
@@ -380,6 +419,9 @@ function ReviewBadge({ label }: { label: ReviewLabel }) {
           <li key={i}>{issue}</li>
         ))}
       </ul>
+      <Button variant="secondary" className="mt-1 px-3 py-1 text-sm" onClick={() => onSendBack(label.issues)}>
+        {text.aiReview.sendBack}
+      </Button>
     </div>
   )
 }

@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { IMPORT_MAX_TOKENS } from './courseImport'
+import { buildContentReviewRequest, parseContentReviewRequest, parseReviewReply, type ReviewUnit } from './contentReview'
+
+const wrap = (content: string) => ({ choices: [{ message: { content } }] })
+const reply = (o: unknown) => wrap(JSON.stringify(o))
+const unit = (id: string, content = 'nội dung'): ReviewUnit => ({ id, kind: 'reading', content })
+
+describe('parseContentReviewRequest', () => {
+  it('accepts 1 to 10 units of every kind', () => {
+    const kinds = ['grammar', 'topic_set', 'reading', 'lesson', 'course'] as const
+    expect(parseContentReviewRequest({ units: kinds.map((kind, i) => ({ id: `u${i}`, kind, content: 'x' })) })).toMatchObject({ ok: true, kind: 'content_review' })
+    expect(parseContentReviewRequest({ units: Array.from({ length: 10 }, (_, i) => unit(`u${i}`, 'x')) }).ok).toBe(true)
+  })
+
+  it('rejects what is out of bounds', () => {
+    const bads: unknown[] = [
+      null,
+      { units: [] },
+      { units: Array.from({ length: 11 }, (_, i) => unit(`u${i}`)) },
+      { units: [{ ...unit('a'), kind: 'video' }] },
+      { units: [unit('')] },
+      { units: [unit('x'.repeat(101))] },
+      { units: [unit('a'), unit('a')] },
+      { units: [unit('a', 'x'.repeat(6001))] },
+      { units: [{ ...unit('a'), content: 5 }] },
+      { units: [unit('a', 'x'.repeat(6000)), unit('b', 'x'.repeat(6000)), unit('c')] },
+    ]
+    for (const b of bads) expect(parseContentReviewRequest(b)).toEqual({ ok: false, status: 400, error: 'bad_request' })
+  })
+})
+
+describe('buildContentReviewRequest', () => {
+  it('names every kind, sends the units as JSON and uses the import token budget', () => {
+    const units = [unit('abc')]
+    const r = buildContentReviewRequest(units, 'm', { jsonMode: true })
+    for (const k of ['grammar', 'topic_set', 'reading', 'lesson', 'course']) expect(r.messages[0]!.content).toContain(`"${k}"`)
+    expect(r.messages[1]!.content).toBe(JSON.stringify({ units }))
+    expect(r.max_tokens).toBe(IMPORT_MAX_TOKENS)
+    expect('response_format' in buildContentReviewRequest(units, 'm', { jsonMode: false })).toBe(false)
+  })
+})
+
+describe('parseReviewReply', () => {
+  it('keeps asked ids only, clears issues of ok units, caps issues at 3, leaves out missing units', () => {
+    const body = reply({
+      results: [
+        { id: 'a', ok: true, issues: ['x'] },
+        { id: 'zz', ok: true, issues: [] },
+        { id: 'b', ok: false, issues: ['', 'Sai 1', 'Sai 2', 'Sai 3', 'Sai 4'] },
+        { id: 'a', ok: false, issues: ['trùng'] },
+      ],
+    })
+    expect(parseReviewReply(body, new Set(['a', 'b', 'c']))).toEqual([
+      { id: 'a', ok: true, issues: [] },
+      { id: 'b', ok: false, issues: ['Sai 1', 'Sai 2', 'Sai 3'] },
+    ])
+  })
+
+  it('cuts a long issue and skips entries without a boolean ok', () => {
+    const result = parseReviewReply(reply({ results: [{ id: 'a', ok: false, issues: ['y'.repeat(400)] }, { id: 'b', ok: 'yes', issues: [] }] }), new Set(['a', 'b']))
+    expect(result).toEqual([{ id: 'a', ok: false, issues: ['y'.repeat(300)] }])
+  })
+
+  it('returns null for an unreadable reply or no usable entry', () => {
+    expect(parseReviewReply(wrap('not json'), new Set(['a']))).toBeNull()
+    expect(parseReviewReply(reply({ results: [{ id: 'q', ok: true, issues: [] }] }), new Set(['a']))).toBeNull()
+    expect(parseReviewReply(reply({ nope: 1 }), new Set(['a']))).toBeNull()
+  })
+})
