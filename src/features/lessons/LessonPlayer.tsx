@@ -14,6 +14,7 @@ import { SessionFrame } from '../practice/components/SessionFrame.tsx'
 import { MeaningResolverContext } from '../meanings/meaningContext.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
 import { useProgress } from '../progress/progressContext.ts'
+import { useCheckIn } from '../progress/useCheckIn.tsx'
 import { canRecord } from '../speech/recorder.ts'
 import { canSpeak } from '../speech/speech.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
@@ -122,6 +123,7 @@ function LessonSessionBody({
   const { progress: courseProgress, setCurrent, markLessonDone, clearCurrent } = useCourseProgress()
   const { recordResult, introduceItem } = useProgress()
   const course = persist ? courseSlug : undefined
+  const checkIn = useCheckIn(persist)
   // Only vocabulary parts teach their words
   const teaches = partKind(lesson.id) === 'vocab'
 
@@ -202,14 +204,16 @@ function LessonSessionBody({
   )
   if (finished) {
     return endFrame(
-      <LessonSummary
-        score={finalScore}
-        newWords={teaches ? lesson.words.length : 0}
-        missed={state.missed}
-        onRetry={onRetry}
-        onExit={onExit}
-        onNext={onNext}
-      />,
+      checkIn.screen ?? (
+        <LessonSummary
+          score={finalScore}
+          newWords={teaches ? lesson.words.length : 0}
+          missed={state.missed}
+          onRetry={onRetry}
+          onExit={() => checkIn.leave(onExit)}
+          onNext={onNext && (() => checkIn.leave(onNext))}
+        />
+      ),
     )
   }
 

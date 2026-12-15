@@ -70,3 +70,8 @@ export function formatWeekday(date: Date): string {
 export function formatDayMonth(date: Date): string {
   return new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric' }).format(date)
 }
+
+/** Day and month as numbers, for small spaces: "12/16" in English, "16/12" in Vietnamese. */
+export function formatNumericDay(date: Date): string {
+  return new Intl.DateTimeFormat(intlLocale(), { month: 'numeric', day: 'numeric' }).format(date)
+}

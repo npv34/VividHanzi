@@ -1,9 +1,13 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Route, Routes } from 'react-router'
 import { createDictionary } from '../../dictionary/dictionary.ts'
 import { testCharacters, testWords } from '../../dictionary/testData.ts'
 import type { Exercise } from '../types.ts'
+import { createEmptyProgress, recordAnswer } from '../../progress/progress.ts'
+import { saveProgress } from '../../progress/storage.ts'
+import { memoryStorage } from '../../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { PracticeSession } from './PracticeSession.tsx'
 import { playSound } from '../../sounds/sounds.ts'
@@ -222,5 +226,26 @@ describe('PracticeSession: dictionary without leaving the session', () => {
     for (const target of ['你好', '你', '好']) {
       expect(screen.getByRole('button', { name: `Look up ${target} in the dictionary` })).toBeInTheDocument()
     }
+  })
+
+  it('checks in on the way home, once a day, with no Undo on that screen', async () => {
+    localStorage.clear()
+    const user = userEvent.setup()
+    const storage = memoryStorage()
+    saveProgress(recordAnswer(createEmptyProgress(), 'word:学习', true, new Date()), storage)
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<p>home</p>} />
+        <Route path="/session" element={<PracticeSession exercises={exercises} dictionary={dictionary} onResult={() => {}} onRestart={() => {}} onExit={() => {}} />} />
+      </Routes>,
+      { storage, path: '/session' },
+    )
+    await answer(user, 'Both')
+    await answer(user, 'Both')
+    await user.click(screen.getByRole('button', { name: 'Back to home' }))
+    expect(screen.getByRole('heading', { name: 'Checked in!' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Undo/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByText('home')).toBeInTheDocument()
   })
 })
