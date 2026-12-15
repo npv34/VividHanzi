@@ -74,6 +74,22 @@ function topicSetPieces(row: ContentRow): Piece[] {
   return pieces
 }
 
+/** Runs of whole paragraphs, each under the cap unless a single paragraph is over it. */
+function paragraphRuns<T>(paragraphs: T[], wrap: (run: T[]) => unknown): Piece[] {
+  const pieces: Piece[] = []
+  let from = 0
+  const flush = (to: number) =>
+    to > from && pieces.push({ where: to - from === 1 ? `Đoạn ${to}` : `Đoạn ${from + 1}-${to}`, content: JSON.stringify(wrap(paragraphs.slice(from, to))) })
+  paragraphs.forEach((_, i) => {
+    if (i > from && JSON.stringify(wrap(paragraphs.slice(from, i + 1))).length > UNIT_MAX_CHARS) {
+      flush(i)
+      from = i
+    }
+  })
+  flush(paragraphs.length)
+  return pieces
+}
+
 function readingPieces(row: ContentRow): Piece[] {
   const r = parseReadingContent(row.draft)
   if (!r) return []
@@ -83,21 +99,10 @@ function readingPieces(row: ContentRow): Piece[] {
       content: JSON.stringify(readingHead(r)),
     },
   ]
-  const paragraphs = readingParagraphs(r)
-  let from = 0
-  const flush = (to: number) =>
-    to > from && pieces.push({ where: to - from === 1 ? `Đoạn ${to}` : `Đoạn ${from + 1}-${to}`, content: JSON.stringify({ paragraphs: paragraphs.slice(from, to) }) })
-  paragraphs.forEach((_, i) => {
-    if (i > from && JSON.stringify({ paragraphs: paragraphs.slice(from, i + 1) }).length > UNIT_MAX_CHARS) {
-      flush(i)
-      from = i
-    }
-  })
-  flush(paragraphs.length)
-  return pieces
+  return [...pieces, ...paragraphRuns(readingParagraphs(r), (paragraphs) => ({ paragraphs }))]
 }
 
-/** One piece; the dialogue becomes a second one when the whole is over the cap. */
+/** One piece; over the cap, the dialogue goes apart, and a dialogue still over it is split by paragraphs. */
 function lessonPieces(l: LessonContent, where: string): Piece[] {
   const rest = {
     title: l.title.vi,
@@ -108,9 +113,15 @@ function lessonPieces(l: LessonContent, where: string): Piece[] {
   const dialogue = l.dialogue && { ...readingHead(l.dialogue), paragraphs: readingParagraphs(l.dialogue) }
   const whole = JSON.stringify({ ...rest, dialogue })
   if (!dialogue || whole.length <= UNIT_MAX_CHARS) return [{ where, content: whole }]
+  const own = { where, content: JSON.stringify(rest) }
+  const title = l.title.vi
+  const apart = { where: text.aiReview.dialogueOf(where), content: JSON.stringify({ title, dialogue }) }
+  if (apart.content.length <= UNIT_MAX_CHARS) return [own, apart]
+  const { paragraphs, ...head } = dialogue
   return [
-    { where, content: JSON.stringify(rest) },
-    { where: text.aiReview.dialogueOf(where), content: JSON.stringify({ title: l.title.vi, dialogue }) },
+    own,
+    { where: apart.where, content: JSON.stringify({ title, dialogue: head }) },
+    ...paragraphRuns(paragraphs, (run) => ({ title, dialogue: { paragraphs: run } })).map((p) => ({ ...p, where: `${apart.where} · ${p.where}` })),
   ]
 }
 

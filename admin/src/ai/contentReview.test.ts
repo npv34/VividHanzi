@@ -67,6 +67,22 @@ describe('planRow', () => {
     expect(JSON.parse(p.units[2]!.content).dialogue.paragraphs).toHaveLength(1)
   })
 
+  it('splits a dialogue that is over the cap by itself, losing nothing', () => {
+    const long = { ...dialogue(5), paragraphs: Array.from({ length: 22 }, () => ({ sentences: [sent(600)] })) }
+    const p = planRow(course([{ ...lesson('a', 'Chào', 1), dialogue: long }]))
+    expect(p.tooLong).toEqual([])
+    expect(p.units.every((u) => u.content.length <= 6000)).toBe(true)
+    const parts = p.units.slice(2).map((u) => JSON.parse(u.content).dialogue)
+    expect(parts[0]).toMatchObject({ title: { zh: '问好' }, questions: [{ zh: '谁?' }], vocabulary: [{ zh: '老师' }] })
+    expect(parts.flatMap((d) => d.paragraphs ?? [])).toHaveLength(22)
+    expect(p.units[3]!.where).toBe(`${text.aiReview.dialogueOf('Chào')} · Đoạn 1-9`)
+  })
+
+  it('flags one dialogue paragraph over the cap', () => {
+    const p = planRow(course([{ ...lesson('a', 'Chào', 1), dialogue: dialogue(7000) }]))
+    expect(p.tooLong).toEqual([text.aiReview.tooLong(`${text.aiReview.dialogueOf('Chào')} · Đoạn 1`)])
+  })
+
   it('sends the word meanings of a reading', () => {
     const p = planRow(row('r1', 'reading', { title: sent(5), level: null, tags: [], paragraphs: [{ sentences: [{ words: [word('我', 'wǒ', 'tôi')], translation: vi_('Tôi') }] }], questions: [], vocabulary: [] }))
     expect(JSON.parse(p.units[1]!.content).paragraphs[0].sentences[0].words).toEqual([{ zh: '我', vi: 'tôi' }])
