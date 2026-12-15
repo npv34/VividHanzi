@@ -381,4 +381,9 @@ describe('delete', () => {
     await screen.findByLabelText('Tên (tiếng Việt)')
     expect(screen.queryByRole('button', { name: text.course.more })).not.toBeInTheDocument()
   })
+
+  it("keeps showing the reviewer's note after a draft is saved", async () => {
+    setup('/content/c1', { row: { ...baseRow, status: 'draft', review_note: 'Thêm nghĩa tiếng Việt' } })
+    expect(await screen.findByText(text.topicSet.reviewNote('Thêm nghĩa tiếng Việt'))).toBeInTheDocument()
+  })
 })

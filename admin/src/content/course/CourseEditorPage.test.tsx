@@ -104,6 +104,18 @@ function setup(
 }
 const rpcCalls = (calls: FakeCall[], name: string) => calls.filter((c) => c.type === 'rpc' && c.name === name)
 
+describe('a course sent back', () => {
+  it("keeps the reviewer's note on screen after the draft is saved", async () => {
+    const user = userEvent.setup()
+    const { fake } = setup('/content/c1', { row: { ...baseRow, status: 'changes_requested', review_note: 'Câu 1 dịch sai' } as Row })
+    expect(await screen.findByText(text.topicSet.reviewNote('Câu 1 dịch sai'))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: text.topicSet.save }))
+    await waitFor(() => expect(rpcCalls(fake.calls, 'save_content')).toHaveLength(1))
+    await screen.findByText(text.topicSet.saved)
+    expect(screen.getByText(text.topicSet.reviewNote('Câu 1 dịch sai'))).toBeInTheDocument()
+  })
+})
+
 describe('NewCoursePage', () => {
   it('goes back to the list of its own kind', async () => {
     const user = userEvent.setup()

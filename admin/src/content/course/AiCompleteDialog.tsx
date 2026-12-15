@@ -4,6 +4,7 @@ import { chunkItems } from '../../ai/aiFill.ts'
 import { Dialog } from '../../components/Dialog.tsx'
 import { text } from '../../text.ts'
 import { contentTitle, type ContentRow } from '../contentApi.ts'
+import { HandledNotes } from '../ReviewNote.tsx'
 import type { CompletionPlan } from './aiComplete.ts'
 import { ORDER, type CompletionReport, type StepId } from './runCompletion.ts'
 
@@ -13,6 +14,7 @@ export type CompletePhase =
   | { state: 'done'; report: CompletionReport }
 
 type Props = {
+  course: ContentRow
   courseTitle: string
   plan: CompletionPlan
   notes: ContentRow[]
@@ -31,11 +33,14 @@ const t = text.course.complete
 const inputClasses = 'rounded-xl border border-line bg-surface px-3 py-2'
 
 /** Confirm, follow and report "AI completes the course". The rights box is the person's own tick. */
-export function AiCompleteDialog({ courseTitle, plan, notes, estimate, pendingReviews, limit, source, phase, onStart, onStop, onClose }: Props) {
+export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, pendingReviews, limit, source, phase, onStart, onStop, onClose }: Props) {
   const id = useId()
   const [courseSource, setCourseSource] = useState(source)
   const [noteSource, setNoteSource] = useState<string>(text.bulk.defaultSource)
   const [confirmed, setConfirmed] = useState(false)
+  // The last step sends everything for review, which clears the reviewer's notes
+  const [handled, setHandled] = useState(false)
+  const toHandle = [course, ...notes]
   // Same "nothing to do" as runCompletion: those steps never run
   const amount: Record<StepId, number | null> = {
     fill: chunkItems(plan.blanks).length,
@@ -146,6 +151,7 @@ export function AiCompleteDialog({ courseTitle, plan, notes, estimate, pendingRe
             </label>
             <input id={`${id}-notes`} value={noteSource} onChange={(e) => setNoteSource(e.target.value)} className={inputClasses} />
           </div>
+          <HandledNotes rows={toHandle} handled={handled} onChange={setHandled} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
             {t.confirm}
@@ -156,7 +162,7 @@ export function AiCompleteDialog({ courseTitle, plan, notes, estimate, pendingRe
             </Button>
             <Button
               variant="primary"
-              disabled={!confirmed || courseSource.trim() === ''}
+              disabled={!confirmed || courseSource.trim() === '' || (!handled && toHandle.some((row) => row.reviewNote))}
               onClick={() => onStart(courseSource.trim(), noteSource.trim() || text.bulk.defaultSource)}
             >
               {t.start}

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -65,7 +65,8 @@ describe('AiFillButton', () => {
     expect(leave()).toBe(true)
     release({ data: { items: [{ id: 'v0', vi: 'x' }] } })
     expect(await screen.findByRole('button', { name: 'AI hoàn thiện nội dung' })).toBeEnabled()
-    expect(leave()).toBe(false)
+    // The listener goes just after the button is back
+    await waitFor(() => expect(leave()).toBe(false))
   })
 
   it('waits for results that are saved before sending the next batch', async () => {

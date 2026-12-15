@@ -106,6 +106,17 @@ describe('bulk submit of grammar notes', () => {
     expect(send).toBeDisabled()
   })
 
+  it("sending clears a reviewer's note, so it is shown and has to be ticked as handled", async () => {
+    const user = userEvent.setup()
+    setup('teacher', [rows[0]!, { ...rows[1]!, review_note: 'Thêm ví dụ' }])
+    const dialog = within(await openDialog(user))
+    expect(dialog.getByText('Thêm ví dụ')).toBeInTheDocument()
+    await user.click(dialog.getByRole('checkbox', { name: text.bulk.confirm }))
+    expect(dialog.getByRole('button', { name: text.bulk.send })).toBeDisabled()
+    await user.click(dialog.getByRole('checkbox', { name: text.review.handled }))
+    expect(dialog.getByRole('button', { name: text.bulk.send })).toBeEnabled()
+  })
+
   it('saves then submits each valid note in order with the source', async () => {
     const user = userEvent.setup()
     const fake = setup()

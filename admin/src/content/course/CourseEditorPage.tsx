@@ -18,6 +18,7 @@ import { contentTitle, getContent, listContent, saveContent, submitContent, type
 import { grammarPoints } from '../../../../src/data/grammar.ts'
 import type { ReviewItem } from './pdfImport/buildLesson.ts'
 import { courseKind } from '../kinds.tsx'
+import { ReviewNote } from '../ReviewNote.tsx'
 import { SourceFields } from '../SourceFields.tsx'
 import { EditorShell } from '../EditorShell.tsx'
 import { AiFillButton } from '../../ai/AiFillButton.tsx'
@@ -348,9 +349,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
 
   const messages = (
     <>
-      {row.status === 'changes_requested' && row.reviewNote && (
-        <p className="rounded-xl border border-line bg-surface p-3">{text.topicSet.reviewNote(row.reviewNote)}</p>
-      )}
+      <ReviewNote row={row} />
       {failure?.kind === 'conflict' && (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-danger">
@@ -478,6 +477,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
       )}
       {complete && (
         <AiCompleteDialog
+          course={row}
           courseTitle={contentTitle(row.kind, content)}
           plan={complete.plan}
           notes={complete.notes}

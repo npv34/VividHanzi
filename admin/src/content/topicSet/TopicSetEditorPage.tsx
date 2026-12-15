@@ -26,6 +26,7 @@ import { DeleteDraftMenuItem } from '../DeleteDraftMenuItem.tsx'
 import { useToast } from '../../components/toastContext.ts'
 import { toFailure, type Failure } from '../contentFailure.ts'
 import { contentTitle, createContent, getContent, saveContent, submitContent, type ContentRow } from '../contentApi.ts'
+import { ReviewNote } from '../ReviewNote.tsx'
 import { SourceFields } from '../SourceFields.tsx'
 import { EditorShell } from '../EditorShell.tsx'
 import { ValidationList } from '../ValidationList.tsx'
@@ -292,9 +293,7 @@ function TopicSetEditor({ client, initialRow, canReview, canDelete, canEdit, onR
 
   const messages = (
     <>
-      {row.status === 'changes_requested' && row.reviewNote && (
-        <p className="rounded-xl border border-line bg-surface p-3">{text.topicSet.reviewNote(row.reviewNote)}</p>
-      )}
+      <ReviewNote row={row} />
       {failure?.kind === 'conflict' && (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-danger">
