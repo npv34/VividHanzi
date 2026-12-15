@@ -13,6 +13,7 @@ import { text } from '../text.ts'
 import { contentTitle, publishContent, saveContent, submitContent, type ContentRow } from './contentApi.ts'
 import { toFailure } from './contentFailure.ts'
 import { getKindAdapter } from './kinds.tsx'
+import { HandledNotes } from './ReviewNote.tsx'
 
 type Skipped = { row: ContentRow; reason: string }
 
@@ -37,6 +38,8 @@ export function BulkSubmitDialog({ client, rows: chosen, publish = false, onClos
   const dictionary = useDictionaryStore()
   const [source, setSource] = useState<string>(text.bulk.defaultSource)
   const [confirmed, setConfirmed] = useState(false)
+  const [handled, setHandled] = useState(false)
+  const unhandled = !handled && rows.some((row) => row.reviewNote)
   const [running, setRunning] = useState(false)
   const [done, setDone] = useState(0)
   const [result, setResult] = useState<{ sent: number; skipped: Skipped[]; stopped: boolean } | null>(null)
@@ -129,6 +132,7 @@ export function BulkSubmitDialog({ client, rows: chosen, publish = false, onClos
                 <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} disabled={running} />
                 {text.bulk.confirm}
               </label>
+              <HandledNotes rows={rows} handled={handled} onChange={setHandled} />
             </>
           )}
           {running && <p role="status">{(publish ? t.publishProgress : t.progress)(Math.min(done + 1, rows.length), rows.length)}</p>}
@@ -136,7 +140,7 @@ export function BulkSubmitDialog({ client, rows: chosen, publish = false, onClos
             <Button variant="secondary" onClick={onClose} disabled={running}>
               {text.bulk.cancel}
             </Button>
-            <Button onClick={run} disabled={running || (!publish && (!confirmed || source.trim() === ''))}>
+            <Button onClick={run} disabled={running || (!publish && (!confirmed || unhandled || source.trim() === ''))}>
               {publish ? t.publish : t.send}
             </Button>
           </div>

@@ -18,11 +18,13 @@ const plan: CompletionPlan = {
   missingDialogue: [],
 }
 const note = { id: 'n1', kind: 'grammar', slug: 'ma-hoi', draft: { word: '吗', title: { vi: 'Câu hỏi 吗' } }, source: '' } as unknown as ContentRow
+const courseRow = { id: 'c1', kind: 'course', slug: 'k1', draft: { title: { vi: 'Khoá một' }, chapters: [] }, reviewNote: null } as unknown as ContentRow
 
 const renderDialog = (over: Partial<Parameters<typeof AiCompleteDialog>[0]> = {}) => {
   const onStart = vi.fn()
   const element = (extra: Partial<Parameters<typeof AiCompleteDialog>[0]>) => (
     <AiCompleteDialog
+      course={courseRow}
       courseTitle="Khoá một"
       plan={plan}
       notes={[note]}
@@ -137,5 +139,21 @@ describe('AiCompleteDialog', () => {
   it('names the AI problem that stopped the run', () => {
     renderDialog({ phase: { state: 'done', report: { steps: [], stoppedBy: 'ai', error: text.ai.errors.no_provider, missingDialogue: [] } } })
     expect(screen.getByText(text.course.complete.aiStopped(text.ai.errors.no_provider))).toBeInTheDocument()
+  })
+
+  it("shows the reviewer's notes, the course's and the grammar notes', and waits for both boxes", async () => {
+    const user = userEvent.setup()
+    renderDialog({ course: { ...courseRow, reviewNote: 'Câu 1 dịch sai\nBài 2 thiếu 叫' }, notes: [{ ...note, reviewNote: 'Thêm ví dụ' }, { ...note, id: 'n2', reviewNote: null }] })
+    expect(screen.getByText(/Câu 1 dịch sai/)).toHaveTextContent('Bài 2 thiếu 叫')
+    expect(screen.getByText('Thêm ví dụ')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: t.confirm }))
+    expect(screen.getByRole('button', { name: t.start })).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: text.review.handled }))
+    expect(screen.getByRole('button', { name: t.start })).toBeEnabled()
+  })
+
+  it('asks nothing about notes when there are none', () => {
+    renderDialog()
+    expect(screen.queryByRole('checkbox', { name: text.review.handled })).not.toBeInTheDocument()
   })
 })
