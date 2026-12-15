@@ -48,6 +48,7 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
   const [proposals, setProposals] = useState<Proposal[]>([])
   const [left, setLeft] = useState<Left[]>([])
   const [accepted, setAccepted] = useState<ReadonlySet<string>>(new Set())
+  const [applied, setApplied] = useState(false)
   const stop = useRef<AbortController | null>(null)
   // Leaving the page stops the calls nobody will see
   useEffect(() => () => stop.current?.abort(), [])
@@ -107,13 +108,14 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
       const failure = toFailure(error)
       return setPhase({ state: 'check', messages: [failure.kind === 'conflict' ? t.conflict : failure.message] })
     }
-    const { applied, skipped, lostBlanks } = result!
-    if (applied.length > 0) toast.success(t.applied(applied.length))
+    const { applied: saved, skipped, lostBlanks } = result!
+    if (saved.length > 0) toast.success(t.applied(saved.length))
     if (skipped.length === 0 && lostBlanks.length === 0) return onClose()
     // Something still needs the writer: stay, with what was not applied
-    const done = new Set(applied.map(keyOf))
+    const done = new Set(saved.map(keyOf))
     setProposals((now) => now.filter((p) => !done.has(keyOf(p))))
     setAccepted(new Set())
+    setApplied(true)
     setPhase({
       state: 'check',
       messages: [
@@ -188,7 +190,7 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
       ) : (
         <div className="flex flex-col gap-3">
           <p ref={heading} tabIndex={-1} className="outline-none">
-            {proposals.length > 0 ? t.check : t.none}
+            {proposals.length > 0 ? t.check : applied ? '' : t.none}
           </p>
           {phase.state === 'check' &&
             phase.messages.map((message) => (

@@ -82,6 +82,8 @@ describe('planRevise', () => {
   })
   it('sends the whole note for a lesson chosen though no line names it', () => {
     expect(planRevise(course(lesson('a', 'Chào'), lesson('b', 'Ăn')), 'AI soát thấy:\n- Chào · Sai', new Set(['b'])).calls[0]!.note).toBe('Chào · Sai')
+    const note = 'Bài 1 và Bài 2 đều sai pinyin\nThông tin khoá học · Sai'
+    expect(planRevise(course(lesson('a', 'Bài 1'), lesson('b', 'Bài 2')), note, new Set(['b'])).calls[0]!.note).toBe(note)
   })
   it('leaves out a question whose options are too long for the server', () => {
     const long = lesson('a', 'Chào', { questions: [{ prompt: { vi: 'Ai?' }, options: [{ vi: 'A' }, { vi: 'x'.repeat(2001) }], answer: 0 }] })
@@ -173,6 +175,23 @@ describe('toProposals and applyChanges', () => {
     it('can mend a question that repeats already', () => {
       expect(after(q(['A', 'B', 'B'], 0), [{ id: 'q0:prompt', value: 'Là ai?' }, { id: 'q0:o2', value: 'C' }])).toMatchObject({ options: 'A,B,C', applied: 2 })
       expect(after(q(['B', 'B', 'B'], 0), [{ id: 'q0:o2', value: 'C' }])).toMatchObject({ options: 'B,B,C', applied: 1 })
+    })
+  })
+
+  describe('a sentence with one word twice', () => {
+    const twice = [w('他', 'tā'), { text: '还', pinyin: 'hái', meaning: { vi: 'vẫn', en: 'still' } }, w('没', 'méi'), { text: '还', pinyin: 'huán', meaning: { vi: 'trả', en: 'return' } }, w('书', 'shū')]
+    const l5 = (blank?: number) => lesson('a', 'Chào', { sentences: [{ ...s(twice), ...(blank !== undefined && { blank }) }] })
+    it('keeps the meaning of each when split again', () => {
+      const { lesson: next } = change(l5(), [{ id: 's0:words', value: '他=tā=anh ấy | 还=hái=vẫn | 没=méi | 还=huán=trả | 书=shū' }])
+      expect(next.sentences[0]!.words).toEqual([w('他', 'tā', 'anh ấy'), ...twice.slice(1)])
+    })
+    it('warns that rewriting loses its meanings, and does not guess the blank', () => {
+      const [p] = propose(l5(), [{ id: 's0:zh', value: '他没还书' }])
+      expect(p!.warning).toBe(text.course.revise.losesMeaning('还'))
+      const blank = propose(l5(1), [{ id: 's0:zh', value: '他没还书' }])
+      expect(blank[0]!.warning).toContain(text.course.revise.losesBlank('还'))
+      expect(applyChanges(course(l5(1)), blank, build).lostBlanks).toEqual(blank)
+      expect(change(l5(1), [{ id: 's0:words', value: '他=tā=anh ấy | 还=hái=vẫn | 没=méi | 还=huán=trả | 书=shū' }]).lesson.sentences[0]!.blank).toBe(1)
     })
   })
 

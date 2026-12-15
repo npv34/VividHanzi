@@ -355,6 +355,7 @@ export const text = {
       empty: '(trống)',
       isAnswer: 'Đây đang là đáp án đúng của câu hỏi.',
       losesBlank: (word: string) => `Câu này sẽ mất chỗ trống để điền từ "${word}". Cần chọn lại sau khi áp dụng.`,
+      losesMeaning: (words: string) => `Từ "${words}" xuất hiện nhiều lần với nghĩa khác nhau, nên nghĩa riêng của từ đó trong câu sẽ bị xoá.`,
       unusable: (label: string, value: string) => `${label}: đề xuất của AI không dùng được (${value})`,
       leftTitle: 'AI không sửa được',
       notSent: (line: string) => `${line} (ghi chú quá dài, dòng này chưa được gửi cho AI)`,

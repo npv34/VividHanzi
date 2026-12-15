@@ -40,13 +40,15 @@ const splitOf = (s: ReadingContentSentence) =>
 
 /** Reads a split back; `null` unless it is the same sentence with the right pinyin on every word. */
 function readSplit(value: string, sentence: ReadingContentSentence): ReadingContentWord[] | null {
-  const old = new Map(sentence.words.map((w) => [w.text, w]))
+  // The n-th 还 of the split is the n-th 还 of the sentence
+  const left = [...sentence.words]
   const words: ReadingContentWord[] = []
   for (const part of value.split('|')) {
     const [zh = '', pinyin = '', ...meaning] = part.split('=').map((x) => x.trim())
     if (zh === '') continue
     const vi = meaning.join('=')
-    const before = old.get(zh)?.meaning
+    const at = left.findIndex((w) => w.text === zh)
+    const before = at < 0 ? undefined : left.splice(at, 1)[0]!.meaning
     words.push({ text: zh, ...(pinyin !== '' && { pinyin }), ...(vi !== '' ? { meaning: { ...before, vi } } : before && { meaning: before }) })
   }
   if (spaced(words.map((w) => w.text).join('')) !== spaced(textOf(sentence))) return null
@@ -129,9 +131,9 @@ export function planRevise(course: CourseContent, note: string, chosen: Readonly
   for (const lesson of lessons) {
     if (!chosen.has(lesson.id)) continue
     let sent = ''
-    const lines = [...general, ...(own.get(lesson.id) ?? [])]
-    // Chosen though nothing names it: the writer sees a link the titles don't show
-    for (const line of lines.length > 0 ? lines : noteLines(note)) {
+    const named = own.get(lesson.id)
+    // Chosen though nothing names it: the writer sees a link the titles don't show, so all of the note goes
+    for (const line of named ? [...general, ...named] : noteLines(note)) {
       const longer = sent === '' ? line : `${sent}\n${line}`
       if (longer.length <= REVISE_LIMITS.note) sent = longer
       else notSent.add(line)
@@ -181,8 +183,13 @@ export function toProposals(lesson: LessonContent, fields: readonly ReviseField[
         drop()
         continue
       }
-      const blank = sentence && blankOf(sentence)
-      if (blank && !value.includes(blank)) proposal.warning = t.losesBlank(blank)
+      if (sentence) {
+        const blank = blankOf(sentence)
+        const times = (word: string) => sentence.words.filter((w) => w.text === word)
+        const unsure = [...new Set(sentence.words.map((w) => w.text))].filter((word) => value.includes(word) && times(word).some((w) => !same(w.meaning, times(word)[0]!.meaning)))
+        const warnings = [...(blank && (!value.includes(blank) || times(blank).length > 1) ? [t.losesBlank(blank)] : []), ...(unsure.length > 0 ? [t.losesMeaning(unsure.join(', '))] : [])]
+        if (warnings.length > 0) proposal.warning = warnings.join(' ')
+      }
     } else if (field.kind === 'words') {
       // A new sentence is split anew
       const rewritten = values.get(`${place}:zh`)
@@ -240,9 +247,11 @@ function withWords<T extends ReadingContentSentence>(sentence: T, words: Reading
   const word = blankOf(sentence)
   if (word === undefined) return { ...sentence, words }
   const { blank: _, ...rest } = sentence as LessonSentence
-  // The blank follows its word; with the word gone or repeated, the teacher picks again
+  // The blank follows its word. With the word gone, or a different number of times there, the teacher picks again
   const at = words.flatMap((w, i) => (w.text === word ? [i] : []))
-  return { ...rest, words, ...(at.length === 1 && { blank: at[0] }) } as unknown as T
+  const before = sentence.words.flatMap((w, i) => (w.text === word ? [i] : []))
+  const sure = at.length === before.length && (at.length === 1 || spaced(words.map((w) => w.text).join('')) === spaced(textOf(sentence)))
+  return { ...rest, words, ...(sure && { blank: at[before.indexOf((sentence as LessonSentence).blank!)] }) } as unknown as T
 }
 
 /** New words with what is still sure of the old ones: a meaning (or, with no new one, a pinyin) all of them shared. */
