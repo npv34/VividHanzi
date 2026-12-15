@@ -6,6 +6,7 @@ import { buildChatRequest, parseChatReply, splitForProvider } from './provider.t
 import { createProviderCaller, loadActiveProvider, type ProviderOutcome } from '../_shared/aiProvider.ts'
 import { buildLessonRequest, buildOutlineRequest, parseCourseLessonRequest, parseCourseOutlineRequest, parseLessonReply, parseOutlineReply } from './courseImport.ts'
 import { buildGrammarNoteRequest, buildPinyinRequest, buildQuestionsRequest, parseGrammarNoteReply, parseGrammarNoteRequest, parsePinyinReply, parsePinyinRequest, parseQuestionsReply, parseQuestionsRequest } from './reviewFixes.ts'
+import { buildReviseRequest, parseReviseReply, parseReviseRequest } from './revise.ts'
 import { buildContentReviewRequest, parseContentReviewRequest, parseReviewReply } from './contentReview.ts'
 
 const corsHeaders = {
@@ -48,6 +49,7 @@ Deno.serve(async (request: Request) => {
     : bodyKind === 'grammar_note' ? parseGrammarNoteRequest(body)
     : bodyKind === 'questions' ? parseQuestionsRequest(body)
     : bodyKind === 'content_review' ? parseContentReviewRequest(body)
+    : bodyKind === 'course_revise' ? parseReviseRequest(body)
     : parseAiFillRequest(body)
   if (!parsed.ok) return respond(parsed.status, { error: parsed.error })
   const requestKind = parsed.kind
@@ -118,6 +120,16 @@ Deno.serve(async (request: Request) => {
       parseGrammarNoteReply,
     )
     return 'result' in outcome ? respond(200, { note: outcome.result }) : failWith(outcome)
+  }
+
+  if (parsed.kind === 'course_revise') {
+    const revise = parsed
+    const asked = new Map(revise.fields.map((f) => [f.id, f.value]))
+    const outcome = await callWithRetry(
+      (jsonMode) => buildReviseRequest(revise, provider.model, { jsonMode }),
+      (reply) => parseReviseReply(reply, asked),
+    )
+    return 'result' in outcome ? respond(200, outcome.result) : failWith(outcome)
   }
 
   if (parsed.kind === 'content_review') {

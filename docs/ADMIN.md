@@ -206,7 +206,10 @@ Teachers write drafts in the admin area and submit them for review. An admin
 reviews each draft, then publishes it or sends it back with a note. The note
 stays on the editor until the content is submitted again; sending several items
 at once (or "AI hoàn thiện khoá") shows the notes and asks to confirm they are
-handled, since AI does not read them. Once
+handled, since that AI run does not read them. For a course, "AI đề xuất sửa
+theo ghi chú" does: it reads the note with the chosen lessons (about one AI call
+each) and proposes single changes, old and new side by side. Nothing is ticked
+beforehand, and the ticked ones are saved to the draft. Once
 published, the learner app picks the content up the next time it opens and
 caches it, so it keeps working offline. Unpublishing a built-in topic set
 brings back the app's original version for learners.

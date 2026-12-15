@@ -25,6 +25,7 @@ import { AiFillButton } from '../../ai/AiFillButton.tsx'
 import { AiCompleteDialog } from './AiCompleteDialog.tsx'
 import { courseBlanks } from '../../ai/aiFill.ts'
 import { PdfImportDialog } from './pdfImport/PdfImportDialog.tsx'
+import { ReviseDialog } from './ReviseDialog.tsx'
 import { RebuildLessonDialog } from './pdfImport/RebuildLessonDialog.tsx'
 import { LessonPreview } from './LessonPreview.tsx'
 import { LessonEditor } from './LessonEditor.tsx'
@@ -174,6 +175,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
 
   const [building, setBuilding] = useState(false)
   const [rebuilding, setRebuilding] = useState<string | null>(null)
+  const [revising, setRevising] = useState(false)
   const latest = useRef(content)
   // Imported lessons are saved one after another inside one render, so they read these instead of state
   const rowRef = useRef(row)
@@ -350,6 +352,13 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
   const messages = (
     <>
       <ReviewNote row={row} />
+      {row.reviewNote && canEdit && (
+        <div>
+          <Button variant="secondary" disabled={busy || building || aiBusy} onClick={() => setRevising(true)}>
+            {text.course.revise.button}
+          </Button>
+        </div>
+      )}
       {failure?.kind === 'conflict' && (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-danger">
@@ -474,6 +483,9 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
     >
       {canDelete && (
         <DeleteContentDialog client={client} row={row} open={deleting} onClose={() => setDeleting(false)} onDeleted={() => navigate(LIST_PATHS.course)} />
+      )}
+      {revising && row.reviewNote && (
+        <ReviseDialog client={client} note={row.reviewNote} course={() => latest.current} saveNow={saveNow} onClose={() => setRevising(false)} />
       )}
       {complete && (
         <AiCompleteDialog

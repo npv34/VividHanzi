@@ -80,4 +80,34 @@ describe('Dialog', () => {
     await user.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+
+  it('skips a disabled first element, and keeps the focus in from a heading', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    render(
+      <>
+        <button>Ngoài</button>
+        <Dialog title="Hộp" open onClose={onClose}>
+          <input aria-label="Khoá" disabled />
+          <p tabIndex={-1}>Đầu</p>
+          <button>Hai</button>
+          <button>Ba</button>
+        </Dialog>
+      </>,
+    )
+    expect(screen.getByRole('button', { name: 'Hai' })).toHaveFocus()
+    screen.getByText('Đầu').focus()
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Ba' })).toHaveFocus()
+    screen.getByText('Đầu').focus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Hai' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('takes the focus itself when nothing in it can', () => {
+    render(<Dialog title="Hộp" open onClose={() => {}}><button disabled>Chờ</button></Dialog>)
+    expect(screen.getByRole('dialog')).toHaveFocus()
+  })
 })
