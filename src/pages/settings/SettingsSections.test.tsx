@@ -1,14 +1,14 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createEmptyProgress, recordAnswer } from '../features/progress/progress.ts'
-import { loadProgress, saveProgress } from '../features/progress/storage.ts'
-import { loadSettings } from '../features/settings/settings.ts'
-import { memoryStorage } from '../test/memoryStorage.ts'
-import { renderWithProviders } from '../test/renderWithProviders.tsx'
-import { SettingsPage } from './SettingsPage.tsx'
+import { createEmptyProgress, recordAnswer } from '../../features/progress/progress.ts'
+import { loadProgress, saveProgress } from '../../features/progress/storage.ts'
+import { loadSettings } from '../../features/settings/settings.ts'
+import { memoryStorage } from '../../test/memoryStorage.ts'
+import { renderWithProviders } from '../../test/renderWithProviders.tsx'
+import { AppRoutes } from '../../app/AppRoutes.tsx'
 
-describe('SettingsPage', () => {
+describe('settings sections', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('saves the interface language and reloads the page', async () => {
@@ -19,7 +19,7 @@ describe('SettingsPage', () => {
       savedBeforeReload = loadSettings(storage).uiLanguage
     })
     vi.stubGlobal('location', { ...window.location, reload })
-    renderWithProviders(<SettingsPage />, { storage })
+    renderWithProviders(<AppRoutes />, { path: '/settings/language', storage })
 
     const group = screen.getByRole('group', { name: 'Interface language' })
     await user.click(within(group).getByRole('radio', { name: 'Tiếng Việt' }))
@@ -33,7 +33,7 @@ describe('SettingsPage', () => {
     const user = userEvent.setup()
     const storage = memoryStorage()
     saveProgress(recordAnswer(createEmptyProgress(), 'word:学习', true, new Date()), storage)
-    renderWithProviders(<SettingsPage />, { storage })
+    renderWithProviders(<AppRoutes />, { path: '/settings/data', storage })
 
     await user.click(screen.getByRole('button', { name: 'Copy summary' }))
 
@@ -46,7 +46,7 @@ describe('SettingsPage', () => {
   it('changes and saves the number of exercises per session', async () => {
     const user = userEvent.setup()
     const storage = memoryStorage()
-    renderWithProviders(<SettingsPage />, { storage })
+    renderWithProviders(<AppRoutes />, { path: '/settings/study', storage })
 
     const sessionSize = screen.getByRole('group', { name: 'Exercises per session' })
     expect(within(sessionSize).getByRole('radio', { name: '10' })).toBeChecked()
@@ -59,7 +59,7 @@ describe('SettingsPage', () => {
   it('changes and saves the daily goal', async () => {
     const user = userEvent.setup()
     const storage = memoryStorage()
-    renderWithProviders(<SettingsPage />, { storage })
+    renderWithProviders(<AppRoutes />, { path: '/settings/study', storage })
 
     const dailyGoal = screen.getByRole('group', { name: 'Daily goal (answers)' })
     expect(within(dailyGoal).getByRole('radio', { name: '20' })).toBeChecked()
@@ -71,7 +71,7 @@ describe('SettingsPage', () => {
   it('changes and saves the meaning language', async () => {
     const user = userEvent.setup()
     const storage = memoryStorage()
-    renderWithProviders(<SettingsPage />, { storage })
+    renderWithProviders(<AppRoutes />, { path: '/settings/language', storage })
 
     const group = screen.getByRole('group', { name: 'Meaning language' })
     expect(within(group).getByRole('radio', { name: 'English' })).toBeChecked()
@@ -84,7 +84,7 @@ describe('SettingsPage', () => {
   it('changes the theme and applies it to the page', async () => {
     const user = userEvent.setup()
     const storage = memoryStorage()
-    renderWithProviders(<SettingsPage />, { storage })
+    renderWithProviders(<AppRoutes />, { path: '/settings/appearance', storage })
 
     // Without matchMedia (jsdom), "System" resolves to light
     expect(screen.getByRole('radio', { name: 'System' })).toBeChecked()
@@ -100,7 +100,7 @@ describe('SettingsPage', () => {
   it('turns tone colors and tone numbers on and off', async () => {
     const user = userEvent.setup()
     const storage = memoryStorage()
-    renderWithProviders(<SettingsPage />, { storage })
+    renderWithProviders(<AppRoutes />, { path: '/settings/tones', storage })
 
     const colors = screen.getByRole('checkbox', { name: /Color characters by tone/ })
     const numbers = screen.getByRole('checkbox', { name: /Show tone numbers/ })
@@ -119,7 +119,7 @@ describe('SettingsPage', () => {
     const user = userEvent.setup()
     const storage = memoryStorage()
     saveProgress(recordAnswer(createEmptyProgress(), 'char:你', true, new Date()), storage)
-    renderWithProviders(<SettingsPage />, { storage })
+    renderWithProviders(<AppRoutes />, { path: '/settings/data', storage })
 
     await user.click(screen.getByRole('button', { name: 'Delete progress' }))
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
@@ -135,18 +135,19 @@ describe('SettingsPage', () => {
   })
 
   it('credits the dataset sources and their licenses', () => {
-    renderWithProviders(<SettingsPage />)
+    renderWithProviders(<AppRoutes />, { path: '/settings/about' })
 
     expect(screen.getByRole('link', { name: 'CC-CEDICT' })).toHaveAttribute('href', 'https://cc-cedict.org/wiki/')
-    for (const source of ['CVDICT', 'Unicode Unihan', 'Make Me a Hanzi', 'Hanzi Writer data', 'Tatoeba']) {
+    for (const source of ['CVDICT', 'Unicode Unihan', 'Make Me a Hanzi', 'Hanzi Writer data', 'Tatoeba', 'Twemoji']) {
       expect(screen.getByRole('link', { name: source })).toBeInTheDocument()
     }
     expect(screen.getAllByText(/CC BY-SA 4\.0\)/)).toHaveLength(2)
+    expect(screen.getByText(/^Each source keeps its own license/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'clem109/hsk-vocabulary' })).toBeInTheDocument()
   })
 
   it('links to the source code', () => {
-    renderWithProviders(<SettingsPage />)
+    renderWithProviders(<AppRoutes />, { path: '/settings/about' })
 
     expect(screen.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
       'href',
@@ -155,7 +156,7 @@ describe('SettingsPage', () => {
   })
 
   it('has no donation link', () => {
-    renderWithProviders(<SettingsPage />)
+    renderWithProviders(<AppRoutes />, { path: '/settings/about' })
 
     expect(screen.queryByRole('link', { name: /Ko-fi|Support/ })).not.toBeInTheDocument()
   })
@@ -163,7 +164,7 @@ describe('SettingsPage', () => {
   it('chooses the exercise types, keeping at least one', async () => {
     const user = userEvent.setup()
     const storage = memoryStorage()
-    renderWithProviders(<SettingsPage />, { storage })
+    renderWithProviders(<AppRoutes />, { path: '/settings/study', storage })
 
     const types = screen.getByRole('group', { name: 'Exercise types in Study sessions' })
     await user.click(within(types).getByRole('checkbox', { name: /^Tones/ }))

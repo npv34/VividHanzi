@@ -133,4 +133,10 @@ describe('InstallBanner', () => {
     fireInstallPrompt('accepted')
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
+
+  it('stays away from every settings page, where installing has its own', () => {
+    renderBanner('/settings/app')
+    fireInstallPrompt('accepted')
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  })
 })

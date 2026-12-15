@@ -110,7 +110,7 @@ silently.
 - **URL:** https://cc-cedict.org/wiki/ (via the npm package [`cedict-json`](https://www.npmjs.com/package/cedict-json))
 - **Version:** 2025-12-13 edition (`cedict-json@1.3.20251213`)
 - **License:** [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), © MDBG and CC-CEDICT contributors
-- **Attribution:** cite CC-CEDICT wherever the data is shown (Settings → About the data). Derived data is shared under the same license.
+- **Attribution:** cite CC-CEDICT wherever the data is shown (Settings → About). Derived data is shared under the same license.
 - **Fields:** English meanings of characters and words, the reading of each character, the traditional form of each word.
 - **Adapter:** `sources/cedict.ts`
 
@@ -136,7 +136,7 @@ Adapter rules:
 - **URL:** https://github.com/ph0ngp/CVDICT (file `CVDICT.u8`)
 - **Version:** commit `c379d909e308343a247e51619f7839a2060a271c` (2025-02-09; file version 1.0.1)
 - **License:** [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), © Phong Phan. Based on CC-CEDICT.
-- **Attribution:** cite CVDICT next to CC-CEDICT (Settings → About the data). Derived data is shared under the same license.
+- **Attribution:** cite CVDICT next to CC-CEDICT (Settings → About). Derived data is shared under the same license.
 - **Fields:** `meanings.vi` of HSK 1-4 words and characters and of HSK 5 words (Today's Word). The full dictionary stays in English.
 - **Adapter:** `sources/cvdict.ts`
 
@@ -193,7 +193,7 @@ It is the same source the etymology in the Tofu Learn app came from.
 - **URL:** https://github.com/jdecked/twemoji
 - **Version:** `@twemoji/svg@15.0.0` (dev dependency, build only)
 - **License:** graphics [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), © Twitter, Inc and other contributors.
-- **Attribution:** cite Twemoji and its license (Settings → About the data).
+- **Attribution:** cite Twemoji and its license (Settings → About).
 - **Fields:** the picture of concrete HSK 1-4 words and characters. `src/data/wordImages.ts` maps a hanzi to a Twemoji file code, by hand (only meanings one picture shows at a glance; when in doubt, none). `npm run data:word-images` copies the mapped SVGs unchanged to `public/word-images/<code>.svg`.
 
 ### Tatoeba

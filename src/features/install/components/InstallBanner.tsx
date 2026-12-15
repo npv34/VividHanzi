@@ -31,7 +31,7 @@ export function InstallBanner() {
   const hidden =
     !finishedSomething ||
     isBusyPath(pathname) ||
-    pathname === '/settings'
+    pathname.startsWith('/settings')
   // The update banner takes the same spot
   if (!mode || dismissed || hidden || waitingUpdate) return null
 

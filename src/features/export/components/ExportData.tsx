@@ -13,7 +13,7 @@ import { buildDataExport, buildStudySummary } from '../exportData.ts'
 type Status = 'idle' | 'copied' | 'copyFailed' | 'downloaded'
 
 /**
- * Settings → Export: a Markdown summary of what the user is learning (to
+ * Settings → Your data: a Markdown summary of what the user is learning (to
  * paste into an AI assistant) and a JSON file with all their saved data.
  */
 export function ExportData() {
