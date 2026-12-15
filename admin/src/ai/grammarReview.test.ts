@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { ContentRow } from '../content/contentApi.ts'
 import { text } from '../text.ts'
-import { labelFor, loadReviews, saveReviews, type StoredReview } from './grammarReview.ts'
+import { REVIEW_STORAGE_KEY, labelFor, loadReviews, saveReviews, type StoredReview } from './grammarReview.ts'
 
 const row = (id: string, updatedAt = 't1', draft: unknown = { word: '是', pinyin: 'shi', title: { vi: 'Câu 是' }, pattern: 'A 是 B', explanation: { vi: 'Giải thích' }, examples: [{ zh: '我是学生。', translation: { vi: 'Tôi là học sinh.' } }] }) =>
   ({ id, kind: 'grammar', slug: id, draft, status: 'in_review', updatedAt }) as unknown as ContentRow
@@ -29,9 +29,9 @@ describe('storage', () => {
   it('saves and loads; a broken entry is dropped', () => {
     saveReviews({ a: { updatedAt: 't1', ok: true, issues: [] } })
     expect(loadReviews()).toEqual({ a: { updatedAt: 't1', ok: true, issues: [] } })
-    localStorage.setItem('vividhanzi.admin.grammarReview', JSON.stringify({ a: { ok: 'x' }, b: { updatedAt: 't', ok: false, issues: ['x'] } }))
+    localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify({ a: { ok: 'x' }, b: { updatedAt: 't', ok: false, issues: ['x'] } }))
     expect(loadReviews()).toEqual({ b: { updatedAt: 't', ok: false, issues: ['x'] } })
-    localStorage.setItem('vividhanzi.admin.grammarReview', 'not json')
+    localStorage.setItem(REVIEW_STORAGE_KEY, 'not json')
     expect(loadReviews()).toEqual({})
   })
 })

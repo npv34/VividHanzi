@@ -6,7 +6,7 @@ import { renderAdmin } from '../test/renderAdmin.tsx'
 import { text } from '../text.ts'
 import * as aiApi from '../ai/aiApi.ts'
 import { sendBackNote } from '../ai/contentReview.ts'
-import { saveReviews } from '../ai/grammarReview.ts'
+import { REVIEW_STORAGE_KEY, saveReviews } from '../ai/grammarReview.ts'
 
 vi.mock('../ai/aiApi.ts', async (original) => ({ ...(await original<typeof import('../ai/aiApi.ts')>()), callContentReview: vi.fn() }))
 
@@ -67,7 +67,7 @@ describe('AI review in the review queue', () => {
     await user.click(await screen.findByRole('button', { name: text.aiReview.run(12, 2) }))
     view.unmount()
     finish([{ id: 'n0#0', ok: true, issues: [] }])
-    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('vividhanzi.admin.grammarReview') ?? '{}')).toHaveProperty('n0'))
+    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem(REVIEW_STORAGE_KEY) ?? '{}')).toHaveProperty('n0'))
     expect(aiApi.callContentReview).toHaveBeenCalledTimes(1)
   })
 
