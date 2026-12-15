@@ -1,6 +1,12 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppProviders } from '../../app/AppProviders.tsx'
+import { createMemoryCache } from '../dictionary/runtime/dictionaryCache.ts'
+import { offlineFetch } from '../../test/fakeFetch.ts'
 import { addDays } from '../../lib/dates.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
@@ -59,5 +65,45 @@ describe('useCheckIn', () => {
     renderWithProviders(<Summary enabled={enabled} action={action} />, { storage })
     await user.click(screen.getByRole('button', { name: 'leave' }))
     expect(action).toHaveBeenCalledTimes(1)
+  })
+
+  // Without act(), as in the browser: act() would hide the moment between the two updates
+  it('does not bring the summary back (and its sound) on the way to the next page', async () => {
+    const mounted = vi.fn()
+    function SummaryBody({ onLeave }: { onLeave: () => void }) {
+      useEffect(() => void mounted(), [])
+      return <button onClick={onLeave}>leave</button>
+    }
+    function Page() {
+      const navigate = useNavigate()
+      const checkIn = useCheckIn()
+      return checkIn.screen ?? <SummaryBody onLeave={() => checkIn.leave(() => navigate('/next'))} />
+    }
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    const before = env.IS_REACT_ACT_ENVIRONMENT
+    env.IS_REACT_ACT_ENVIRONMENT = false
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(host)
+    const press = async (name: string) => (await waitFor(() => [...host.querySelectorAll('button')].find((b) => b.textContent === name) ?? Promise.reject(new Error(name)))).click()
+    try {
+      root.render(
+        <MemoryRouter initialEntries={['/']}>
+          <AppProviders storage={studied(1)} loadChunk={async () => ({ characters: [], words: [] })} cache={createMemoryCache()} fetchFn={offlineFetch}>
+            <Routes>
+              <Route path="/" element={<Page />} />
+              <Route path="/next" element={<p>next page</p>} />
+            </Routes>
+          </AppProviders>
+        </MemoryRouter>,
+      )
+      await press('leave')
+      await press('Continue')
+      await waitFor(() => expect(host).toHaveTextContent('next page'))
+      expect(mounted).toHaveBeenCalledTimes(1)
+    } finally {
+      root.unmount()
+      host.remove()
+      env.IS_REACT_ACT_ENVIRONMENT = before
+    }
   })
 })

@@ -105,6 +105,11 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('link', { name: '1 day. See study streak' })).toHaveAttribute('href', '/streak')
   })
 
+  it('still opens the streak page once the streak is lost', () => {
+    renderDashboard(recordAnswer(createEmptyProgress(), 'word:朋友', true, new Date(2026, 0, 5)))
+    expect(screen.getByRole('link', { name: '0 days. See study streak' })).toHaveAttribute('href', '/streak')
+  })
+
   it('offers the due review even with no published course', () => {
     renderDashboard(recordAnswer(createEmptyProgress(), 'word:朋友', false, new Date())) // due today
 

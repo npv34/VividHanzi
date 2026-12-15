@@ -9,7 +9,7 @@ import { CourseToday } from '../features/courses/components/CourseToday.tsx'
 import { DailyGoal } from '../features/progress/components/DailyGoal.tsx'
 import { useProgress } from '../features/progress/progressContext.ts'
 import { summarizeItems } from '../features/progress/stats.ts'
-import { getCurrentStreak } from '../features/progress/streak.ts'
+import { getCurrentStreak, getLongestStreak } from '../features/progress/streak.ts'
 import { InsightCard } from '../features/insights/InsightCard.tsx'
 import { TodaysWord } from '../features/todaysWord/TodaysWord.tsx'
 import { t } from '../i18n/index.ts'
@@ -21,10 +21,12 @@ export function DashboardPage() {
   const due = summarizeItems(hskWordItems, progress, now).due
   const hasInvite = useMyClasses().classes.some((c) => c.status === 'invited' && !c.archived)
   const streak = getCurrentStreak(progress.activity, now)
+  // Also after a lost streak: it is the way to the streak page
+  const hasStudied = getLongestStreak(progress.activity) > 0
 
   return (
     <>
-      <PageHeader title={t('nav.dashboard')} actions={streak > 0 && <StreakChip days={streak} />} />
+      <PageHeader title={t('nav.dashboard')} actions={hasStudied && <StreakChip days={streak} />} />
 
       <div className="flex flex-col gap-4 sm:gap-6">
         {hasInvite && (

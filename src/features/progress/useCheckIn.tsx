@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { startTransition, useState, type ReactNode } from 'react'
 import { isCheckInDue, markCheckInShown } from './checkIn.ts'
 import { CheckInScreen } from './components/CheckInScreen.tsx'
 import { useProgress } from './progressContext.ts'
@@ -18,8 +18,9 @@ export function useCheckIn(enabled = true): { screen: ReactNode | null; leave: (
     setPending({ today, action })
   }
   const proceed = () => {
-    // Cleared first: the action may stay on this page
-    setPending(null)
+    // The action may stay on this page. In a transition, like the router's navigation: otherwise the
+    // summary would come back, with its sound, until the next page is ready
+    startTransition(() => setPending(null))
     pending?.action()
   }
   return { screen: pending && <CheckInScreen today={pending.today} onContinue={proceed} />, leave }
