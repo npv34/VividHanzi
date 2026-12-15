@@ -191,6 +191,24 @@ describe('syncUserData', () => {
     expect(Object.keys(loadProgress(storage).items).toSorted()).toEqual(['char:你', 'char:好', 'word:谢谢'])
   })
 
+  // Each tab counts only its own changes
+  it.each([
+    ['a merge', 'T2'],
+    ['a plain upload', 'T1'],
+  ])('an answer in another tab during %s is kept, and still to upload', async (_, updatedAt) => {
+    const storage = storageWithAnswer('char:你', monday)
+    saveSyncState({ userId: 'user-1', syncedAt: 'T1', dirty: true }, storage)
+    const cloud = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt })
+    const save = cloud.save
+    cloud.save = (userId, data) => {
+      saveProgress(recordAnswer(loadProgress(storage), 'word:谢谢', true, tuesday), storage)
+      return save(userId, data)
+    }
+    await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+    expect(loadProgress(storage).items).toHaveProperty('word:谢谢')
+    expect(loadSyncState(storage)?.dirty).toBe(true)
+  })
+
   it('changes made during an upload stay pending for next time', async () => {
     const storage = storageWithAnswer('char:你', monday)
     let changes = 0

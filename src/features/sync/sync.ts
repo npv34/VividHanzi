@@ -78,7 +78,8 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
   // Written here only once uploaded: the app still has the old data in memory, and an answer given
   // meanwhile saves all of it over this
   const syncedAt = await cloud.save(userId, upload)
-  const moved = changeCount() !== countAfterLoad
+  // The count is this tab's alone: another tab's changes show only in what is stored
+  const moved = changeCount() !== countAfterLoad || JSON.stringify(readSnapshot(storage)) !== JSON.stringify(local)
   if (account !== undefined) writeSnapshot(moved ? mergeSnapshots(readSnapshot(storage), upload, joining) : upload, storage)
   dropPending()
   saveSyncState({ userId, syncedAt, dirty: moved }, storage)
