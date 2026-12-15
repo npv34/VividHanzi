@@ -120,7 +120,7 @@ function lessonPieces(l: LessonContent, where: string): Piece[] {
   return [
     own,
     // The questions are checked against the whole dialogue, here as plain text
-    { where: apart.where, content: JSON.stringify({ title, questions, dialogue: { ...head, text: paragraphs.map((p) => p.sentences.map((s) => s.zh).join('')) } }) },
+    { where: apart.where, content: JSON.stringify({ title, questions, dialogue: { ...head, text: paragraphs.map((p) => `${p.speaker ? `${p.speaker.zh}: ` : ''}${p.sentences.map((s) => s.zh).join('')}`) } }) },
     ...paragraphRuns(paragraphs, (run) => ({ title, dialogue: { paragraphs: run } })).map((p) => ({ ...p, where: `${apart.where} · ${p.where}` })),
   ]
 }

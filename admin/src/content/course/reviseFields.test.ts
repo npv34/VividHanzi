@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CourseContent, LessonContent } from '../../../../src/features/content/course.ts'
 import type { ReadingContentSentence } from '../../../../src/features/content/reading.ts'
 import { REVISE_LIMITS, reviseSize } from '../../../../supabase/functions/ai-fill/revise.ts'
-import { applyChanges, lessonFields, planRevise, splitNote, toProposals } from './reviseFields.ts'
+import { applyChanges, lessonFields, planRevise, showChange, splitNote, toProposals, type Proposal } from './reviseFields.ts'
 
 const w = (text: string, pinyin?: string, vi?: string) => ({ text, ...(pinyin && { pinyin }), ...(vi && { meaning: { vi } }) })
 const s = (words: ReturnType<typeof w>[], vi = 'dịch'): ReadingContentSentence => ({ words, translation: { vi } })
@@ -68,6 +68,8 @@ describe('planRevise', () => {
     expect(calls.length).toBeGreaterThan(1)
     expect(calls.every((c) => c.fields.length <= REVISE_LIMITS.fields && reviseSize(c.fields) <= REVISE_LIMITS.total)).toBe(true)
     expect(calls.flatMap((c) => c.fields)).toEqual(lessonFields(long).fields)
+    expect(calls.map((c) => c.part)).toEqual(calls.map((_, i) => `${i + 1}/${calls.length}`))
+    expect(planRevise(course(lesson('a', 'Chào')), 'Sai', new Set(['a'])).calls[0]).not.toHaveProperty('part')
   })
   it('says which lines of a too long note were not sent', () => {
     const { calls, notSent } = planRevise(course(lesson('a', 'Chào')), `${'a'.repeat(3000)}\n${'b'.repeat(3000)}`, new Set(['a']))
@@ -77,6 +79,13 @@ describe('planRevise', () => {
   it('has nothing to ask about a lesson the note does not touch', () => {
     expect(planRevise(course(lesson('a', 'Chào'), lesson('b', 'Ăn')), 'Chào · Sai', new Set(['b'])).calls).toEqual([])
   })
+})
+
+it('showChange shows only the words of a split that changed', () => {
+  const p = { kind: 'words', from: '那=nà=vậy | 哪=nǎ=nào | 国人=guó rén=người nước | ？', to: '那=nà=vậy | 哪国=nǎ guó=nước nào | 人=rén | ？' } as Proposal
+  expect(showChange(p)).toEqual({ from: '哪 nǎ (nào) · 国人 guó rén (người nước)', to: '哪国 nǎ guó (nước nào) · 人 rén' })
+  expect(showChange({ ...p, to: '哪=nǎ=nào | 国人=guó rén=người nước | ？' })).toEqual({ from: '那 nà (vậy)', to: '' })
+  expect(showChange({ ...p, kind: 'vi', from: 'a', to: 'b' })).toEqual({ from: 'a', to: 'b' })
 })
 
 describe('toProposals and applyChanges', () => {

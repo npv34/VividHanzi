@@ -10,7 +10,7 @@ import { useToast } from '../../components/toastContext.ts'
 import { text } from '../../text.ts'
 import { useAnnotate } from '../reading/pinyinEngine.ts'
 import { draftSentence } from '../reading/readingDraft.ts'
-import { applyChanges, planRevise, splitNote, toProposals, type Proposal } from './reviseFields.ts'
+import { applyChanges, planRevise, showChange, splitNote, toProposals, type Proposal } from './reviseFields.ts'
 
 const t = text.course.revise
 
@@ -180,10 +180,10 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
                           <span className="flex min-w-0 flex-col gap-1">
                             <span className="font-medium">{p.label}</span>
                             <span className="text-ink-muted">
-                              {t.from}: <del className="no-underline">{p.from || t.empty}</del>
+                              {t.from}: <del className="no-underline">{showChange(p).from || t.empty}</del>
                             </span>
                             <span>
-                              {t.to}: <ins className="no-underline">{p.to}</ins>
+                              {t.to}: <ins className="no-underline">{showChange(p).to || t.empty}</ins>
                             </span>
                             {p.why && <span className="text-sm text-ink-muted">{p.why}</span>}
                           </span>
@@ -210,7 +210,7 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
             </Button>
             {proposals.length > 0 && (
               <Button disabled={busy || !annotate || accepted.size === 0} onClick={() => void apply()}>
-                {t.apply(accepted.size)}
+                {phase.state === 'saving' ? t.saving : t.apply(accepted.size)}
               </Button>
             )}
           </div>

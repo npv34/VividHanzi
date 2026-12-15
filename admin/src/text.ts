@@ -359,6 +359,7 @@ export const text = {
       stopped: (why: string) => `Đã dừng: ${why} Các đề xuất đã có vẫn dùng được.`,
       stoppedByUser: 'Đã dừng. Các đề xuất đã có vẫn dùng được.',
       apply: (n: number) => `Áp dụng ${n} chỗ đã chọn`,
+      saving: 'Đang lưu…',
       applied: (n: number) => `Đã sửa ${n} chỗ và lưu nháp.`,
       skipped: (n: number) => `${n} chỗ không áp dụng được vì nội dung đã thay đổi hoặc làm trùng lựa chọn.`,
     },

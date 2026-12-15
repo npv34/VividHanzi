@@ -123,16 +123,15 @@ export function planRevise(course: CourseContent, note: string, chosen: Readonly
     if (sent === '') continue
     const { fields, tooLong: over } = lessonFields(lesson)
     tooLong.push(...over.map((label) => `${lesson.title.vi} · ${label}`))
-    let batch: ReviseField[] = []
-    const flush = () => {
-      if (batch.length > 0) calls.push({ lessonId: lesson.id, lesson: lesson.title.vi.slice(0, REVISE_LIMITS.lesson), note: sent, fields: batch })
-      batch = []
-    }
+    const batches: ReviseField[][] = [[]]
     for (const field of fields) {
-      if (batch.length === REVISE_LIMITS.fields || reviseSize([...batch, field]) > REVISE_LIMITS.total) flush()
-      batch.push(field)
+      const batch = batches.at(-1)!
+      if (batch.length === REVISE_LIMITS.fields || reviseSize([...batch, field]) > REVISE_LIMITS.total) batches.push([field])
+      else batch.push(field)
     }
-    flush()
+    batches.forEach((batch, i) =>
+      calls.push({ lessonId: lesson.id, lesson: lesson.title.vi.slice(0, REVISE_LIMITS.lesson), note: sent, ...(batches.length > 1 && { part: `${i + 1}/${batches.length}` }), fields: batch }),
+    )
   }
   return { calls, notSent: [...notSent], tooLong }
 }
@@ -162,6 +161,27 @@ export function toProposals(lesson: LessonContent, fields: readonly ReviseField[
     }
     return [proposal]
   })
+}
+
+/** Old and new as the writer reads them; of a split, only the words that differ. */
+export function showChange({ kind, from, to }: Proposal): { from: string; to: string } {
+  if (kind !== 'words') return { from, to }
+  const [a, b] = [from, to].map((split) => split.split('|').map((word) => word.trim())) as [string[], string[]]
+  const same = (x: string[], y: string[]) => {
+    const at = x.findIndex((word, i) => word !== y[i])
+    return at < 0 ? x.length : at
+  }
+  const head = same(a, b)
+  const tail = same(a.slice(head).toReversed(), b.slice(head).toReversed())
+  const show = (words: string[]) =>
+    words
+      .slice(head, words.length - tail)
+      .map((word) => {
+        const [zh, pinyin, ...meaning] = word.split('=')
+        return [zh, pinyin, meaning.length > 0 && `(${meaning.join('=')})`].filter(Boolean).join(' ')
+      })
+      .join(' · ')
+  return { from: show(a), to: show(b) }
 }
 
 const withWords = <T extends ReadingContentSentence>(sentence: T, words: ReadingContentWord[]): T => {

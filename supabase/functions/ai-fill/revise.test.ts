@@ -12,6 +12,11 @@ describe('parseReviseRequest', () => {
     expect(parseReviseRequest(request({ fields }))).toEqual({ ok: true, kind: 'course_revise', lesson: 'Bài 1', note: 'Câu 1 dịch sai', fields })
   })
 
+  it('takes the part of a lesson sent in several', () => {
+    expect(parseReviseRequest(request({ part: '1/2' }))).toMatchObject({ ok: true, part: '1/2' })
+    for (const part of [5, 'x'.repeat(21)]) expect(parseReviseRequest(request({ part })).ok).toBe(false)
+  })
+
   it('rejects what is out of bounds', () => {
     const bads = [
       { note: ' ' }, { note: 'x'.repeat(4001) }, { lesson: 'x'.repeat(301) }, { fields: [] }, { fields: 'x' },

@@ -16,6 +16,8 @@ export interface ReviseField {
 export interface ReviseRequest {
   lesson: string
   note: string
+  /** "1/2" when a long lesson is sent in several requests. */
+  part?: string
   fields: ReviseField[]
 }
 export interface ReviseReply {
@@ -33,8 +35,9 @@ const bad = { ok: false, status: 400, error: 'bad_request' } as const
 const fits = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max
 
 export function parseReviseRequest(body: unknown): ({ ok: true; kind: 'course_revise' } & ReviseRequest) | { ok: false; status: 400; error: 'bad_request' } {
-  const { lesson, note, fields } = (body ?? {}) as Record<string, unknown>
+  const { lesson, note, part, fields } = (body ?? {}) as Record<string, unknown>
   if (!fits(lesson, REVISE_LIMITS.lesson) || !fits(note, REVISE_LIMITS.note) || note.trim() === '') return bad
+  if (part !== undefined && !fits(part, 20)) return bad
   if (!Array.isArray(fields) || fields.length < 1 || fields.length > REVISE_LIMITS.fields) return bad
   const out: ReviseField[] = []
   const ids = new Set<string>()
@@ -48,7 +51,7 @@ export function parseReviseRequest(body: unknown): ({ ok: true; kind: 'course_re
     out.push({ id, kind: kind as ReviseKind, label, value, ...(kind === 'answer' && { options: options as string[] }) })
   }
   if (reviseSize(out) > REVISE_LIMITS.total) return bad
-  return { ok: true, kind: 'course_revise', lesson, note, fields: out }
+  return { ok: true, kind: 'course_revise', lesson, note, ...(part !== undefined && { part }), fields: out }
 }
 
 /** What the fields count for against `REVISE_LIMITS.total`. */
@@ -64,17 +67,17 @@ Cách viết "value" mới theo "kind":
 - "zh": cả câu chữ Hán giản thể hoàn chỉnh, không pinyin. Chỉ sửa ô này khi chính chữ Hán sai.
 - "words": cách tách từ của câu, dạng "từ=pinyin=nghĩa | từ=pinyin=nghĩa", phần nghĩa có thể không có, dấu câu đứng riêng. Ghép các từ lại phải đúng y câu cũ. Pinyin có dấu thanh, mỗi chữ Hán một âm tiết, cách nhau bằng dấu cách; 儿 hóa viết "r" tách riêng ("nǎ r" cho 哪儿) và có ghi biến điệu ("yí gè"): đó là cách viết đúng, không sửa.
 - "answer": đáp án đúng, ghi nguyên văn một mục trong "options".
-Ý cần sửa mà không ô nào sửa được (thiếu hội thoại, cần thêm hoặc bỏ câu…) thì đưa vào "left".
+Ý cần sửa mà không ô nào sửa được (thiếu hội thoại, cần thêm hoặc bỏ câu…) thì đưa vào "left". Nếu có "part" (ví dụ "1/2"), bài được gửi làm nhiều lần và bạn chỉ thấy một phần: ý nào nói về chỗ bạn không thấy trong "fields" thì bỏ qua, không đưa vào "left".
 "why" và "left" viết tiếng Việt, một câu ngắn.
 Chỉ trả về JSON đúng dạng {"changes":[{"id":"…","value":"…","why":"…"}],"left":[{"point":"…","why":"…"}]}, không thêm chữ nào khác. Không có gì cần sửa thì "changes" là [].`
 
-export function buildReviseRequest({ lesson, note, fields }: ReviseRequest, model: string, opts: { jsonMode?: boolean } = {}): ChatRequest {
+export function buildReviseRequest({ lesson, note, part, fields }: ReviseRequest, model: string, opts: { jsonMode?: boolean } = {}): ChatRequest {
   return withJsonMode(
     {
       model,
       messages: [
         { role: 'system' as const, content: REVISE_PROMPT },
-        { role: 'user' as const, content: JSON.stringify({ lesson, note, fields }) },
+        { role: 'user' as const, content: JSON.stringify({ lesson, note, part, fields }) },
       ],
       max_tokens: IMPORT_MAX_TOKENS,
     },

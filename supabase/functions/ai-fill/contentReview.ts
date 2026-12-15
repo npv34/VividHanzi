@@ -55,7 +55,7 @@ const REVIEW_PROMPT = `Bạn là người soát giáo trình tiếng Trung cho n
 - "course": tên, mô tả khóa học, tên các chương và tên các bài. Kiểm tra tên và mô tả có đúng, rõ và khớp với nhau không. Mô tả để trống thì không tính là vấn đề.
 Trong "reading" và "lesson", pinyin cố ý viết mỗi chữ Hán một âm tiết, cách nhau bằng dấu cách, và 儿 hóa viết "r" tách riêng ("nǎ r" cho 哪儿), có ghi biến điệu ("yí gè", "bú shì"): đó là dạng đúng, không báo lỗi.
 Lỗi chính tả nhỏ hoặc cách diễn đạt khác mà vẫn đúng thì không tính là vấn đề.
-Đơn vị không có vấn đề: "ok": true và "issues": []. Có vấn đề: "ok": false và "issues" gồm tối đa 3 câu ngắn bằng tiếng Việt, nói rõ chỗ sai.
+Đơn vị không có vấn đề: "ok": true và "issues": []. Có vấn đề: "ok": false và "issues" gồm tối đa 3 câu ngắn bằng tiếng Việt, nói rõ chỗ sai và nên sửa thế nào. "issues" chỉ gồm lỗi: không nêu điều đang đúng, điều không tính là lỗi, hay chỗ bạn không có đủ nội dung để kiểm tra.
 Chỉ trả về JSON đúng dạng {"results":[{"id":"…","ok":true,"issues":[]}]}, mỗi đơn vị một mục, không thêm chữ nào khác.`
 
 export function buildContentReviewRequest(units: ReviewUnit[], model: string, opts: { jsonMode?: boolean } = {}): ChatRequest {

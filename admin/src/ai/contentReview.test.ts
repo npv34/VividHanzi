@@ -74,8 +74,8 @@ describe('planRow', () => {
     const [own, apart] = sentOf(dialogue(3500))
     expect(own.questions).toBeUndefined()
     expect(apart.questions).toEqual(asked)
-    const [, head] = sentOf({ ...dialogue(5), paragraphs: Array.from({ length: 12 }, () => ({ sentences: [sent(600), sent(5)] })) })
-    expect(head).toMatchObject({ questions: asked, dialogue: { text: Array(12).fill('我我') } })
+    const [, head] = sentOf({ ...dialogue(5), paragraphs: Array.from({ length: 12 }, () => ({ speaker: sent(5), sentences: [sent(600), sent(5)] })) })
+    expect(head).toMatchObject({ questions: asked, dialogue: { text: Array(12).fill('我: 我我') } })
     expect(sentOf(dialogue(5))[0].questions).toEqual(asked)
   })
 
