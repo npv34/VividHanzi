@@ -75,3 +75,8 @@ export function formatDayMonth(date: Date): string {
 export function formatNumericDay(date: Date): string {
   return new Intl.DateTimeFormat(intlLocale(), { month: 'numeric', day: 'numeric' }).format(date)
 }
+
+/** Month and year in the active language: "December 2026". */
+export function formatMonthYear(date: Date): string {
+  return new Intl.DateTimeFormat(intlLocale(), { month: 'long', year: 'numeric' }).format(date)
+}

@@ -102,7 +102,7 @@ describe('DashboardPage', () => {
 
     renderDashboard(progress)
 
-    expect(screen.getByText('1 day')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '1 day. See study streak' })).toHaveAttribute('href', '/streak')
   })
 
   it('offers the due review even with no published course', () => {
