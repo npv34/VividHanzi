@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDigest, cleanPages, flattenOutline, linesFromItems, textlessShare, type PdfBook } from './pdfPages'
+import { buildDigest, cleanPages, flattenOutline, linesFromItems, plainHan, textlessShare, type PdfBook } from './pdfPages'
 
 const item = (str: string, x: number, y: number) => ({ str, x, y, hasEOL: false })
 
@@ -9,6 +9,17 @@ describe('linesFromItems', () => {
   })
   it('drops blank lines', () => {
     expect(linesFromItems([item('  ', 0, 10), item('a', 0, 20)])).toEqual(['a'])
+  })
+  it('turns look-alike radicals into ordinary characters and leaves punctuation alone', () => {
+    expect(linesFromItems([item('还⾏，⾼速公路上的⻋太多了！', 0, 10)])).toEqual(['还行，高速公路上的车太多了！'])
+  })
+})
+
+describe('plainHan', () => {
+  it('handles every look-alike found in published content', () => {
+    const out = plainHan('⻋⼀⽤⽂⽓⼉⼈⾼⾬⼤⾏⼿⾃⼰⿇⽹⽒⽐⻜⼏⾛⽅⽩')
+    expect(out).toBe('车一用文气儿人高雨大行手自己麻网氏比飞几走方白')
+    expect(out).not.toMatch(/[\u2e80-\u2fdf]/)
   })
 })
 
