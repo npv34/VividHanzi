@@ -138,10 +138,11 @@ describe('settings sections', () => {
     renderWithProviders(<AppRoutes />, { path: '/settings/about' })
 
     expect(screen.getByRole('link', { name: 'CC-CEDICT' })).toHaveAttribute('href', 'https://cc-cedict.org/wiki/')
-    for (const source of ['CVDICT', 'Unicode Unihan', 'Make Me a Hanzi', 'Hanzi Writer data', 'Tatoeba']) {
+    for (const source of ['CVDICT', 'Unicode Unihan', 'Make Me a Hanzi', 'Hanzi Writer data', 'Tatoeba', 'Twemoji']) {
       expect(screen.getByRole('link', { name: source })).toBeInTheDocument()
     }
     expect(screen.getAllByText(/CC BY-SA 4\.0\)/)).toHaveLength(2)
+    expect(screen.getByText(/^Each source keeps its own license/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'clem109/hsk-vocabulary' })).toBeInTheDocument()
   })
 

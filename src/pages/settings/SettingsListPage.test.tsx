@@ -12,24 +12,24 @@ describe('settings list', () => {
     renderWithProviders(<AppRoutes />, { path: '/settings' })
     expect(main().getAllByRole('link').map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
       ['Language English', '/settings/language'],
-      ['Practice 20 answers a day', '/settings/study'],
+      ['Study 20 answers a day', '/settings/study'],
       ['Tones', '/settings/tones'],
       ['Sound', '/settings/sound'],
       ['Appearance System', '/settings/appearance'],
       ['Account', '/profile'],
-      ['App', '/settings/app'],
+      ['Install app', '/settings/app'],
       ['Your data', '/settings/data'],
-      ['About the data', '/settings/about'],
+      ['About', '/settings/about'],
     ])
   })
 
   it('shows a new choice on the way back', async () => {
     const user = userEvent.setup()
     renderWithProviders(<AppRoutes />, { path: '/settings' })
-    await user.click(main().getByRole('link', { name: /^Practice/ }))
+    await user.click(main().getByRole('link', { name: /^Study 20/ }))
     await user.click(screen.getByRole('radio', { name: '50' }))
     await user.click(main().getByRole('link', { name: '← Settings' }))
-    expect(main().getByRole('link', { name: 'Practice 50 answers a day' })).toBeInTheDocument()
+    expect(main().getByRole('link', { name: 'Study 50 answers a day' })).toBeInTheDocument()
   })
 
   it.each(SETTINGS_SECTIONS.map((s) => s.id))('%s has a title and a way back', (id) => {
@@ -43,7 +43,8 @@ describe('settings list', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
     unmount()
     renderWithProviders(<AppRoutes />, { path: '/settings/app' })
-    expect(main().getByRole('heading', { level: 1, name: 'App' })).toBeInTheDocument()
+    expect(main().getByRole('heading', { level: 1, name: 'Install app' })).toBeInTheDocument()
+    expect(main().getByText(/^Add it to your home screen/)).toBeInTheDocument()
   })
 
   it('says not found for an unknown section', () => {

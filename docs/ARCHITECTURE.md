@@ -56,7 +56,7 @@ src/
   app/              App bootstrap: App, routes, layout and navigation (Phase 3)
   pages/            One page per section; they compose features, with no logic of their own
     DashboardPage, DictionaryPage, EntryDetailPage, PracticePage,
-    ProfilePage, ProgressPage, SettingsPage; study/ (tabs and sets)
+    ProfilePage, ProgressPage, StreakPage; settings/ (list and sections); study/ (tabs and sets)
   features/
     dictionary/     Domain types (Character, Word), search, tones and the dictionary panel
       runtime/      Service, cache (IndexedDB) and adapters for the external sources
@@ -108,7 +108,8 @@ Four sections in the main navigation; Progress and Settings hang off the profile
 | Session | `/study/practice?set=:setId&mode=learn` or `&mode=study` | Learn (new vocabulary) or Study (review of what has been learned) for a set; without `set`, a mixed session of all vocabulary; `?focus=difficult`, only the difficult items. Dictionary button. |
 | Dictionary | `/dictionary`, `/vocabulary/:id`, `/characters/:hanzi` | Global search and detail pages. `q` and `kind` go in the URL. |
 | Profile | `/profile`, `/profile/stats` | Overview tab: mastered, reviews, streak, account, classes, sets and recent items. Statistics tab: accuracy, longest streak, charts, skills, difficult items. |
-| Settings | `/settings` | Session, theme, tones, deleting progress, credits. |
+| Settings | `/settings`, `/settings/:section` | A list; each section (study, theme, tones, data, credits…) has its own page. |
+| Streak | `/streak` | Today against the goal, five-day challenge, streaks, month calendar. |
 
 The old routes (`/practice`, `/vocabulary`, `/characters`, `/progress`) redirect to the new ones.
 Navigation: sidebar on desktop, bottom bar on mobile.
@@ -338,7 +339,7 @@ dictionary is already stored in IndexedDB).
 listened for from `main.tsx` before mounting React and stored for the Install
 button. Safari on iPhone has no such dialog: the steps
 "Share → Add to Home Screen" are explained. The banner (`InstallBanner`) appears
-once, not during sessions, and does not come back after being closed; Settings → App still
+once, not during sessions, and does not come back after being closed; Settings → Install app still
 offers installing.
 
 ### Tone colors
