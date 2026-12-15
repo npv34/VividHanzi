@@ -631,6 +631,7 @@ export const text = {
     publishSummary: (published: number, skipped: number) => `Đã xuất bản ${published}, bỏ qua ${skipped}.`,
     publishStopped: (rest: number) => `Đã dừng vì lỗi kết nối hoặc quyền truy cập. ${rest} mục chưa được xuất bản.`,
     publishSkipped: 'Mục bị bỏ qua',
+    dictionaryError: 'Không tải được từ điển để kiểm tra nội dung. Thử lại sau.',
     publishConflict: 'Mục vừa được người khác sửa. Mở lại để xem bản mới nhất.',
   },
   contentError: {
