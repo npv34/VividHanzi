@@ -3,6 +3,7 @@ import type { AiFillItem, AiFillKind } from '../../../supabase/functions/ai-fill
 import type { DraftQuestion, GrammarNoteReply, GrammarNoteRequest, PinyinItem, QuestionsRequest } from '../../../supabase/functions/ai-fill/reviewFixes.ts'
 import type { GrammarChoice, ImportLesson, ImportOutline } from '../../../supabase/functions/ai-fill/courseImport.ts'
 import type { ReviewResult, ReviewUnit } from '../../../supabase/functions/ai-fill/contentReview.ts'
+import type { ReviseReply, ReviseRequest } from '../../../supabase/functions/ai-fill/revise.ts'
 import type { AiFillResult } from './aiFill.ts'
 import { toAdminApiError } from '../lib/apiError.ts'
 import { text } from '../text.ts'
@@ -100,6 +101,12 @@ export async function callCourseLesson(client: SupabaseClient, text: string, tit
   const lesson = typeof data === 'object' && data !== null ? (data as { lesson?: ImportLesson }).lesson : undefined
   if (typeof lesson !== 'object' || lesson === null) throw new AiFillError('provider_error')
   return lesson
+}
+
+export async function callRevise(client: SupabaseClient, request: ReviseRequest): Promise<ReviseReply> {
+  const data = (await invokeAiFill(client, { kind: 'course_revise', ...request })) as Partial<ReviseReply> | null
+  if (!Array.isArray(data?.changes) || !Array.isArray(data.left)) throw new AiFillError('provider_error')
+  return { changes: data.changes, left: data.left }
 }
 
 /** The API key itself never passes through the admin: `key_secret` is only the NAME of a function secret. */
