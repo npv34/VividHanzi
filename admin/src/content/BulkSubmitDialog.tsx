@@ -3,20 +3,38 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '../../../src/components/ui/Button.tsx'
 import { parseGrammarContent, validateGrammar } from '../../../src/features/content/grammar.ts'
+import { useDictionaryStore } from '../../../src/features/dictionary/dictionaryContext.ts'
+import type { DictionaryStore } from '../../../src/features/dictionary/dictionaryStore.ts'
+import { getStudyItem } from '../../../src/features/dictionary/studyItem.ts'
 import { Dialog } from '../components/Dialog.tsx'
 import { useToast } from '../components/toastContext.ts'
 import { toAdminApiError } from '../lib/apiError.ts'
 import { text } from '../text.ts'
 import { contentTitle, publishContent, saveContent, submitContent, type ContentRow } from './contentApi.ts'
 import { toFailure } from './contentFailure.ts'
+import { getKindAdapter } from './kinds.tsx'
 
 type Skipped = { row: ContentRow; reason: string }
+
+/** The errors that block publishing on the review page too. */
+async function publishErrors(store: DictionaryStore, row: ContentRow): Promise<string[]> {
+  const adapter = getKindAdapter(row.kind)
+  if (!adapter) return [text.review.unsupportedKind]
+  const draft = adapter.parse(row.draft) ?? adapter.empty()
+  try {
+    await store.loadItems(adapter.itemIds(draft))
+  } catch {
+    return [text.bulk.dictionaryError]
+  }
+  return adapter.validate(draft, (id) => getStudyItem(store.getSnapshot(), id) !== undefined).errors
+}
 
 /** Sends the given grammar notes for review (or, with `publish`, approves and publishes any kind) one by one; `onDone` runs when the dialog closes after a run. */
 export function BulkSubmitDialog({ client, rows: chosen, publish = false, onClose, onDone }: { client: SupabaseClient; rows: ContentRow[]; publish?: boolean; onClose: () => void; onDone: () => void }) {
   const id = useId()
   const [rows] = useState(chosen) // the list reloads and clears its selection under the open dialog
   const toast = useToast()
+  const dictionary = useDictionaryStore()
   const [source, setSource] = useState<string>(text.bulk.defaultSource)
   const [confirmed, setConfirmed] = useState(false)
   const [running, setRunning] = useState(false)
@@ -44,7 +62,7 @@ export function BulkSubmitDialog({ client, rows: chosen, publish = false, onClos
     setRunning(true)
     for (const row of rows) {
       const note = publish ? null : parseGrammarContent(row.draft)
-      const errors = publish ? [] : note ? validateGrammar(note).errors : [text.error]
+      const errors = publish ? await publishErrors(dictionary, row) : note ? validateGrammar(note).errors : [text.error]
       if (errors.length > 0) {
         skipped.push({ row, reason: errors.join('; ') })
       } else {
