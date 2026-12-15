@@ -1,4 +1,4 @@
-import { hasDuplicateOptions, type CourseContent, type LessonContent, type LessonSentence } from '../../../../src/features/content/course.ts'
+import type { CourseContent, LessonContent, LessonQuestion, LessonSentence } from '../../../../src/features/content/course.ts'
 import { wordPinyinProblem, type ReadingContentSentence, type ReadingContentWord } from '../../../../src/features/content/reading.ts'
 import type { StudyItemId } from '../../../../src/features/dictionary/studyItem.ts'
 import { REVISE_LIMITS, reviseSize, type ReviseField, type ReviseReply, type ReviseRequest } from '../../../../supabase/functions/ai-fill/revise.ts'
@@ -19,15 +19,18 @@ export interface Proposal {
   from: string
   to: string
   why: string
-  /** Only for an answer: its place among the options. */
-  option?: number
+  /** What the writer should know before ticking it. */
+  warning?: string
 }
 
 const t = text.course.revise
 const HAN = /\p{Script=Han}/u
 const bare = (id: string) => id.replace(/^(word|char):/, '')
 const textOf = (s: ReadingContentSentence) => s.words.map((w) => w.text).join('')
-const noSpace = (s: string) => s.replace(/\s+/g, '')
+const PINYIN = /^[\p{L}\p{M}\s'’]+$/u
+/** Spaces count only between Latin letters or digits ("Tom Smith"); next to hanzi they are stray. */
+const spaced = (s: string) => s.trim().replace(/\s+/g, ' ').replace(/(?<![\p{Script=Latin}\p{N}]) | (?![\p{Script=Latin}\p{N}])/gu, '')
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const lessonsOf = (course: CourseContent) => course.chapters.flatMap((c) => c.lessons)
 
 // --- A lesson as fields ------------------------------------------------------
@@ -46,8 +49,8 @@ function readSplit(value: string, sentence: ReadingContentSentence): ReadingCont
     const before = old.get(zh)?.meaning
     words.push({ text: zh, ...(pinyin !== '' && { pinyin }), ...(vi !== '' ? { meaning: { ...before, vi } } : before && { meaning: before }) })
   }
-  if (noSpace(words.map((w) => w.text).join('')) !== noSpace(textOf(sentence))) return null
-  return words.some((w) => wordPinyinProblem(w) !== null) ? null : words
+  if (spaced(words.map((w) => w.text).join('')) !== spaced(textOf(sentence))) return null
+  return words.some((w) => wordPinyinProblem(w) !== null || (w.pinyin !== undefined && !PINYIN.test(w.pinyin))) ? null : words
 }
 
 /** Where the sentences of a lesson are: `s0` for the examples, else a key of the dialogue. */
@@ -71,7 +74,7 @@ export function lessonFields(lesson: LessonContent): { fields: ReviseField[]; to
   for (const { key, name, sentence } of places(lesson)) {
     all.push({ id: `${key}:zh`, kind: 'zh', label: t.zh(name), value: textOf(sentence) })
     // "|" and "=" are the split's own marks
-    if (!/[|=]/.test(textOf(sentence))) all.push({ id: `${key}:words`, kind: 'words', label: t.words(name), value: splitOf(sentence) })
+    if (!sentence.words.some((w) => /[|=]/.test(w.text + (w.meaning?.vi ?? '')))) all.push({ id: `${key}:words`, kind: 'words', label: t.words(name), value: splitOf(sentence) })
     all.push({ id: `${key}:vi`, kind: 'vi', label: t.vi(name), value: sentence.translation.vi })
   }
   lesson.questions.forEach((q, i) => {
@@ -79,26 +82,37 @@ export function lessonFields(lesson: LessonContent): { fields: ReviseField[]; to
     q.options.forEach((o, k) => all.push({ id: `q${i}:o${k}`, kind: 'vi', label: t.option(i + 1, k + 1), value: o.vi }))
     all.push({ id: `q${i}:answer`, kind: 'answer', label: t.answer(i + 1), value: q.options[q.answer]!.vi, options: q.options.map((o) => o.vi) })
   })
-  const fits = (f: ReviseField) => f.value.length <= REVISE_LIMITS.value && f.label.length <= REVISE_LIMITS.label && f.id.length <= REVISE_LIMITS.id
+  const fits = (f: ReviseField) => [f.value, ...(f.options ?? [])].every((v) => v.length <= REVISE_LIMITS.value) && f.label.length <= REVISE_LIMITS.label && f.id.length <= REVISE_LIMITS.id
   return { fields: all.filter(fits), tooLong: all.filter((f) => !fits(f)).map((f) => f.label) }
 }
 
 // --- What to ask -------------------------------------------------------------
 
-/** The note's lines by the lesson they start with (as AI review writes them); the others concern any lesson. */
+const noteLines = (note: string) =>
+  note
+    .split('\n')
+    .map((line) => line.trim().replace(/^[-•]\s*/, ''))
+    .filter((line) => line !== '' && line !== text.aiReview.notePrefix)
+
+/** Whether `title` stands in the line as a whole, not inside another word. */
+const names = (line: string, title: string, at = line.indexOf(title)) =>
+  at >= 0 && !/[\p{L}\p{M}\p{N}]$/u.test(line.slice(0, at)) && !/^[\p{L}\p{M}\p{N}]/u.test(line.slice(at + title.length))
+
+/** The note's lines by the lessons they name; the others concern any lesson. A short title ("Ăn") counts only at the start. */
 export function splitNote(note: string, lessons: readonly LessonContent[]): { own: Map<string, string[]>; general: string[] } {
   const own = new Map<string, string[]>()
   const general: string[] = []
-  for (const raw of note.split('\n')) {
-    const line = raw.trim().replace(/^[-•]\s*/, '')
-    if (line === '' || line === text.aiReview.notePrefix) continue
-    const titles = lessons.map((l) => l.title.vi.trim()).filter((title) => title !== '' && line.startsWith(title) && !/^[\p{L}\p{M}\p{N}]/u.test(line.slice(title.length)))
-    const title = titles.toSorted((a, b) => b.length - a.length)[0]
-    if (title === undefined) {
-      general.push(line)
-      continue
-    }
-    for (const l of lessons) if (l.title.vi.trim() === title) own.set(l.id, [...(own.get(l.id) ?? []), line])
+  // Longest first, each taken out of the line: "Chào" is not named by "Chào hỏi"
+  const titles = [...new Set(lessons.map((l) => l.title.vi.trim()))].filter((title) => title !== '').toSorted((a, b) => b.length - a.length)
+  for (const line of noteLines(note)) {
+    let rest = line
+    const named = titles.filter((title) => {
+      if (!names(rest, title) || (title.length < 6 && !line.startsWith(title))) return false
+      rest = rest.replace(title, '\n')
+      return true
+    })
+    if (named.length === 0) general.push(line)
+    for (const l of lessons) if (named.includes(l.title.vi.trim())) own.set(l.id, [...(own.get(l.id) ?? []), line])
   }
   return { own, general }
 }
@@ -115,7 +129,9 @@ export function planRevise(course: CourseContent, note: string, chosen: Readonly
   for (const lesson of lessons) {
     if (!chosen.has(lesson.id)) continue
     let sent = ''
-    for (const line of [...general, ...(own.get(lesson.id) ?? [])]) {
+    const lines = [...general, ...(own.get(lesson.id) ?? [])]
+    // Chosen though nothing names it: the writer sees a link the titles don't show
+    for (const line of lines.length > 0 ? lines : noteLines(note)) {
       const longer = sent === '' ? line : `${sent}\n${line}`
       if (longer.length <= REVISE_LIMITS.note) sent = longer
       else notSent.add(line)
@@ -138,41 +154,71 @@ export function planRevise(course: CourseContent, note: string, chosen: Readonly
 
 // --- What came back ----------------------------------------------------------
 
-/** AI's changes that make sense for this lesson; the rest is dropped. */
-export function toProposals(lesson: LessonContent, fields: readonly ReviseField[], changes: ReviseReply['changes']): Proposal[] {
+/** Latin letters where there were none are pinyin or an explanation; a Latin name may become another. */
+const isSentence = (value: string, before: string) => {
+  const latin = (s: string) => /\p{Script=Latin}/u.test(s)
+  return !HAN.test(before) || (HAN.test(value) && (latin(before) || !latin(value)))
+}
+
+/** AI's changes that make sense for this lesson; `dropped`: those that do not. */
+export function toProposals(lesson: LessonContent, fields: readonly ReviseField[], changes: ReviseReply['changes']): { proposals: Proposal[]; dropped: { label: string; value: string }[] } {
   const byId = new Map(fields.map((f) => [f.id, f]))
-  const values = new Map(changes.map((c) => [c.id, c.value]))
+  const values = new Map(changes.map((c) => [c.id, c.value.replace(/\s+/g, ' ').trim()]))
   const sentences = new Map(places(lesson).map((p) => [p.key, p.sentence]))
-  return changes.flatMap((change): Proposal[] => {
+  const proposals: Proposal[] = []
+  const dropped: { label: string; value: string }[] = []
+  for (const change of changes) {
     const field = byId.get(change.id)
-    if (!field) return []
-    const proposal: Proposal = { lessonId: lesson.id, fieldId: field.id, kind: field.kind, label: field.label, from: field.value, to: change.value, why: change.why }
-    const [place = '', part] = field.id.split(/:(?=[^:]*$)/)
-    if (field.kind === 'zh') return HAN.test(change.value) ? [proposal] : []
-    if (field.kind === 'words') {
+    if (!field) continue
+    const value = values.get(change.id)!
+    const [place = '', part = ''] = field.id.startsWith('m:') ? [] : field.id.split(':')
+    const sentence = sentences.get(place)
+    const question = lesson.questions[Number(/^q(\d+)$/.exec(place)?.[1])]
+    const proposal: Proposal = { lessonId: lesson.id, fieldId: field.id, kind: field.kind, label: field.label, from: field.value, to: value, why: change.why }
+    const drop = () => void dropped.push({ label: field.label, value })
+    if (field.kind === 'zh') {
+      if (!isSentence(value, field.value)) {
+        drop()
+        continue
+      }
+      const blank = sentence && blankOf(sentence)
+      if (blank && !value.includes(blank)) proposal.warning = t.losesBlank(blank)
+    } else if (field.kind === 'words') {
       // A new sentence is split anew
-      const sentence = sentences.get(place)
-      return part === 'words' && sentence && !values.has(`${place}:zh`) && readSplit(change.value, sentence) ? [proposal] : []
-    }
-    if (field.kind === 'answer') {
-      const options = field.options ?? []
-      const option = options.includes(change.value) ? options.indexOf(change.value) : options.findIndex((_, k) => values.get(`${place}:o${k}`) === change.value)
-      return option < 0 ? [] : [{ ...proposal, option }]
-    }
-    return [proposal]
-  })
+      const rewritten = values.get(`${place}:zh`)
+      if (rewritten !== undefined && isSentence(rewritten, byId.get(`${place}:zh`)?.value ?? '')) continue
+      const words = sentence && readSplit(value, sentence)
+      if (!words) {
+        drop()
+        continue
+      }
+      // As it will be saved: a meaning AI left out stays
+      proposal.to = splitOf({ ...sentence, words })
+      if (proposal.to === proposal.from) continue
+      const blank = blankOf(sentence)
+      if (blank && withWords(sentence as LessonSentence, words).blank === undefined) proposal.warning = t.losesBlank(blank)
+    } else if (field.kind === 'answer') {
+      const after = (field.options ?? []).map((option, k) => values.get(`${place}:o${k}`) ?? option)
+      if (![...after, ...(field.options ?? [])].includes(value)) {
+        drop()
+        continue
+      }
+    } else if (question && part === `o${question.answer}`) proposal.warning = t.isAnswer
+    if (proposal.to !== proposal.from) proposals.push(proposal)
+  }
+  return { proposals, dropped }
 }
 
 /** Old and new as the writer reads them; of a split, only the words that differ. */
 export function showChange({ kind, from, to }: Proposal): { from: string; to: string } {
   if (kind !== 'words') return { from, to }
   const [a, b] = [from, to].map((split) => split.split('|').map((word) => word.trim())) as [string[], string[]]
-  const same = (x: string[], y: string[]) => {
+  const shared = (x: string[], y: string[]) => {
     const at = x.findIndex((word, i) => word !== y[i])
     return at < 0 ? x.length : at
   }
-  const head = same(a, b)
-  const tail = same(a.slice(head).toReversed(), b.slice(head).toReversed())
+  const head = shared(a, b)
+  const tail = shared(a.slice(head).toReversed(), b.slice(head).toReversed())
   const show = (words: string[]) =>
     words
       .slice(head, words.length - tail)
@@ -184,58 +230,101 @@ export function showChange({ kind, from, to }: Proposal): { from: string; to: st
   return { from: show(a), to: show(b) }
 }
 
-const withWords = <T extends ReadingContentSentence>(sentence: T, words: ReadingContentWord[]): T => {
+/** The word left blank in a sentence, if any. */
+const blankOf = (sentence: ReadingContentSentence): string | undefined => {
   const { blank } = sentence as LessonSentence
-  if (blank === undefined) return { ...sentence, words }
+  return blank === undefined ? undefined : sentence.words[blank]?.text
+}
+
+function withWords<T extends ReadingContentSentence>(sentence: T, words: ReadingContentWord[]): T {
+  const word = blankOf(sentence)
+  if (word === undefined) return { ...sentence, words }
   const { blank: _, ...rest } = sentence as LessonSentence
-  const word = sentence.words[blank]?.text
   // The blank follows its word; with the word gone or repeated, the teacher picks again
   const at = words.flatMap((w, i) => (w.text === word ? [i] : []))
   return { ...rest, words, ...(at.length === 1 && { blank: at[0] }) } as unknown as T
 }
 
-/** The lesson with one proposal applied; `null` when that can't be done. */
-function applyOne(lesson: LessonContent, p: Proposal, build: BuildSentence): LessonContent | null {
+/** New words with what is still sure of the old ones: a meaning (or, with no new one, a pinyin) all of them shared. */
+function keepKnown(words: ReadingContentWord[], old: readonly ReadingContentWord[]): ReadingContentWord[] {
+  return words.map((word) => {
+    const before = old.filter((w) => w.text === word.text)
+    const [first] = before
+    if (!first) return word
+    const pinyin = word.pinyin ?? (before.every((w) => w.pinyin === first.pinyin) ? first.pinyin : undefined)
+    const meaning = before.every((w) => same(w.meaning, first.meaning)) ? first.meaning : undefined
+    return { text: word.text, ...(pinyin && { pinyin }), ...(meaning && { meaning }) }
+  })
+}
+
+const applySentence = <T extends ReadingContentSentence>(sentence: T, part: string, to: string, build: BuildSentence): T => {
+  if (part === 'vi') return { ...sentence, translation: { ...sentence.translation, vi: to } }
+  if (part === 'words') return withWords(sentence, readSplit(to, sentence) ?? sentence.words)
+  return withWords(sentence, keepKnown(build(to).words, sentence.words))
+}
+
+const repeats = (q: LessonQuestion) => q.options.length - new Set(q.options.map((o) => o.vi.trim().toLowerCase())).size
+
+/** All accepted changes to one question together, so they don't get in each other's way. Returns those that apply. */
+function applyQuestion(question: LessonQuestion, accepted: Proposal[]): { question: LessonQuestion; applied: Proposal[] } {
+  const to = (part: string) => accepted.find((p) => p.fieldId.endsWith(`:${part}`))?.to
+  const options = question.options.map((o, k) => ({ ...o, vi: to(`o${k}`) ?? o.vi }))
+  const texts = options.map((o) => o.vi)
+  const right = question.options[question.answer]!.vi
+  const asked = to('answer')
+  // The answer is a text: the option that reads so in the end. Unasked, it follows its text if that moved
+  const moved = texts[question.answer] !== right && texts.includes(right) ? texts.indexOf(right) : question.answer
+  const answer = asked !== undefined && texts.includes(asked) ? texts.indexOf(asked) : moved
+  const next = { ...question, prompt: { ...question.prompt, vi: to('prompt') ?? question.prompt.vi }, options, answer }
+  if (repeats(next) > repeats(question)) {
+    const prompt = accepted.filter((p) => p.fieldId.endsWith(':prompt'))
+    return prompt.length === accepted.length ? { question, applied: [] } : applyQuestion(question, prompt)
+  }
+  return { question: next, applied: accepted.filter((p) => p.kind !== 'answer' || texts.includes(p.to)) }
+}
+
+/** The lesson with one proposal applied (not for questions, see applyQuestion). */
+function applyOne(lesson: LessonContent, p: Proposal, build: BuildSentence): LessonContent {
   if (p.fieldId === 'title') return { ...lesson, title: { ...lesson.title, vi: p.to } }
   if (p.fieldId.startsWith('m:')) {
     const id = p.fieldId.slice(2) as StudyItemId
     return { ...lesson, meanings: { ...lesson.meanings, [id]: { ...lesson.meanings?.[id], vi: p.to } } }
   }
   const [place = '', part = ''] = p.fieldId.split(':')
-  const asked = /^q(\d+)$/.exec(place)
-  if (asked) {
-    const index = Number(asked[1])
-    const question = lesson.questions[index]
-    if (!question) return null
-    const next =
-      part === 'prompt' ? { ...question, prompt: { ...question.prompt, vi: p.to } }
-      : part === 'answer' ? { ...question, answer: p.option! }
-      : { ...question, options: question.options.map((o, k) => (`o${k}` === part ? { ...o, vi: p.to } : o)) }
-    return hasDuplicateOptions(next) ? null : { ...lesson, questions: lesson.questions.map((q, i) => (i === index ? next : q)) }
-  }
-  const edit = <T extends ReadingContentSentence>(sentence: T): T => {
-    if (part === 'vi') return { ...sentence, translation: { ...sentence.translation, vi: p.to } }
-    if (part === 'words') return withWords(sentence, readSplit(p.to, sentence) ?? sentence.words)
-    const old = new Map(sentence.words.map((w) => [w.text, w]))
-    return withWords(sentence, build(p.to).words.map((w) => old.get(w.text) ?? w))
-  }
   const example = /^s(\d+)$/.exec(place)
-  if (example) return { ...lesson, sentences: lesson.sentences.map((s, i) => (i === Number(example[1]) ? edit(s) : s)) }
-  return lesson.dialogue && { ...lesson, dialogue: updateSentence(lesson.dialogue, place as SentenceKey, edit) }
+  if (example) return { ...lesson, sentences: lesson.sentences.map((s, i) => (i === Number(example[1]) ? applySentence(s, part, p.to, build) : s)) }
+  return lesson.dialogue ? { ...lesson, dialogue: updateSentence(lesson.dialogue, place as SentenceKey, (s) => applySentence(s, part, p.to, build)) } : lesson
 }
 
-/** Applies the accepted proposals to the course as it is now; a field that changed since AI was asked is skipped. */
-export function applyChanges(course: CourseContent, accepted: readonly Proposal[], build: BuildSentence): { course: CourseContent; applied: Proposal[]; skipped: Proposal[] } {
+/**
+ * Applies the accepted proposals to the course as it is now. Skipped: a field that changed since AI was asked,
+ * and an option or answer that no longer fits its question. `lostBlanks`: applied, but the sentence's blank is gone.
+ */
+export function applyChanges(course: CourseContent, accepted: readonly Proposal[], build: BuildSentence): { course: CourseContent; applied: Proposal[]; skipped: Proposal[]; lostBlanks: Proposal[] } {
   let next = course
   const applied: Proposal[] = []
-  // Answers first: they go by place, and a changed option would look like an edit of the answer
-  for (const p of accepted.toSorted((a, b) => Number(b.kind === 'answer') - Number(a.kind === 'answer'))) {
-    const lesson = lessonsOf(next).find((l) => l.id === p.lessonId)
-    if (!lesson || lessonFields(lesson).fields.find((f) => f.id === p.fieldId)?.value !== p.from) continue
-    const changed = applyOne(lesson, p, build)
-    if (!changed) continue
-    next = updateLesson(next, changed)
-    applied.push(p)
+  const lostBlanks: Proposal[] = []
+  const blanks = (lesson: LessonContent) => lesson.sentences.filter((s) => s.blank !== undefined).length
+  for (const { id } of lessonsOf(course)) {
+    let lesson = lessonsOf(next).find((l) => l.id === id)!
+    const current = new Map(lessonFields(lesson).fields.map((f) => [f.id, f.value]))
+    const fresh = accepted.filter((p) => p.lessonId === id && current.get(p.fieldId) === p.from)
+    const questions = new Set(fresh.flatMap((p) => /^q\d+(?=:)/.exec(p.fieldId) ?? []))
+    for (const place of questions) {
+      const index = Number(place.slice(1))
+      const result = applyQuestion(lesson.questions[index]!, fresh.filter((p) => p.fieldId.startsWith(`${place}:`)))
+      lesson = { ...lesson, questions: lesson.questions.map((q, i) => (i === index ? result.question : q)) }
+      applied.push(...result.applied)
+    }
+    for (const p of fresh.filter((x) => !/^q\d+:/.test(x.fieldId))) {
+      // Two changes to one sentence: the second must still be about what is there
+      if (p.kind === 'words' && lessonFields(lesson).fields.find((f) => f.id === p.fieldId)?.value !== p.from) continue
+      const changed = applyOne(lesson, p, build)
+      if (blanks(changed) < blanks(lesson)) lostBlanks.push(p)
+      lesson = changed
+      applied.push(p)
+    }
+    next = updateLesson(next, lesson)
   }
-  return { course: next, applied, skipped: accepted.filter((p) => !applied.includes(p)) }
+  return { course: next, applied, skipped: accepted.filter((p) => !applied.includes(p)), lostBlanks }
 }

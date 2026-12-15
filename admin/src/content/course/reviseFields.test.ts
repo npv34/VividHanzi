@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CourseContent, LessonContent } from '../../../../src/features/content/course.ts'
 import type { ReadingContentSentence } from '../../../../src/features/content/reading.ts'
 import { REVISE_LIMITS, reviseSize } from '../../../../supabase/functions/ai-fill/revise.ts'
+import { text } from '../../text.ts'
 import { applyChanges, lessonFields, planRevise, showChange, splitNote, toProposals, type Proposal } from './reviseFields.ts'
 
 const w = (text: string, pinyin?: string, vi?: string) => ({ text, ...(pinyin && { pinyin }), ...(vi && { meaning: { vi } }) })
@@ -18,7 +19,7 @@ const lesson = (id: string, title: string, over: Partial<LessonContent> = {}): L
 })
 const course = (...lessons: LessonContent[]): CourseContent => ({ title: { vi: 'K' }, description: { vi: '' }, level: 1, chapters: [{ id: 'c', title: { vi: 'C' }, lessons }] })
 const build = (zh: string) => s([...zh].map((c) => w(c, /\p{Script=Han}/u.test(c) ? 'x' : undefined)), '')
-const propose = (l: LessonContent, changes: { id: string; value: string }[]) => toProposals(l, lessonFields(l).fields, changes.map((c) => ({ ...c, why: 'vì' })))
+const propose = (l: LessonContent, changes: { id: string; value: string }[]) => toProposals(l, lessonFields(l).fields, changes.map((c) => ({ ...c, why: 'vì' }))).proposals
 /** Applies AI's changes to the one-lesson course and returns the lesson. */
 const change = (l: LessonContent, changes: { id: string; value: string }[]) => {
   const { course: next, applied, skipped } = applyChanges(course(l), propose(l, changes), build)
@@ -52,6 +53,9 @@ describe('splitNote', () => {
     expect([...own]).toEqual([['a', ['Hội thoại 1: Chào · Sai 1']], ['b', ['Hội thoại 1: Chào hỏi · Sai 2']], ['c', ['Ăn · Sai 3']], ['d', ['Ăn · Sai 3']]])
     expect(general).toEqual(['Xem lại pinyin'])
   })
+  it('gives a line naming two lessons to both', () => {
+    expect([...splitNote('Hội thoại 1: Chào và Hội thoại 1: Chào hỏi đều sai', lessons).own.keys()]).toEqual(['a', 'b'])
+  })
   it('does not take a title inside another word, nor an empty title', () => {
     expect(splitNote('Ănh sai', [lesson('c', 'Ăn'), lesson('e', ' ')])).toEqual({ own: new Map(), general: ['Ănh sai'] })
   })
@@ -76,8 +80,12 @@ describe('planRevise', () => {
     expect(calls[0]!.note).toBe('a'.repeat(3000))
     expect(notSent).toEqual(['b'.repeat(3000)])
   })
-  it('has nothing to ask about a lesson the note does not touch', () => {
-    expect(planRevise(course(lesson('a', 'Chào'), lesson('b', 'Ăn')), 'Chào · Sai', new Set(['b'])).calls).toEqual([])
+  it('sends the whole note for a lesson chosen though no line names it', () => {
+    expect(planRevise(course(lesson('a', 'Chào'), lesson('b', 'Ăn')), 'AI soát thấy:\n- Chào · Sai', new Set(['b'])).calls[0]!.note).toBe('Chào · Sai')
+  })
+  it('leaves out a question whose options are too long for the server', () => {
+    const long = lesson('a', 'Chào', { questions: [{ prompt: { vi: 'Ai?' }, options: [{ vi: 'A' }, { vi: 'x'.repeat(2001) }], answer: 0 }] })
+    expect(lessonFields(long).fields.some((f) => f.id === 'q0:answer')).toBe(false)
   })
 })
 
@@ -103,9 +111,15 @@ describe('toProposals and applyChanges', () => {
     expect(next.questions[0]).toMatchObject({ prompt: { vi: 'Là ai?' }, options: [{ vi: 'A' }, { vi: 'C' }] })
   })
 
-  it('rebuilds a changed sentence, keeping its translation and the pinyin and meaning of words still there', () => {
-    const { lesson: next } = change(l, [{ id: 's0:zh', value: '他叫李贵。' }])
-    expect(next.sentences[0]).toEqual(s([w('他', 'tā'), w('叫', 'x'), w('李', 'lǐ'), w('贵', 'guì'), w('。')], 'Anh ấy tên Quý.'))
+  it('rebuilds a changed sentence: new pinyin, the translation and the meanings kept', () => {
+    const { lesson: next } = change(lesson('a', 'Chào', { sentences: [s([w('我', 'wǒ', 'tôi'), w('不', 'bú', 'không'), w('是', 'shì')], 'Dịch')] }), [{ id: 's0:zh', value: '我不来' }])
+    expect(next.sentences[0]).toEqual(s([w('我', 'x', 'tôi'), w('不', 'x', 'không'), w('来', 'x')], 'Dịch'))
+  })
+
+  it('keeps no meaning a repeated word had only once, and the old pinyin only where there is no new one', () => {
+    const l2 = lesson('a', 'Chào', { sentences: [s([w('他', 'tā'), w('还', 'hái', 'vẫn'), w('没', 'méi'), w('还', 'huán', 'trả'), w('书', 'shū')])] })
+    const { course: next } = applyChanges(course(l2), propose(l2, [{ id: 's0:zh', value: '她还没还书' }]), (zh) => s([...zh].map((c) => w(c)), ''))
+    expect(next.chapters[0]!.lessons[0]!.sentences[0]!.words).toEqual([w('她'), w('还'), w('没', 'méi'), w('还'), w('书', 'shū')])
   })
 
   it('splits words again, and drops a blank that no longer points at the same word', () => {
@@ -131,8 +145,69 @@ describe('toProposals and applyChanges', () => {
     expect(both.skipped).toBe(0)
   })
 
-  it('skips an option that would repeat another', () => {
-    expect(change(l, [{ id: 'q0:o1', value: 'a ' }])).toMatchObject({ applied: 0, skipped: 1 })
+  describe('a question with several changes', () => {
+    const q = (options: string[], answer: number) => lesson('a', 'Chào', { questions: [{ prompt: { vi: 'Ai?' }, options: options.map((vi) => ({ vi })), answer }] })
+    const after = (l3: LessonContent, changes: { id: string; value: string }[], only?: string[]) => {
+      const proposals = propose(l3, changes).filter((p) => !only || only.includes(p.fieldId))
+      const { course: next, applied, skipped } = applyChanges(course(l3), proposals, build)
+      const { options, answer } = next.chapters[0]!.lessons[0]!.questions[0]!
+      return { options: options.map((o) => o.vi).join(), answer: options[answer]!.vi, applied: applied.length, skipped: skipped.length }
+    }
+    const moved = [{ id: 'q0:o1', value: 'D' }, { id: 'q0:o2', value: 'B' }, { id: 'q0:answer', value: 'B' }]
+    it('the answer is the option that reads so in the end', () => {
+      expect(after(q(['A', 'B', 'C'], 0), moved)).toEqual({ options: 'A,D,B', answer: 'B', applied: 3, skipped: 0 })
+    })
+    it('an answer whose option was not accepted is skipped', () => {
+      expect(after(q(['A', 'B', 'C'], 0), [{ id: 'q0:o1', value: 'X' }, { id: 'q0:answer', value: 'X' }], ['q0:answer'])).toEqual({ options: 'A,B,C', answer: 'A', applied: 0, skipped: 1 })
+    })
+    it('follows the right answer when its text moves to another option', () => {
+      expect(after(q(['A', 'B', 'C'], 0), [{ id: 'q0:o0', value: 'D' }, { id: 'q0:o2', value: 'A' }])).toMatchObject({ options: 'D,B,A', answer: 'A' })
+    })
+    it('warns on a change to the right answer', () => {
+      expect(propose(q(['A', 'B'], 0), [{ id: 'q0:o0', value: 'D' }, { id: 'q0:o1', value: 'E' }]).map((p) => p.warning)).toEqual([text.course.revise.isAnswer, undefined])
+    })
+    it('checks repeats on the finished question', () => {
+      expect(after(q(['A', 'B', 'C'], 2), [{ id: 'q0:o0', value: 'B' }, { id: 'q0:o1', value: 'D' }])).toMatchObject({ options: 'B,D,C', answer: 'C', applied: 2 })
+      expect(after(q(['A', 'B'], 0), [{ id: 'q0:o1', value: 'a ' }, { id: 'q0:prompt', value: 'Là ai?' }])).toMatchObject({ options: 'A,B', applied: 1, skipped: 1 })
+    })
+    it('can mend a question that repeats already', () => {
+      expect(after(q(['A', 'B', 'B'], 0), [{ id: 'q0:prompt', value: 'Là ai?' }, { id: 'q0:o2', value: 'C' }])).toMatchObject({ options: 'A,B,C', applied: 2 })
+      expect(after(q(['B', 'B', 'B'], 0), [{ id: 'q0:o2', value: 'C' }])).toMatchObject({ options: 'B,B,C', applied: 1 })
+    })
+  })
+
+  it('says when a blank will be lost, before and after', () => {
+    const l4 = lesson('a', 'Chào', { sentences: [{ ...l.sentences[0]!, blank: 1 }] })
+    const lost = propose(l4, [{ id: 's0:words', value: '他=tā | 李贵=lǐ guì | 。' }])
+    expect(lost[0]!.warning).toBe(text.course.revise.losesBlank('李'))
+    expect(applyChanges(course(l4), lost, build).lostBlanks).toEqual(lost)
+    expect(propose(l4, [{ id: 's0:zh', value: '他叫王贵。' }])[0]!.warning).toBe(text.course.revise.losesBlank('李'))
+    const kept = propose(l4, [{ id: 's0:zh', value: '他叫李贵。' }])
+    expect(kept[0]!.warning).toBeUndefined()
+    expect(applyChanges(course(l4), kept, build).lostBlanks).toEqual([])
+  })
+
+  it('shows a split as it will be saved: an omitted meaning stays, and no change is no proposal', () => {
+    const [p] = propose(l, [{ id: 'p0-0:words', value: '我=wǒ|说=shuō|中文=zhōng wén|。' }])
+    expect(p!.to).toBe('我=wǒ=tôi | 说=shuō | 中文=zhōng wén | 。')
+    expect(propose(l, [{ id: 's0:words', value: '他=tā|李=lǐ|贵=guì|。' }])).toEqual([])
+  })
+
+  it('keeps Latin text as it is: no joined names, and a Latin speaker may be renamed', () => {
+    const tom = lesson('a', 'Chào', { sentences: [s([w('我', 'wǒ'), w('叫', 'jiào'), w(' Tom Smith'), w('。')]), s([w('Tom')])] })
+    expect(propose(tom, [{ id: 's0:words', value: '我=wǒ | 叫=jiào | Tom | Smith | 。' }])).toEqual([])
+    expect(propose(tom, [{ id: 's1:zh', value: 'Lisa' }])).toHaveLength(1)
+    const stray = lesson('a', 'Chào', { sentences: [s([w('觉', 'jué'), w(' '), w('得中', 'de zhōng'), w('文', 'wén')])] })
+    expect(change(stray, [{ id: 's0:words', value: '觉得=jué de | 中文=zhōng wén' }]).lesson.sentences[0]!.words).toEqual([w('觉得', 'jué de'), w('中文', 'zhōng wén')])
+  })
+
+  it('lists what AI proposed but cannot be used', () => {
+    const { dropped } = toProposals(l, lessonFields(l).fields, [{ id: 's0:words', value: '他=ta1 | 李=lǐ | 贵=guì | 。', why: '' }, { id: 's0:zh', value: '我叫 (Wǒ jiào) 李贵', why: '' }, { id: 'nope', value: 'x', why: '' }])
+    expect(dropped.map((d) => d.label)).toEqual([text.course.revise.words('Câu mẫu 1'), text.course.revise.zh('Câu mẫu 1')])
+  })
+
+  it('puts a text of several lines on one', () => {
+    expect(propose(l, [{ id: 's0:vi', value: 'Anh ấy\n tên Quý ạ.' }])[0]!.to).toBe('Anh ấy tên Quý ạ.')
   })
 
   it('a changed sentence wins over its new split', () => {

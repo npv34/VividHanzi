@@ -11,7 +11,8 @@ export function Dialog({ title, open, onClose, children, wide = false }: { title
   useEffect(() => {
     if (!open) return
     const opener = document.activeElement as HTMLElement | null
-    frame.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
+    const first = [...(frame.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find((el) => !(el as HTMLButtonElement).disabled)
+    ;(first ?? frame.current)?.focus()
     return () => opener?.focus()
   }, [open])
 
@@ -23,8 +24,10 @@ export function Dialog({ title, open, onClose, children, wide = false }: { title
     const first = items[0]
     const last = items[items.length - 1]
     if (!first || !last) return event.preventDefault()
-    const from = event.shiftKey ? first : last
-    if (document.activeElement !== from && document.activeElement !== frame.current) return
+    const active = document.activeElement as HTMLElement
+    // Not one of the items: the frame, or a heading focused by the dialog itself. Going back from it would leave
+    const outside = !items.includes(active)
+    if (outside ? !event.shiftKey && active !== frame.current : active !== (event.shiftKey ? first : last)) return
     event.preventDefault()
     ;(event.shiftKey ? last : first).focus()
   }

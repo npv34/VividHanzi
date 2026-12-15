@@ -48,7 +48,7 @@ describe('AI proposes changes from the note', () => {
     const { user, fake } = await open()
     const dialog = await openDialog(user)
     expect(dialog.getByRole('checkbox', { name: 'Chào' })).toBeChecked()
-    expect(dialog.getByRole('checkbox', { name: /^Ngủ/ })).toBeDisabled()
+    expect(dialog.getByRole('checkbox', { name: /^Ngủ/ })).not.toBeChecked()
     callRevise
       .mockResolvedValueOnce(reply([{ id: 's0:zh', value: '他叫李贵。' }, { id: 'title', value: 'Chào bạn' }]))
       .mockResolvedValueOnce(reply([{ id: 's0:vi', value: 'Anh ấy tên là Lý Quý.' }], [{ point: 'Thiếu hội thoại', why: 'cần PDF' }]))
@@ -94,14 +94,18 @@ describe('AI proposes changes from the note', () => {
     callRevise.mockReturnValueOnce(new Promise((r) => (finish = r)))
     await user.click(dialog.getByRole('button', { name: t.run(2) }))
     await user.click(dialog.getByRole('button', { name: text.course.complete.stop }))
+    expect(dialog.getByRole('button', { name: t.stopping })).toBeDisabled()
     finish(reply([]))
     expect(await dialog.findByText(t.stoppedByUser)).toBeInTheDocument()
     expect(dialog.getByText(t.none)).toBeInTheDocument()
     expect(callRevise).toHaveBeenCalledTimes(1)
   })
 
-  it('stays open with the ticks when saving fails', async () => {
-    const { user } = await open({}, () => ({ error: { code: '', message: 'TypeError: Failed to fetch' } }))
+  it.each([
+    ['a lost connection', { code: '', message: 'TypeError: Failed to fetch' }, text.error],
+    ['a conflict', { code: 'PT409', message: 'conflict' }, t.conflict],
+  ])('stays open with the ticks and says why after %s', async (_, error, message) => {
+    const { user } = await open({}, () => ({ error }))
     const dialog = await openDialog(user)
     callRevise.mockResolvedValue(reply([{ id: 'title', value: 'Mới' }]))
     await user.click(dialog.getByRole('button', { name: t.run(2) }))
@@ -109,7 +113,24 @@ describe('AI proposes changes from the note', () => {
     const apply = dialog.getByRole('button', { name: t.apply(1) })
     await waitFor(() => expect(apply).toBeEnabled())
     await user.click(apply)
-    await waitFor(() => expect(apply).toBeEnabled())
+    expect(await dialog.findByText(message)).toBeInTheDocument()
     expect(dialog.getAllByRole('checkbox')[0]).toBeChecked()
+  })
+
+  it('stays open with what could not be applied, and lists what AI got wrong', async () => {
+    const { user, fake } = await open({ review_note: 'Chào · Câu hỏi sai', draft: { ...row.draft, chapters: [{ ...row.draft.chapters[0]!, lessons: [{ ...lesson('a', 'Chào'), questions: [{ prompt: { vi: 'Ai?' }, options: [{ vi: 'A' }, { vi: 'B' }], answer: 0 }] as never }] }] } })
+    const dialog = await openDialog(user)
+    callRevise.mockResolvedValueOnce(reply([{ id: 'title', value: 'Chào bạn' }, { id: 'q0:o1', value: 'C' }, { id: 'q0:answer', value: 'C' }, { id: 's0:zh', value: 'Ta jiao Li Gui' }]))
+    await user.click(dialog.getByRole('button', { name: t.run(1) }))
+    expect(await dialog.findByText(new RegExp('Ta jiao Li Gui'))).toBeInTheDocument()
+    await user.click(dialog.getByRole('checkbox', { name: new RegExp(t.title) }))
+    await user.click(dialog.getByRole('checkbox', { name: new RegExp(t.answer(1)) }))
+    const apply = dialog.getByRole('button', { name: t.apply(2) })
+    await waitFor(() => expect(apply).toBeEnabled())
+    await user.click(apply)
+    expect(await dialog.findByText(t.skipped(1))).toBeInTheDocument()
+    expect(saves(fake.calls)[0]!.chapters[0]!.lessons[0]!.title.vi).toBe('Chào bạn')
+    expect(dialog.queryByRole('checkbox', { name: new RegExp(`^${t.title}`) })).not.toBeInTheDocument()
+    expect(dialog.getAllByRole('checkbox')).toHaveLength(2)
   })
 })

@@ -4,6 +4,7 @@ import { Button } from '../../../../src/components/ui/Button.tsx'
 import { ProgressBar } from '../../../../src/components/ui/ProgressBar.tsx'
 import type { CourseContent } from '../../../../src/features/content/course.ts'
 import { useDictionaryStore } from '../../../../src/features/dictionary/dictionaryContext.ts'
+import { toFailure } from '../contentFailure.ts'
 import { aiErrorMessage, AiFillError, callRevise } from '../../ai/aiApi.ts'
 import { Dialog } from '../../components/Dialog.tsx'
 import { useToast } from '../../components/toastContext.ts'
@@ -24,7 +25,7 @@ type Props = {
   onClose: () => void
 }
 
-type Phase = { state: 'pick' } | { state: 'reading'; done: number } | { state: 'check'; stopped: string | null } | { state: 'saving' }
+type Phase = { state: 'pick' } | { state: 'reading'; done: number; stopping?: boolean } | { state: 'check'; messages: string[] } | { state: 'saving' }
 type Left = { title: string; point: string; why: string }
 
 const keyOf = (p: Proposal) => `${p.lessonId}|${p.fieldId}`
@@ -35,6 +36,12 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
   const store = useDictionaryStore()
   const { annotate, failed } = useAnnotate()
   const [lessons] = useState(() => course().chapters.flatMap((c) => c.lessons))
+  // Two lessons with one title ("Ôn tập") are told apart by their chapter
+  const [names] = useState(() => {
+    const titles = lessons.map((l) => l.title.vi)
+    const full = (chapter: string, title: string) => (titles.filter((x) => x === title).length > 1 ? `${chapter} · ${title}` : title)
+    return new Map(course().chapters.flatMap((c) => c.lessons.map((l) => [l.id, full(c.title.vi, l.title.vi)] as const)))
+  })
   const [split] = useState(() => splitNote(note, lessons))
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(split.own.keys()))
   const [phase, setPhase] = useState<Phase>({ state: 'pick' })
@@ -52,23 +59,25 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
 
   const plan = planRevise({ ...course(), chapters: [{ id: '', title: { vi: '' }, lessons }] }, note, chosen)
   const touched = (id: string) => split.general.length > 0 || split.own.has(id)
-  const titleOf = (id: string) => lessons.find((l) => l.id === id)?.title.vi ?? ''
+  const titleOf = (id: string) => names.get(id) ?? ''
   const busy = phase.state === 'reading' || phase.state === 'saving'
 
   const ask = async () => {
     const controller = new AbortController()
     stop.current = controller
     setPhase({ state: 'reading', done: 0 })
-    setLeft([...plan.notSent.map((line) => ({ title: '', point: t.notSent(line), why: '' })), ...plan.tooLong.map((label) => ({ title: '', point: t.tooLong(label), why: '' }))])
+    setLeft([...plan.tooLong.map((label) => ({ title: '', point: t.tooLong(label), why: '' }))])
     let stopped: string | null = null
     for (const [i, call] of plan.calls.entries()) {
-      setPhase({ state: 'reading', done: i })
+      setPhase((now) => ({ state: 'reading', done: i, stopping: now.state === 'reading' && now.stopping }))
       try {
         const { lessonId, ...request } = call
         const reply = await callRevise(client, request)
         const lesson = lessons.find((l) => l.id === lessonId)!
-        setProposals((now) => [...now, ...toProposals(lesson, call.fields, reply.changes)])
-        setLeft((now) => [...now, ...reply.left.map((l) => ({ ...l, title: call.lesson }))])
+        const { proposals: made, dropped } = toProposals(lesson, call.fields, reply.changes)
+        setProposals((now) => [...now, ...made])
+        const title = titleOf(lessonId)
+        setLeft((now) => [...now, ...reply.left.map((l) => ({ ...l, title })), ...dropped.map((d) => ({ title, point: t.unusable(d.label, d.value), why: '' }))])
       } catch (error) {
         stopped = t.stopped(error instanceof AiFillError ? aiErrorMessage(error) : text.error)
         break
@@ -78,7 +87,7 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
         break
       }
     }
-    setPhase({ state: 'check', stopped })
+    setPhase({ state: 'check', messages: stopped ? [stopped] : [] })
   }
 
   const apply = async () => {
@@ -94,13 +103,24 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
         result = applyChanges(now, ticked, (zh) => draftSentence(zh, store.wordIndex, annotate))
         return result.course
       })
-    } catch {
-      if (!result) toast.error(text.error) // else saveNow already showed why
-      return setPhase({ state: 'check', stopped: null })
+    } catch (error) {
+      const failure = toFailure(error)
+      return setPhase({ state: 'check', messages: [failure.kind === 'conflict' ? t.conflict : failure.message] })
     }
-    if (result!.applied.length > 0) toast.success(t.applied(result!.applied.length))
-    if (result!.skipped.length > 0) toast.error(t.skipped(result!.skipped.length))
-    onClose()
+    const { applied, skipped, lostBlanks } = result!
+    if (applied.length > 0) toast.success(t.applied(applied.length))
+    if (skipped.length === 0 && lostBlanks.length === 0) return onClose()
+    // Something still needs the writer: stay, with what was not applied
+    const done = new Set(applied.map(keyOf))
+    setProposals((now) => now.filter((p) => !done.has(keyOf(p))))
+    setAccepted(new Set())
+    setPhase({
+      state: 'check',
+      messages: [
+        ...(skipped.length > 0 ? [t.skipped(skipped.length)] : []),
+        ...(lostBlanks.length > 0 ? [t.blanksLost(lostBlanks.map((p) => `${titleOf(p.lessonId)} · ${p.label}`).join('; '))] : []),
+      ],
+    })
   }
 
   const toggle = (set: ReadonlySet<string>, id: string) => {
@@ -120,9 +140,9 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
               {lessons.map((lesson) => (
                 <li key={lesson.id}>
                   <label className="flex items-center gap-2">
-                    <input type="checkbox" checked={chosen.has(lesson.id)} disabled={!touched(lesson.id)} onChange={() => setChosen(toggle(chosen, lesson.id))} />
+                    <input type="checkbox" checked={chosen.has(lesson.id)} onChange={() => setChosen(toggle(chosen, lesson.id))} />
                     <span className={touched(lesson.id) ? '' : 'text-ink-muted'}>
-                      {lesson.title.vi}
+                      {titleOf(lesson.id)}
                       {!touched(lesson.id) && ` (${t.notMentioned})`}
                     </span>
                   </label>
@@ -130,6 +150,13 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
               ))}
             </ul>
           </fieldset>
+          {plan.notSent.length > 0 && (
+            <ul role="alert" className="list-disc pl-5 text-sm text-danger">
+              {plan.notSent.map((line) => (
+                <li key={line}>{t.notSent(line.length > 120 ? `${line.slice(0, 120)}…` : line)}</li>
+              ))}
+            </ul>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
               {text.bulk.cancel}
@@ -146,8 +173,15 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
             {t.reading(plan.calls[phase.done]!.lesson, phase.done + 1, plan.calls.length)}
           </p>
           <div className="flex justify-end">
-            <Button variant="secondary" onClick={() => stop.current?.abort()}>
-              {text.course.complete.stop}
+            <Button
+              variant="secondary"
+              disabled={phase.stopping}
+              onClick={() => {
+                stop.current?.abort()
+                setPhase({ ...phase, stopping: true })
+              }}
+            >
+              {phase.stopping ? t.stopping : text.course.complete.stop}
             </Button>
           </div>
         </div>
@@ -156,11 +190,12 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
           <p ref={heading} tabIndex={-1} className="outline-none">
             {proposals.length > 0 ? t.check : t.none}
           </p>
-          {phase.state === 'check' && phase.stopped && (
-            <p role="alert" className="text-danger">
-              {phase.stopped}
-            </p>
-          )}
+          {phase.state === 'check' &&
+            phase.messages.map((message) => (
+              <p key={message} role="alert" className="text-danger">
+                {message}
+              </p>
+            ))}
           {failed && (
             <p role="alert" className="text-danger">
               {text.reading.engineError}
@@ -185,6 +220,7 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
                             <span>
                               {t.to}: <ins className="no-underline">{showChange(p).to || t.empty}</ins>
                             </span>
+                            {p.warning && <span className="text-sm text-danger">⚠ {p.warning}</span>}
                             {p.why && <span className="text-sm text-ink-muted">{p.why}</span>}
                           </span>
                         </label>
