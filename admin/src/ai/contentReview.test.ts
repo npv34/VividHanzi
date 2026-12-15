@@ -67,6 +67,18 @@ describe('planRow', () => {
     expect(JSON.parse(p.units[2]!.content).dialogue.paragraphs).toHaveLength(1)
   })
 
+  it('sends the questions next to the dialogue they are about, with the answer as text', () => {
+    const questions = [{ prompt: vi_('Ai?'), options: [vi_('Giáo viên'), vi_('Học sinh')], answer: 1 }]
+    const sentOf = (d: object) => planRow(course([{ ...lesson('a', 'Chào', 1, 3500), questions, dialogue: d }])).units.slice(1).map((u) => JSON.parse(u.content))
+    const asked = [{ prompt: 'Ai?', options: ['Giáo viên', 'Học sinh'], answer: 'Học sinh' }]
+    const [own, apart] = sentOf(dialogue(3500))
+    expect(own.questions).toBeUndefined()
+    expect(apart.questions).toEqual(asked)
+    const [, head] = sentOf({ ...dialogue(5), paragraphs: Array.from({ length: 12 }, () => ({ sentences: [sent(600), sent(5)] })) })
+    expect(head).toMatchObject({ questions: asked, dialogue: { text: Array(12).fill('我我') } })
+    expect(sentOf(dialogue(5))[0].questions).toEqual(asked)
+  })
+
   it('splits a dialogue that is over the cap by itself, losing nothing', () => {
     const long = { ...dialogue(5), paragraphs: Array.from({ length: 22 }, () => ({ sentences: [sent(600)] })) }
     const p = planRow(course([{ ...lesson('a', 'Chào', 1), dialogue: long }]))
@@ -164,10 +176,10 @@ describe('verdict', () => {
   it('is never ok for a plan with nothing to read', () => {
     expect(verdict({ rowId: 'a', units: [], tooLong: [] }, new Map())).toBeNull()
   })
-  it('caps the issues at 10', () => {
+  it('keeps the issues of every unit', () => {
     const q = plan('a', 5)
     const r = new Map(q.units.map((u) => [u.id, { id: u.id, ok: false, issues: ['1', '2', '3'] }]))
-    expect(verdict(q, r)!.issues).toHaveLength(10)
+    expect(verdict(q, r)!.issues).toHaveLength(15)
   })
   it('is not ok when something was too long, and lists that first', () => {
     const q = plan('a', 1, ['Dài quá'])

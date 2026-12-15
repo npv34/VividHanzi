@@ -45,6 +45,10 @@ it('tells AI that the pinyin of a grammar note is toneless on purpose', () => {
   expect(buildContentReviewRequest([unit('a')], 'm').messages[0]!.content).toContain('không báo thiếu dấu thanh')
 })
 
+it('tells AI how readings and lessons write pinyin', () => {
+  expect(buildContentReviewRequest([unit('a')], 'm').messages[0]!.content).toContain('"nǎ r" cho 哪儿')
+})
+
 describe('parseReviewReply', () => {
   it('keeps asked ids only, clears issues of ok units, caps issues at 3, leaves out missing units', () => {
     const body = reply({

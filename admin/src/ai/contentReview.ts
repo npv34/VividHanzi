@@ -8,8 +8,6 @@ import { contentTitle, type ContentRow } from '../content/contentApi.ts'
 import { text } from '../text.ts'
 import { labelFor, type ReviewLabel, type StoredReview } from './grammarReview.ts'
 
-export const ROW_MAX_ISSUES = 10
-
 export interface RowPlan {
   rowId: string
   units: (ReviewUnit & { where: string })[]
@@ -102,25 +100,27 @@ function readingPieces(row: ContentRow): Piece[] {
   return [...pieces, ...paragraphRuns(readingParagraphs(r), (paragraphs) => ({ paragraphs }))]
 }
 
-/** One piece; over the cap, the dialogue goes apart, and a dialogue still over it is split by paragraphs. */
+/** One piece; over the cap, the dialogue goes apart with the questions about it, and a dialogue still over it is split by paragraphs. */
 function lessonPieces(l: LessonContent, where: string): Piece[] {
   const rest = {
     title: l.title.vi,
     words: l.words.map((id) => ({ zh: bare(id), meaning: l.meanings?.[id]?.vi ?? '' })),
     sentences: l.sentences.map(lessonSentence),
-    questions: l.questions.map((q) => ({ prompt: q.prompt.vi, options: q.options.map((o) => o.vi), answer: q.answer })),
   }
+  // The answer as text: AI miscounts an index
+  const questions = l.questions.map((q) => ({ prompt: q.prompt.vi, options: q.options.map((o) => o.vi), answer: q.options[q.answer]!.vi }))
   const dialogue = l.dialogue && { ...readingHead(l.dialogue), paragraphs: readingParagraphs(l.dialogue) }
-  const whole = JSON.stringify({ ...rest, dialogue })
+  const whole = JSON.stringify({ ...rest, questions, dialogue })
   if (!dialogue || whole.length <= UNIT_MAX_CHARS) return [{ where, content: whole }]
   const own = { where, content: JSON.stringify(rest) }
   const title = l.title.vi
-  const apart = { where: text.aiReview.dialogueOf(where), content: JSON.stringify({ title, dialogue }) }
+  const apart = { where: text.aiReview.dialogueOf(where), content: JSON.stringify({ title, questions, dialogue }) }
   if (apart.content.length <= UNIT_MAX_CHARS) return [own, apart]
   const { paragraphs, ...head } = dialogue
   return [
     own,
-    { where: apart.where, content: JSON.stringify({ title, dialogue: head }) },
+    // The questions are checked against the whole dialogue, here as plain text
+    { where: apart.where, content: JSON.stringify({ title, questions, dialogue: { ...head, text: paragraphs.map((p) => p.sentences.map((s) => s.zh).join('')) } }) },
     ...paragraphRuns(paragraphs, (run) => ({ title, dialogue: { paragraphs: run } })).map((p) => ({ ...p, where: `${apart.where} · ${p.where}` })),
   ]
 }
@@ -180,7 +180,7 @@ export function verdict(plan: RowPlan, results: Map<string, ReviewResult>): { ok
   const issues = [
     ...plan.tooLong,
     ...plan.units.flatMap((u) => (results.get(u.id)?.issues ?? []).map((i) => (u.where ? `${u.where} · ${i}` : i))),
-  ].slice(0, ROW_MAX_ISSUES)
+  ]
   return { ok: !flagged && !missing, issues: flagged ? issues : [] }
 }
 
