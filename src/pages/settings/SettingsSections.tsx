@@ -1,17 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button } from '../components/ui/Button.tsx'
-import { Card } from '../components/ui/Card.tsx'
-import { CheckboxRow } from '../components/ui/CheckboxRow.tsx'
-import { PageHeader } from '../components/ui/PageHeader.tsx'
-import { ExportData } from '../features/export/components/ExportData.tsx'
-import { InstallSetting } from '../features/install/components/InstallSetting.tsx'
-import { ToneLegend } from '../features/dictionary/components/ToneLegend.tsx'
-import { useProgress } from '../features/progress/progressContext.ts'
-import { DAILY_GOAL_OPTIONS, SESSION_SIZE_OPTIONS } from '../features/settings/settings.ts'
-import { ExerciseTypesChoice } from '../features/settings/components/ExerciseTypesChoice.tsx'
-import { useSettings } from '../features/settings/settingsContext.ts'
-import { THEME_OPTIONS } from '../features/settings/theme.ts'
-import { t } from '../i18n/index.ts'
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '../../components/ui/Button.tsx'
+import { CheckboxRow } from '../../components/ui/CheckboxRow.tsx'
+import { ExportData } from '../../features/export/components/ExportData.tsx'
+import { ToneLegend } from '../../features/dictionary/components/ToneLegend.tsx'
+import { useProgress } from '../../features/progress/progressContext.ts'
+import { DAILY_GOAL_OPTIONS, SESSION_SIZE_OPTIONS } from '../../features/settings/settings.ts'
+import { ExerciseTypesChoice } from '../../features/settings/components/ExerciseTypesChoice.tsx'
+import { useSettings } from '../../features/settings/settingsContext.ts'
+import { THEME_OPTIONS } from '../../features/settings/theme.ts'
+import { t } from '../../i18n/index.ts'
+import { LANGUAGE_OPTIONS, THEME_LABELS } from './options.ts'
 
 const SOURCE_CODE_URL = 'https://github.com/npv34/VividHanzi'
 
@@ -66,76 +64,81 @@ const DATA_SOURCES = [
   },
 ] as const
 
-export function SettingsPage() {
+export function LanguageSettings() {
   return (
-    <>
-      <PageHeader title={t('nav.settings')} description={t('settings.description')} />
-      <div className="flex max-w-2xl flex-col gap-4 sm:gap-6">
-        <SettingsSection title={t('settings.practice')}>
-          <div className="flex flex-col gap-4">
-            <SessionSizeSetting />
-            <DailyGoalSetting />
-            <ExerciseTypesSetting />
-          </div>
-        </SettingsSection>
-        <SettingsSection title={t('settings.appearance')}>
-          <div className="flex flex-col gap-4">
-            <ThemeSetting />
-            <UiLanguageSetting />
-            <MeaningLanguageSetting />
-          </div>
-        </SettingsSection>
-        <SettingsSection title={t('settings.tones')}>
-          <div className="flex flex-col gap-4">
-            <ToggleSetting setting="toneColors" label={t('settings.toneColors')} hint={t('settings.toneColorsHint')} />
-            <ToggleSetting setting="toneNumbers" label={t('settings.toneNumbers')} hint={t('settings.toneNumbersHint')} />
-            <ToneLegend className="border-t border-line pt-4" />
-          </div>
-        </SettingsSection>
-        <SettingsSection title={t('settings.speech')}>
-          <ToggleSetting setting="autoSpeak" label={t('settings.autoSpeak')} hint={t('settings.autoSpeakHint')} />
-          <ToggleSetting setting="soundEffects" label={t('settings.soundEffects')} hint={t('settings.soundEffectsHint')} />
-        </SettingsSection>
-        <SettingsSection title={t('settings.app')}>
-          <InstallSetting />
-        </SettingsSection>
-        <SettingsSection title={t('export.title')}>
-          <ExportData />
-        </SettingsSection>
-        <SettingsSection title={t('settings.data')}>
-          <ResetProgress />
-        </SettingsSection>
-        <SettingsSection title={t('settings.about')}>
-          <ul className="flex flex-col gap-2">
-            {DATA_SOURCES.map((source) => (
-              <li key={source.name}>
-                {t(source.labelKey)}:{' '}
-                <a href={source.url} className="text-accent-strong underline underline-offset-2">
-                  {source.name}
-                </a>{' '}
-                ({source.license})
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-sm text-ink-muted">{t('settings.aboutLicense')}</p>
-          <p className="mt-3 text-sm text-ink-muted">
-            {t('settings.aboutSourceCode')}{' '}
-            <a href={SOURCE_CODE_URL} className="text-accent-strong underline underline-offset-2">
-              GitHub
-            </a>
-          </p>
-        </SettingsSection>
-      </div>
-    </>
+    <div className="flex flex-col gap-4">
+      <UiLanguageSetting />
+      <MeaningLanguageSetting />
+    </div>
   )
 }
 
-function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+export function StudySettings() {
   return (
-    <Card>
-      <h2 className="mb-4 text-lg font-semibold">{title}</h2>
-      {children}
-    </Card>
+    <div className="flex flex-col gap-4">
+      <SessionSizeSetting />
+      <DailyGoalSetting />
+      <ExerciseTypesSetting />
+    </div>
+  )
+}
+
+export function ToneSettings() {
+  return (
+    <div className="flex flex-col gap-4">
+      <ToggleSetting setting="toneColors" label={t('settings.toneColors')} hint={t('settings.toneColorsHint')} />
+      <ToggleSetting setting="toneNumbers" label={t('settings.toneNumbers')} hint={t('settings.toneNumbersHint')} />
+      <ToneLegend className="border-t border-line pt-4" />
+    </div>
+  )
+}
+
+export function SoundSettings() {
+  return (
+    <div className="flex flex-col gap-4">
+      <ToggleSetting setting="autoSpeak" label={t('settings.autoSpeak')} hint={t('settings.autoSpeakHint')} />
+      <ToggleSetting setting="soundEffects" label={t('settings.soundEffects')} hint={t('settings.soundEffectsHint')} />
+    </div>
+  )
+}
+
+export function DataSettings() {
+  return (
+    <div className="flex flex-col gap-6">
+      <section>
+        <h2 className="mb-3 text-lg font-semibold">{t('export.title')}</h2>
+        <ExportData />
+      </section>
+      <section className="border-t border-line pt-6">
+        <h2 className="mb-3 text-lg font-semibold">{t('settings.reset')}</h2>
+        <ResetProgress />
+      </section>
+    </div>
+  )
+}
+
+export function AboutSettings() {
+  return (
+    <>
+      <ul className="flex flex-col gap-2">
+        {DATA_SOURCES.map((source) => (
+          <li key={source.name}>
+            {t(source.labelKey)}:{' '}
+            <a href={source.url} className="text-accent-strong underline underline-offset-2">
+              {source.name}
+            </a>{' '}
+            ({source.license})
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-sm text-ink-muted">{t('settings.aboutLicense')}</p>
+      <p className="mt-3 text-sm text-ink-muted">
+        {t('settings.aboutSourceCode')}{' '}
+        <a href={SOURCE_CODE_URL} className="text-accent-strong underline underline-offset-2">
+          GitHub
+        </a>
+      </p>
+    </>
   )
 }
 
@@ -203,13 +206,7 @@ function NumberChoiceSetting<T extends number>({ name, legend, hint, options, va
   )
 }
 
-const THEME_LABELS = {
-  system: 'settings.themeSystem',
-  light: 'settings.themeLight',
-  dark: 'settings.themeDark',
-} as const
-
-function ThemeSetting() {
+export function ThemeSetting() {
   const { settings, updateSettings } = useSettings()
   return (
     <fieldset>
@@ -306,12 +303,6 @@ function ResetProgress() {
     </div>
   )
 }
-
-/** Shared by the interface language and the meaning language. */
-const LANGUAGE_OPTIONS = [
-  { value: 'vi', label: 'Tiếng Việt' },
-  { value: 'en', label: 'English' },
-] as const
 
 function UiLanguageSetting() {
   const { settings, updateSettings } = useSettings()
