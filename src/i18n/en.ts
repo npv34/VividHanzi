@@ -253,7 +253,7 @@ export const en = {
   'export.downloaded': 'File downloaded.',
   'settings.data': 'Your data',
   'settings.dataDescription': 'Your progress is saved only in this browser.',
-  'settings.dataDescriptionSynced': 'Your progress is saved in this browser and synced with your account. Deleting it here also deletes the synced copy, but it can come back if another device has changes that were not synced yet.',
+  'settings.dataDescriptionSynced': 'Your progress is saved in this browser and synced with your account. Deleting it here also deletes it on your other devices when they sync.',
   'settings.reset': 'Delete progress',
   'settings.resetConfirm': 'This deletes all your answers, reviews and streaks. It cannot be undone.',
   'settings.resetConfirmButton': 'Yes, delete everything',

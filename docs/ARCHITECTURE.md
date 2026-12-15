@@ -650,6 +650,7 @@ synced across devices.
   remounted to load it.
 - **Merge** (`merge.ts`): for each character or word, the one reviewed
   latest is kept; for each day, the record with more answers; sets are unioned.
+  Progress the user deleted does not come back (`resetAt`, see ACCOUNTS.md).
   It only happens when both sides have changed or the first time a
   device uses the account. Known limitation: a set removed on one
   device comes back if another device had it and both had changed

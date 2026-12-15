@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CustomSet } from '../customSets/types.ts'
-import type { ItemProgress } from '../progress/types.ts'
+import type { ItemProgress, ProgressData } from '../progress/types.ts'
 import { mergeCustomSets, mergeMyStudies, mergeProgress } from './merge.ts'
 
 function item(itemId: ItemProgress['itemId'], lastReviewedAt: string, timesSeen = 1): ItemProgress {
@@ -95,6 +95,52 @@ describe('mergeProgress', () => {
       '2026-09-28': { answers: 10, correct: 8 },
       '2026-09-29': { answers: 2, correct: 1 },
     })
+  })
+})
+
+describe('mergeProgress after progress was deleted', () => {
+  // Noon, so the local day is the same wherever the tests run
+  const at = (day: string) => `2026-09-${day}T12:00:00.000Z`
+  const side = (days: string[], resetAt?: string): ProgressData => ({
+    items: Object.fromEntries(days.map((d) => [`char:${d}`, item(`char:${d}`, at(d))])),
+    writing: Object.fromEntries(days.map((d) => [`char:${d}`, item(`char:${d}`, at(d))])),
+    writingTaught: Object.fromEntries(days.map((d) => [d, at(d)])),
+    activity: Object.fromEntries(days.map((d) => [`2026-09-${d}`, { answers: 5, correct: 5 }])),
+    excluded: Object.fromEntries(days.map((d) => [`char:${d}`, { excluded: true, changedAt: at(d) }])),
+    ...(resetAt && { resetAt }),
+  })
+  const kept = (p: ProgressData) => [p.items, p.writing, p.writingTaught, p.activity, p.excluded].map((r) => Object.keys(r).map((k) => k.slice(-2)).toSorted().join(' '))
+
+  it('what the other side had before the deletion does not come back', () => {
+    const deleted = side([], at('20'))
+    const old = side(['10', '19'])
+    for (const merged of [mergeProgress(deleted, old), mergeProgress(old, deleted)]) {
+      expect(kept(merged)).toEqual(['', '', '', '', ''])
+      expect(merged.resetAt).toBe(at('20'))
+    }
+  })
+
+  it('keeps what either side studied after it', () => {
+    const merged = mergeProgress(side(['21'], at('20')), side(['10', '22']))
+    expect(kept(merged)).toEqual(Array(5).fill('21 22'))
+  })
+
+  it('keeps the rest of the day of the deletion on the side that deleted', () => {
+    expect(mergeProgress(side(['20'], at('20')), side(['20', '19'])).activity).toEqual({ '2026-09-20': { answers: 5, correct: 5 } })
+  })
+
+  it('filters nothing once both sides know of the same deletion', () => {
+    expect(kept(mergeProgress(side(['10'], at('20')), side(['11'], at('20'))))).toEqual(Array(5).fill('10 11'))
+  })
+
+  it('the later of two deletions wins', () => {
+    const merged = mergeProgress(side(['16'], at('15')), side(['21'], at('20')))
+    expect(kept(merged)).toEqual(Array(5).fill('21'))
+    expect(merged.resetAt).toBe(at('20'))
+  })
+
+  it('adds no date when nothing was ever deleted', () => {
+    expect(mergeProgress(side(['10']), side(['11']))).not.toHaveProperty('resetAt')
   })
 })
 

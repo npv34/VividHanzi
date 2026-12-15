@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStorage } from '../../test/memoryStorage.ts'
-import { createEmptyProgress, recordAnswer, recordWritingAnswer, setItemExcluded } from './progress.ts'
+import { createEmptyProgress, recordAnswer, recordWritingAnswer, resetProgress, setItemExcluded } from './progress.ts'
 import { loadProgress, PROGRESS_STORAGE_KEY, saveProgress } from './storage.ts'
 
 const now = new Date(2026, 8, 28, 10, 0)
@@ -101,5 +101,19 @@ describe('skills in saved progress', () => {
     saved.items['word:你好'].skills = { tones: 'oops' }
     storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(saved))
     expect(loadProgress(storage).items['word:你好']).toBeUndefined()
+  })
+})
+
+describe('when the progress was deleted', () => {
+  it('is saved and loaded; a bad date is dropped, not the progress', () => {
+    const storage = memoryStorage()
+    const progress = recordAnswer(resetProgress(new Date()), 'char:你', true, new Date())
+    saveProgress(progress, storage)
+    expect(loadProgress(storage)).toEqual(progress)
+    for (const resetAt of ['not a date', 5, null]) {
+      storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({ version: 1, ...progress, resetAt }))
+      expect(loadProgress(storage)).not.toHaveProperty('resetAt')
+      expect(loadProgress(storage).items).toEqual(progress.items)
+    }
   })
 })

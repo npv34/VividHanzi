@@ -53,8 +53,8 @@ describe('ProgressProvider', () => {
 
     act(() => getContext().resetProgress())
 
-    expect(getContext().progress).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {} })
-    expect(loadProgress(storage)).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {} })
+    expect(getContext().progress).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, resetAt: expect.any(String) })
+    expect(loadProgress(storage)).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, resetAt: expect.any(String) })
   })
 
   it('useProgress outside the provider throws a clear error', () => {

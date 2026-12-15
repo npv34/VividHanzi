@@ -5,11 +5,15 @@
  * The general rule is to lose nothing: each item keeps its most recent
  * version, and anything that exists on only one side is kept.
  */
+import { addDays, toDateKey } from '../../lib/dates.ts'
 import type { CustomSet } from '../customSets/types.ts'
 import type { MyStudies } from '../myStudies/myStudies.ts'
 import type { DailyActivity, ExcludedItem, ItemProgress, ProgressData } from '../progress/types.ts'
 
-export function mergeProgress(local: ProgressData, remote: ProgressData): ProgressData {
+export function mergeProgress(localSide: ProgressData, remoteSide: ProgressData): ProgressData {
+  const resetAt = [localSide.resetAt, remoteSide.resetAt].filter((date) => date !== undefined).toSorted().at(-1)
+  const local = withoutDeleted(localSide, resetAt)
+  const remote = withoutDeleted(remoteSide, resetAt)
   const items = mergeRecords(local.items, remote.items)
   const writing = mergeRecords(local.writing, remote.writing)
 
@@ -32,7 +36,26 @@ export function mergeProgress(local: ProgressData, remote: ProgressData): Progre
     const other = writingTaught[character]
     if (!other || date < other) writingTaught[character] = date
   }
-  return { items, writing, writingTaught, activity, excluded }
+  return { items, writing, writingTaught, activity, excluded, ...(resetAt !== undefined && { resetAt }) }
+}
+
+/**
+ * One side without what the user deleted at `resetAt`. A side that already
+ * carries that date has been emptied, so all it has is newer.
+ */
+function withoutDeleted(side: ProgressData, resetAt: string | undefined): ProgressData {
+  if (resetAt === undefined || side.resetAt === resetAt) return side
+  const keep = <T>(record: Record<string, T>, dateOf: (value: T, key: string) => string, from = resetAt): Record<string, T> =>
+    Object.fromEntries(Object.entries(record).filter(([key, value]) => dateOf(value, key) >= from))
+  const reviewed = (item: ItemProgress | undefined) => item!.lastReviewedAt
+  return {
+    items: keep(side.items, reviewed),
+    writing: keep(side.writing, reviewed),
+    writingTaught: keep(side.writingTaught, (date) => date),
+    excluded: keep(side.excluded, (item) => item!.changedAt),
+    // Only whole days are known: the day of the deletion counts as before it
+    activity: keep(side.activity, (_, day) => day, toDateKey(addDays(new Date(resetAt), 1))),
+  }
 }
 
 type ProgressRecords = ProgressData['items']

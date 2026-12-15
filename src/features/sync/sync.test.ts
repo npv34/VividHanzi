@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStorage } from '../../test/memoryStorage.ts'
-import { createEmptyProgress, recordAnswer } from '../progress/progress.ts'
+import { createEmptyProgress, recordAnswer, resetProgress } from '../progress/progress.ts'
 import { loadProgress, PROGRESS_STORAGE_KEY, saveProgress } from '../progress/storage.ts'
 import { readSnapshot, type Snapshot } from './snapshot.ts'
 import { syncUserData, type CloudCopy, type CloudStore } from './sync.ts'
@@ -188,5 +188,64 @@ describe('syncUserData', () => {
     await syncUserData({ cloud, userId: 'user-1', storage, changeCount: () => changes })
 
     expect(loadSyncState(storage)?.dirty).toBe(true)
+  })
+
+  describe('after deleting the progress', () => {
+    const wednesday = new Date(2026, 8, 30, 10, 0)
+    const items = (storage: ReturnType<typeof memoryStorage>) => Object.keys(loadProgress(storage).items).toSorted()
+    const withReset = (date: Date) => {
+      const storage = memoryStorage()
+      saveProgress(resetProgress(date), storage)
+      return storage
+    }
+
+    it('it stays deleted on every device, even if another one had studied meanwhile', async () => {
+      const cloud = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt: 'T2' })
+      const phone = withReset(tuesday)
+      saveSyncState({ userId: 'user-1', syncedAt: 'T1', dirty: true }, phone) // another device uploaded T2
+      await syncUserData({ cloud, userId: 'user-1', storage: phone, changeCount: noChanges })
+      expect(items(phone)).toEqual([])
+
+      // A computer with older work not uploaded yet
+      const computer = storageWithAnswer('char:你', monday)
+      saveSyncState({ userId: 'user-1', syncedAt: 'T2', dirty: true }, computer)
+      await syncUserData({ cloud, userId: 'user-1', storage: computer, changeCount: noChanges })
+      expect(items(computer)).toEqual([])
+
+      // And one that studied after the deletion keeps that
+      const tablet = storageWithAnswer('char:你', wednesday)
+      saveSyncState({ userId: 'user-1', syncedAt: 'T2', dirty: true }, tablet)
+      await syncUserData({ cloud, userId: 'user-1', storage: tablet, changeCount: noChanges })
+      expect(items(tablet)).toEqual(['char:你'])
+    })
+
+    it('deleting while signed out does not delete the account when signing in', async () => {
+      const cloud = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt: 'T1' })
+      const storage = withReset(tuesday)
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual(['char:好'])
+      expect(loadProgress(storage).resetAt).toBeUndefined()
+    })
+
+    it("deleting while signed out does not delete the account's changes set aside in this browser", async () => {
+      const cloud = fakeCloud({ data: {}, updatedAt: 'T1' })
+      const storage = withReset(tuesday)
+      storage.setItem('hanzivocab.pending.user-1', JSON.stringify(readSnapshot(storageWithAnswer('char:好', monday))))
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual(['char:好'])
+    })
+
+    it('what was learnt signed out is kept, even if older than a deletion in the account', async () => {
+      const cloud = fakeCloud({ data: readSnapshot(withReset(tuesday)), updatedAt: 'T1' })
+      const storage = storageWithAnswer('char:你', monday)
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual(['char:你'])
+
+      // and the next merge does not drop it either
+      await syncUserData({ cloud: { ...cloud, load: async () => ({ data: cloud.copy!.data, updatedAt: 'T999' }) }, userId: 'user-1', storage, changeCount: noChanges })
+      markSyncDirty(storage)
+      await syncUserData({ cloud: { ...cloud, load: async () => ({ data: cloud.copy!.data, updatedAt: 'T1000' }) }, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual(['char:你'])
+    })
   })
 })

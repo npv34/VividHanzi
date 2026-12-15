@@ -74,13 +74,19 @@ export function parseSnapshot(value: unknown): Snapshot {
 /**
  * Combines two copies (see merge.ts). Settings are not combined: the current
  * device's settings win, or the cloud's if this device has none.
+ *
+ * `joining`: the local data was never part of the account (learnt signed
+ * out), so deleting progress on one side says nothing about the other, and
+ * everything is kept.
  */
-export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
+export function mergeSnapshots(local: Snapshot, remote: Snapshot, joining = false): Snapshot {
   const localData = toStorage(local)
   const remoteData = toStorage(remote)
   const merged = createMemoryStorage()
 
-  saveProgress(mergeProgress(loadProgress(localData), loadProgress(remoteData)), merged)
+  const remoteProgress = loadProgress(remoteData)
+  const localProgress = loadProgress(localData)
+  saveProgress(mergeProgress(joining ? { ...localProgress, resetAt: remoteProgress.resetAt } : localProgress, remoteProgress), merged)
   saveMyStudies(mergeMyStudies(loadMyStudies(localData), loadMyStudies(remoteData)), merged)
   saveCustomSets(mergeCustomSets(loadCustomSets(localData), loadCustomSets(remoteData)), merged)
   saveCourseProgress(mergeCourseProgress(loadCourseProgress(localData), loadCourseProgress(remoteData)), merged)

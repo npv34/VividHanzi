@@ -252,7 +252,7 @@ export const vi: Record<MessageKey, string> = {
   'export.downloaded': 'Đã tải tệp xuống.',
   'settings.data': 'Dữ liệu của bạn',
   'settings.dataDescription': 'Tiến độ của bạn chỉ được lưu trong trình duyệt này.',
-  'settings.dataDescriptionSynced': 'Tiến độ của bạn được lưu trong trình duyệt này và đồng bộ với tài khoản của bạn. Xoá ở đây cũng xoá bản đã đồng bộ, nhưng tiến độ có thể quay lại nếu một thiết bị khác còn thay đổi chưa đồng bộ.',
+  'settings.dataDescriptionSynced': 'Tiến độ của bạn được lưu trong trình duyệt này và đồng bộ với tài khoản của bạn. Xoá ở đây cũng xoá trên các thiết bị khác khi chúng đồng bộ.',
   'settings.reset': 'Xoá tiến độ',
   'settings.resetConfirm': 'Thao tác này sẽ xoá toàn bộ câu trả lời, lần ôn và chuỗi ngày học của bạn. Không thể hoàn tác.',
   'settings.resetConfirmButton': 'Có, xoá tất cả',

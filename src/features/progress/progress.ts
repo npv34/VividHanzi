@@ -20,6 +20,11 @@ export function createEmptyProgress(): ProgressData {
   return { items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {} }
 }
 
+/** Everything deleted, at the user's request. */
+export function resetProgress(now: Date): ProgressData {
+  return { ...createEmptyProgress(), resetAt: now.toISOString() }
+}
+
 /**
  * Records an answer: updates the item's counters, schedules its next review
  * and adds the answer to the day's activity. With `skills`, the answer also
@@ -223,6 +228,7 @@ export function restoreProgress(
     }
   }
   return {
+    ...current,
     items,
     writing,
     excluded,

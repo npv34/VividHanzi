@@ -13,6 +13,7 @@ import {
   MASTERED_LEVEL,
   recordAnswer,
   recordWritingAnswer,
+  resetProgress,
   restoreProgress,
   setItemExcluded,
 } from './progress.ts'
@@ -304,5 +305,21 @@ describe('applyHskLevel', () => {
 
     expect(progress.items['word:你好']?.basic).toBeUndefined()
     expect(isDue(progress.items['word:你好'], now)).toBe(true)
+  })
+})
+
+describe('resetProgress', () => {
+  const when = new Date('2026-09-29T10:00:00.000Z')
+
+  it('is empty but for when it happened', () => {
+    expect(resetProgress(when)).toEqual({ ...createEmptyProgress(), resetAt: '2026-09-29T10:00:00.000Z' })
+  })
+
+  it('the date survives whatever comes next: an answer, its undo, a level', () => {
+    const before = resetProgress(when)
+    const after = recordAnswer(before, 'char:你', true, when)
+    expect(after.resetAt).toBe(before.resetAt)
+    expect(restoreProgress(after, before, ['char:你'], when)).toEqual(before)
+    expect(applyHskLevel(after, [], 1, when).resetAt).toBe(before.resetAt)
   })
 })

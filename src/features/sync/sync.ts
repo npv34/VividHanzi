@@ -44,7 +44,7 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
   const pending = parseSnapshot(readJson(pendingKey(userId), storage))
   const hasPending = Object.keys(pending).length > 0
   const dropPending = () => hasPending && storage?.removeItem(pendingKey(userId))
-  const mergePending = () => hasPending && writeSnapshot(mergeSnapshots(readSnapshot(storage), pending), storage)
+  const mergePending = () => hasPending && writeSnapshot(mergeSnapshots(readSnapshot(storage), pending, state === null), storage)
 
   // Another account's data is here: swap it out in one go, without waiting on the network
   // (a failed or slow upload must never leave one account's data recorded as another's).
@@ -73,7 +73,7 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
     writeSnapshot(normalizeSnapshot(remote.data), storage)
     localChanged = true
   } else if (action === 'merge' && remote) {
-    upload = mergeSnapshots(local, remote.data)
+    upload = mergeSnapshots(local, remote.data, state === null)
     writeSnapshot(upload, storage)
     localChanged = true
   } else {

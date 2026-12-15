@@ -76,4 +76,10 @@ export interface ProgressData {
   activity: Record<DateKey, DailyActivity>
   /** Items the user chose not to learn: Learn no longer offers them. */
   excluded: Partial<Record<StudyItemId, ExcludedItem>>
+  /**
+   * When the user last deleted their progress, in ISO 8601 format. A sync
+   * needs it: without it, another device's copy would bring everything back
+   * (see mergeProgress).
+   */
+  resetAt?: string
 }
