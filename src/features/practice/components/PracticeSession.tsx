@@ -1,7 +1,9 @@
 import { useReducer, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import { t } from '../../../i18n/index.ts'
 import type { Dictionary } from '../../dictionary/dictionary.ts'
 import { useProgress } from '../../progress/progressContext.ts'
+import { useCheckIn } from '../../progress/useCheckIn.tsx'
 import {
   createExerciseResult,
   createSessionState,
@@ -39,6 +41,8 @@ type PracticeSessionProps = {
 export function PracticeSession({ exercises, dictionary, onResult, onRestart, onExit, notice }: PracticeSessionProps) {
   const [state, dispatch] = useReducer(sessionReducer, exercises, createSessionState)
   const { progress, restoreProgress } = useProgress()
+  const navigate = useNavigate()
+  const checkIn = useCheckIn()
   // The progress when the current exercise was shown, to undo its answer later
   // (updated while rendering, the React way of adjusting state to a change)
   const [shown, setShown] = useState({ index: state.currentIndex, progress })
@@ -60,8 +64,12 @@ export function PracticeSession({ exercises, dictionary, onResult, onRestart, on
       result.correct ? [] : [state.exercises[index]!.item],
     )
     return (
-      <SessionFrame progressText={t('practice.progress', { current: total, total })} value={total} max={total} onExit={onExit} onUndo={undo}>
-        {() => <SessionSummary summary={summarizeResults(firstAttempts)} missedItems={missedItems} onRestart={onRestart} />}
+      <SessionFrame progressText={t('practice.progress', { current: total, total })} value={total} max={total} onExit={onExit} onUndo={checkIn.screen ? undefined : undo}>
+        {() =>
+          checkIn.screen ?? (
+            <SessionSummary summary={summarizeResults(firstAttempts)} missedItems={missedItems} onRestart={onRestart} onHome={() => checkIn.leave(() => navigate('/'))} />
+          )
+        }
       </SessionFrame>
     )
   }

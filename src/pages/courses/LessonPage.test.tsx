@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LessonPlayer } from '../../features/lessons/LessonPlayer.tsx'
 import { parseCourseContent } from '../../features/content/course.ts'
 import { AppRoutes } from '../../app/AppRoutes.tsx'
@@ -8,6 +8,7 @@ import { hskStudyItems } from '../../features/dictionary/hskDictionary.ts'
 import { getStudyItemId } from '../../features/dictionary/studyItem.ts'
 import { getMeaningLabel } from '../../features/practice/choiceExercises.ts'
 import { loadCourseProgress } from '../../features/courses/progress.ts'
+import { markCheckInShown } from '../../features/progress/checkIn.ts'
 import { introduceItem } from '../../features/progress/progress.ts'
 import { loadProgress } from '../../features/progress/storage.ts'
 import { createFakeFetch, jsonResponse } from '../../test/fakeFetch.ts'
@@ -92,6 +93,8 @@ async function play(user: User, wrong = false, seen: string[] = []) {
   }
 }
 
+// Shown already today, so it stays out of the way; its own tests clear it
+beforeEach(() => markCheckInShown(new Date()))
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.mocked(introduceItem).mockClear()
@@ -358,6 +361,20 @@ describe('Lesson navigation', () => {
     open(memoryStorage(), '/courses/hsk1/lessons/l1~v1', fetchFn)
     await play(user)
     await user.click(screen.getByRole('button', { name: 'Back to course' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 1 · Bài' })).toBeInTheDocument()
+  })
+
+  it('the first lesson of the day checks in before going on; redoing it does not', async () => {
+    localStorage.clear()
+    const user = userEvent.setup()
+    open(memoryStorage())
+    await play(user, true)
+    await user.click(screen.getByRole('button', { name: 'Redo lesson' }))
+    expect(screen.queryByRole('heading', { name: 'Checked in!' })).not.toBeInTheDocument()
+    await play(user)
+    await user.click(screen.getByRole('button', { name: 'Back to course' }))
+    expect(screen.getByRole('heading', { name: 'Checked in!' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 1 · Bài' })).toBeInTheDocument()
   })
 })

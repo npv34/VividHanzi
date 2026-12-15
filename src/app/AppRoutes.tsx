@@ -9,6 +9,7 @@ import { ProfileLayout } from '../pages/ProfileLayout.tsx'
 import { ProgressPage } from '../pages/ProgressPage.tsx'
 import { ReadingPage } from '../pages/readings/ReadingPage.tsx'
 import { ReadingsPage } from '../pages/readings/ReadingsPage.tsx'
+import { StreakPage } from '../pages/StreakPage.tsx'
 import { SettingsPage } from '../pages/SettingsPage.tsx'
 import { CoursePage } from '../pages/courses/CoursePage.tsx'
 import { CoursesPage } from '../pages/courses/CoursesPage.tsx'
@@ -55,6 +56,7 @@ export function AppRoutes() {
           <Route index element={<ProfilePage />} />
           <Route path="stats" element={<ProgressPage />} />
         </Route>
+        <Route path="streak" element={<StreakPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="readings" element={<ReadingsPage />} />
         <Route path="readings/:readingId" element={<ReadingPage />} />

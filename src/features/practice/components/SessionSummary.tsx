@@ -1,5 +1,4 @@
 import { Button } from '../../../components/ui/Button.tsx'
-import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { t } from '../../../i18n/index.ts'
 import { formatPinyin, getMeanings } from '../../dictionary/dictionary.ts'
@@ -18,9 +17,10 @@ type SessionSummaryProps = {
   /** Items the user did not know, to review them at a glance. */
   missedItems: readonly StudyItem[]
   onRestart: () => void
+  onHome: () => void
 }
 
-export function SessionSummary({ summary, missedItems, onRestart }: SessionSummaryProps) {
+export function SessionSummary({ summary, missedItems, onRestart, onHome }: SessionSummaryProps) {
   const meanings = useMeaning()
   const language = useMeaningLanguage()
   useFeedbackSound('finish')
@@ -52,9 +52,9 @@ export function SessionSummary({ summary, missedItems, onRestart }: SessionSumma
 
       <ActionBar>
         <div className="grid gap-3 sm:grid-cols-2">
-          <ButtonLink to="/" variant="secondary">
+          <Button variant="secondary" onClick={onHome}>
             {t('notFound.backHome')}
-          </ButtonLink>
+          </Button>
           <Button onClick={onRestart}>{t('practice.again')}</Button>
         </div>
       </ActionBar>
