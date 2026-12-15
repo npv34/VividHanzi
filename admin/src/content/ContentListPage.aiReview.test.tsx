@@ -140,6 +140,7 @@ describe('AI review in the review queue', () => {
     const fake = createFakeSupabase({ session: { userId: 'me', email: 'me@example.com' }, role: 'admin', tables: { content: [content[0]!] }, rpc: { staff_names: () => ({ data: [] }), request_changes: () => ({ error: { code: 'PT422', message: 'invalid_status' } }) } })
     renderAdmin('/review-queue', fake)
     await user.click(await screen.findByRole('button', { name: text.aiReview.run(1, 1) }))
+    await user.click(await screen.findByRole('button', { name: text.bulk.close }))
     await user.click(await screen.findByRole('button', { name: text.aiReview.sendBack }))
     const box = screen.getByRole('textbox', { name: text.review.note })
     expect(box).toHaveValue(sendBackNote(['Sai ví dụ']))
@@ -154,5 +155,48 @@ describe('AI review in the review queue', () => {
     setup('teacher', '/content?status=in_review')
     await screen.findByRole('table')
     expect(screen.queryByRole('button', { name: /AI soát/ })).not.toBeInTheDocument()
+  })
+
+  it('shows what AI is reading and what it found, goes on while hidden, and can be read again after', async () => {
+    const finish: ((r: { id: string; ok: boolean; issues: string[] }[]) => void)[] = []
+    vi.mocked(aiApi.callContentReview).mockImplementation(() => new Promise((r) => finish.push(r)))
+    const many = Array.from({ length: 12 }, (_, i) => note(`n${i}`, `Ghi chú ${i}`))
+    const user = userEvent.setup()
+    renderAdmin('/review-queue', createFakeSupabase({ session: { userId: 'me', email: 'me@example.com' }, role: 'admin', tables: { content: many }, rpc: { staff_names: () => ({ data: [] }) } }))
+    await user.click(await screen.findByRole('button', { name: text.aiReview.run(12, 2) }))
+    const dialog = () => within(screen.getByRole('dialog', { name: text.aiReview.runTitle }))
+    expect(dialog().getByRole('status')).toHaveTextContent(/^AI đang đọc: .* và 7 mục khác…$/)
+    expect(dialog().getAllByText(text.aiReview.partReading)).toHaveLength(10)
+    expect(dialog().getAllByText(text.aiReview.partWaiting)).toHaveLength(2)
+
+    const asked = vi.mocked(aiApi.callContentReview).mock.calls[0]![1]
+    finish[0]!(asked.slice(1).map((u, i) => ({ id: u.id, ok: i > 0, issues: i > 0 ? [] : ['Sai ví dụ'] })))
+    expect(await dialog().findByText('Sai ví dụ')).toBeInTheDocument()
+    expect(dialog().getAllByText(text.aiReview.partMissing)).toHaveLength(1)
+    expect(dialog().getAllByText(text.aiReview.partReading)).toHaveLength(2)
+
+    await user.click(dialog().getByRole('button', { name: text.aiReview.hide }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText(text.aiReview.progress(1, 2))).toBeInTheDocument()
+    finish[1]!(vi.mocked(aiApi.callContentReview).mock.calls[1]![1].map((u) => ({ id: u.id, ok: true, issues: [] })))
+    await vi.waitFor(() => expect(screen.queryByText(text.aiReview.progress(1, 2))).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: text.aiReview.showRun }))
+    expect(dialog().getByRole('status')).toHaveTextContent(text.aiReview.runFinished)
+    expect(dialog().getByText('Sai ví dụ')).toBeInTheDocument()
+  })
+
+  it('says it stopped, and leaves the rest as not reviewed', async () => {
+    let finish!: (r: { id: string; ok: boolean; issues: string[] }[]) => void
+    vi.mocked(aiApi.callContentReview).mockReturnValueOnce(new Promise((r) => (finish = r)))
+    const many = Array.from({ length: 12 }, (_, i) => note(`n${i}`, `Ghi chú ${i}`))
+    const user = userEvent.setup()
+    renderAdmin('/review-queue', createFakeSupabase({ session: { userId: 'me', email: 'me@example.com' }, role: 'admin', tables: { content: many }, rpc: { staff_names: () => ({ data: [] }) } }))
+    await user.click(await screen.findByRole('button', { name: text.aiReview.run(12, 2) }))
+    await user.click(screen.getByRole('button', { name: text.aiReview.stop }))
+    finish([])
+    const dialog = within(screen.getByRole('dialog'))
+    expect(await dialog.findByText(text.aiReview.runStopped)).toBeInTheDocument()
+    expect(dialog.getAllByText(text.aiReview.partNotRead)).toHaveLength(2)
+    expect(aiApi.callContentReview).toHaveBeenCalledTimes(1)
   })
 })
