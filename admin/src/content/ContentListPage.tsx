@@ -7,6 +7,8 @@ import type { ContentKind, ContentStatus } from '../../../src/features/content/t
 import { aiErrorMessage, callContentReview } from '../ai/aiApi.ts'
 import { packCalls, planRow, rowLabel, runContentReview } from '../ai/contentReview.ts'
 import { loadReviews, saveReviews, type ReviewLabel, type StoredReview } from '../ai/grammarReview.ts'
+import type { ReviewUnit } from '../../../supabase/functions/ai-fill/contentReview.ts'
+import { isRunning, type ReviewRun } from '../ai/reviewRun.ts'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { Dialog } from '../components/Dialog.tsx'
 import { useToast } from '../components/toastContext.ts'
@@ -14,6 +16,7 @@ import { text } from '../text.ts'
 import { BulkSubmitDialog } from './BulkSubmitDialog.tsx'
 import { contentTitle, listContent, listStaffNames, type ContentRow } from './contentApi.ts'
 import { CreateMenu } from './CreateMenu.tsx'
+import { ReviewProgressDialog } from './ReviewProgressDialog.tsx'
 import { SendBackDialog } from './SendBackDialog.tsx'
 import { StatusBadge } from './StatusBadge.tsx'
 
@@ -72,7 +75,10 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
   const [bulkOpen, setBulkOpen] = useState(false)
   const toast = useToast()
   const [reviews, setReviews] = useState<Record<string, StoredReview>>(() => loadReviews())
-  const [reviewing, setReviewing] = useState<{ done: number; total: number; stopping: boolean } | null>(null)
+  // Kept after the run ends, so its details can still be read
+  const [run, setRun] = useState<ReviewRun | null>(null)
+  const [runOpen, setRunOpen] = useState(false)
+  const reviewing = isRunning(run)
   const [confirmCalls, setConfirmCalls] = useState<number | null>(null)
   const [sendingBack, setSendingBack] = useState<{ row: ContentRow; issues: string[] } | null>(null)
   const stopReview = useRef<AbortController | null>(null)
@@ -146,21 +152,32 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
     if (!client || reviewing || pendingRows.length === 0) return
     const controller = new AbortController()
     stopReview.current = controller
-    const total = callCount
-    setReviewing({ done: 0, total, stopping: false })
-    const { error } = await runContentReview(pendingRows, (units) => callContentReview(client, units), {
+    setRun({
+      rows: pendingRows.map((row) => ({ title: contentTitle(row.kind, row.draft), plan: plans.get(row.id)! })),
+      done: 0, total: callCount, reading: [], results: {}, state: 'running',
+    })
+    setRunOpen(true)
+    const read = async (units: ReviewUnit[]) => {
+      setRun((prev) => prev && { ...prev, reading: units.map((u) => u.id) })
+      const reply = await callContentReview(client, units)
+      const found = Object.fromEntries(units.map((u) => [u.id, reply.find((r) => r.id === u.id) ?? null]))
+      setRun((prev) => prev && { ...prev, reading: [], results: { ...prev.results, ...found } })
+      return reply
+    }
+    const { error } = await runContentReview(pendingRows, read, {
       signal: controller.signal,
       onBatch: (batch, done) => {
         // Saved here, not in a state updater: the results are paid for even if the page is gone
         const next = { ...loadReviews(), ...batch }
         saveReviews(next)
         setReviews(next)
-        setReviewing((prev) => prev && { ...prev, done })
+        setRun((prev) => prev && { ...prev, done })
       },
     })
     if (error) toast.error(aiErrorMessage(error))
+    const stopped = controller.signal.aborted
+    setRun((prev) => prev && { ...prev, reading: [], state: error ? 'failed' : stopped && prev.done < prev.total ? 'stopped' : 'finished', ...(error ? { message: aiErrorMessage(error) } : {}) })
     stopReview.current = null
-    setReviewing(null)
   }
   const toggle = (rowId: string) =>
     setSelected((prev) => {
@@ -250,23 +267,16 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
       )}
       {reviewable.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          {reviewing ? (
-            <>
-              <span role="status">{text.aiReview.progress(reviewing.done, reviewing.total)}</span>
-              <Button
-                variant="secondary"
-                disabled={reviewing.stopping}
-                onClick={() => {
-                  stopReview.current?.abort()
-                  setReviewing((prev) => prev && { ...prev, stopping: true })
-                }}
-              >
-                {reviewing.stopping ? text.aiReview.stopping : text.aiReview.stop}
-              </Button>
-            </>
+          {run && reviewing ? (
+            <span role="status">{text.aiReview.progress(run.done, run.total)}</span>
           ) : (
             <Button variant="secondary" disabled={pendingRows.length === 0} onClick={() => (callCount > CONFIRM_CALLS ? setConfirmCalls(callCount) : void startReview())}>
               {text.aiReview.run(pendingRows.length, callCount)}
+            </Button>
+          )}
+          {run && (
+            <Button variant="secondary" onClick={() => setRunOpen(true)}>
+              {text.aiReview.showRun}
             </Button>
           )}
           <span className="text-sm text-ink-muted">{text.aiReview.summary(reviewable.length - pendingRows.length, reviewable.length, flaggedCount)}</span>
@@ -368,6 +378,17 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
           </div>
         </div>
       </Dialog>
+      {run && (
+        <ReviewProgressDialog
+          run={run}
+          open={runOpen}
+          onClose={() => setRunOpen(false)}
+          onStop={() => {
+            stopReview.current?.abort()
+            setRun((prev) => prev && { ...prev, state: 'stopping' })
+          }}
+        />
+      )}
       {sendingBack && client && (
         <SendBackDialog
           client={client}

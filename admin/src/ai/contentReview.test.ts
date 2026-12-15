@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ReviewResult, ReviewUnit } from '../../../supabase/functions/ai-fill/contentReview.ts'
 import type { ContentRow } from '../content/contentApi.ts'
 import { text } from '../text.ts'
-import { packCalls, planRow, runContentReview, sendBackNote, verdict, type RowPlan } from './contentReview.ts'
+import { checksOf, packCalls, planRow, runContentReview, sendBackNote, verdict, type RowPlan } from './contentReview.ts'
 
 const row = (id: string, kind: ContentRow['kind'], draft: unknown, updatedAt = 't1'): ContentRow => ({
   id, kind, slug: id, draft, status: 'in_review', reviewNote: null, source: '', sourceConfirmed: true, authorId: null, updatedBy: null, createdAt: 't0', updatedAt,
@@ -93,6 +93,13 @@ describe('planRow', () => {
   it('flags one dialogue paragraph over the cap', () => {
     const p = planRow(course([{ ...lesson('a', 'Chào', 1), dialogue: dialogue(7000) }]))
     expect(p.tooLong).toEqual([text.aiReview.tooLong(`${text.aiReview.dialogueOf('Chào')} · Đoạn 1`)])
+  })
+
+  it('names what AI checks in each part', () => {
+    const questions = [{ prompt: vi_('Ai?'), options: [vi_('A'), vi_('B')], answer: 1 }]
+    const c = text.aiReview.check
+    const p = planRow(course([{ ...lesson('a', 'Chào', 1, 3500), questions, dialogue: dialogue(3500) }, lesson('b', 'Ngắn', 1)]))
+    expect(p.units.map(checksOf)).toEqual([[c.nameAndDescription, c.chapters], [c.words, c.sentences], [c.dialogue, c.questions], [c.words, c.sentences]])
   })
 
   it('sends the word meanings of a reading', () => {

@@ -155,6 +155,25 @@ export function planRow(row: ContentRow): RowPlan {
   }
 }
 
+/** What AI looks at in this part, in words for the admin. */
+export function checksOf(unit: ReviewUnit): string[] {
+  const c = text.aiReview.check
+  const data = JSON.parse(unit.content) as Record<string, unknown>
+  const has = (v: unknown) => Array.isArray(v) && v.length > 0
+  switch (unit.kind) {
+    case 'lesson':
+      return [has(data.words) && c.words, has(data.sentences) && c.sentences, data.dialogue && c.dialogue, has(data.questions) && c.questions].filter((x) => typeof x === 'string')
+    case 'reading':
+      return has(data.paragraphs) ? [c.paragraphs] : [c.title, has(data.questions) && c.questionText, has(data.vocabulary) && c.words].filter((x) => typeof x === 'string')
+    case 'grammar':
+      return [c.explanation, c.pattern, c.sentences]
+    case 'topic_set':
+      return [c.nameAndDescription, c.words]
+    case 'course':
+      return [c.nameAndDescription, c.chapters]
+  }
+}
+
 /** Packs units in order; a new call starts when the next unit would pass the unit or character cap. */
 export function packCalls(plans: RowPlan[]): ReviewUnit[][] {
   const calls: ReviewUnit[][] = []

@@ -214,7 +214,9 @@ course is read lesson by lesson and can take many AI calls; a run of more
 than 30 calls asks first. Each call counts against the daily AI limit. A flagged item can be sent
 back with AI's reasons already filled into the note, and the admin can edit it
 before sending. AI only flags; nothing is published or sent back without a
-click. The labels are kept in this browser only.
+click. The labels are kept in this browser only. While it runs, a window lists
+every part with what AI checks in it and what it found; hiding the window does
+not stop the run, leaving the page does.
 
 Grammar notes work the same way: a note has a title, a sentence pattern, an
 explanation and examples. Tatoeba examples keep their id, author and English
