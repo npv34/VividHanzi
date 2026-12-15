@@ -23,7 +23,7 @@ const row = {
   draft: { title: { vi: 'Khoá' }, description: { vi: '' }, level: 1, chapters: [{ id: 'ch', title: { vi: 'C' }, lessons: [lesson('a', 'Chào'), lesson('b', 'Ăn'), lesson('c', 'Ngủ')] }] },
 }
 const saves = (calls: FakeCall[]) => calls.filter((c) => c.name === 'save_content').map((c) => (c.args as { p_draft: typeof row.draft }).p_draft)
-const reply = (changes: Partial<ReviseReply['changes'][number]>[], left: ReviseReply['left'] = []) => ({ changes: changes.map((c) => ({ why: 'Vì sao', ...c })) as ReviseReply['changes'], left })
+const reply = (changes: Partial<ReviseReply['changes'][number]>[], lines: ReviseReply['lines'] = []) => ({ changes: changes.map((c) => ({ why: 'Vì sao', lines: [1], ...c })) as ReviseReply['changes'], lines })
 
 async function open(over: Partial<typeof row> = {}, save: (a: unknown) => unknown = (a) => ({ data: { ...row, draft: (a as { p_draft: unknown }).p_draft, status: 'draft' } })) {
   callRevise.mockReset()
@@ -51,12 +51,13 @@ describe('AI proposes changes from the note', () => {
     expect(dialog.getByRole('checkbox', { name: /^Ngủ/ })).not.toBeChecked()
     callRevise
       .mockResolvedValueOnce(reply([{ id: 's0:zh', value: '他叫李贵。' }, { id: 'title', value: 'Chào bạn' }]))
-      .mockResolvedValueOnce(reply([{ id: 's0:vi', value: 'Anh ấy tên là Lý Quý.' }], [{ point: 'Thiếu hội thoại', why: 'cần PDF' }]))
+      .mockResolvedValueOnce(reply([], [{ line: 1, status: 'manual', why: 'cần PDF' }]))
     await user.click(dialog.getByRole('button', { name: t.run(2) }))
 
     expect(await dialog.findByText('他叫李贵。')).toBeInTheDocument()
-    expect(callRevise.mock.calls.map(([, r]) => [r.lesson, r.note])).toEqual([['Chào', 'Chào · Câu "他李贵。" thiếu 叫'], ['Ăn', 'Ăn · Bản dịch sai']])
-    expect(dialog.getByText('Ăn · Thiếu hội thoại · cần PDF')).toBeInTheDocument()
+    expect(callRevise.mock.calls.map(([, r]) => [r.lesson, r.note])).toEqual([['Chào', ['Chào · Câu "他李贵。" thiếu 叫']], ['Ăn', ['Ăn · Bản dịch sai']]])
+    expect(dialog.getByText(t.manualTitle).closest('section')).toHaveTextContent('Ăn · Bản dịch sai → cần PDF')
+    expect(dialog.getAllByText(/Ghi chú: Chào · Câu/)).toHaveLength(2)
     for (const box of dialog.getAllByRole('checkbox')) expect(box).not.toBeChecked()
     expect(dialog.getByRole('button', { name: t.apply(0) })).toBeDisabled()
 
@@ -73,6 +74,9 @@ describe('AI proposes changes from the note', () => {
     expect(lessons[0]!.sentences[0]!.translation.vi).toBe('Anh ấy tên Quý.')
     expect(lessons[1]).toEqual(row.draft.chapters[0]!.lessons[1])
     expect(await screen.findByText(t.applied(1))).toBeInTheDocument()
+    // Still open: a point is left to do by hand
+    expect(dialog.getByText(t.manualTitle)).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: text.course.complete.close }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText(/Bản dịch sai/)).toBeInTheDocument() // the note stays
     expect(fake.calls.some((c) => c.name === 'submit_content')).toBe(false)
@@ -85,6 +89,7 @@ describe('AI proposes changes from the note', () => {
     await user.click(dialog.getByRole('button', { name: t.run(2) }))
     expect(await dialog.findByText(t.stopped(text.ai.errors.daily_limit))).toBeInTheDocument()
     expect(dialog.getByText('Chào bạn')).toBeInTheDocument()
+    expect(dialog.getByText(t.unreadTitle).closest('section')).toHaveTextContent('Ăn · Bản dịch sai')
   })
 
   it('stops after the call going on', async () => {
@@ -132,5 +137,17 @@ describe('AI proposes changes from the note', () => {
     expect(saves(fake.calls)[0]!.chapters[0]!.lessons[0]!.title.vi).toBe('Chào bạn')
     expect(dialog.queryByRole('checkbox', { name: new RegExp(`^${t.title}`) })).not.toBeInTheDocument()
     expect(dialog.getAllByRole('checkbox')).toHaveLength(2)
+  })
+
+  it('closes once everything proposed is applied and nothing is left to do', async () => {
+    const { user } = await open({ review_note: 'Chào · Tên sai' })
+    const dialog = await openDialog(user)
+    callRevise.mockResolvedValueOnce(reply([{ id: 'title', value: 'Chào bạn' }]))
+    await user.click(dialog.getByRole('button', { name: t.run(1) }))
+    await user.click(await dialog.findByRole('checkbox'))
+    const apply = dialog.getByRole('button', { name: t.apply(1) })
+    await waitFor(() => expect(apply).toBeEnabled())
+    await user.click(apply)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

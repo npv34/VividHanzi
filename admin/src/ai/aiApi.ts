@@ -105,8 +105,8 @@ export async function callCourseLesson(client: SupabaseClient, text: string, tit
 
 export async function callRevise(client: SupabaseClient, request: ReviseRequest): Promise<ReviseReply> {
   const data = (await invokeAiFill(client, { kind: 'course_revise', ...request })) as Partial<ReviseReply> | null
-  if (!Array.isArray(data?.changes) || !Array.isArray(data.left)) throw new AiFillError('provider_error')
-  return { changes: data.changes, left: data.left }
+  if (!Array.isArray(data?.changes) || !Array.isArray(data.lines)) throw new AiFillError('provider_error')
+  return { changes: data.changes, lines: data.lines }
 }
 
 /** The API key itself never passes through the admin: `key_secret` is only the NAME of a function secret. */

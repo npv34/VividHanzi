@@ -11,7 +11,7 @@ import { useToast } from '../../components/toastContext.ts'
 import { text } from '../../text.ts'
 import { useAnnotate } from '../reading/pinyinEngine.ts'
 import { draftSentence } from '../reading/readingDraft.ts'
-import { applyChanges, planRevise, showChange, splitNote, toProposals, type Proposal } from './reviseFields.ts'
+import { applyChanges, lineOutcomes, planRevise, showChange, splitNote, toProposals, type LineOutcome, type Proposal } from './reviseFields.ts'
 
 const t = text.course.revise
 
@@ -26,7 +26,6 @@ type Props = {
 }
 
 type Phase = { state: 'pick' } | { state: 'reading'; done: number; stopping?: boolean } | { state: 'check'; messages: string[] } | { state: 'saving' }
-type Left = { title: string; point: string; why: string }
 
 const keyOf = (p: Proposal) => `${p.lessonId}|${p.fieldId}`
 
@@ -46,7 +45,12 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(split.own.keys()))
   const [phase, setPhase] = useState<Phase>({ state: 'pick' })
   const [proposals, setProposals] = useState<Proposal[]>([])
-  const [left, setLeft] = useState<Left[]>([])
+  const [outcomes, setOutcomes] = useState<LineOutcome[]>([])
+  // What AI wrote in the wrong form
+  const [unusable, setUnusable] = useState<{ text: string; why: string }[]>([])
+  const [tooLong, setTooLong] = useState<string[]>([])
+  // The line of the note behind each proposal
+  const [reasons, setReasons] = useState<ReadonlyMap<string, string>>(new Map())
   const [accepted, setAccepted] = useState<ReadonlySet<string>>(new Set())
   const [applied, setApplied] = useState(false)
   const stop = useRef<AbortController | null>(null)
@@ -67,7 +71,8 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
     const controller = new AbortController()
     stop.current = controller
     setPhase({ state: 'reading', done: 0 })
-    setLeft([...plan.tooLong.map((label) => ({ title: '', point: t.tooLong(label), why: '' }))])
+    setTooLong(plan.tooLong)
+    const answered: Parameters<typeof lineOutcomes>[0][number][] = []
     let stopped: string | null = null
     for (const [i, call] of plan.calls.entries()) {
       setPhase((now) => ({ state: 'reading', done: i, stopping: now.state === 'reading' && now.stopping }))
@@ -75,10 +80,12 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
         const { lessonId, ...request } = call
         const reply = await callRevise(client, request)
         const lesson = lessons.find((l) => l.id === lessonId)!
+        const noteOf = (lines: number[]) => lines.map((n) => call.note[n - 1]!).join('; ')
         const { proposals: made, dropped } = toProposals(lesson, call.fields, reply.changes)
+        answered.push({ call, reply, proposals: made, dropped })
         setProposals((now) => [...now, ...made])
-        const title = titleOf(lessonId)
-        setLeft((now) => [...now, ...reply.left.map((l) => ({ ...l, title })), ...dropped.map((d) => ({ title, point: t.unusable(d.label, d.value), why: '' }))])
+        setReasons((now) => new Map([...now, ...made.flatMap((p) => (p.lines.length === 0 ? [] : [[keyOf(p), noteOf(p.lines)] as const]))]))
+        setUnusable((now) => [...now, ...dropped.map((d) => ({ text: `${titleOf(lessonId)} · ${t.unusable(d.label, d.value)}`, why: [d.why, noteOf(d.lines) && `${t.noteLine}: ${noteOf(d.lines)}`].filter(Boolean).join(' ') }))])
       } catch (error) {
         stopped = t.stopped(error instanceof AiFillError ? aiErrorMessage(error) : text.error)
         break
@@ -88,6 +95,7 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
         break
       }
     }
+    setOutcomes(lineOutcomes(answered, plan.calls.slice(answered.length)))
     setPhase({ state: 'check', messages: stopped ? [stopped] : [] })
   }
 
@@ -110,8 +118,9 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
     }
     const { applied: saved, skipped, lostBlanks } = result!
     if (saved.length > 0) toast.success(t.applied(saved.length))
-    if (skipped.length === 0 && lostBlanks.length === 0) return onClose()
-    // Something still needs the writer: stay, with what was not applied
+    const open = outcomes.some((o) => o.status !== 'ok') || unusable.length > 0 || tooLong.length > 0
+    if (skipped.length === 0 && lostBlanks.length === 0 && !open) return onClose()
+    // Something still needs the writer: stay, with what was not applied and the points left
     const done = new Set(saved.map(keyOf))
     setProposals((now) => now.filter((p) => !done.has(keyOf(p))))
     setAccepted(new Set())
@@ -125,6 +134,7 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
     })
   }
 
+  const withStatus = (status: LineOutcome['status']) => outcomes.filter((o) => o.status === status)
   const toggle = (set: ReadonlySet<string>, id: string) => {
     const next = new Set(set)
     if (!next.delete(id)) next.add(id)
@@ -223,6 +233,11 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
                               {t.to}: <ins className="no-underline">{showChange(p).to || t.empty}</ins>
                             </span>
                             {p.warning && <span className="text-sm text-danger">⚠ {p.warning}</span>}
+                            {reasons.has(keyOf(p)) && (
+                              <span className="text-sm text-ink-muted">
+                                {t.noteLine}: {reasons.get(keyOf(p))}
+                              </span>
+                            )}
                             {p.why && <span className="text-sm text-ink-muted">{p.why}</span>}
                           </span>
                         </label>
@@ -231,15 +246,16 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
                 </ul>
               </section>
             ))}
-            {left.length > 0 && (
-              <section>
-                <h3 className="mb-2 font-semibold">{t.leftTitle}</h3>
-                <ul className="list-disc pl-5 text-sm">
-                  {left.map((l, i) => (
-                    <li key={i}>{[l.title, l.point, l.why].filter((part) => part !== '').join(' · ')}</li>
-                  ))}
-                </ul>
-              </section>
+            <Lines title={t.manualTitle} lines={withStatus('manual')} />
+            <Lines title={t.notFoundTitle} lines={withStatus('not_found')} />
+            <Lines title={t.unreadTitle} lines={withStatus('unread')} />
+            <Lines title={t.unusableTitle} lines={unusable} />
+            <Lines title={t.tooLongTitle} lines={tooLong.map((label) => ({ text: label, why: '' }))} />
+            {withStatus('ok').length > 0 && (
+              <details>
+                <summary className="cursor-pointer font-semibold">{t.okTitle(withStatus('ok').length)}</summary>
+                <Lines lines={withStatus('ok')} />
+              </details>
             )}
           </div>
           <div className="flex justify-end gap-2">
@@ -255,5 +271,22 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
         </div>
       )}
     </Dialog>
+  )
+}
+
+function Lines({ title, lines }: { title?: string; lines: readonly { text: string; why: string }[] }) {
+  if (lines.length === 0) return null
+  return (
+    <section className="mb-4">
+      {title && <h3 className="mb-2 font-semibold">{title}</h3>}
+      <ul className="list-disc pl-5 text-sm">
+        {lines.map((line, i) => (
+          <li key={i}>
+            {line.text}
+            {line.why && <span className="text-ink-muted"> → {line.why}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
