@@ -23,7 +23,7 @@ const row = {
   draft: { title: { vi: 'Khoá' }, description: { vi: '' }, level: 1, chapters: [{ id: 'ch', title: { vi: 'C' }, lessons: [lesson('a', 'Chào'), lesson('b', 'Ăn'), lesson('c', 'Ngủ')] }] },
 }
 const saves = (calls: FakeCall[]) => calls.filter((c) => c.name === 'save_content').map((c) => (c.args as { p_draft: typeof row.draft }).p_draft)
-const reply = (changes: Partial<ReviseReply['changes'][number]>[], left: ReviseReply['left'] = []) => ({ changes: changes.map((c) => ({ why: 'Vì sao', ...c })) as ReviseReply['changes'], left })
+const reply = (changes: Partial<ReviseReply['changes'][number]>[], lines: ReviseReply['lines'] = []) => ({ changes: changes.map((c) => ({ why: 'Vì sao', line: 1, ...c })) as ReviseReply['changes'], lines })
 
 async function open(over: Partial<typeof row> = {}, save: (a: unknown) => unknown = (a) => ({ data: { ...row, draft: (a as { p_draft: unknown }).p_draft, status: 'draft' } })) {
   callRevise.mockReset()
@@ -51,12 +51,13 @@ describe('AI proposes changes from the note', () => {
     expect(dialog.getByRole('checkbox', { name: /^Ngủ/ })).not.toBeChecked()
     callRevise
       .mockResolvedValueOnce(reply([{ id: 's0:zh', value: '他叫李贵。' }, { id: 'title', value: 'Chào bạn' }]))
-      .mockResolvedValueOnce(reply([{ id: 's0:vi', value: 'Anh ấy tên là Lý Quý.' }], [{ point: 'Thiếu hội thoại', why: 'cần PDF' }]))
+      .mockResolvedValueOnce(reply([], [{ line: 1, status: 'manual', why: 'cần PDF' }]))
     await user.click(dialog.getByRole('button', { name: t.run(2) }))
 
     expect(await dialog.findByText('他叫李贵。')).toBeInTheDocument()
-    expect(callRevise.mock.calls.map(([, r]) => [r.lesson, r.note])).toEqual([['Chào', 'Chào · Câu "他李贵。" thiếu 叫'], ['Ăn', 'Ăn · Bản dịch sai']])
-    expect(dialog.getByText('Ăn · Thiếu hội thoại · cần PDF')).toBeInTheDocument()
+    expect(callRevise.mock.calls.map(([, r]) => [r.lesson, r.note])).toEqual([['Chào', ['Chào · Câu "他李贵。" thiếu 叫']], ['Ăn', ['Ăn · Bản dịch sai']]])
+    expect(dialog.getByText(t.manualTitle).closest('section')).toHaveTextContent('Ăn · Bản dịch sai → cần PDF')
+    expect(dialog.getAllByText(/Ghi chú: Chào · Câu/)).toHaveLength(2)
     for (const box of dialog.getAllByRole('checkbox')) expect(box).not.toBeChecked()
     expect(dialog.getByRole('button', { name: t.apply(0) })).toBeDisabled()
 
@@ -85,6 +86,7 @@ describe('AI proposes changes from the note', () => {
     await user.click(dialog.getByRole('button', { name: t.run(2) }))
     expect(await dialog.findByText(t.stopped(text.ai.errors.daily_limit))).toBeInTheDocument()
     expect(dialog.getByText('Chào bạn')).toBeInTheDocument()
+    expect(dialog.getByText(t.unreadTitle).closest('section')).toHaveTextContent('Ăn · Bản dịch sai')
   })
 
   it('stops after the call going on', async () => {

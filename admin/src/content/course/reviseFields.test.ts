@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { CourseContent, LessonContent } from '../../../../src/features/content/course.ts'
 import type { ReadingContentSentence } from '../../../../src/features/content/reading.ts'
-import { REVISE_LIMITS, reviseSize } from '../../../../supabase/functions/ai-fill/revise.ts'
+import { REVISE_LIMITS, reviseSize, type ReviseReply } from '../../../../supabase/functions/ai-fill/revise.ts'
 import { text } from '../../text.ts'
-import { applyChanges, lessonFields, planRevise, showChange, splitNote, toProposals, type Proposal } from './reviseFields.ts'
+import { applyChanges, lessonFields, lineOutcomes, planRevise, showChange, splitNote, toProposals, type Proposal, type ReviseCall } from './reviseFields.ts'
 
 const w = (text: string, pinyin?: string, vi?: string) => ({ text, ...(pinyin && { pinyin }), ...(vi && { meaning: { vi } }) })
 const s = (words: ReturnType<typeof w>[], vi = 'dịch'): ReadingContentSentence => ({ words, translation: { vi } })
@@ -64,7 +64,7 @@ describe('splitNote', () => {
 describe('planRevise', () => {
   it('asks once per chosen lesson, with its lines and the general ones', () => {
     const { calls } = planRevise(course(lesson('a', 'Chào'), lesson('b', 'Ăn')), 'Chào · Sai 1\nĂn · Sai 2\nChung', new Set(['b']))
-    expect(calls.map((c) => [c.lessonId, c.lesson, c.note])).toEqual([['b', 'Ăn', 'Chung\nĂn · Sai 2']])
+    expect(calls.map((c) => [c.lessonId, c.lesson, c.note])).toEqual([['b', 'Ăn', ['Chung', 'Ăn · Sai 2']]])
   })
   it('splits a long lesson into requests the server takes, losing no field', () => {
     const long = lesson('a', 'Chào', { sentences: Array.from({ length: 60 }, () => s([w('他', 'tā')], 'x'.repeat(300))) })
@@ -74,21 +74,57 @@ describe('planRevise', () => {
     expect(calls.flatMap((c) => c.fields)).toEqual(lessonFields(long).fields)
     expect(calls.map((c) => c.part)).toEqual(calls.map((_, i) => `${i + 1}/${calls.length}`))
     expect(planRevise(course(lesson('a', 'Chào')), 'Sai', new Set(['a'])).calls[0]).not.toHaveProperty('part')
+    // Every part can check the questions against the dialogue
+    expect(calls.every((c) => c.context?.join() === '王: 我说中文。')).toBe(true)
+    expect(planRevise(course(lesson('a', 'Chào')), 'Sai', new Set(['a'])).calls[0]).not.toHaveProperty('context')
   })
   it('says which lines of a too long note were not sent', () => {
     const { calls, notSent } = planRevise(course(lesson('a', 'Chào')), `${'a'.repeat(3000)}\n${'b'.repeat(3000)}`, new Set(['a']))
-    expect(calls[0]!.note).toBe('a'.repeat(3000))
+    expect(calls[0]!.note).toEqual(['a'.repeat(3000)])
     expect(notSent).toEqual(['b'.repeat(3000)])
   })
   it('sends the whole note for a lesson chosen though no line names it', () => {
-    expect(planRevise(course(lesson('a', 'Chào'), lesson('b', 'Ăn')), 'AI soát thấy:\n- Chào · Sai', new Set(['b'])).calls[0]!.note).toBe('Chào · Sai')
+    expect(planRevise(course(lesson('a', 'Chào'), lesson('b', 'Ăn')), 'AI soát thấy:\n- Chào · Sai', new Set(['b'])).calls[0]!.note).toEqual(['Chào · Sai'])
     const note = 'Bài 1 và Bài 2 đều sai pinyin\nThông tin khoá học · Sai'
-    expect(planRevise(course(lesson('a', 'Bài 1'), lesson('b', 'Bài 2')), note, new Set(['b'])).calls[0]!.note).toBe(note)
+    expect(planRevise(course(lesson('a', 'Bài 1'), lesson('b', 'Bài 2')), note, new Set(['b'])).calls[0]!.note).toEqual(note.split('\n'))
   })
   it('leaves out a question whose options are too long for the server', () => {
     const long = lesson('a', 'Chào', { questions: [{ prompt: { vi: 'Ai?' }, options: [{ vi: 'A' }, { vi: 'x'.repeat(2001) }], answer: 0 }] })
     expect(lessonFields(long).fields.some((f) => f.id === 'q0:answer')).toBe(false)
   })
+})
+
+describe('lineOutcomes', () => {
+  const call = (note: string[], part?: string): ReviseCall => ({ lessonId: 'a', lesson: 'Chào', note, fields: [], ...(part && { part }) })
+  const answer = (c: ReviseCall, lines: ReviseReply['lines'], ...proposed: number[]) => ({ call: c, reply: { changes: [], lines }, proposals: proposed.map((line) => ({ line }) as Proposal) })
+  const note = ['L1', 'L2', 'L3', 'L4', 'L5']
+  const not = (...lines: number[]) => lines.map((line) => ({ line, status: 'not_here' as const, why: 'không thấy' }))
+
+  it('says once what became of each line, whichever part had it', () => {
+    const outcomes = lineOutcomes([
+      answer(call(note, '1/2'), [...not(2, 3, 4), { line: 5, status: 'ok', why: 'Đang đúng.' }], 1),
+      answer(call(note, '2/2'), [...not(1, 4, 5), { line: 3, status: 'manual', why: 'Thiếu hội thoại.' }], 2),
+    ], [])
+    expect(outcomes).toEqual([
+      { text: 'L3', status: 'manual', why: 'Thiếu hội thoại.' },
+      { text: 'L4', status: 'not_found', why: '' },
+      { text: 'L5', status: 'ok', why: 'Đang đúng.' },
+    ])
+  })
+
+  it('a line AI said nothing about is not found; one for a part never asked is unread', () => {
+    expect(lineOutcomes([answer(call(['L1', 'L2'], '1/2'), not(1))], [call(['L1', 'L2'], '2/2'), call(['L3'])]).map((o) => o.status)).toEqual(['unread', 'unread', 'unread'])
+    expect(lineOutcomes([answer(call(['L1']), [])], [])).toEqual([{ text: 'L1', status: 'not_found', why: '' }])
+  })
+
+  it('counts a line two lessons share once', () => {
+    expect(lineOutcomes([answer(call(['Chung']), not(1)), answer(call(['Chung']), [], 1)], [])).toEqual([])
+  })
+})
+
+it('a proposal keeps the line it answers', () => {
+  const l = lesson('a', 'Chào')
+  expect(toProposals(l, lessonFields(l).fields, [{ id: 'title', value: 'Mới', why: '', line: 2 }]).proposals[0]!.line).toBe(2)
 })
 
 it('showChange shows only the words of a split that changed', () => {

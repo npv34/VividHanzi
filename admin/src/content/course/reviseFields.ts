@@ -21,6 +21,8 @@ export interface Proposal {
   why: string
   /** What the writer should know before ticking it. */
   warning?: string
+  /** The line of the note it answers. */
+  line?: number
 }
 
 const t = text.course.revise
@@ -130,17 +132,19 @@ export function planRevise(course: CourseContent, note: string, chosen: Readonly
   const tooLong: string[] = []
   for (const lesson of lessons) {
     if (!chosen.has(lesson.id)) continue
-    let sent = ''
     const named = own.get(lesson.id)
+    const sent: string[] = []
     // Chosen though nothing names it: the writer sees a link the titles don't show, so all of the note goes
     for (const line of named ? [...general, ...named] : noteLines(note)) {
-      const longer = sent === '' ? line : `${sent}\n${line}`
-      if (longer.length <= REVISE_LIMITS.note) sent = longer
+      if ([...sent, line].join('\n').length <= REVISE_LIMITS.note) sent.push(line)
       else notSent.add(line)
     }
-    if (sent === '') continue
+    if (sent.length === 0) continue
     const { fields, tooLong: over } = lessonFields(lesson)
     tooLong.push(...over.map((label) => `${lesson.title.vi} · ${label}`))
+    // Each part is asked about the whole dialogue: a question is checked against it
+    const turns = lesson.dialogue?.paragraphs.map((p) => `${p.speaker ? `${textOf(p.speaker)}: ` : ''}${p.sentences.map(textOf).join('')}`) ?? []
+    const context = turns.join('\n').length <= REVISE_LIMITS.context ? turns : []
     const batches: ReviseField[][] = [[]]
     for (const field of fields) {
       const batch = batches.at(-1)!
@@ -148,7 +152,7 @@ export function planRevise(course: CourseContent, note: string, chosen: Readonly
       else batch.push(field)
     }
     batches.forEach((batch, i) =>
-      calls.push({ lessonId: lesson.id, lesson: lesson.title.vi.slice(0, REVISE_LIMITS.lesson), note: sent, ...(batches.length > 1 && { part: `${i + 1}/${batches.length}` }), fields: batch }),
+      calls.push({ lessonId: lesson.id, lesson: lesson.title.vi.slice(0, REVISE_LIMITS.lesson), note: sent, ...(batches.length > 1 && { part: `${i + 1}/${batches.length}`, ...(context.length > 0 && { context }) }), fields: batch }),
     )
   }
   return { calls, notSent: [...notSent], tooLong }
@@ -176,7 +180,7 @@ export function toProposals(lesson: LessonContent, fields: readonly ReviseField[
     const [place = '', part = ''] = field.id.startsWith('m:') ? [] : field.id.split(':')
     const sentence = sentences.get(place)
     const question = lesson.questions[Number(/^q(\d+)$/.exec(place)?.[1])]
-    const proposal: Proposal = { lessonId: lesson.id, fieldId: field.id, kind: field.kind, label: field.label, from: field.value, to: value, why: change.why }
+    const proposal: Proposal = { lessonId: lesson.id, fieldId: field.id, kind: field.kind, label: field.label, from: field.value, to: value, why: change.why, ...(change.line !== undefined && { line: change.line }) }
     const drop = () => void dropped.push({ label: field.label, value })
     if (field.kind === 'zh') {
       if (!isSentence(value, field.value)) {
@@ -214,6 +218,30 @@ export function toProposals(lesson: LessonContent, fields: readonly ReviseField[
     if (proposal.to !== proposal.from) proposals.push(proposal)
   }
   return { proposals, dropped }
+}
+
+export interface LineOutcome {
+  text: string
+  /** `ok`: nothing is wrong there. `not_found`: no part of the lessons had it. `unread`: the run stopped before it. */
+  status: 'ok' | 'manual' | 'not_found' | 'unread'
+  why: string
+}
+
+/**
+ * What became of each line of the note that led to no proposal, once each. A lesson may have been asked about in
+ * parts, each with the same lines: one part that has something to say about a line settles it.
+ */
+export function lineOutcomes(answered: readonly { call: ReviseCall; reply: ReviseReply; proposals: readonly Proposal[] }[], unread: readonly ReviseCall[]): LineOutcome[] {
+  const proposed = new Set(answered.flatMap(({ call, proposals }) => proposals.flatMap((p) => (p.line === undefined ? [] : [call.note[p.line - 1]!]))))
+  const said = answered.flatMap(({ call, reply }) => reply.lines.map((l) => ({ ...l, text: call.note[l.line - 1]! })))
+  const waiting = new Set(unread.flatMap((call) => call.note))
+  return [...new Set([...answered.map((a) => a.call), ...unread].flatMap((call) => call.note))]
+    .filter((line) => !proposed.has(line))
+    .map((line) => {
+      const settled = said.find((l) => l.text === line && l.status === 'manual') ?? said.find((l) => l.text === line && l.status === 'ok')
+      if (settled) return { text: line, status: settled.status as 'manual' | 'ok', why: settled.why }
+      return { text: line, status: waiting.has(line) ? 'unread' : 'not_found', why: '' }
+    })
 }
 
 /** Old and new as the writer reads them; of a split, only the words that differ. */

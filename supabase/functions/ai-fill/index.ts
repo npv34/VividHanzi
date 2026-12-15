@@ -127,7 +127,7 @@ Deno.serve(async (request: Request) => {
     const asked = new Map(revise.fields.map((f) => [f.id, f.value]))
     const outcome = await callWithRetry(
       (jsonMode) => buildReviseRequest(revise, provider.model, { jsonMode }),
-      (reply) => parseReviseReply(reply, asked),
+      (reply) => parseReviseReply(reply, asked, revise.note.length),
     )
     return 'result' in outcome ? respond(200, outcome.result) : failWith(outcome)
   }
