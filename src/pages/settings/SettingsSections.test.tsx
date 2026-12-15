@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AccountContext } from '../../features/account/accountContext.ts'
 import { createEmptyProgress, recordAnswer } from '../../features/progress/progress.ts'
 import { loadProgress, saveProgress } from '../../features/progress/storage.ts'
 import { loadSettings } from '../../features/settings/settings.ts'
@@ -132,6 +133,22 @@ describe('settings sections', () => {
 
     expect(loadProgress(storage)).toEqual(createEmptyProgress())
     expect(screen.getByText('Your progress has been deleted.')).toHaveAttribute('role', 'status')
+  })
+
+  it('says where the progress is kept, signed out and signed in', () => {
+    const { unmount } = renderWithProviders(<AppRoutes />, { path: '/settings/data' })
+    expect(screen.getByText('Your progress is saved only in this browser.')).toBeInTheDocument()
+    unmount()
+
+    const noop = async () => {}
+    renderWithProviders(
+      <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'synced', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
+        <AppRoutes />
+      </AccountContext>,
+      { path: '/settings/data' },
+    )
+    expect(screen.getByText(/synced with your account/)).toBeInTheDocument()
+    expect(screen.queryByText(/only in this browser/)).not.toBeInTheDocument()
   })
 
   it('credits the dataset sources and their licenses', () => {
