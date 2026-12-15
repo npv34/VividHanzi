@@ -43,7 +43,15 @@ meets the account for the first time:
 - each day keeps the record with the most answers (never added up);
 - study sets and custom sets are joined; a custom set on both sides keeps the
   one edited most recently;
-- settings from the current device win.
+- settings from the current device win;
+- deleting progress (Settings → Your data) leaves its date in `resetAt`. A copy
+  that does not carry that date loses what is older than it, so the progress
+  does not come back; what was studied later stays. Activity is kept by whole
+  days: that copy keeps the day of the deletion only if it studied after it.
+  When signed-out data joins an account nothing is dropped on either side.
+  Limits: a device still running an app version from before `resetAt` drops
+  the date when it uploads, so old progress can return until it updates, and
+  the dates compared come from the devices' clocks.
 
 Known limitation: a set removed on one device comes back if another device
 still had it and both changed before syncing.

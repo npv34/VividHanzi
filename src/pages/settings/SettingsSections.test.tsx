@@ -131,7 +131,7 @@ describe('settings sections', () => {
     await user.click(screen.getByRole('button', { name: 'Delete progress' }))
     await user.click(screen.getByRole('button', { name: 'Yes, delete everything' }))
 
-    expect(loadProgress(storage)).toEqual(createEmptyProgress())
+    expect(loadProgress(storage)).toEqual({ ...createEmptyProgress(), resetAt: expect.any(String) })
     expect(screen.getByText('Your progress has been deleted.')).toHaveAttribute('role', 'status')
   })
 

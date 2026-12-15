@@ -21,6 +21,16 @@ export function createEmptyProgress(): ProgressData {
 }
 
 /**
+ * Everything deleted, at the user's request. Its date always comes after the
+ * previous deletion's, even if that one was made on a device whose clock was
+ * ahead: the latest date is the one that counts in a sync.
+ */
+export function resetProgress(now: Date, previous?: ProgressData): ProgressData {
+  const after = previous?.resetAt === undefined ? 0 : Date.parse(previous.resetAt) + 1
+  return { ...createEmptyProgress(), resetAt: new Date(Math.max(now.getTime(), after)).toISOString() }
+}
+
+/**
  * Records an answer: updates the item's counters, schedules its next review
  * and adds the answer to the day's activity. With `skills`, the answer also
  * counts for each skill it tested (see skills.ts). Returns a new object without
@@ -223,6 +233,7 @@ export function restoreProgress(
     }
   }
   return {
+    ...current,
     items,
     writing,
     excluded,

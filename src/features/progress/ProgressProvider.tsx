@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { KeyValueStorage } from '../../lib/storage.ts'
-import { applyHskLevel, createEmptyProgress, introduceItem, markCharactersTaught, markItemKnown, recordAnswer, recordWritingAnswer, restoreProgress, setItemExcluded } from './progress.ts'
+import { applyHskLevel, introduceItem, markCharactersTaught, markItemKnown, recordAnswer, recordWritingAnswer, resetProgress, restoreProgress, setItemExcluded } from './progress.ts'
 import { EXERCISE_SKILLS } from './skills.ts'
 import { ProgressContext, type ProgressContextValue } from './progressContext.ts'
-import { loadProgress, saveProgress } from './storage.ts'
+import { loadProgress, PROGRESS_STORAGE_KEY, saveProgress } from './storage.ts'
 
 type ProgressProviderProps = {
   children: ReactNode
@@ -21,6 +21,16 @@ export function ProgressProvider({ children, storage }: ProgressProviderProps) {
   useEffect(() => {
     saveProgress(progress, storage)
   }, [progress, storage])
+
+  // Saved in another tab: take it over, or the next answer here would write the old progress back.
+  // Removed (null) is a sign-out, after which the page reloads
+  useEffect(() => {
+    const takeOver = (event: StorageEvent) => {
+      if (event.key === PROGRESS_STORAGE_KEY && event.newValue !== null) setProgress(loadProgress(storage))
+    }
+    window.addEventListener('storage', takeOver)
+    return () => window.removeEventListener('storage', takeOver)
+  }, [storage])
 
   const value = useMemo<ProgressContextValue>(
     () => ({
@@ -43,7 +53,7 @@ export function ProgressProvider({ children, storage }: ProgressProviderProps) {
       restoreProgress: (before, itemIds) =>
         setProgress((current) => restoreProgress(current, before, itemIds, new Date())),
       applyHskLevel: (items, level) => setProgress((current) => applyHskLevel(current, items, level, new Date())),
-      resetProgress: () => setProgress(createEmptyProgress()),
+      resetProgress: () => setProgress((current) => resetProgress(new Date(), current)),
     }),
     [progress],
   )

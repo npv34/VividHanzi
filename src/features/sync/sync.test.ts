@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStorage } from '../../test/memoryStorage.ts'
-import { createEmptyProgress, recordAnswer } from '../progress/progress.ts'
+import { createEmptyProgress, recordAnswer, resetProgress } from '../progress/progress.ts'
 import { loadProgress, PROGRESS_STORAGE_KEY, saveProgress } from '../progress/storage.ts'
 import { readSnapshot, type Snapshot } from './snapshot.ts'
 import { syncUserData, type CloudCopy, type CloudStore } from './sync.ts'
@@ -175,6 +175,40 @@ describe('syncUserData', () => {
     expect(loadSyncState(storage)?.dirty).toBe(false)
   })
 
+  it("an answer given during the upload does not overwrite another device's changes", async () => {
+    const storage = storageWithAnswer('char:你', monday)
+    saveSyncState({ userId: 'user-1', syncedAt: 'T1', dirty: true }, storage)
+    const cloud = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt: 'T2' })
+    const inMemory = loadProgress(storage)
+    let changes = 0
+    const save = cloud.save
+    cloud.save = (userId, data) => {
+      saveProgress(recordAnswer(inMemory, 'word:谢谢', true, tuesday), storage)
+      changes += 1
+      return save(userId, data)
+    }
+    await syncUserData({ cloud, userId: 'user-1', storage, changeCount: () => changes })
+    expect(Object.keys(loadProgress(storage).items).toSorted()).toEqual(['char:你', 'char:好', 'word:谢谢'])
+  })
+
+  // Each tab counts only its own changes
+  it.each([
+    ['a merge', 'T2'],
+    ['a plain upload', 'T1'],
+  ])('an answer in another tab during %s is kept, and still to upload', async (_, updatedAt) => {
+    const storage = storageWithAnswer('char:你', monday)
+    saveSyncState({ userId: 'user-1', syncedAt: 'T1', dirty: true }, storage)
+    const cloud = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt })
+    const save = cloud.save
+    cloud.save = (userId, data) => {
+      saveProgress(recordAnswer(loadProgress(storage), 'word:谢谢', true, tuesday), storage)
+      return save(userId, data)
+    }
+    await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+    expect(loadProgress(storage).items).toHaveProperty('word:谢谢')
+    expect(loadSyncState(storage)?.dirty).toBe(true)
+  })
+
   it('changes made during an upload stay pending for next time', async () => {
     const storage = storageWithAnswer('char:你', monday)
     let changes = 0
@@ -188,5 +222,120 @@ describe('syncUserData', () => {
     await syncUserData({ cloud, userId: 'user-1', storage, changeCount: () => changes })
 
     expect(loadSyncState(storage)?.dirty).toBe(true)
+  })
+
+  describe('after deleting the progress', () => {
+    const wednesday = new Date(2026, 8, 30, 10, 0)
+    const items = (storage: ReturnType<typeof memoryStorage>) => Object.keys(loadProgress(storage).items).toSorted()
+    const withReset = (date: Date) => {
+      const storage = memoryStorage()
+      saveProgress(resetProgress(date), storage)
+      return storage
+    }
+
+    it('it stays deleted on every device, even if another one had studied meanwhile', async () => {
+      const cloud = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt: 'T2' })
+      const phone = withReset(tuesday)
+      saveSyncState({ userId: 'user-1', syncedAt: 'T1', dirty: true }, phone) // another device uploaded T2
+      await syncUserData({ cloud, userId: 'user-1', storage: phone, changeCount: noChanges })
+      expect(items(phone)).toEqual([])
+
+      // A computer with older work not uploaded yet
+      const computer = storageWithAnswer('char:你', monday)
+      saveSyncState({ userId: 'user-1', syncedAt: 'T2', dirty: true }, computer)
+      await syncUserData({ cloud, userId: 'user-1', storage: computer, changeCount: noChanges })
+      expect(items(computer)).toEqual([])
+
+      // And one that studied after the deletion keeps that
+      const tablet = storageWithAnswer('char:你', wednesday)
+      saveSyncState({ userId: 'user-1', syncedAt: 'T2', dirty: true }, tablet)
+      await syncUserData({ cloud, userId: 'user-1', storage: tablet, changeCount: noChanges })
+      expect(items(tablet)).toEqual(['char:你'])
+    })
+
+    it('deleting while signed out does not delete the account when signing in', async () => {
+      const cloud = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt: 'T1' })
+      const storage = withReset(tuesday)
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual(['char:好'])
+      expect(loadProgress(storage).resetAt).toBeUndefined()
+    })
+
+    it("deleting while signed out does not delete the account's changes set aside in this browser", async () => {
+      const cloud = fakeCloud({ data: {}, updatedAt: 'T1' })
+      const storage = withReset(tuesday)
+      storage.setItem('hanzivocab.pending.user-1', JSON.stringify(readSnapshot(storageWithAnswer('char:好', monday))))
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual(['char:好'])
+    })
+
+    // The account signed in here before, left changes set aside, and someone else signed out since
+    const setAside = (data: ReturnType<typeof memoryStorage>) => {
+      const storage = memoryStorage()
+      storage.setItem('hanzivocab.pending.user-1', JSON.stringify(readSnapshot(data)))
+      return storage
+    }
+
+    it('changes set aside here before the deletion do not bring it back', async () => {
+      const cloud = fakeCloud({ data: readSnapshot(withReset(tuesday)), updatedAt: 'T1' })
+      const storage = setAside(storageWithAnswer('char:好', monday))
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual([])
+      expect(JSON.stringify(cloud.copy?.data)).not.toContain('char:好')
+    })
+
+    it('a deletion that was itself set aside still applies', async () => {
+      const cloud = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt: 'T1' })
+      const storage = setAside(withReset(tuesday))
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual([])
+    })
+
+    /** A cloud whose upload gives the learner time to answer, over what the app has in memory. */
+    const answeringMeanwhile = (data: Snapshot, storage: ReturnType<typeof memoryStorage>) => {
+      const cloud = fakeCloud({ data, updatedAt: 'T2' })
+      const inMemory = loadProgress(storage)
+      let changes = 0
+      const save = cloud.save
+      cloud.save = (userId, upload) => {
+        saveProgress(recordAnswer(inMemory, 'word:谢谢', true, wednesday), storage)
+        changes += 1
+        return save(userId, upload)
+      }
+      return { cloud, changeCount: () => changes, restore: () => void (cloud.save = save) }
+    }
+
+    it('an answer given during the upload is kept and brings nothing else back', async () => {
+      const storage = storageWithAnswer('char:你', monday)
+      saveSyncState({ userId: 'user-1', syncedAt: 'T1', dirty: true }, storage)
+      const { cloud, changeCount, restore } = answeringMeanwhile(readSnapshot(withReset(tuesday)), storage)
+      expect(await syncUserData({ cloud, userId: 'user-1', storage, changeCount })).toBe(true)
+      expect(items(storage)).toEqual(['word:谢谢'])
+      expect(loadSyncState(storage)?.dirty).toBe(true)
+      restore()
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount })
+      expect(JSON.stringify(cloud.copy?.data)).not.toContain('char:你')
+      expect(JSON.stringify(cloud.copy?.data)).toContain('resetAt')
+    })
+
+    it("an answer during the first upload does not let a signed-out deletion reach the account", async () => {
+      const storage = withReset(tuesday)
+      const { cloud, changeCount } = answeringMeanwhile(readSnapshot(storageWithAnswer('char:好', monday)), storage)
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount })
+      expect(items(storage)).toEqual(['char:好', 'word:谢谢'])
+    })
+
+    it('what was learnt signed out is kept, even if older than a deletion in the account', async () => {
+      const cloud = fakeCloud({ data: readSnapshot(withReset(tuesday)), updatedAt: 'T1' })
+      const storage = storageWithAnswer('char:你', monday)
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual(['char:你'])
+
+      // and the next merge does not drop it either
+      await syncUserData({ cloud: { ...cloud, load: async () => ({ data: cloud.copy!.data, updatedAt: 'T999' }) }, userId: 'user-1', storage, changeCount: noChanges })
+      markSyncDirty(storage)
+      await syncUserData({ cloud: { ...cloud, load: async () => ({ data: cloud.copy!.data, updatedAt: 'T1000' }) }, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual(['char:你'])
+    })
   })
 })
