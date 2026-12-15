@@ -364,7 +364,7 @@ export const text = {
       okTitle: (n: number) => `Ghi chú không đúng hoặc không nêu lỗi nào (${n})`,
       noteLine: 'Ghi chú',
       notSent: (line: string) => `${line} (ghi chú quá dài, dòng này chưa được gửi cho AI)`,
-      tooLong: (label: string) => `${label} (quá dài, AI không xem)`,
+      tooLongTitle: 'Quá dài nên chưa gửi cho AI',
       stopped: (why: string) => `Đã dừng: ${why} Các đề xuất đã có vẫn dùng được.`,
       stoppedByUser: 'Đã dừng. Các đề xuất đã có vẫn dùng được.',
       apply: (n: number) => `Áp dụng ${n} chỗ đã chọn`,

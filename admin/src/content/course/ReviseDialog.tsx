@@ -46,8 +46,9 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
   const [phase, setPhase] = useState<Phase>({ state: 'pick' })
   const [proposals, setProposals] = useState<Proposal[]>([])
   const [outcomes, setOutcomes] = useState<LineOutcome[]>([])
-  // What AI wrote in the wrong form, and fields too long to send
-  const [unusable, setUnusable] = useState<string[]>([])
+  // What AI wrote in the wrong form
+  const [unusable, setUnusable] = useState<{ text: string; why: string }[]>([])
+  const [tooLong, setTooLong] = useState<string[]>([])
   // The line of the note behind each proposal
   const [reasons, setReasons] = useState<ReadonlyMap<string, string>>(new Map())
   const [accepted, setAccepted] = useState<ReadonlySet<string>>(new Set())
@@ -70,7 +71,7 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
     const controller = new AbortController()
     stop.current = controller
     setPhase({ state: 'reading', done: 0 })
-    setUnusable(plan.tooLong.map(t.tooLong))
+    setTooLong(plan.tooLong)
     const answered: Parameters<typeof lineOutcomes>[0][number][] = []
     let stopped: string | null = null
     for (const [i, call] of plan.calls.entries()) {
@@ -79,11 +80,12 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
         const { lessonId, ...request } = call
         const reply = await callRevise(client, request)
         const lesson = lessons.find((l) => l.id === lessonId)!
+        const noteOf = (lines: number[]) => lines.map((n) => call.note[n - 1]!).join('; ')
         const { proposals: made, dropped } = toProposals(lesson, call.fields, reply.changes)
-        answered.push({ call, reply, proposals: made })
+        answered.push({ call, reply, proposals: made, dropped })
         setProposals((now) => [...now, ...made])
-        setReasons((now) => new Map([...now, ...made.flatMap((p) => (p.line === undefined ? [] : [[keyOf(p), call.note[p.line - 1]!] as const]))]))
-        setUnusable((now) => [...now, ...dropped.map((d) => `${titleOf(lessonId)} · ${t.unusable(d.label, d.value)}`)])
+        setReasons((now) => new Map([...now, ...made.flatMap((p) => (p.lines.length === 0 ? [] : [[keyOf(p), noteOf(p.lines)] as const]))]))
+        setUnusable((now) => [...now, ...dropped.map((d) => ({ text: `${titleOf(lessonId)} · ${t.unusable(d.label, d.value)}`, why: [d.why, noteOf(d.lines) && `${t.noteLine}: ${noteOf(d.lines)}`].filter(Boolean).join(' ') }))])
       } catch (error) {
         stopped = t.stopped(error instanceof AiFillError ? aiErrorMessage(error) : text.error)
         break
@@ -116,8 +118,9 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
     }
     const { applied: saved, skipped, lostBlanks } = result!
     if (saved.length > 0) toast.success(t.applied(saved.length))
-    if (skipped.length === 0 && lostBlanks.length === 0) return onClose()
-    // Something still needs the writer: stay, with what was not applied
+    const open = outcomes.some((o) => o.status !== 'ok') || unusable.length > 0 || tooLong.length > 0
+    if (skipped.length === 0 && lostBlanks.length === 0 && !open) return onClose()
+    // Something still needs the writer: stay, with what was not applied and the points left
     const done = new Set(saved.map(keyOf))
     setProposals((now) => now.filter((p) => !done.has(keyOf(p))))
     setAccepted(new Set())
@@ -246,7 +249,8 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
             <Lines title={t.manualTitle} lines={withStatus('manual')} />
             <Lines title={t.notFoundTitle} lines={withStatus('not_found')} />
             <Lines title={t.unreadTitle} lines={withStatus('unread')} />
-            <Lines title={t.unusableTitle} lines={unusable.map((line) => ({ text: line, why: '' }))} />
+            <Lines title={t.unusableTitle} lines={unusable} />
+            <Lines title={t.tooLongTitle} lines={tooLong.map((label) => ({ text: label, why: '' }))} />
             {withStatus('ok').length > 0 && (
               <details>
                 <summary className="cursor-pointer font-semibold">{t.okTitle(withStatus('ok').length)}</summary>

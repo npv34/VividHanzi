@@ -19,7 +19,7 @@ const lesson = (id: string, title: string, over: Partial<LessonContent> = {}): L
 })
 const course = (...lessons: LessonContent[]): CourseContent => ({ title: { vi: 'K' }, description: { vi: '' }, level: 1, chapters: [{ id: 'c', title: { vi: 'C' }, lessons }] })
 const build = (zh: string) => s([...zh].map((c) => w(c, /\p{Script=Han}/u.test(c) ? 'x' : undefined)), '')
-const propose = (l: LessonContent, changes: { id: string; value: string }[]) => toProposals(l, lessonFields(l).fields, changes.map((c) => ({ ...c, why: 'vì' }))).proposals
+const propose = (l: LessonContent, changes: { id: string; value: string }[]) => toProposals(l, lessonFields(l).fields, changes.map((c) => ({ ...c, why: 'vì', lines: [] }))).proposals
 /** Applies AI's changes to the one-lesson course and returns the lesson. */
 const change = (l: LessonContent, changes: { id: string; value: string }[]) => {
   const { course: next, applied, skipped } = applyChanges(course(l), propose(l, changes), build)
@@ -83,6 +83,9 @@ describe('planRevise', () => {
     expect(calls[0]!.note).toEqual(['a'.repeat(3000)])
     expect(notSent).toEqual(['b'.repeat(3000)])
   })
+  it('sends a repeated line once', () => {
+    expect(planRevise(course(lesson('a', 'Chào')), 'Sai\n- Sai', new Set(['a'])).calls[0]!.note).toEqual(['Sai'])
+  })
   it('sends the whole note for a lesson chosen though no line names it', () => {
     expect(planRevise(course(lesson('a', 'Chào'), lesson('b', 'Ăn')), 'AI soát thấy:\n- Chào · Sai', new Set(['b'])).calls[0]!.note).toEqual(['Chào · Sai'])
     const note = 'Bài 1 và Bài 2 đều sai pinyin\nThông tin khoá học · Sai'
@@ -95,36 +98,48 @@ describe('planRevise', () => {
 })
 
 describe('lineOutcomes', () => {
-  const call = (note: string[], part?: string): ReviseCall => ({ lessonId: 'a', lesson: 'Chào', note, fields: [], ...(part && { part }) })
-  const answer = (c: ReviseCall, lines: ReviseReply['lines'], ...proposed: number[]) => ({ call: c, reply: { changes: [], lines }, proposals: proposed.map((line) => ({ line }) as Proposal) })
+  const call = (note: string[], lessonTitle = 'Chào'): ReviseCall => ({ lessonId: lessonTitle, lesson: lessonTitle, note, fields: [] })
+  const answer = (c: ReviseCall, lines: ReviseReply['lines'], proposed: number[] = [], dropped: number[] = []) => ({ call: c, reply: { changes: [], lines }, proposals: proposed.map((n) => ({ lines: [n] }) as Proposal), dropped: dropped.map((n) => ({ lines: [n] })) })
   const note = ['L1', 'L2', 'L3', 'L4', 'L5']
   const not = (...lines: number[]) => lines.map((line) => ({ line, status: 'not_here' as const, why: 'không thấy' }))
+  const ok = (line: number) => ({ line, status: 'ok' as const, why: 'Đang đúng.' })
+  const manual = (line: number, why: string) => ({ line, status: 'manual' as const, why })
 
   it('says once what became of each line, whichever part had it', () => {
-    const outcomes = lineOutcomes([
-      answer(call(note, '1/2'), [...not(2, 3, 4), { line: 5, status: 'ok', why: 'Đang đúng.' }], 1),
-      answer(call(note, '2/2'), [...not(1, 4, 5), { line: 3, status: 'manual', why: 'Thiếu hội thoại.' }], 2),
-    ], [])
-    expect(outcomes).toEqual([
+    expect(lineOutcomes([answer(call(note), [...not(2, 3, 4), ok(5)], [1]), answer(call(note), [...not(1, 4, 5), manual(3, 'Thiếu hội thoại.')], [2])], [])).toEqual([
       { text: 'L3', status: 'manual', why: 'Thiếu hội thoại.' },
       { text: 'L4', status: 'not_found', why: '' },
       { text: 'L5', status: 'ok', why: 'Đang đúng.' },
     ])
   })
 
-  it('a line AI said nothing about is not found; one for a part never asked is unread', () => {
-    expect(lineOutcomes([answer(call(['L1', 'L2'], '1/2'), not(1))], [call(['L1', 'L2'], '2/2'), call(['L3'])]).map((o) => o.status)).toEqual(['unread', 'unread', 'unread'])
-    expect(lineOutcomes([answer(call(['L1']), [])], [])).toEqual([{ text: 'L1', status: 'not_found', why: '' }])
+  it('a proposal in one place does not hide what is left in another', () => {
+    const a = answer(call(['L1'], 'A'), [], [1])
+    expect(lineOutcomes([a, answer(call(['L1'], 'B'), [manual(1, 'Chưa có hội thoại.')])], [])).toEqual([{ text: 'L1', status: 'manual', why: 'B: Chưa có hội thoại.' }])
+    expect(lineOutcomes([a], [call(['L1'], 'B')])).toEqual([{ text: 'L1', status: 'unread', why: '' }])
+    expect(lineOutcomes([a, answer(call(['L1'], 'B'), not(1))], [])).toEqual([])
   })
 
-  it('counts a line two lessons share once', () => {
-    expect(lineOutcomes([answer(call(['Chung']), not(1)), answer(call(['Chung']), [], 1)], [])).toEqual([])
+  it('gives every reason for work by hand, with its lesson', () => {
+    expect(lineOutcomes([answer(call(['L1'], 'A'), [manual(1, 'Một.')]), answer(call(['L1'], 'B'), [manual(1, 'Hai.')])], [])[0]!.why).toBe('A: Một. B: Hai.')
+  })
+
+  it('is settled only once all of it was read, and by usable answers', () => {
+    expect(lineOutcomes([answer(call(['L1']), [ok(1)])], [call(['L1'])])[0]!.status).toBe('unread')
+    // The dropped proposal is listed itself, with its line
+    expect(lineOutcomes([answer(call(['L1'], 'A'), [ok(1)]), answer(call(['L1'], 'B'), [], [], [1])], [])).toEqual([])
+  })
+
+  it('a line AI said nothing about is not found', () => {
+    expect(lineOutcomes([answer(call(['L1']), [])], [])).toEqual([{ text: 'L1', status: 'not_found', why: '' }])
   })
 })
 
-it('a proposal keeps the line it answers', () => {
+it('proposals, used or not, keep the lines they answer', () => {
   const l = lesson('a', 'Chào')
-  expect(toProposals(l, lessonFields(l).fields, [{ id: 'title', value: 'Mới', why: '', line: 2 }]).proposals[0]!.line).toBe(2)
+  const { proposals, dropped } = toProposals(l, lessonFields(l).fields, [{ id: 'title', value: 'Mới', why: '', lines: [2] }, { id: 's0:words', value: '他=ta1 | 李=lǐ | 贵=guì | 。', why: 'Sai pinyin', lines: [1] }])
+  expect(proposals[0]!.lines).toEqual([2])
+  expect(dropped).toEqual([{ label: text.course.revise.words('Câu mẫu 1'), value: '他=ta1 | 李=lǐ | 贵=guì | 。', why: 'Sai pinyin', lines: [1] }])
 })
 
 it('showChange shows only the words of a split that changed', () => {
@@ -221,6 +236,10 @@ describe('toProposals and applyChanges', () => {
       const { lesson: next } = change(l5(), [{ id: 's0:words', value: '他=tā=anh ấy | 还=hái=vẫn | 没=méi | 还=huán=trả | 书=shū' }])
       expect(next.sentences[0]!.words).toEqual([w('他', 'tā', 'anh ấy'), ...twice.slice(1)])
     })
+    it('takes the meaning of the word in that place, not of its namesake', () => {
+      const { lesson: next } = change(l5(), [{ id: 's0:words', value: '他=tā | 还没=hái méi=vẫn chưa | 还=huán=trả | 书=shū' }])
+      expect(next.sentences[0]!.words[2]).toEqual(twice[3])
+    })
     it('warns that rewriting loses its meanings, and does not guess the blank', () => {
       const [p] = propose(l5(), [{ id: 's0:zh', value: '他没还书' }])
       expect(p!.warning).toBe(text.course.revise.losesMeaning('还'))
@@ -257,7 +276,7 @@ describe('toProposals and applyChanges', () => {
   })
 
   it('lists what AI proposed but cannot be used', () => {
-    const { dropped } = toProposals(l, lessonFields(l).fields, [{ id: 's0:words', value: '他=ta1 | 李=lǐ | 贵=guì | 。', why: '' }, { id: 's0:zh', value: '我叫 (Wǒ jiào) 李贵', why: '' }, { id: 'nope', value: 'x', why: '' }])
+    const { dropped } = toProposals(l, lessonFields(l).fields, [{ id: 's0:words', value: '他=ta1 | 李=lǐ | 贵=guì | 。', why: '', lines: [] }, { id: 's0:zh', value: '我叫 (Wǒ jiào) 李贵', why: '', lines: [] }, { id: 'nope', value: 'x', why: '', lines: [] }])
     expect(dropped.map((d) => d.label)).toEqual([text.course.revise.words('Câu mẫu 1'), text.course.revise.zh('Câu mẫu 1')])
   })
 

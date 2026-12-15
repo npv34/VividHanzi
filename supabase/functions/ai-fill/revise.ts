@@ -26,8 +26,8 @@ export interface ReviseRequest {
 /** What became of a line of the note that led to no change. `ok`: the content is right as it is. */
 export type LineStatus = 'ok' | 'manual' | 'not_here'
 export interface ReviseReply {
-  /** `line`: the line of the note it answers, from 1. */
-  changes: { id: string; value: string; why: string; line?: number }[]
+  /** `lines`: the lines of the note it answers, from 1. */
+  changes: { id: string; value: string; why: string; lines: number[] }[]
   lines: { line: number; status: LineStatus; why: string }[]
 }
 
@@ -74,7 +74,7 @@ Cách viết "value" mới theo "kind":
 - "zh": cả câu chữ Hán giản thể hoàn chỉnh, không pinyin. Chỉ sửa ô này khi chính chữ Hán sai.
 - "words": cách tách từ của câu, dạng "từ=pinyin=nghĩa | từ=pinyin=nghĩa", phần nghĩa có thể không có, dấu câu đứng riêng. Ghép các từ lại phải đúng y câu cũ. Pinyin có dấu thanh, mỗi chữ Hán một âm tiết, cách nhau bằng dấu cách; 儿 hóa viết "r" tách riêng ("nǎ r" cho 哪儿) và có ghi biến điệu ("yí gè"): đó là cách viết đúng, không sửa.
 - "answer": đáp án đúng, ghi nguyên văn một mục trong "options".
-Mỗi thay đổi ghi "line" là số dòng ghi chú mà nó trả lời.
+Mỗi ô chỉ có một thay đổi. Mỗi thay đổi ghi "line" là số dòng ghi chú mà nó trả lời; trả lời nhiều dòng thì ghi mảng, ví dụ [1,3].
 Với mỗi dòng ghi chú không dẫn tới thay đổi nào, thêm một mục vào "lines" với "status":
 - "ok": nội dung đang đúng, ghi chú sai hoặc không nêu lỗi nào.
 - "manual": ghi chú đúng nhưng không ô nào sửa được (thiếu hội thoại, cần thêm hoặc bỏ câu, cần người quyết định).
@@ -107,9 +107,16 @@ export function parseReviseReply(body: unknown, asked: Map<string, string>, note
   for (const raw of parsed.changes) {
     const change = (raw ?? {}) as { id?: unknown; value?: unknown; why?: unknown; line?: unknown }
     const value = text(change.value)
-    if (typeof change.id !== 'string' || !asked.has(change.id) || changes.some((c) => c.id === change.id)) continue
+    if (typeof change.id !== 'string' || !asked.has(change.id)) continue
+    const lines = [...new Set([change.line].flat().filter(isLine))]
+    const earlier = changes.find((c) => c.id === change.id)
+    if (earlier) {
+      // Two lines of the note about one field
+      earlier.lines = [...new Set([...earlier.lines, ...lines])]
+      continue
+    }
     if (value === '' || value.length > REVISE_LIMITS.value || value === asked.get(change.id)!.trim()) continue
-    changes.push({ id: change.id, value, why: text(change.why).slice(0, MAX_WHY), ...(isLine(change.line) && { line: change.line }) })
+    changes.push({ id: change.id, value, why: text(change.why).slice(0, MAX_WHY), lines })
   }
   const lines: ReviseReply['lines'] = []
   for (const raw of Array.isArray(parsed.lines) ? parsed.lines : []) {

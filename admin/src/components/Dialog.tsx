@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 
-const FOCUSABLE = 'input, select, textarea, button, a[href], [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = 'input, select, textarea, button, summary, a[href], [tabindex]:not([tabindex="-1"])'
 
 /** `wide`: for dialogs that hold a table-like editor rather than a short form. */
 export function Dialog({ title, open, onClose, children, wide = false }: { title: string; open: boolean; onClose: () => void; children: ReactNode; wide?: boolean }) {

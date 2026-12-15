@@ -45,10 +45,10 @@ describe('parseReviseReply', () => {
     const body = reply({
       changes: [
         { id: 'a', value: ' mới ', why: 'Dịch sai.', line: 2 }, { id: 'a', value: 'khác' }, { id: 'zz', value: 'x' },
-        { id: 'b', value: 'cũ', why: 'y' }, { id: 'b', value: '' }, { id: 'b', value: 'x'.repeat(2001) }, { id: 'b', value: 'khác', line: 9 }, null,
+        { id: 'b', value: 'cũ', why: 'y' }, { id: 'b', value: '' }, { id: 'b', value: 'x'.repeat(2001) }, { id: 'b', value: 'khác', line: 9 }, { id: 'a', value: 'mới', line: [1, 2, 'x'] }, null,
       ],
     })
-    expect(parseReviseReply(body, asked, 3)).toEqual({ changes: [{ id: 'a', value: 'mới', why: 'Dịch sai.', line: 2 }, { id: 'b', value: 'khác', why: '' }], lines: [] })
+    expect(parseReviseReply(body, asked, 3)).toEqual({ changes: [{ id: 'a', value: 'mới', why: 'Dịch sai.', lines: [2, 1] }, { id: 'b', value: 'khác', why: '', lines: [] }], lines: [] })
   })
 
   it('keeps one known status for each line of the note', () => {

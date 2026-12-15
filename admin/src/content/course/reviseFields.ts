@@ -21,8 +21,8 @@ export interface Proposal {
   why: string
   /** What the writer should know before ticking it. */
   warning?: string
-  /** The line of the note it answers. */
-  line?: number
+  /** The lines of the note it answers. */
+  lines: number[]
 }
 
 const t = text.course.revise
@@ -42,15 +42,23 @@ const splitOf = (s: ReadingContentSentence) =>
 
 /** Reads a split back; `null` unless it is the same sentence with the right pinyin on every word. */
 function readSplit(value: string, sentence: ReadingContentSentence): ReadingContentWord[] | null {
-  // The n-th 还 of the split is the n-th 还 of the sentence
-  const left = [...sentence.words]
+  // A word takes the meaning of the one that stood in its place, or one all its namesakes shared
+  const solid = (zh: string) => zh.replace(/\s+/g, '').length
+  let at = 0
+  const old = sentence.words.map((word) => ({ word, start: (at += solid(word.text)) - solid(word.text) }))
+  const meaningOf = (zh: string, start: number) => {
+    const before = old.filter((o) => o.word.text.trim() === zh)
+    const here = before.find((o) => o.start === start) ?? (before.every((o) => same(o.word.meaning, before[0]!.word.meaning)) ? before[0] : undefined)
+    return here?.word.meaning
+  }
+  let start = 0
   const words: ReadingContentWord[] = []
   for (const part of value.split('|')) {
     const [zh = '', pinyin = '', ...meaning] = part.split('=').map((x) => x.trim())
     if (zh === '') continue
     const vi = meaning.join('=')
-    const at = left.findIndex((w) => w.text === zh)
-    const before = at < 0 ? undefined : left.splice(at, 1)[0]!.meaning
+    const before = meaningOf(zh, start)
+    start += solid(zh)
     words.push({ text: zh, ...(pinyin !== '' && { pinyin }), ...(vi !== '' ? { meaning: { ...before, vi } } : before && { meaning: before }) })
   }
   if (spaced(words.map((w) => w.text).join('')) !== spaced(textOf(sentence))) return null
@@ -92,11 +100,14 @@ export function lessonFields(lesson: LessonContent): { fields: ReviseField[]; to
 
 // --- What to ask -------------------------------------------------------------
 
-const noteLines = (note: string) =>
-  note
-    .split('\n')
-    .map((line) => line.trim().replace(/^[-•]\s*/, ''))
-    .filter((line) => line !== '' && line !== text.aiReview.notePrefix)
+const noteLines = (note: string) => [
+  ...new Set(
+    note
+      .split('\n')
+      .map((line) => line.trim().replace(/^[-•]\s*/, ''))
+      .filter((line) => line !== '' && line !== text.aiReview.notePrefix),
+  ),
+]
 
 /** Whether `title` stands in the line as a whole, not inside another word. */
 const names = (line: string, title: string, at = line.indexOf(title)) =>
@@ -160,6 +171,9 @@ export function planRevise(course: CourseContent, note: string, chosen: Readonly
 
 // --- What came back ----------------------------------------------------------
 
+/** A change AI wrote in a form that can't be used. */
+export type Dropped = Pick<Proposal, 'label' | 'why' | 'lines'> & { value: string }
+
 /** Latin letters where there were none are pinyin or an explanation; a Latin name may become another. */
 const isSentence = (value: string, before: string) => {
   const latin = (s: string) => /\p{Script=Latin}/u.test(s)
@@ -167,12 +181,12 @@ const isSentence = (value: string, before: string) => {
 }
 
 /** AI's changes that make sense for this lesson; `dropped`: those that do not. */
-export function toProposals(lesson: LessonContent, fields: readonly ReviseField[], changes: ReviseReply['changes']): { proposals: Proposal[]; dropped: { label: string; value: string }[] } {
+export function toProposals(lesson: LessonContent, fields: readonly ReviseField[], changes: ReviseReply['changes']): { proposals: Proposal[]; dropped: Dropped[] } {
   const byId = new Map(fields.map((f) => [f.id, f]))
   const values = new Map(changes.map((c) => [c.id, c.value.replace(/\s+/g, ' ').trim()]))
   const sentences = new Map(places(lesson).map((p) => [p.key, p.sentence]))
   const proposals: Proposal[] = []
-  const dropped: { label: string; value: string }[] = []
+  const dropped: Dropped[] = []
   for (const change of changes) {
     const field = byId.get(change.id)
     if (!field) continue
@@ -180,8 +194,8 @@ export function toProposals(lesson: LessonContent, fields: readonly ReviseField[
     const [place = '', part = ''] = field.id.startsWith('m:') ? [] : field.id.split(':')
     const sentence = sentences.get(place)
     const question = lesson.questions[Number(/^q(\d+)$/.exec(place)?.[1])]
-    const proposal: Proposal = { lessonId: lesson.id, fieldId: field.id, kind: field.kind, label: field.label, from: field.value, to: value, why: change.why, ...(change.line !== undefined && { line: change.line }) }
-    const drop = () => void dropped.push({ label: field.label, value })
+    const proposal: Proposal = { lessonId: lesson.id, fieldId: field.id, kind: field.kind, label: field.label, from: field.value, to: value, why: change.why, lines: change.lines }
+    const drop = () => void dropped.push({ label: field.label, value, why: change.why, lines: change.lines })
     if (field.kind === 'zh') {
       if (!isSentence(value, field.value)) {
         drop()
@@ -227,21 +241,29 @@ export interface LineOutcome {
   why: string
 }
 
+type Answered = { call: ReviseCall; reply: ReviseReply; proposals: readonly Pick<Proposal, 'lines'>[]; dropped: readonly Pick<Dropped, 'lines'>[] }
+
 /**
- * What became of each line of the note that led to no proposal, once each. A lesson may have been asked about in
- * parts, each with the same lines: one part that has something to say about a line settles it.
+ * What is left of each line of the note beside its proposals, once each. A line may have gone to several lessons,
+ * and to each part of a long one: work by hand or an unread part in one place shows even if another has a proposal.
  */
-export function lineOutcomes(answered: readonly { call: ReviseCall; reply: ReviseReply; proposals: readonly Proposal[] }[], unread: readonly ReviseCall[]): LineOutcome[] {
-  const proposed = new Set(answered.flatMap(({ call, proposals }) => proposals.flatMap((p) => (p.line === undefined ? [] : [call.note[p.line - 1]!]))))
-  const said = answered.flatMap(({ call, reply }) => reply.lines.map((l) => ({ ...l, text: call.note[l.line - 1]! })))
-  const waiting = new Set(unread.flatMap((call) => call.note))
-  return [...new Set([...answered.map((a) => a.call), ...unread].flatMap((call) => call.note))]
-    .filter((line) => !proposed.has(line))
-    .map((line) => {
-      const settled = said.find((l) => l.text === line && l.status === 'manual') ?? said.find((l) => l.text === line && l.status === 'ok')
-      if (settled) return { text: line, status: settled.status as 'manual' | 'ok', why: settled.why }
-      return { text: line, status: waiting.has(line) ? 'unread' : 'not_found', why: '' }
-    })
+export function lineOutcomes(answered: readonly Answered[], unread: readonly ReviseCall[]): LineOutcome[] {
+  const calls = [...answered.map((a) => a.call), ...unread]
+  return [...new Set(calls.flatMap((call) => call.note))].flatMap((line): LineOutcome[] => {
+    const about = (a: Answered) => (items: readonly { lines: number[] }[]) => items.some((item) => item.lines.some((n) => a.call.note[n - 1] === line))
+    const said = (status: ReviseReply['lines'][number]['status']) =>
+      answered.flatMap(({ call, reply }) => reply.lines.filter((l) => l.status === status && call.note[l.line - 1] === line).map((l) => ({ lesson: call.lesson, why: l.why })))
+    const manual = said('manual')
+    if (manual.length > 0) {
+      const several = new Set(calls.filter((call) => call.note.includes(line)).map((call) => call.lessonId)).size > 1
+      return [{ text: line, status: 'manual', why: [...new Set(manual.map(({ lesson, why }) => (several ? `${lesson}: ${why}` : why)))].join(' ') }]
+    }
+    if (unread.some((call) => call.note.includes(line))) return [{ text: line, status: 'unread', why: '' }]
+    // Those are listed themselves, with this line
+    if (answered.some((a) => about(a)(a.proposals) || about(a)(a.dropped))) return []
+    const ok = said('ok')[0]
+    return [ok ? { text: line, status: 'ok', why: ok.why } : { text: line, status: 'not_found', why: '' }]
+  })
 }
 
 /** Old and new as the writer reads them; of a split, only the words that differ. */

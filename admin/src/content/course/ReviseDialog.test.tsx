@@ -23,7 +23,7 @@ const row = {
   draft: { title: { vi: 'Khoá' }, description: { vi: '' }, level: 1, chapters: [{ id: 'ch', title: { vi: 'C' }, lessons: [lesson('a', 'Chào'), lesson('b', 'Ăn'), lesson('c', 'Ngủ')] }] },
 }
 const saves = (calls: FakeCall[]) => calls.filter((c) => c.name === 'save_content').map((c) => (c.args as { p_draft: typeof row.draft }).p_draft)
-const reply = (changes: Partial<ReviseReply['changes'][number]>[], lines: ReviseReply['lines'] = []) => ({ changes: changes.map((c) => ({ why: 'Vì sao', line: 1, ...c })) as ReviseReply['changes'], lines })
+const reply = (changes: Partial<ReviseReply['changes'][number]>[], lines: ReviseReply['lines'] = []) => ({ changes: changes.map((c) => ({ why: 'Vì sao', lines: [1], ...c })) as ReviseReply['changes'], lines })
 
 async function open(over: Partial<typeof row> = {}, save: (a: unknown) => unknown = (a) => ({ data: { ...row, draft: (a as { p_draft: unknown }).p_draft, status: 'draft' } })) {
   callRevise.mockReset()
@@ -74,6 +74,9 @@ describe('AI proposes changes from the note', () => {
     expect(lessons[0]!.sentences[0]!.translation.vi).toBe('Anh ấy tên Quý.')
     expect(lessons[1]).toEqual(row.draft.chapters[0]!.lessons[1])
     expect(await screen.findByText(t.applied(1))).toBeInTheDocument()
+    // Still open: a point is left to do by hand
+    expect(dialog.getByText(t.manualTitle)).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: text.course.complete.close }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText(/Bản dịch sai/)).toBeInTheDocument() // the note stays
     expect(fake.calls.some((c) => c.name === 'submit_content')).toBe(false)
@@ -134,5 +137,17 @@ describe('AI proposes changes from the note', () => {
     expect(saves(fake.calls)[0]!.chapters[0]!.lessons[0]!.title.vi).toBe('Chào bạn')
     expect(dialog.queryByRole('checkbox', { name: new RegExp(`^${t.title}`) })).not.toBeInTheDocument()
     expect(dialog.getAllByRole('checkbox')).toHaveLength(2)
+  })
+
+  it('closes once everything proposed is applied and nothing is left to do', async () => {
+    const { user } = await open({ review_note: 'Chào · Tên sai' })
+    const dialog = await openDialog(user)
+    callRevise.mockResolvedValueOnce(reply([{ id: 'title', value: 'Chào bạn' }]))
+    await user.click(dialog.getByRole('button', { name: t.run(1) }))
+    await user.click(await dialog.findByRole('checkbox'))
+    const apply = dialog.getByRole('button', { name: t.apply(1) })
+    await waitFor(() => expect(apply).toBeEnabled())
+    await user.click(apply)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })
