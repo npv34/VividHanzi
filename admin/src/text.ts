@@ -602,6 +602,8 @@ export const text = {
     pending: 'Chưa soát',
     noReason: 'AI không nêu lý do',
     tooLong: (where: string) => `${where} quá dài, AI không đọc hết.`,
+    courseInfo: 'Thông tin khoá học',
+    dialogueOf: (lesson: string) => `${lesson} · Hội thoại`,
     notePrefix: 'AI soát thấy:',
     selectOk: (k: number) => `Chọn các mục AI thấy ổn (${k})`,
   },

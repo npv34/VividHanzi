@@ -3,7 +3,7 @@ import { extractJson, type ChatRequest } from './provider.ts'
 import { IMPORT_MAX_TOKENS } from './courseImport.ts'
 import { contentOf, text, withJsonMode } from './reviewFixes.ts'
 
-export type ReviewUnitKind = 'grammar' | 'topic_set' | 'reading' | 'lesson'
+export type ReviewUnitKind = 'grammar' | 'topic_set' | 'reading' | 'lesson' | 'course'
 export interface ReviewUnit {
   id: string
   kind: ReviewUnitKind
@@ -22,7 +22,7 @@ export const CALL_MAX_UNITS = 10
 const ID_MAX = 100
 const MAX_ISSUES = 3
 const MAX_ISSUE_LENGTH = 300
-const KINDS: readonly string[] = ['grammar', 'topic_set', 'reading', 'lesson']
+const KINDS: readonly string[] = ['grammar', 'topic_set', 'reading', 'lesson', 'course']
 
 const bad = { ok: false, status: 400, error: 'bad_request' } as const
 
@@ -42,7 +42,7 @@ export function parseContentReviewRequest(body: unknown): { ok: true; kind: 'con
   return total > CALL_MAX_CHARS ? bad : { ok: true, kind: 'content_review', units: out }
 }
 
-const REVIEW_PROMPT = `Bạn là người soát giáo trình tiếng Trung cho người Việt mới học. Bạn nhận một danh sách đơn vị nội dung, mỗi đơn vị có "id", "kind" và "content" (nội dung dạng chữ). "kind" là một trong bốn loại sau.
+const REVIEW_PROMPT = `Bạn là người soát giáo trình tiếng Trung cho người Việt mới học. Bạn nhận một danh sách đơn vị nội dung, mỗi đơn vị có "id", "kind" và "content" (nội dung dạng chữ). "kind" là một trong năm loại sau.
 - "grammar": ghi chú ngữ pháp (từ hoặc cấu trúc chính, pinyin, mẫu câu, giải thích tiếng Việt, câu ví dụ kèm bản dịch). Kiểm tra:
   1. Giải thích và mẫu câu có đúng với điểm ngữ pháp không.
   2. Mỗi câu ví dụ có tự nhiên, đúng ngữ pháp và có dùng đúng điểm ngữ pháp này không.
@@ -50,8 +50,9 @@ const REVIEW_PROMPT = `Bạn là người soát giáo trình tiếng Trung cho n
   4. Pinyin của từ và của mẫu câu có đúng không.
   5. Có điều gì dễ gây hiểu nhầm cho người mới học không.
 - "topic_set": bộ từ vựng theo chủ đề (tên, mô tả và danh sách từ). Kiểm tra nghĩa tiếng Việt của từng từ có khớp với chữ Hán không, và tên cùng mô tả có phù hợp với các từ trong bộ không.
-- "reading": bài đọc. Kiểm tra pinyin và thanh điệu, bản dịch của từng câu, tiếng Trung có tự nhiên không, và các câu hỏi có trả lời được từ nội dung bài không.
-- "lesson": bài học trong khóa. Kiểm tra nghĩa của từ, câu ví dụ và bản dịch, pinyin và bản dịch của đoạn hội thoại, và với mỗi câu hỏi thì đáp án đánh dấu "answer" có thật sự đúng không.
+- "reading": bài đọc. Kiểm tra pinyin và thanh điệu, bản dịch của từng câu, nghĩa của từng từ ("words", "vocabulary"), tiếng Trung có tự nhiên không, và các câu hỏi có trả lời được từ nội dung bài không.
+- "lesson": bài học trong khóa. Kiểm tra nghĩa của từ, câu ví dụ và bản dịch, từ để trống "blank" của câu (nếu có) có hợp để làm bài điền từ không, hội thoại (tiêu đề, tên người nói, pinyin, bản dịch, câu hỏi, từ vựng), và với mỗi câu hỏi thì đáp án đánh dấu "answer" có thật sự đúng không ("answer" là số thứ tự trong "options", tính từ 0). Bài dài có thể chỉ gửi một phần; đừng coi phần không gửi là lỗi.
+- "course": tên, mô tả khóa học, tên các chương và tên các bài. Kiểm tra tên và mô tả có đúng, rõ và khớp với nhau không. Mô tả để trống thì không tính là vấn đề.
 Lỗi chính tả nhỏ hoặc cách diễn đạt khác mà vẫn đúng thì không tính là vấn đề.
 Đơn vị không có vấn đề: "ok": true và "issues": []. Có vấn đề: "ok": false và "issues" gồm tối đa 3 câu ngắn bằng tiếng Việt, nói rõ chỗ sai.
 Chỉ trả về JSON đúng dạng {"results":[{"id":"…","ok":true,"issues":[]}]}, mỗi đơn vị một mục, không thêm chữ nào khác.`

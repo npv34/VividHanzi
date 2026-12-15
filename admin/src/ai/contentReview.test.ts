@@ -21,20 +21,55 @@ const plan = (rowId: string, n: number, tooLong: string[] = [], where = ''): Row
 const ok = (id: string): ReviewResult => ({ id, ok: true, issues: [] })
 
 describe('planRow', () => {
-  it('gives a course one unit per lesson, named by title or Bài n', () => {
+  it('gives a course one unit for its own texts and one per lesson, named by title or Bài n', () => {
     const p = planRow(course([lesson('a', 'Chào'), lesson('b', '  '), lesson('c', 'Ăn')]))
-    expect(p.units.map((u) => [u.id, u.kind, u.where])).toEqual([['c1#0', 'lesson', 'Chào'], ['c1#1', 'lesson', 'Bài 2'], ['c1#2', 'lesson', 'Ăn']])
+    expect(p.units.map((u) => [u.id, u.kind, u.where])).toEqual([['c1#0', 'course', text.aiReview.courseInfo], ['c1#1', 'lesson', 'Chào'], ['c1#2', 'lesson', 'Bài 2'], ['c1#3', 'lesson', 'Ăn']])
+    expect(JSON.parse(p.units[0]!.content)).toEqual({ title: 'K', description: '', chapters: [{ title: 'C', lessons: ['Chào', '  ', 'Ăn'] }] })
     expect(p.tooLong).toEqual([])
   })
 
   it('does not send a lesson over the cap and says so', () => {
     const p = planRow(course([lesson('a', 'Chào'), lesson('b', 'Dài', 1, 7000)]))
-    expect(p.units.map((u) => u.where)).toEqual(['Chào'])
+    expect(p.units.map((u) => u.where)).toEqual([text.aiReview.courseInfo, 'Chào'])
     expect(p.tooLong).toEqual([text.aiReview.tooLong('Dài')])
   })
 
   it('gives a one-unit row no where', () => {
-    expect(planRow(course([lesson('a', 'Chào')])).units[0]!.where).toBe('')
+    expect(planRow(row('g1', 'grammar', { word: '是' })).units[0]!.where).toBe('')
+  })
+
+  const word = (t: string, pinyin: string, meaning?: string) => ({ text: t, pinyin, ...(meaning && { meaning: vi_(meaning) }) })
+  const dialogue = (len: number) => ({
+    title: { words: [word('问好', 'wèn hǎo')], translation: vi_('Chào hỏi') }, level: null, tags: [],
+    paragraphs: [{ speaker: { words: [word('王老师', 'Wáng lǎoshī')], translation: vi_('Thầy Vương') }, sentences: [sent(len)] }],
+    questions: [{ words: [word('谁?', 'shéi')], translation: vi_('Ai?') }], vocabulary: [word('老师', 'lǎoshī', 'giáo viên')],
+  })
+
+  it('sends the blank, the word meanings and every part of the dialogue of a lesson', () => {
+    const sentences = [{ words: [word('我', 'wǒ', 'tôi'), word('吃', 'chī')], translation: vi_('Tôi ăn'), blank: 1 }]
+    const p = planRow(course([{ ...lesson('a', 'Chào'), sentences, dialogue: dialogue(5) }]))
+    expect(JSON.parse(p.units[1]!.content)).toMatchObject({
+      sentences: [{ zh: '我吃', pinyin: 'wǒ chī', vi: 'Tôi ăn', words: [{ zh: '我', vi: 'tôi' }], blank: '吃' }],
+      dialogue: {
+        title: { zh: '问好', vi: 'Chào hỏi' },
+        paragraphs: [{ speaker: { zh: '王老师', vi: 'Thầy Vương' }, sentences: [{ zh: '我' }] }],
+        questions: [{ zh: '谁?', vi: 'Ai?' }],
+        vocabulary: [{ zh: '老师', pinyin: 'lǎoshī', vi: 'giáo viên' }],
+      },
+    })
+  })
+
+  it('splits the dialogue off a lesson that is over the cap as a whole', () => {
+    const p = planRow(course([{ ...lesson('a', 'Chào', 1, 3500), dialogue: dialogue(3500) }]))
+    expect(p.tooLong).toEqual([])
+    expect(p.units.map((u) => u.where)).toEqual([text.aiReview.courseInfo, 'Chào', text.aiReview.dialogueOf('Chào')])
+    expect(JSON.parse(p.units[1]!.content).sentences).toHaveLength(1)
+    expect(JSON.parse(p.units[2]!.content).dialogue.paragraphs).toHaveLength(1)
+  })
+
+  it('sends the word meanings of a reading', () => {
+    const p = planRow(row('r1', 'reading', { title: sent(5), level: null, tags: [], paragraphs: [{ sentences: [{ words: [word('我', 'wǒ', 'tôi')], translation: vi_('Tôi') }] }], questions: [], vocabulary: [] }))
+    expect(JSON.parse(p.units[1]!.content).paragraphs[0].sentences[0].words).toEqual([{ zh: '我', vi: 'tôi' }])
   })
 
   it('splits a long reading into units under the cap, by whole paragraphs', () => {
@@ -166,7 +201,7 @@ describe('runContentReview', () => {
   it('stores a too-long-only row flagged without calling', async () => {
     const onBatch = vi.fn()
     const call = vi.fn(answer)
-    await runContentReview([course([lesson('a', 'Dài', 1, 7000)])], call, { onBatch })
+    await runContentReview([row('c1', 'grammar', { title: vi_('Dài'), explanation: vi_('x'.repeat(7000)) })], call, { onBatch })
     expect(call).not.toHaveBeenCalled()
     expect(onBatch).toHaveBeenCalledWith({ c1: { updatedAt: 't1', ok: false, issues: [text.aiReview.tooLong('Dài')] } }, 0)
   })
@@ -174,6 +209,30 @@ describe('runContentReview', () => {
   it('never stores a row whose result is missing', async () => {
     const onBatch = vi.fn()
     await runContentReview([big('r1')], () => Promise.resolve([ok('r1#0')]), { onBatch })
+    expect(onBatch.mock.calls.flatMap(([r]) => Object.keys(r))).toEqual([])
+  })
+})
+
+describe('runContentReview with a reply that leaves a part out', () => {
+  const flag = (id: string): ReviewResult => ({ id, ok: false, issues: ['Sai'] })
+  const twelve = () => course(Array.from({ length: 11 }, (_, i) => lesson('l' + i, 'L' + i)))
+
+  it('stores the row flagged when another part is flagged', async () => {
+    const onBatch = vi.fn()
+    await runContentReview([course([lesson('a', 'Chào')])], () => Promise.resolve([flag('c1#1')]), { onBatch })
+    expect(onBatch).toHaveBeenCalledWith({ c1: { updatedAt: 't1', ok: false, issues: ['Chào · Sai'] } }, 1)
+  })
+
+  it('waits for the calls still to come, so no reason is lost', async () => {
+    const onBatch = vi.fn()
+    await runContentReview([twelve()], (units) => Promise.resolve([flag(units.at(-1)!.id)]), { onBatch })
+    expect(onBatch.mock.calls.map(([r]) => r.c1?.issues)).toEqual([undefined, ['L8 · Sai', 'L10 · Sai']])
+  })
+
+  it('leaves a flagged row out when its second call fails', async () => {
+    const onBatch = vi.fn()
+    const call = vi.fn().mockResolvedValueOnce([flag('c1#0')]).mockRejectedValueOnce(new Error('limit'))
+    await runContentReview([twelve()], call, { onBatch })
     expect(onBatch.mock.calls.flatMap(([r]) => Object.keys(r))).toEqual([])
   })
 })

@@ -210,8 +210,8 @@ brings back the app's original version for learners.
 
 In the review queue an admin can have AI read every kind of content (topic
 sets, grammar notes, readings, courses) and flag what needs a look. A long
-course costs one AI call per lesson, and a run of more than 30 calls asks
-first. Each call counts against the daily AI limit. A flagged item can be sent
+course is read lesson by lesson and can take many AI calls; a run of more
+than 30 calls asks first. Each call counts against the daily AI limit. A flagged item can be sent
 back with AI's reasons already filled into the note, and the admin can edit it
 before sending. AI only flags; nothing is published or sent back without a
 click. The labels are kept in this browser only.

@@ -8,7 +8,7 @@ const unit = (id: string, content = 'nội dung'): ReviewUnit => ({ id, kind: 'r
 
 describe('parseContentReviewRequest', () => {
   it('accepts 1 to 10 units of every kind', () => {
-    const kinds = ['grammar', 'topic_set', 'reading', 'lesson'] as const
+    const kinds = ['grammar', 'topic_set', 'reading', 'lesson', 'course'] as const
     expect(parseContentReviewRequest({ units: kinds.map((kind, i) => ({ id: `u${i}`, kind, content: 'x' })) })).toMatchObject({ ok: true, kind: 'content_review' })
     expect(parseContentReviewRequest({ units: Array.from({ length: 10 }, (_, i) => unit(`u${i}`, 'x')) }).ok).toBe(true)
   })
@@ -31,10 +31,10 @@ describe('parseContentReviewRequest', () => {
 })
 
 describe('buildContentReviewRequest', () => {
-  it('names all four kinds, sends the units as JSON and uses the import token budget', () => {
+  it('names every kind, sends the units as JSON and uses the import token budget', () => {
     const units = [unit('abc')]
     const r = buildContentReviewRequest(units, 'm', { jsonMode: true })
-    for (const k of ['grammar', 'topic_set', 'reading', 'lesson']) expect(r.messages[0]!.content).toContain(`"${k}"`)
+    for (const k of ['grammar', 'topic_set', 'reading', 'lesson', 'course']) expect(r.messages[0]!.content).toContain(`"${k}"`)
     expect(r.messages[1]!.content).toBe(JSON.stringify({ units }))
     expect(r.max_tokens).toBe(IMPORT_MAX_TOKENS)
     expect('response_format' in buildContentReviewRequest(units, 'm', { jsonMode: false })).toBe(false)

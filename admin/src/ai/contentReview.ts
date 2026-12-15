@@ -1,9 +1,9 @@
-import type { LessonContent } from '../../../src/features/content/course.ts'
+import type { LessonContent, LessonSentence } from '../../../src/features/content/course.ts'
 import { parseCourseContent } from '../../../src/features/content/course.ts'
 import { isRecord } from '../../../src/lib/guards.ts'
-import { parseReadingContent, type ReadingContentSentence, type ReadingContentWord } from '../../../src/features/content/reading.ts'
+import { parseReadingContent, type ReadingContent, type ReadingContentSentence, type ReadingContentWord } from '../../../src/features/content/reading.ts'
 import { parseTopicSetContent } from '../../../src/features/content/topicSet.ts'
-import { CALL_MAX_CHARS, CALL_MAX_UNITS, UNIT_MAX_CHARS, type ReviewResult, type ReviewUnit } from '../../../supabase/functions/ai-fill/contentReview.ts'
+import { CALL_MAX_CHARS, CALL_MAX_UNITS, UNIT_MAX_CHARS, type ReviewResult, type ReviewUnit, type ReviewUnitKind } from '../../../supabase/functions/ai-fill/contentReview.ts'
 import { contentTitle, type ContentRow } from '../content/contentApi.ts'
 import { text } from '../text.ts'
 import { labelFor, type ReviewLabel, type StoredReview } from './grammarReview.ts'
@@ -19,13 +19,22 @@ export interface RowPlan {
 
 interface Piece {
   where: string
+  /** Set when it differs from the row's usual unit kind. */
+  kind?: ReviewUnitKind
   content: string
 }
 
 const bare = (id: string) => id.replace(/^(word|char):/, '')
 const joined = (words: ReadingContentWord[]) => words.map((w) => w.text).join('')
-const sentence = (s: ReadingContentSentence) => ({ zh: joined(s.words), pinyin: s.words.map((w) => w.pinyin ?? '').join(' ').trim(), vi: s.translation.vi })
+/** `words` lists only the words given their own meaning, to keep units small. */
+const sentence = (s: ReadingContentSentence) => {
+  const words = s.words.filter((w) => w.meaning?.vi).map((w) => ({ zh: w.text, vi: w.meaning!.vi }))
+  return { zh: joined(s.words), pinyin: s.words.map((w) => w.pinyin ?? '').join(' ').trim(), vi: s.translation.vi, ...(words.length > 0 && { words }) }
+}
+const lessonSentence = (s: LessonSentence) => ({ ...sentence(s), ...(s.blank !== undefined && { blank: s.words[s.blank]?.text }) })
 const vocab = (w: ReadingContentWord) => ({ zh: w.text, pinyin: w.pinyin ?? '', vi: w.meaning?.vi ?? '' })
+const readingHead = (r: ReadingContent) => ({ title: sentence(r.title), questions: r.questions.map(sentence), vocabulary: r.vocabulary.map(vocab) })
+const readingParagraphs = (r: ReadingContent) => r.paragraphs.map((p) => ({ ...(p.speaker && { speaker: sentence(p.speaker) }), sentences: p.sentences.map(sentence) }))
 
 /** Read leniently, as the old per-note review did: a half-written note is still worth a look. */
 function grammarPieces(row: ContentRow): Piece[] {
@@ -71,10 +80,10 @@ function readingPieces(row: ContentRow): Piece[] {
   const pieces: Piece[] = [
     {
       where: contentTitle(row.kind, row.draft),
-      content: JSON.stringify({ title: sentence(r.title), questions: r.questions.map(sentence), vocabulary: r.vocabulary.map(vocab) }),
+      content: JSON.stringify(readingHead(r)),
     },
   ]
-  const paragraphs = r.paragraphs.map((p) => ({ ...(p.speaker ? { speaker: sentence(p.speaker) } : {}), sentences: p.sentences.map(sentence) }))
+  const paragraphs = readingParagraphs(r)
   let from = 0
   const flush = (to: number) =>
     to > from && pieces.push({ where: to - from === 1 ? `Đoạn ${to}` : `Đoạn ${from + 1}-${to}`, content: JSON.stringify({ paragraphs: paragraphs.slice(from, to) }) })
@@ -88,20 +97,31 @@ function readingPieces(row: ContentRow): Piece[] {
   return pieces
 }
 
-function lessonContent(l: LessonContent) {
-  return JSON.stringify({
+/** One piece; the dialogue becomes a second one when the whole is over the cap. */
+function lessonPieces(l: LessonContent, where: string): Piece[] {
+  const rest = {
     title: l.title.vi,
     words: l.words.map((id) => ({ zh: bare(id), meaning: l.meanings?.[id]?.vi ?? '' })),
-    sentences: l.sentences.map((s) => sentence(s)),
-    dialogue: l.dialogue && { paragraphs: l.dialogue.paragraphs.map((p) => p.sentences.map(sentence)) },
+    sentences: l.sentences.map(lessonSentence),
     questions: l.questions.map((q) => ({ prompt: q.prompt.vi, options: q.options.map((o) => o.vi), answer: q.answer })),
-  })
+  }
+  const dialogue = l.dialogue && { ...readingHead(l.dialogue), paragraphs: readingParagraphs(l.dialogue) }
+  const whole = JSON.stringify({ ...rest, dialogue })
+  if (!dialogue || whole.length <= UNIT_MAX_CHARS) return [{ where, content: whole }]
+  return [
+    { where, content: JSON.stringify(rest) },
+    { where: text.aiReview.dialogueOf(where), content: JSON.stringify({ title: l.title.vi, dialogue }) },
+  ]
 }
 
 function coursePieces(row: ContentRow): Piece[] {
   const c = parseCourseContent(row.draft)
   if (!c) return []
-  return c.chapters.flatMap((ch) => ch.lessons).map((l, i) => ({ where: l.title.vi.trim() || `Bài ${i + 1}`, content: lessonContent(l) }))
+  const chapters = c.chapters.map((ch) => ({ title: ch.title.vi, lessons: ch.lessons.map((l) => l.title.vi) }))
+  return [
+    { where: text.aiReview.courseInfo, kind: 'course', content: JSON.stringify({ title: c.title.vi, description: c.description.vi, chapters }) },
+    ...c.chapters.flatMap((ch) => ch.lessons).flatMap((l, i) => lessonPieces(l, l.title.vi.trim() || `Bài ${i + 1}`)),
+  ]
 }
 
 const PIECES = { grammar: grammarPieces, topic_set: topicSetPieces, reading: readingPieces, course: coursePieces } as const
@@ -117,7 +137,7 @@ export function planRow(row: ContentRow): RowPlan {
     tooLong: pieces.filter((p) => p.content.length > UNIT_MAX_CHARS).map((p) => text.aiReview.tooLong(p.where)),
     units: sendable.map((p, i) => ({
       id: `${row.id}#${i}`,
-      kind: UNIT_KIND[row.kind as keyof typeof UNIT_KIND],
+      kind: p.kind ?? UNIT_KIND[row.kind as keyof typeof UNIT_KIND],
       content: p.content,
       where: pieces.length === 1 ? '' : p.where,
     })),
@@ -160,7 +180,7 @@ export function rowLabel(row: ContentRow, reviews: Record<string, StoredReview>,
 
 export const sendBackNote = (issues: string[]): string => [text.aiReview.notePrefix, ...issues.map((i) => `- ${i}`)].join('\n')
 
-/** Reviews `rows` call by call; a row is stored only once all its parts have results. Stops on abort or at the first error, keeping earlier rows. */
+/** Reviews `rows` call by call; a row is stored only once all its parts were asked about. Stops on abort or at the first error, keeping earlier rows. */
 export async function runContentReview(
   rows: ContentRow[],
   call: (units: ReviewUnit[]) => Promise<ReviewResult[]>,
@@ -169,11 +189,12 @@ export async function runContentReview(
   const plans = rows.map(planRow)
   const updatedAt = new Map(rows.map((r) => [r.id, r.updatedAt]))
   const results = new Map<string, ReviewResult>()
+  const asked = new Set<string>()
   const emitted = new Set<string>()
   const collect = (): Record<string, StoredReview> => {
     const reviews: Record<string, StoredReview> = {}
     for (const plan of plans) {
-      if (emitted.has(plan.rowId) || plan.units.some((u) => !results.has(u.id))) continue
+      if (emitted.has(plan.rowId) || plan.units.some((u) => !asked.has(u.id))) continue
       const v = verdict(plan, results)
       if (!v) continue
       emitted.add(plan.rowId)
@@ -187,8 +208,9 @@ export async function runContentReview(
   for (const [i, units] of calls.entries()) {
     if (opts.signal?.aborted) return {}
     try {
-      const asked = new Set(units.map((u) => u.id))
-      for (const r of await call(units)) if (asked.has(r.id)) results.set(r.id, r)
+      const reply = await call(units)
+      for (const u of units) asked.add(u.id)
+      for (const r of reply) if (asked.has(r.id)) results.set(r.id, r)
     } catch (error) {
       return { error }
     }
