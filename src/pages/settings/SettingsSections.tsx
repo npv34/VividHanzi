@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button.tsx'
 import { CheckboxRow } from '../../components/ui/CheckboxRow.tsx'
+import { useAccount } from '../../features/account/accountContext.ts'
 import { ExportData } from '../../features/export/components/ExportData.tsx'
 import { ToneLegend } from '../../features/dictionary/components/ToneLegend.tsx'
 import { useProgress } from '../../features/progress/progressContext.ts'
@@ -263,6 +264,7 @@ function ToggleSetting({ setting, label, hint }: ToggleSettingProps) {
 /** Resetting progress asks for confirmation in two steps, because it cannot be undone. */
 function ResetProgress() {
   const { resetProgress } = useProgress()
+  const { user } = useAccount()
   const [step, setStep] = useState<'idle' | 'confirming' | 'done'>('idle')
   const cancelRef = useRef<HTMLButtonElement>(null)
 
@@ -272,7 +274,7 @@ function ResetProgress() {
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <p className="text-ink-muted">{t('settings.dataDescription')}</p>
+      <p className="text-ink-muted">{t(user ? 'settings.dataDescriptionSynced' : 'settings.dataDescription')}</p>
       {step === 'confirming' ? (
         <div className="flex flex-col gap-3 rounded-xl border border-danger/40 bg-danger/5 p-4">
           <p>{t('settings.resetConfirm')}</p>
