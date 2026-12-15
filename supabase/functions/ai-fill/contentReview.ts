@@ -47,7 +47,7 @@ const REVIEW_PROMPT = `Bạn là người soát giáo trình tiếng Trung cho n
   1. Giải thích và mẫu câu có đúng với điểm ngữ pháp không.
   2. Mỗi câu ví dụ có tự nhiên, đúng ngữ pháp và có dùng đúng điểm ngữ pháp này không.
   3. Bản dịch tiếng Việt có khớp nghĩa câu không.
-  4. Pinyin của từ và của mẫu câu có đúng không.
+  4. "pinyin" có đúng âm với "word" không. Trường này cố ý viết chữ thường, không dấu thanh (ví dụ "bu guo" cho 不过): đó là dạng đúng, tuyệt đối không báo thiếu dấu thanh và không đề nghị thêm dấu.
   5. Có điều gì dễ gây hiểu nhầm cho người mới học không.
 - "topic_set": bộ từ vựng theo chủ đề (tên, mô tả và danh sách từ). Kiểm tra nghĩa tiếng Việt của từng từ có khớp với chữ Hán không, và tên cùng mô tả có phù hợp với các từ trong bộ không.
 - "reading": bài đọc. Kiểm tra pinyin và thanh điệu, bản dịch của từng câu, nghĩa của từng từ ("words", "vocabulary"), tiếng Trung có tự nhiên không, và các câu hỏi có trả lời được từ nội dung bài không.

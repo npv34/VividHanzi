@@ -1,7 +1,8 @@
 import type { ContentRow } from '../content/contentApi.ts'
 import { text } from '../text.ts'
 
-export const REVIEW_STORAGE_KEY = 'vividhanzi.admin.grammarReview'
+/** v2 drops the labels made while the prompt wrongly flagged the toneless pinyin of grammar notes. */
+export const REVIEW_STORAGE_KEY = 'vividhanzi.admin.contentReview.v2'
 
 /** An AI verdict for one version of a note: it no longer applies once `updatedAt` changes. */
 export interface StoredReview {
