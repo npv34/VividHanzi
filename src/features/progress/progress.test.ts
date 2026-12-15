@@ -315,6 +315,11 @@ describe('resetProgress', () => {
     expect(resetProgress(when)).toEqual({ ...createEmptyProgress(), resetAt: '2026-09-29T10:00:00.000Z' })
   })
 
+  it('always comes after the one before, even if that clock was ahead', () => {
+    expect(resetProgress(when, { ...createEmptyProgress(), resetAt: '2026-12-01T00:00:00.000Z' }).resetAt).toBe('2026-12-01T00:00:00.001Z')
+    expect(resetProgress(when, { ...createEmptyProgress(), resetAt: '2026-01-01T00:00:00.000Z' }).resetAt).toBe(when.toISOString())
+  })
+
   it('the date survives whatever comes next: an answer, its undo, a level', () => {
     const before = resetProgress(when)
     const after = recordAnswer(before, 'char:你', true, when)

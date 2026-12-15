@@ -36,7 +36,7 @@ export function loadProgress(storage?: KeyValueStorage): ProgressData {
     activity: keepValid(saved.activity, isDailyActivity),
     // Same for the items the user chose not to learn
     excluded: isRecord(saved.excluded) ? keepValid(saved.excluded, isExcludedItem) : {},
-    ...(isString(saved.resetAt) && !Number.isNaN(Date.parse(saved.resetAt)) && { resetAt: saved.resetAt }),
+    ...(isString(saved.resetAt) && !Number.isNaN(Date.parse(saved.resetAt)) && { resetAt: new Date(saved.resetAt).toISOString() }),
   }
 }
 

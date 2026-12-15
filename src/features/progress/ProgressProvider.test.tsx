@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { useProgress, type ProgressContextValue } from './progressContext.ts'
 import { ProgressProvider } from './ProgressProvider.tsx'
-import { loadProgress } from './storage.ts'
+import { resetProgress } from './progress.ts'
+import { loadProgress, PROGRESS_STORAGE_KEY, saveProgress } from './storage.ts'
 
 /** Renders the provider and returns a function to read the current context. */
 function renderProvider(storage = memoryStorage()) {
@@ -55,6 +56,24 @@ describe('ProgressProvider', () => {
 
     expect(getContext().progress).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, resetAt: expect.any(String) })
     expect(loadProgress(storage)).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, resetAt: expect.any(String) })
+  })
+
+  it('takes over what another tab saved, so an answer here does not undo a deletion there', () => {
+    const storage = memoryStorage()
+    const getContext = renderProvider(storage)
+    act(() => getContext().recordAnswer('char:你', true))
+    const changed = (newValue: string | null) => act(() => void window.dispatchEvent(new StorageEvent('storage', { key: PROGRESS_STORAGE_KEY, newValue })))
+
+    saveProgress(resetProgress(new Date()), storage)
+    changed(storage.getItem(PROGRESS_STORAGE_KEY))
+    act(() => getContext().recordAnswer('char:好', true))
+    expect(Object.keys(loadProgress(storage).items)).toEqual(['char:好'])
+    expect(loadProgress(storage).resetAt).toBeDefined()
+
+    // Cleared by a sign-out: that tab reloads this one; nothing is written back meanwhile
+    storage.removeItem(PROGRESS_STORAGE_KEY)
+    changed(null)
+    expect(storage.getItem(PROGRESS_STORAGE_KEY)).toBeNull()
   })
 
   it('useProgress outside the provider throws a clear error', () => {

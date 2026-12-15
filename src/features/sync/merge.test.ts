@@ -129,6 +129,11 @@ describe('mergeProgress after progress was deleted', () => {
     expect(mergeProgress(side(['20'], at('20')), side(['20', '19'])).activity).toEqual({ '2026-09-20': { answers: 5, correct: 5 } })
   })
 
+  it('keeps the day of the deletion on the other side when it studied after it', () => {
+    const resetAt = '2026-09-20T11:00:00.000Z'
+    expect(mergeProgress(side([], resetAt), side(['19', '20'])).activity).toEqual({ '2026-09-20': { answers: 5, correct: 5 } })
+  })
+
   it('filters nothing once both sides know of the same deletion', () => {
     expect(kept(mergeProgress(side(['10'], at('20')), side(['11'], at('20'))))).toEqual(Array(5).fill('10 11'))
   })

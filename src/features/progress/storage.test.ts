@@ -115,5 +115,7 @@ describe('when the progress was deleted', () => {
       expect(loadProgress(storage)).not.toHaveProperty('resetAt')
       expect(loadProgress(storage).items).toEqual(progress.items)
     }
+    storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({ version: 1, ...progress, resetAt: '2026-12-01T07:00:00+07:00' }))
+    expect(loadProgress(storage).resetAt).toBe('2026-12-01T00:00:00.000Z') // dates are compared as text
   })
 })

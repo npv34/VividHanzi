@@ -48,13 +48,17 @@ function withoutDeleted(side: ProgressData, resetAt: string | undefined): Progre
   const keep = <T>(record: Record<string, T>, dateOf: (value: T, key: string) => string, from = resetAt): Record<string, T> =>
     Object.fromEntries(Object.entries(record).filter(([key, value]) => dateOf(value, key) >= from))
   const reviewed = (item: ItemProgress | undefined) => item!.lastReviewedAt
+  const items = keep(side.items, reviewed)
+  const writing = keep(side.writing, reviewed)
+  // Only whole days are known: the day of the deletion stays if something was studied later that day
+  const resetDay = toDateKey(new Date(resetAt))
+  const studiedLater = [...Object.values(items), ...Object.values(writing)].some((item) => toDateKey(new Date(reviewed(item))) === resetDay)
   return {
-    items: keep(side.items, reviewed),
-    writing: keep(side.writing, reviewed),
+    items,
+    writing,
     writingTaught: keep(side.writingTaught, (date) => date),
     excluded: keep(side.excluded, (item) => item!.changedAt),
-    // Only whole days are known: the day of the deletion counts as before it
-    activity: keep(side.activity, (_, day) => day, toDateKey(addDays(new Date(resetAt), 1))),
+    activity: keep(side.activity, (_, day) => day, studiedLater ? resetDay : toDateKey(addDays(new Date(resetAt), 1))),
   }
 }
 

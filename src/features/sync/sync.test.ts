@@ -175,6 +175,22 @@ describe('syncUserData', () => {
     expect(loadSyncState(storage)?.dirty).toBe(false)
   })
 
+  it("an answer given during the upload does not overwrite another device's changes", async () => {
+    const storage = storageWithAnswer('char:你', monday)
+    saveSyncState({ userId: 'user-1', syncedAt: 'T1', dirty: true }, storage)
+    const cloud = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt: 'T2' })
+    const inMemory = loadProgress(storage)
+    let changes = 0
+    const save = cloud.save
+    cloud.save = (userId, data) => {
+      saveProgress(recordAnswer(inMemory, 'word:谢谢', true, tuesday), storage)
+      changes += 1
+      return save(userId, data)
+    }
+    await syncUserData({ cloud, userId: 'user-1', storage, changeCount: () => changes })
+    expect(Object.keys(loadProgress(storage).items).toSorted()).toEqual(['char:你', 'char:好', 'word:谢谢'])
+  })
+
   it('changes made during an upload stay pending for next time', async () => {
     const storage = storageWithAnswer('char:你', monday)
     let changes = 0
@@ -233,6 +249,62 @@ describe('syncUserData', () => {
       storage.setItem('hanzivocab.pending.user-1', JSON.stringify(readSnapshot(storageWithAnswer('char:好', monday))))
       await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
       expect(items(storage)).toEqual(['char:好'])
+    })
+
+    // The account signed in here before, left changes set aside, and someone else signed out since
+    const setAside = (data: ReturnType<typeof memoryStorage>) => {
+      const storage = memoryStorage()
+      storage.setItem('hanzivocab.pending.user-1', JSON.stringify(readSnapshot(data)))
+      return storage
+    }
+
+    it('changes set aside here before the deletion do not bring it back', async () => {
+      const cloud = fakeCloud({ data: readSnapshot(withReset(tuesday)), updatedAt: 'T1' })
+      const storage = setAside(storageWithAnswer('char:好', monday))
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual([])
+      expect(JSON.stringify(cloud.copy?.data)).not.toContain('char:好')
+    })
+
+    it('a deletion that was itself set aside still applies', async () => {
+      const cloud = fakeCloud({ data: readSnapshot(storageWithAnswer('char:好', monday)), updatedAt: 'T1' })
+      const storage = setAside(withReset(tuesday))
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(items(storage)).toEqual([])
+    })
+
+    /** A cloud whose upload gives the learner time to answer, over what the app has in memory. */
+    const answeringMeanwhile = (data: Snapshot, storage: ReturnType<typeof memoryStorage>) => {
+      const cloud = fakeCloud({ data, updatedAt: 'T2' })
+      const inMemory = loadProgress(storage)
+      let changes = 0
+      const save = cloud.save
+      cloud.save = (userId, upload) => {
+        saveProgress(recordAnswer(inMemory, 'word:谢谢', true, wednesday), storage)
+        changes += 1
+        return save(userId, upload)
+      }
+      return { cloud, changeCount: () => changes, restore: () => void (cloud.save = save) }
+    }
+
+    it('an answer given during the upload is kept and brings nothing else back', async () => {
+      const storage = storageWithAnswer('char:你', monday)
+      saveSyncState({ userId: 'user-1', syncedAt: 'T1', dirty: true }, storage)
+      const { cloud, changeCount, restore } = answeringMeanwhile(readSnapshot(withReset(tuesday)), storage)
+      expect(await syncUserData({ cloud, userId: 'user-1', storage, changeCount })).toBe(true)
+      expect(items(storage)).toEqual(['word:谢谢'])
+      expect(loadSyncState(storage)?.dirty).toBe(true)
+      restore()
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount })
+      expect(JSON.stringify(cloud.copy?.data)).not.toContain('char:你')
+      expect(JSON.stringify(cloud.copy?.data)).toContain('resetAt')
+    })
+
+    it("an answer during the first upload does not let a signed-out deletion reach the account", async () => {
+      const storage = withReset(tuesday)
+      const { cloud, changeCount } = answeringMeanwhile(readSnapshot(storageWithAnswer('char:好', monday)), storage)
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount })
+      expect(items(storage)).toEqual(['char:好', 'word:谢谢'])
     })
 
     it('what was learnt signed out is kept, even if older than a deletion in the account', async () => {
