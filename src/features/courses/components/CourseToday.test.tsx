@@ -104,6 +104,16 @@ describe('CourseToday', () => {
       expect(loadCourseProgress(storage).hsk1).toBeUndefined()
     })
 
+    it('day one with a lecture-only course: no placement button', async () => {
+      const only = createFakeFetch([
+        [/select=content_id,kind/, jsonResponse([{ content_id: 'l', kind: 'course', slug: 'talk', version: 1 }])],
+        [/select=content_id,data/, jsonResponse([{ content_id: 'l', data: { ...introData, intro: false } }])],
+      ]).fetch
+      open(memoryStorage(), 0, only)
+      expect(await screen.findByRole('button', { name: "I'm a beginner" })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
+    })
+
     it('day one with only the intro: no placement button', async () => {
       open(memoryStorage(), 0, introFetch(false))
       expect(await screen.findByRole('button', { name: "I'm a beginner" })).toBeInTheDocument()

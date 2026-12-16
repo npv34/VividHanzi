@@ -283,6 +283,17 @@ describe('Course page', () => {
     expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
   })
 
+  it('a course with only lectures has no placement button', async () => {
+    const talk = { ...course, chapters: [{ id: 'c1', title: { vi: 'Chương một' }, lessons: [{ ...lesson('l1'), dialogue: null, questions: [], lecture: [{ type: 'say', text: { vi: 'Một' }, examples: [] }] }] }] }
+    const fetchFn = createFakeFetch([
+      [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'hsk1', version: 1 }])],
+      [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: talk }])],
+    ]).fetch
+    open('/courses/hsk1', memoryStorage(), fetchFn)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Khoá HSK 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
+  })
+
   it('an unknown course is not found', async () => {
     open('/courses/nope')
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()

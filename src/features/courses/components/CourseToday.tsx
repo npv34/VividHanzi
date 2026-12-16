@@ -10,7 +10,7 @@ import { useClassCourses } from '../../classes/useClassCourses.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
 import { lessonIdOf } from '../lessonParts.ts'
-import { activeCourseSlug, continueLesson, withLegacyParts } from '../path.ts'
+import { activeCourseSlug, continueLesson, placementChunks, withLegacyParts } from '../path.ts'
 import { pickCourseAfterIntro } from '../useActiveCourse.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
 
@@ -73,7 +73,7 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
           >
             {t('today.beginner')}
           </Button>
-          {lowest && (
+          {lowest && placementChunks(lowest.course).length > 0 && (
             <ButtonLink variant="secondary" to={`/courses/${lowest.slug}/placement`}>
               {t('courses.placement')}
             </ButtonLink>

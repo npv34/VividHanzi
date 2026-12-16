@@ -5,7 +5,7 @@ import { ProgressBar } from '../../components/ui/ProgressBar.tsx'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { courseProgress, groupParts, isGroupDone, partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
-import { continueLesson, courseLessons, groupStatus, withLegacyParts } from '../../features/courses/path.ts'
+import { continueLesson, courseLessons, groupStatus, placementChunks, withLegacyParts } from '../../features/courses/path.ts'
 import { useProgress } from '../../features/progress/progressContext.ts'
 import { StreakChip } from '../../features/courses/components/StreakChip.tsx'
 import { DailyGoal } from '../../features/progress/components/DailyGoal.tsx'
@@ -73,7 +73,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
           <DailyGoal now={new Date()} />
         </div>
         {!next && <p className="mt-3">{t('courses.finished')}</p>}
-        {noProgress && !course.intro && (
+        {noProgress && !course.intro && placementChunks(course).length > 0 && (
           <ButtonLink variant="secondary" to={`${base}/placement`} className="mt-3">
             {t('courses.placement')}
           </ButtonLink>
