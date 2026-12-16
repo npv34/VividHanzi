@@ -279,7 +279,10 @@ reads the whole lecture on the review page ("Đọc bài giảng").
 A lesson needs new words or a lecture. Where a lesson has both, the lecture is
 optional for learners and suggested first, so adding one to a published lesson
 does not reopen that lesson for those who finished it. Adding words to a
-lecture-only lesson does reopen it: make a new lesson instead. A lecture is
+lecture-only lesson does reopen it: add the new lesson at the end of the
+course, not before where learners are. A lesson inserted before them pulls
+them back to it and can relock a lesson. To add theory to a running course,
+put the lecture inside an existing lesson that has words. A lecture is
 finished by reaching its end, whatever the score.
 
 ### The intro course
@@ -379,6 +382,13 @@ fails harmlessly with 404s in the console.
 
 ### Releasing lectures and the intro course
 
+Merging (pushing) to `main` deploys the learner app by itself
+(`.github/workflows/deploy.yml`), and a Cloudflare Pages project connected to
+the repo builds the admin app too. So do steps 1 to 3 from the branch
+**before merging**, and merge for step 4. Everyone must reload any open admin
+tab before writing or reviewing a lecture: old admin code silently drops
+lectures when it saves, and shows no change when reviewing.
+
 In this order:
 
 1. `npx supabase db push`: `20261220000001_course_lecture.sql` and
@@ -395,7 +405,7 @@ In this order:
    curl -i "$URL" -H "apikey: <publishable key>" -H 'Content-Type: application/json' \
      -d '{"language":"vi","lesson":"x","block":"x","question":"x","history":[]}'
    ```
-4. Deploy the learner app and the admin app.
+4. Merge to `main`: the learner app and the admin app deploy.
 5. Only then publish the intro course. An older app ignores lectures and would
    show it as an empty course. A teacher should read every lesson and listen to
    it on a phone first.
