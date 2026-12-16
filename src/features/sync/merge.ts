@@ -8,6 +8,7 @@
 import { addDays, toDateKey } from '../../lib/dates.ts'
 import type { CustomSet } from '../customSets/types.ts'
 import type { MyStudies } from '../myStudies/myStudies.ts'
+import { mergeMistakes } from '../progress/mistakes.ts'
 import type { DailyActivity, ExcludedItem, ItemProgress, ProgressData } from '../progress/types.ts'
 
 export function mergeProgress(localSide: ProgressData, remoteSide: ProgressData): ProgressData {
@@ -36,7 +37,8 @@ export function mergeProgress(localSide: ProgressData, remoteSide: ProgressData)
     const other = writingTaught[character]
     if (!other || date < other) writingTaught[character] = date
   }
-  return { items, writing, writingTaught, activity, excluded, ...(resetAt !== undefined && { resetAt }) }
+  const mistakes = mergeMistakes(local.mistakes, remote.mistakes)
+  return { items, writing, writingTaught, activity, excluded, mistakes, ...(resetAt !== undefined && { resetAt }) }
 }
 
 /**
@@ -58,6 +60,7 @@ function withoutDeleted(side: ProgressData, resetAt: string | undefined): Progre
     writing,
     writingTaught: keep(side.writingTaught, (date) => date),
     excluded: keep(side.excluded, (item) => item!.changedAt),
+    mistakes: keep(side.mistakes, (mistake) => mistake.changedAt),
     activity: keep(side.activity, (_, day) => day, studiedLater ? resetDay : toDateKey(addDays(new Date(resetAt), 1))),
   }
 }

@@ -12,6 +12,8 @@ export interface ProgressContextValue {
   recordResult: (result: ExerciseResult) => void
   /** Counts an answer about no item for the day (see recordStudy in progress.ts). */
   recordStudy: (correct: boolean) => void
+  /** Saves the first answer of a session to a lesson question (see recordQuestionAnswer in mistakes.ts). */
+  recordQuestion: (key: string, correct: boolean) => void
   /** Marks an item as learned (Learn session). */
   introduceItem: (itemId: StudyItemId) => void
   /** Marks characters as taught for writing (see markCharactersTaught). */

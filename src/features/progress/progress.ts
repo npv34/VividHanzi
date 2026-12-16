@@ -2,6 +2,7 @@ import { toDateKey } from '../../lib/dates.ts'
 import type { HskLevel } from '../dictionary/types.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
 import { isReviewDue, MAX_MASTERY_LEVEL, scheduleFirstReview, scheduleKnownItem, scheduleNextReview, type ReviewSchedule } from '../srs/srs.ts'
+import { restoreMistakes } from './mistakes.ts'
 import { nextSkillStats, type RecognitionSkill, type SkillResults } from './skills.ts'
 import type { ItemProgress, ProgressData } from './types.ts'
 
@@ -17,7 +18,7 @@ export type ItemStatus = 'new' | 'learning' | 'mastered'
 export type DisplayStatus = ItemStatus | 'excluded'
 
 export function createEmptyProgress(): ProgressData {
-  return { items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {} }
+  return { items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, mistakes: {} }
 }
 
 /**
@@ -211,8 +212,8 @@ export function setItemExcluded(progress: ProgressData, itemId: StudyItemId, exc
 /**
  * Undoes a session step (an answer, or a choice in Learn): puts back, from
  * `before` (the progress taken when the step's exercise was shown), the
- * records of the items it touched, plus the activity days and taught
- * characters that changed since. Nothing else changed in between, so that
+ * records of the items it touched, plus the activity days, taught
+ * characters and mistakes that changed since. Nothing else changed in between, so that
  * is everything the step did; other items keep their current state.
  *
  * An exclusion that didn't exist before is kept as `excluded: false` instead
@@ -244,6 +245,7 @@ export function restoreProgress(
     excluded,
     activity: restoreChangedKeys(current.activity, before.activity),
     writingTaught: restoreChangedKeys(current.writingTaught, before.writingTaught),
+    mistakes: restoreMistakes(current.mistakes, before.mistakes),
   }
 }
 

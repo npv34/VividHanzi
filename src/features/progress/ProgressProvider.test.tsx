@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, configure, render, screen } from '@testing-library/react'
 import { useEffect } from 'react'
 import { describe, expect, it } from 'vitest'
 import { memoryStorage } from '../../test/memoryStorage.ts'
@@ -36,6 +36,20 @@ describe('ProgressProvider', () => {
     expect(loadProgress(storage).items['char:你']).toMatchObject({ timesSeen: 1, timesCorrect: 1 })
   })
 
+  it('records a lesson question once per answer, also under StrictMode', () => {
+    configure({ reactStrictMode: true })
+    try {
+      const storage = memoryStorage()
+      const getContext = renderProvider(storage)
+      const key = '["listen-choice","word:好"]'
+      act(() => getContext().recordQuestion(key, false))
+      expect(loadProgress(storage).mistakes[key]).toMatchObject({ wrong: 1 })
+      expect(loadProgress(storage).activity).toEqual({})
+    } finally {
+      configure({ reactStrictMode: false })
+    }
+  })
+
   it('loads saved progress on startup', () => {
     const storage = memoryStorage()
     const first = renderProvider(storage)
@@ -54,8 +68,8 @@ describe('ProgressProvider', () => {
 
     act(() => getContext().resetProgress())
 
-    expect(getContext().progress).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, resetAt: expect.any(String) })
-    expect(loadProgress(storage)).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, resetAt: expect.any(String) })
+    expect(getContext().progress).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, mistakes: {}, resetAt: expect.any(String) })
+    expect(loadProgress(storage)).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, mistakes: {}, resetAt: expect.any(String) })
   })
 
   it('takes over what another tab saved, so an answer here does not undo a deletion there', () => {

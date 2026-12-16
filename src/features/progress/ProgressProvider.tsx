@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { KeyValueStorage } from '../../lib/storage.ts'
+import { recordQuestionAnswer } from './mistakes.ts'
 import { applyHskLevel, introduceItem, markCharactersTaught, markItemKnown, recordAnswer, recordStudy, recordWritingAnswer, resetProgress, restoreProgress, setItemExcluded } from './progress.ts'
 import { EXERCISE_SKILLS } from './skills.ts'
 import { ProgressContext, type ProgressContextValue } from './progressContext.ts'
@@ -45,6 +46,8 @@ export function ProgressProvider({ children, storage }: ProgressProviderProps) {
         )
       },
       recordStudy: (correct) => setProgress((current) => recordStudy(current, correct, new Date())),
+      recordQuestion: (key, correct) =>
+        setProgress((current) => ({ ...current, mistakes: recordQuestionAnswer(current.mistakes, key, correct, new Date()) })),
       introduceItem: (itemId) => setProgress((current) => introduceItem(current, itemId, new Date())),
       markCharactersTaught: (characters) =>
         setProgress((current) => markCharactersTaught(current, characters, new Date())),

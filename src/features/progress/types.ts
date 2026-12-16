@@ -53,6 +53,23 @@ export interface DailyActivity {
   correct: number
 }
 
+/** A lesson question the user got wrong (see mistakes.ts). */
+export interface Mistake {
+  /** Sessions in which its first answer was wrong. */
+  wrong: number
+  /** The latest of them, in ISO 8601 format. */
+  wrongAt: string
+  /** Last day it was right, since then. */
+  rightOn?: DateKey
+  /** Right on two different days: no longer asked. */
+  left?: true
+  /** Date in ISO 8601 format: a sync keeps the latest version. */
+  changedAt: string
+}
+
+/** By question key (see questionKey). */
+export type Mistakes = Record<string, Mistake>
+
 /**
  * All of the user's progress. Items that don't appear in `items` are new
  * (never studied).
@@ -76,6 +93,8 @@ export interface ProgressData {
   activity: Record<DateKey, DailyActivity>
   /** Items the user chose not to learn: Learn no longer offers them. */
   excluded: Partial<Record<StudyItemId, ExcludedItem>>
+  /** Lesson questions answered wrong; answers about a word's own exercises are in `items` and `writing`. */
+  mistakes: Mistakes
   /**
    * When the user last deleted their progress, in ISO 8601 format. A sync
    * needs it: without it, another device's copy would bring everything back

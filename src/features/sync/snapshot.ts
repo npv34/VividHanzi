@@ -13,6 +13,7 @@ import {
 } from '../courses/progress.ts'
 import { CUSTOM_SETS_STORAGE_KEY, loadCustomSets, saveCustomSets } from '../customSets/storage.ts'
 import { MY_STUDIES_STORAGE_KEY, loadMyStudies, saveMyStudies } from '../myStudies/storage.ts'
+import { createEmptyProgress } from '../progress/progress.ts'
 import { PROGRESS_STORAGE_KEY, loadProgress, saveProgress } from '../progress/storage.ts'
 import { loadSettings, saveSettings, SETTINGS_STORAGE_KEY } from '../settings/settings.ts'
 import { mergeCustomSets, mergeMyStudies, mergeProgress } from './merge.ts'
@@ -93,6 +94,24 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot, joining = fals
   saveSettings(loadSettings(SETTINGS_STORAGE_KEY in local ? localData : remoteData), merged)
 
   return readSnapshot(merged)
+}
+
+/**
+ * A downloaded copy, with this device's book of mistakes merged in: an app
+ * from before the book, on another device, saves copies without it.
+ * `ahead`: the cloud lacks part of the result.
+ */
+export function pullSnapshot(local: Snapshot, remote: Snapshot): { snapshot: Snapshot; ahead: boolean } {
+  const snapshot = normalizeSnapshot(remote)
+  if (!(PROGRESS_STORAGE_KEY in remote)) return { snapshot, ahead: false }
+  const data = toStorage(snapshot)
+  const own = loadProgress(toStorage(local))
+  const theirs = loadProgress(data)
+  // Only the book is this device's; a deletion made on the other device empties it too
+  const sameReset = own.resetAt === theirs.resetAt
+  const merged = mergeProgress({ ...createEmptyProgress(), mistakes: own.mistakes, ...(sameReset && own.resetAt !== undefined && { resetAt: own.resetAt }) }, theirs)
+  saveProgress(merged, data)
+  return { snapshot: readSnapshot(data), ahead: Object.entries(merged.mistakes).some(([key, mistake]) => theirs.mistakes[key] !== mistake) }
 }
 
 /**

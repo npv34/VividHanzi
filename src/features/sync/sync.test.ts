@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { createEmptyProgress, recordAnswer, resetProgress } from '../progress/progress.ts'
+import { recordQuestionAnswer } from '../progress/mistakes.ts'
 import { loadProgress, PROGRESS_STORAGE_KEY, saveProgress } from '../progress/storage.ts'
+import type { ProgressData } from '../progress/types.ts'
 import { readSnapshot, type Snapshot } from './snapshot.ts'
 import { syncUserData, type CloudCopy, type CloudStore } from './sync.ts'
 import { loadSyncState, markSyncDirty, saveSyncState } from './syncState.ts'
@@ -159,6 +161,44 @@ describe('syncUserData', () => {
     expect(Object.keys(loadProgress(storage).items)).toEqual(['char:好'])
     expect(cloud.saves).toBe(1)
     expect(loadSyncState(storage)?.syncedAt).toBe('T2')
+  })
+
+  describe('the book of mistakes on a download', () => {
+    const key = '["listen-choice","word:好"]'
+    const withMistake = (progress: ProgressData, date: Date, id = key) => ({ ...progress, mistakes: recordQuestionAnswer(progress.mistakes, id, false, date) })
+    async function pull(mine: ProgressData, theirs: object) {
+      const storage = memoryStorage()
+      saveProgress(mine, storage)
+      saveSyncState({ userId: 'user-1', syncedAt: 'T1', dirty: false }, storage)
+      const cloud = fakeCloud({ data: { [PROGRESS_STORAGE_KEY]: { version: 1, ...theirs } }, updatedAt: 'T2' })
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      return { storage, cloud, progress: loadProgress(storage) }
+    }
+    const { mistakes: _, ...oldApp } = recordAnswer(createEmptyProgress(), 'char:好', true, tuesday)
+
+    it('stays when an app from before it saved the copy, and goes back up', async () => {
+      const { storage, cloud, progress } = await pull(withMistake(createEmptyProgress(), monday), oldApp)
+      expect(progress.mistakes[key]).toMatchObject({ wrong: 1 })
+      expect(Object.keys(progress.items)).toEqual(['char:好'])
+      await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      expect(cloud.copy?.data[PROGRESS_STORAGE_KEY]).toMatchObject({ mistakes: { [key]: { wrong: 1 } } })
+      expect(loadSyncState(storage)?.dirty).toBe(false)
+    })
+
+    it('keeps what is newer here, and has nothing to upload when the copy has it all', async () => {
+      const other = withMistake(createEmptyProgress(), monday, '["listen-choice","word:你"]')
+      const both = await pull(withMistake(createEmptyProgress(), tuesday), withMistake(other, monday))
+      expect(both.progress.mistakes[key]?.changedAt).toBe(tuesday.toISOString())
+      expect(Object.keys(both.progress.mistakes)).toHaveLength(2)
+      const same = withMistake(createEmptyProgress(), monday)
+      expect(loadSyncState((await pull(same, withMistake(same, tuesday))).storage)?.dirty).toBe(false)
+    })
+
+    it('is gone when the progress was deleted on the other device', async () => {
+      const { storage, progress } = await pull(withMistake(createEmptyProgress(), monday), resetProgress(tuesday))
+      expect(progress.mistakes).toEqual({})
+      expect(loadSyncState(storage)?.dirty).toBe(false)
+    })
   })
 
   it('uploads pending local changes', async () => {

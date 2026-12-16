@@ -1,5 +1,5 @@
 import { readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
-import { clearSnapshot, mergeSnapshots, normalizeSnapshot, parseSnapshot, readSnapshot, writeSnapshot, type Snapshot } from './snapshot.ts'
+import { clearSnapshot, mergeSnapshots, normalizeSnapshot, parseSnapshot, pullSnapshot, readSnapshot, writeSnapshot, type Snapshot } from './snapshot.ts'
 import { loadSyncState, planSync, saveSyncState } from './syncState.ts'
 
 /** Where an account's unsynced changes wait when another account takes over this browser (not a synced key: never cleared or uploaded as such). */
@@ -62,8 +62,9 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
   const action = planSync(state && { ...state, dirty: dirty || hasPending }, remote?.updatedAt ?? null)
   if (action === 'none') return false
   if (action === 'pull' && remote) {
-    writeSnapshot(normalizeSnapshot(remote.data), storage)
-    saveSyncState({ userId, syncedAt: remote.updatedAt, dirty: changeCount() !== countAfterLoad }, storage)
+    const { snapshot, ahead } = pullSnapshot(readSnapshot(storage), remote.data)
+    writeSnapshot(snapshot, storage)
+    saveSyncState({ userId, syncedAt: remote.updatedAt, dirty: ahead || changeCount() !== countAfterLoad }, storage)
     return true
   }
 
