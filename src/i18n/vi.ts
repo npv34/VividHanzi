@@ -705,6 +705,7 @@ export const vi: Record<MessageKey, string> = {
   'courses.backToLesson': 'Về bài học',
   'today.start': 'Bắt đầu học tiếng Trung',
   'today.beginner': 'Mới bắt đầu',
+  'today.enterCourse': 'Vào khoá {name}',
   'today.goalMinutes': '{minutes} phút',
   'today.review': 'Ôn hôm nay: {count} từ',
   'today.quickReview': 'Ôn nhanh',

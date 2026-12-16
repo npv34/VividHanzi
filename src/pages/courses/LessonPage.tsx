@@ -1,8 +1,10 @@
 import { useNavigate, useParams } from 'react-router'
 import { pickLocalized } from '../../features/content/localized.ts'
+import { useClassCourses } from '../../features/classes/useClassCourses.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { lessonIdOf } from '../../features/courses/lessonParts.ts'
-import { courseLessons, findGroup, nextPart, withLegacyParts } from '../../features/courses/path.ts'
+import { continueLesson, courseLessons, findGroup, nextPart, withLegacyParts } from '../../features/courses/path.ts'
+import { pickCourseAfterIntro } from '../../features/courses/useActiveCourse.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { LessonPlayer } from '../../features/lessons/LessonPlayer.tsx'
 import { useSettings } from '../../features/settings/settingsContext.ts'
@@ -22,6 +24,7 @@ function LessonPartPage() {
   const { courses, status } = usePublishedCourses()
   const { meaningLanguage } = useSettings().settings
   const { progress } = useCourseProgress()
+  const fromClasses = useClassCourses()
   const course = courses.find((c) => c.slug === courseSlug)?.course
   const lesson = course && courseLessons(course).find((l) => l.id === lessonId)
   if (!lesson) {
@@ -37,6 +40,8 @@ function LessonPartPage() {
   }
   const after = nextPart(course, withLegacyParts(course, progress[courseSlug]), lesson.id)
   const nextId = after && ('part' in after ? after.part.id : after.group.id)
+  // Nothing left in the intro (progress as it is once this part is done): the button leads on to the next course
+  const afterIntro = course.intro && nextId === undefined && !continueLesson(course, withLegacyParts(course, progress[courseSlug])) ? pickCourseAfterIntro(progress, courses, fromClasses) : null
   const lessonPage = `/courses/${courseSlug}/lessons/${lessonIdOf(lesson.id)}`
   return (
     <>
@@ -48,7 +53,8 @@ function LessonPartPage() {
         courseSlug={courseSlug}
         persist
         onExit={() => navigate(lessonPage)}
-        onNext={nextId === undefined ? undefined : (() => navigate(`/courses/${courseSlug}/lessons/${nextId}`))}
+        onNext={afterIntro ? () => navigate(`/courses/${afterIntro.slug}`) : nextId === undefined ? undefined : () => navigate(`/courses/${courseSlug}/lessons/${nextId}`)}
+        nextLabel={afterIntro ? t('today.enterCourse', { name: pickLocalized(afterIntro.course.title, meaningLanguage) }) : undefined}
       />
     </>
   )

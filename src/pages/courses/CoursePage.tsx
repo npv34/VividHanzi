@@ -73,7 +73,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
           <DailyGoal now={new Date()} />
         </div>
         {!next && <p className="mt-3">{t('courses.finished')}</p>}
-        {noProgress && (
+        {noProgress && !course.intro && (
           <ButtonLink variant="secondary" to={`${base}/placement`} className="mt-3">
             {t('courses.placement')}
           </ButtonLink>

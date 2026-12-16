@@ -707,6 +707,7 @@ export const en = {
   'courses.backToLesson': 'Back to the lesson',
   'today.start': 'Start learning Chinese',
   'today.beginner': "I'm a beginner",
+  'today.enterCourse': 'Go to {name}',
   'today.goalMinutes': '{minutes} min',
   'today.review': 'Review today: {count} words',
   'today.quickReview': 'Quick review',

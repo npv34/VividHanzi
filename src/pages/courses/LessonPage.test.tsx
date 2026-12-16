@@ -364,6 +364,38 @@ describe('Lesson navigation', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 1 · Bài' })).toBeInTheDocument()
   })
 
+  describe('the last lesson of an intro course', () => {
+    const lectureLesson = (id: string) => ({ id, title: { vi: `Giảng ${id}` }, words: [], grammar: [], sentences: [], dialogue: null, questions: [], lecture: [{ type: 'say', text: { vi: 'Một' }, examples: [] }] })
+    const courseOf = (slug: string, level: number, lessons: unknown[], intro = false) => ({ title: { vi: slug }, description: { vi: '' }, level, ...(intro && { intro: true }), chapters: [{ id: `c-${slug}`, title: { vi: 'Chương' }, lessons }] })
+    const fetchFn = createFakeFetch([
+      [/select=content_id,kind/, jsonResponse([{ content_id: 'i', kind: 'course', slug: 'intro', version: 1 }, { content_id: 'h', kind: 'course', slug: 'hsk1', version: 1 }])],
+      [/select=content_id,data/, jsonResponse([{ content_id: 'i', data: courseOf('Nhập môn', 1, [lectureLesson('i1'), lectureLesson('i2')], true) }, { content_id: 'h', data: courseOf('Khoá Một', 1, [{ ...course.chapters[0]!.lessons[0]!, id: 'h1' }]) }])],
+    ]).fetch
+    const finish = async (user: User) => {
+      await user.click(await screen.findByRole('button', { name: 'Continue' }))
+      await screen.findByRole('heading', { name: 'Lesson complete' })
+    }
+
+    it('offers the next course, which opens', async () => {
+      const storage = memoryStorage()
+      const user = userEvent.setup()
+      open(storage, '/courses/intro/lessons/i1~b', fetchFn)
+      await finish(user)
+      await user.click(await screen.findByRole('button', { name: 'Next part' }))
+      await user.click(await screen.findByRole('link', { name: /^Continue/ }))
+      await finish(user)
+      await user.click(await screen.findByRole('button', { name: 'Go to Khoá Một' }))
+      expect(await screen.findByRole('heading', { level: 1, name: 'Khoá Một' })).toBeInTheDocument()
+    })
+
+    it('with an earlier lesson still undone, behaves as for any course', async () => {
+      const user = userEvent.setup()
+      open(memoryStorage(), '/courses/intro/lessons/i2~b', fetchFn)
+      await finish(user)
+      expect(screen.queryByRole('button', { name: /^Go to/ })).not.toBeInTheDocument()
+    })
+  })
+
   it('the first lesson of the day checks in before going on; redoing it does not', async () => {
     localStorage.clear()
     const user = userEvent.setup()

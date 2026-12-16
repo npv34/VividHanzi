@@ -1,7 +1,7 @@
 import type { CourseContent } from '../content/course.ts'
 import { useClassCourses } from '../classes/useClassCourses.ts'
 import { useCourseProgress } from './courseProgressContext.ts'
-import { activeCourseSlug } from './path.ts'
+import { activeCourseSlug, continueLesson, withLegacyParts } from './path.ts'
 import type { CourseProgress } from './progress.ts'
 
 export interface ActiveCourse {
@@ -30,6 +30,21 @@ export function pickActiveCourse(
   if (fromClass) return { slug: fromClass.slug, course: fromClass.course, classNames: fromClass.classNames }
   const first = fallbackToFirst ? courses[0] : undefined
   return first ? { slug: first.slug, course: first.course } : null
+}
+
+/**
+ * Where to go once the intro is done: the unfinished course studied last, else a class course, else the lowest.
+ * Intro and retired courses are skipped (`courses` come in level order); null when nothing is left to learn.
+ */
+export function pickCourseAfterIntro(
+  progress: CourseProgress,
+  courses: readonly (Option & { retired: boolean })[],
+  fromClasses: readonly Option[],
+): Option | null {
+  const open = courses.filter((c) => !c.course.intro && !c.retired && continueLesson(c.course, withLegacyParts(c.course, progress[c.slug])))
+  const studied = activeCourseSlug(progress, open.map((c) => c.slug))
+  const classSlug = fromClasses.find((c) => open.some((o) => o.slug === c.slug))?.slug
+  return open.find((c) => c.slug === (studied ?? classSlug)) ?? open[0] ?? null
 }
 
 export function useActiveCourse(courses: readonly Option[], { fallbackToFirst }: { fallbackToFirst: boolean }): ActiveCourse | null {

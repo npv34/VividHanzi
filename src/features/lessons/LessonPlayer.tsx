@@ -46,6 +46,7 @@ type LessonPlayerProps = {
   onFinished?: (score: number) => void
   /** "Next lesson" button of the summary; hidden without it. */
   onNext?: () => void
+  nextLabel?: string
 }
 
 export function LessonPlayer(props: LessonPlayerProps) {
@@ -116,6 +117,7 @@ function LessonSessionBody({
   onExit,
   onFinished,
   onNext,
+  nextLabel,
   meanings,
   onRetry,
 }: LessonPlayerProps & { meanings: MeaningResolver; onRetry: () => void }) {
@@ -220,6 +222,7 @@ function LessonSessionBody({
           onRetry={onRetry}
           onExit={() => checkIn.leave(onExit)}
           onNext={onNext && (() => checkIn.leave(onNext))}
+          nextLabel={nextLabel}
         />
       ),
     )
