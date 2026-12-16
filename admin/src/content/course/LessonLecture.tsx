@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import { LECTURE_LIMITS, type AskBlock, type LectureBlock, type LectureExample, type SayBlock } from '../../../../src/features/content/lecture.ts'
 import { wordPinyinProblem } from '../../../../src/features/content/reading.ts'
@@ -28,10 +28,12 @@ type Props = {
   blocks: LectureBlock[]
   onChange: (blocks: LectureBlock[]) => void
   annotate: Annotate | null
+  /** The "AI drafts it" button, next to the ones that add a block. */
+  aiDraft?: ReactNode
 }
 
 /** The lecture of the lesson: talks with their examples, and quizzes, in the order the learner meets them. */
-export function LessonLecture({ blocks, onChange, annotate }: Props) {
+export function LessonLecture({ blocks, onChange, annotate, aiDraft }: Props) {
   // Stable keys, parallel to `blocks`: the focus follows a moved block
   const [keys, setKeys] = useState<string[]>([])
   // Kept in step with `blocks` while rendering (React's "adjust state on a prop change")
@@ -89,6 +91,7 @@ export function LessonLecture({ blocks, onChange, annotate }: Props) {
         >
           {t.addAsk}
         </Button>
+        {aiDraft}
       </div>
     </section>
   )

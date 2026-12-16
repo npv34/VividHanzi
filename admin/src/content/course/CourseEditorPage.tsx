@@ -568,6 +568,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
               published={publishedIds.has(lesson.id)}
               onRebuild={canEdit && (row.status === 'draft' || row.status === 'changes_requested') && !building ? () => setRebuilding(lesson.id) : undefined}
               focus={reviewFocus?.lessonId === lesson.id ? reviewFocus : undefined}
+              lessonNow={canEdit ? () => latest.current.chapters.flatMap((c) => c.lessons).find((l) => l.id === lesson.id) : undefined}
               onChange={(update) =>
                 setContent((current) => {
                   const found = current.chapters.flatMap((c) => c.lessons).find((l) => l.id === lesson.id)

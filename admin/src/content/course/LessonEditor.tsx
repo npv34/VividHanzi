@@ -5,6 +5,8 @@ import { isValidSlug } from '../../../../src/features/content/localized.ts'
 import { emptyReading, type ReadingContentWord } from '../../../../src/features/content/reading.ts'
 import type { LessonContent } from '../../../../src/features/content/course.ts'
 import type { TopicSetContent } from '../../../../src/features/content/topicSet.ts'
+import { useDictionary } from '../../../../src/features/dictionary/dictionaryContext.ts'
+import { getStudyItem } from '../../../../src/features/dictionary/studyItem.ts'
 import { grammarPoints } from '../../../../src/data/grammar.ts'
 import { text } from '../../text.ts'
 import { contentTitle, listContent } from '../contentApi.ts'
@@ -13,6 +15,7 @@ import { ReadingParagraphs } from '../reading/ReadingParagraphs.tsx'
 import { ReadingTextInput } from '../reading/ReadingTextInput.tsx'
 import { TopicSetItems } from '../topicSet/TopicSetItems.tsx'
 import { Tabs } from '../../components/Tabs.tsx'
+import { LectureDraftDialog } from './LectureDraftDialog.tsx'
 import { LessonLecture } from './LessonLecture.tsx'
 import { LessonQuestions } from './LessonQuestions.tsx'
 import { LessonSentences } from './LessonSentences.tsx'
@@ -32,6 +35,8 @@ type Props = {
   focus?: { text: string; n: number }
   /** Given only while the course can be edited and no import runs: shows the "rebuild from PDF" button. */
   onRebuild?: () => void
+  /** The lesson as it is when called. Given only while the course can be edited: the AI draft of the lecture needs it. */
+  lessonNow?: () => LessonContent | undefined
 }
 
 const textOf = (el: Element) => Array.from(el.querySelectorAll('[role="group"] button'), (b) => b.textContent ?? '').join('')
@@ -45,11 +50,12 @@ function findTarget(root: HTMLElement, target: string): HTMLElement | null {
 }
 
 /** Everything of one lesson: title, lecture, words, grammar, example sentences, dialogue and questions. */
-export function LessonEditor({ lesson, onChange, client, published, focus, onRebuild }: Props) {
+export function LessonEditor({ lesson, onChange, client, published, focus, onRebuild, lessonNow }: Props) {
   const id = useId()
   const root = useRef<HTMLElement>(null)
   const pending = useRef<string | null>(null)
   const { annotate, failed: engineFailed } = useAnnotate()
+  const dictionary = useDictionary()
   const [newSlug, setNewSlug] = useState('')
   const [slugError, setSlugError] = useState<string | null>(null)
   const [extraNotes, setExtraNotes] = useState<[string, string][]>([])
@@ -172,7 +178,23 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
         tabs={[
           { id: 'lecture', label: `${text.course.lesson.lecture} (${lesson.lecture?.length ?? 0})`, panel: (
             // Without a block there is no lecture: an empty one would count as one in the validation
-            <LessonLecture blocks={lesson.lecture ?? []} onChange={(blocks) => patch({ lecture: blocks.length > 0 ? blocks : undefined })} annotate={annotate} />
+            <LessonLecture
+              blocks={lesson.lecture ?? []}
+              onChange={(blocks) => patch({ lecture: blocks.length > 0 ? blocks : undefined })}
+              annotate={annotate}
+              aiDraft={
+                lessonNow && (
+                  <LectureDraftDialog
+                    client={client}
+                    lesson={lesson}
+                    words={lesson.words.flatMap((itemId) => getStudyItem(dictionary, itemId)?.entry.hanzi ?? [])}
+                    grammar={lesson.grammar.map((slug) => notes.get(slug) || slug)}
+                    lessonNow={lessonNow}
+                    onDraft={(lecture) => patch({ lecture })}
+                  />
+                )
+              }
+            />
           ) },
           { id: 'words', label: `${text.course.lesson.words} (${lesson.words.length})`, panel: (
             <>

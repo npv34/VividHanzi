@@ -3,6 +3,7 @@ import type { AiFillItem, AiFillKind } from '../../../supabase/functions/ai-fill
 import type { DraftQuestion, GrammarNoteReply, GrammarNoteRequest, PinyinItem, QuestionsRequest } from '../../../supabase/functions/ai-fill/reviewFixes.ts'
 import type { GrammarChoice, ImportLesson, ImportOutline } from '../../../supabase/functions/ai-fill/courseImport.ts'
 import type { ReviewResult, ReviewUnit } from '../../../supabase/functions/ai-fill/contentReview.ts'
+import type { DraftBlock, LectureDraftRequest } from '../../../supabase/functions/ai-fill/lecture.ts'
 import type { ReviseReply, ReviseRequest } from '../../../supabase/functions/ai-fill/revise.ts'
 import type { AiFillResult } from './aiFill.ts'
 import { toAdminApiError } from '../lib/apiError.ts'
@@ -87,6 +88,13 @@ export async function callQuestions(client: SupabaseClient, req: QuestionsReques
   const questions = typeof data === 'object' && data !== null ? (data as { questions?: DraftQuestion[] }).questions : undefined
   if (!Array.isArray(questions)) throw new AiFillError('provider_error')
   return questions
+}
+
+export async function callLecture(client: SupabaseClient, request: LectureDraftRequest): Promise<DraftBlock[]> {
+  const data = await invokeAiFill(client, { kind: 'course_lecture', ...request })
+  const blocks = typeof data === 'object' && data !== null ? (data as { blocks?: DraftBlock[] }).blocks : undefined
+  if (!Array.isArray(blocks)) throw new AiFillError('provider_error')
+  return blocks
 }
 
 export async function callCourseOutline(client: SupabaseClient, digest: string, pageCount: number): Promise<ImportOutline> {
