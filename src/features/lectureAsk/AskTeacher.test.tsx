@@ -254,6 +254,22 @@ describe('AskTeacher: fix round 1', () => {
     expect(onAnswer).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['a reply', reply('ok', 6)],
+    ['a failure', failure(502, 'provider_error')],
+    ['a daily limit', failure(429, 'daily_limit')],
+  ])('keeps focus on Tiếp tục when %s arrives after the learner moved there', async (_name, result) => {
+    const user = userEvent.setup()
+    let resolve!: (v: unknown) => void
+    await checkedQuiz(user, vi.fn())
+    invoke.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    await ask(user, 'x')
+    const next = screen.getByRole('button', { name: 'Tiếp tục' })
+    act(() => next.focus())
+    await act(async () => resolve(result))
+    expect(next).toHaveFocus()
+  })
+
   it('stops the lecture voice when the panel opens or a question is asked, and the voice that arrives late', async () => {
     const user = userEvent.setup()
     setup()

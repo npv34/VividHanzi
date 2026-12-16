@@ -55,7 +55,7 @@ function Panel({ block }: { block: LectureBlock }) {
   const noForm = open && (out || failure === 'unauthorized')
   useEffect(() => {
     // The form goes away: focus on a button, where Enter and Space do not reach the lesson's shortcuts
-    if (noForm) toggler.current?.focus()
+    if (noForm && document.activeElement === document.body) toggler.current?.focus()
   }, [noForm])
 
   const toggle = () => {
@@ -78,13 +78,11 @@ function Panel({ block }: { block: LectureBlock }) {
       if (current.current !== asked) return
       setLog((l) => ({ block: asked, items: [...(l.block === asked ? l.items : []), { question: text, answer: reply.answer }] }))
       setQuestion('')
-      input.current?.focus()
     } catch (error) {
       const code = typeof error === 'string' ? (error as AskFailure) : 'failed'
       if (code === 'daily_limit' || code === 'app_limit') ask.setRemaining(0)
       if (code === 'disabled') ask.hide()
       if (current.current === asked) setFailure(code)
-      input.current?.focus()
     } finally {
       busy.current = false
       setPending(false)
