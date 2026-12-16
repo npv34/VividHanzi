@@ -66,13 +66,13 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
   const lowest = courses.find((c) => learnable(c) && !c.course.intro)
   // A beginner starts with the intro when there is one; placement stays with the lowest ordinary course
   const start = courses.find((c) => learnable(c) && c.course.intro) ?? lowest
-  // Due words get counted; with none due, anything learned or a question to ask again still makes a quick review
+  // No count: what the session will hold depends on the entries, courses and voices there when it opens
   const review = (reviewable || wrong > 0) && (
     <>
       {reviewable && focus.length > 0 && <p className="basis-full text-sm text-ink-muted">{t('today.focus', { points: focus.join(' · ') })}</p>}
       {reviewable && (
         <ButtonLink variant="secondary" to="/study/practice?focus=review">
-          {dueCount > 0 ? t('today.review', { count: dueCount }) : t('today.quickReview')}
+          {dueCount > 0 ? t('today.review') : t('today.quickReview')}
         </ButtonLink>
       )}
       {wrong > 0 && (

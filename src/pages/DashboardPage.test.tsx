@@ -120,7 +120,7 @@ describe('DashboardPage', () => {
   it('offers the due review even with no published course', () => {
     renderDashboard(recordAnswer(createEmptyProgress(), 'word:朋友', false, new Date())) // due today
 
-    expect(screen.getByRole('link', { name: 'Review today: 1 words' })).toHaveAttribute('href', '/study/practice?focus=review')
+    expect(screen.getByRole('link', { name: 'Review today' })).toHaveAttribute('href', '/study/practice?focus=review')
   })
 
   it('offers a quick review when words are learned but none is due', () => {
@@ -133,7 +133,7 @@ describe('DashboardPage', () => {
     renderDashboard()
 
     expect(screen.queryByRole('link', { name: 'Quick review' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Review today/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Review today' })).not.toBeInTheDocument()
   })
 
   it("shows how far today's answers are from the daily goal", () => {

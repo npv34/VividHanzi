@@ -128,7 +128,7 @@ describe('CourseToday', () => {
       saveCourseProgress({ intro: done('i1~b', 'i2~b') }, storage)
       open(storage, 3, introFetch())
       expect(await screen.findByRole('link', { name: 'Go to Khoá 1' })).toHaveAttribute('href', '/courses/hsk1')
-      expect(screen.getByRole('link', { name: 'Review today: 3 words' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Review today' })).toBeInTheDocument()
       expect(screen.queryByText("You've finished this course.")).not.toBeInTheDocument()
     })
 
@@ -165,13 +165,13 @@ describe('CourseToday', () => {
     saveCourseProgress({ hsk1: done(id) }, storage)
     open(storage, 3)
     // The review shows while courses load too, then is drawn again once they are in
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Review today: 3 words' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Review today' })).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: /^Continue/ })).not.toBeInTheDocument()
   })
 
   it('links to the review when words are due', async () => {
     open(memoryStorage(), 3)
-    expect(await screen.findByRole('link', { name: 'Review today: 3 words' })).toHaveAttribute('href', '/study/practice?focus=review')
+    expect(await screen.findByRole('link', { name: 'Review today' })).toHaveAttribute('href', '/study/practice?focus=review')
   })
 
   describe('the book of mistakes', () => {
@@ -229,7 +229,7 @@ describe('CourseToday', () => {
     it('has no link when there are none', async () => {
       open(memoryStorage(), 3)
       await screen.findByText('courses loaded')
-      expect(screen.getByRole('link', { name: 'Review today: 3 words' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Review today' })).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: /written wrong/ })).not.toBeInTheDocument()
     })
 

@@ -740,7 +740,7 @@ export const vi: Record<MessageKey, string> = {
   'today.beginner': 'Mới bắt đầu',
   'today.enterCourse': 'Vào khoá {name}',
   'today.goalMinutes': '{minutes} phút',
-  'today.review': 'Ôn hôm nay: {count} từ',
+  'today.review': 'Ôn hôm nay',
   'today.quickReview': 'Ôn nhanh',
   'classes.title': 'Lớp học',
   'classes.signInFirst': 'Đăng nhập để vào lớp.',

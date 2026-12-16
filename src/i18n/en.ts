@@ -742,7 +742,7 @@ export const en = {
   'today.beginner': "I'm a beginner",
   'today.enterCourse': 'Go to {name}',
   'today.goalMinutes': '{minutes} min',
-  'today.review': 'Review today: {count} words',
+  'today.review': 'Review today',
   'today.quickReview': 'Quick review',
   'classes.title': 'Classes',
   'classes.signInFirst': 'Sign in to join a class.',
