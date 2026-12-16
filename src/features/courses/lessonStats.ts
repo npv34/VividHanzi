@@ -21,6 +21,8 @@ export function partCount(part: LessonContent, publishedGrammarIds: ReadonlySet<
       return part.grammar.filter((id) => publishedGrammarIds.has(id)).length
     case 'text':
       return part.dialogue?.paragraphs.reduce((n, paragraph) => n + paragraph.sentences.length, 0) ?? 0
+    case 'lecture':
+      return part.lecture?.length ?? 0
     case 'review':
       return Math.min(TEST_OUT_QUESTIONS, part.words.length + part.questions.length + part.sentences.length)
     case 'speak':

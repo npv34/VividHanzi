@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LessonContent, LessonSentence } from '../content/course.ts'
+import type { LectureBlock } from '../content/lecture.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
 import type { LessonGroup } from './coursePath.ts'
 import { lessonMinutes, partCount } from './lessonStats.ts'
@@ -20,6 +21,16 @@ const dialogue = (sentences: number) =>
   ({ paragraphs: [{ sentences: Array.from({ length: sentences }, () => ({})) }] }) as unknown as LessonContent['dialogue']
 const question = { prompt: { vi: 'q' }, options: [{ vi: 'a' }, { vi: 'b' }], answer: 0 }
 const published = new Set(['shi', 'de'])
+
+const say: LectureBlock = { type: 'say', text: { vi: 'a' }, examples: [] }
+
+describe('lecture stats', () => {
+  it('counts the blocks and takes half a minute each', () => {
+    expect(partCount(part('l~l', { lecture: [say, say, say] }), published)).toBe(3)
+    const group: LessonGroup = { id: 'l', title: { vi: 'l' }, parts: [part('l~b', { lecture: Array.from({ length: 22 }, () => say) })] }
+    expect(lessonMinutes(group, published)).toBe(15)
+  })
+})
 
 describe('partCount', () => {
   it('counts the words of a vocabulary part', () => {

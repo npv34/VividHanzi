@@ -9,11 +9,11 @@ export const MIN_QUIZ_QUESTIONS = 5
 export const canTestOut = (lesson: LessonContent): boolean =>
   lesson.words.length + lesson.sentences.length + (lesson.dialogue ? lesson.questions.length : 0) >= MIN_QUIZ_QUESTIONS
 
-export type PartKind = 'vocab' | 'grammar' | 'text' | 'review' | 'speak'
+export type PartKind = 'vocab' | 'grammar' | 'text' | 'review' | 'speak' | 'lecture'
 
-const KINDS: Record<string, PartKind> = { v: 'vocab', g: 'grammar', d: 'text', t: 'review', s: 'speak' }
+const KINDS: Record<string, PartKind> = { v: 'vocab', g: 'grammar', d: 'text', t: 'review', s: 'speak', l: 'lecture', b: 'lecture' }
 
-/** The kind of a part id `<id>~v1`, `~g`, `~d`, `~t`, `~s`; null for an id without a suffix. */
+/** The kind of a part id `<id>~v1`, `~g`, `~d`, `~t`, `~s`, `~l`, `~b`; null for an id without a suffix. */
 export function partKind(id: string): PartKind | null {
   const i = id.indexOf('~')
   return i < 0 ? null : (KINDS[id[i + 1] ?? ''] ?? null)
@@ -21,21 +21,22 @@ export function partKind(id: string): PartKind | null {
 
 export const lessonIdOf = (id: string): string => id.split('~')[0]!
 
-/** Speaking is the one optional part. */
-export const isRequiredPart = (id: string): boolean => partKind(id) !== 'speak'
+/** Speaking and `~l` are optional. `~b` is the required lecture of a lesson with no words; a lesson needs one required part. */
+export const isRequiredPart = (id: string): boolean => partKind(id) !== 'speak' && !id.endsWith('~l')
 
 const NAMES = {
   vocab: (k: number) => ({ vi: `Từ vựng ${k}`, en: `Vocabulary ${k}` }),
   grammar: () => ({ vi: 'Ngữ pháp', en: 'Grammar' }),
   text: () => ({ vi: 'Bài khoá', en: 'Text' }),
   review: () => ({ vi: 'Kiểm tra', en: 'Review' }),
+  lecture: () => ({ vi: 'Bài giảng', en: 'Lecture' }),
   speak: () => ({ vi: 'Luyện nói', en: 'Speaking' }),
 }
 
 const hanziOf = (id: string) => id.slice(id.indexOf(':') + 1)
 
-/** Every part of a lesson, in order: vocabulary 1..n, grammar, text, review, speaking. */
-export function splitLesson(lesson: LessonContent): LessonContent[] {
+/** Every part of a lesson, in order: lecture, vocabulary 1..n, grammar, text, review, speaking. */
+export function splitLesson({ lecture, ...lesson }: LessonContent): LessonContent[] {
   const total = lesson.words.length
   const n = Math.ceil(total / PART_SIZE)
   // Even sizes, the larger ones first: 23 → 8, 8, 7
@@ -56,6 +57,9 @@ export function splitLesson(lesson: LessonContent): LessonContent[] {
   const models = lesson.sentences.filter((s) => s.blank === undefined)
   const none = { grammar: [], dialogue: null, questions: [] }
   return [
+    ...(lecture
+      ? [make(total === 0 ? 'b' : 'l', NAMES.lecture(), { words: [], grammar: [], sentences: [], dialogue: null, questions: [], lecture })]
+      : []),
     ...words.map((ids, k) =>
       make(`v${k + 1}`, NAMES.vocab(k + 1), { ...none, words: ids, sentences: models.filter((s) => partOf(s) === k) }),
     ),

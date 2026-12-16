@@ -28,13 +28,20 @@ export function groupStatus(course: CourseContent, state: CourseState | undefine
   return index === 0 || isDone(groups[index - 1]) || groups.slice(index + 1).some(isDone) ? 'open' : 'locked'
 }
 
-export const firstUndone = (group: LessonGroup, state: CourseState | undefined) =>
-  requiredParts(group).find((p) => state?.lessons[p.id] === undefined)
+/** The optional lecture leads only a fresh start: nothing in the lesson done, and not already inside another part of it. */
+export function firstUndone(group: LessonGroup, state: CourseState | undefined): LessonContent | undefined {
+  const lecture = group.parts.find((p) => partKind(p.id) === 'lecture' && !isRequiredPart(p.id))
+  const started = group.parts.some((p) => state?.lessons[p.id] !== undefined || (p !== lecture && p.id === state?.current?.lessonId))
+  if (lecture && !started) return lecture
+  return requiredParts(group).find((p) => state?.lessons[p.id] === undefined)
+}
 
 export function continueLesson(course: CourseContent, state: CourseState | undefined): LessonContent | undefined {
   const groups = groupsOf(course)
   const saved = groups.flatMap((g) => g.parts).find((p) => p.id === state?.current?.lessonId)
-  if (saved && isRequiredPart(saved.id) && state?.lessons[saved.id] === undefined && groupStatus(course, state, lessonIdOf(saved.id)) !== 'locked') {
+  const status = saved && groupStatus(course, state, lessonIdOf(saved.id))
+  // A half-played `~l` is optional, so it resumes only while its lesson is not done
+  if (saved && state?.lessons[saved.id] === undefined && (isRequiredPart(saved.id) ? status !== 'locked' : partKind(saved.id) === 'lecture' && status === 'open')) {
     return saved
   }
   const open = groups.find((g) => groupStatus(course, state, g.id) === 'open')
@@ -81,9 +88,9 @@ export function withLegacyParts(course: CourseContent, state: CourseState | unde
   return { ...state, lessons }
 }
 
-/** By level ascending, no level last; `sort` is stable so ties keep their order. */
+/** Intro first, then by level ascending, no level last; `sort` is stable so ties keep their order. */
 export function sortCourses<T extends { course: CourseContent }>(courses: T[]): T[] {
-  const rank = (item: T) => item.course.level ?? Infinity
+  const rank = (item: T) => (item.course.intro ? -Infinity : (item.course.level ?? Infinity))
   return [...courses].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1))
 }
 
@@ -104,9 +111,11 @@ export function activeCourseSlug(progress: CourseProgress, slugs: string[]): str
 }
 
 export function placementChunks(course: CourseContent): { chapterIndex: number; lesson: LessonContent; count: number }[] {
-  const withLessons = course.chapters.flatMap((chapter, chapterIndex) =>
-    chapter.lessons[0] ? [{ chapterIndex, lesson: chapter.lessons[0] }] : [],
-  )
+  // A lecture holds no question, so a chapter's first other part is used; a chapter with only lectures asks nothing
+  const withLessons = course.chapters.flatMap((chapter, chapterIndex) => {
+    const lesson = chapter.lessons.find((l) => partKind(l.id) !== 'lecture')
+    return lesson ? [{ chapterIndex, lesson }] : []
+  })
   const count = Math.max(PLACEMENT_MIN_PER_CHAPTER, Math.floor(PLACEMENT_QUESTIONS / withLessons.length))
   const chunks: { chapterIndex: number; lesson: LessonContent; count: number }[] = []
   for (const chunk of withLessons) {

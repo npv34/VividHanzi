@@ -51,6 +51,8 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
         const first = p.grammar[0]
         return first && (notes.find((n) => n.id === first)?.title ?? first)
       }
+      case 'lecture':
+        return t('lessonOverview.lectureSub')
       case 'text':
         return t('lessonOverview.textSub')
       case 'review':
@@ -110,7 +112,9 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
                   ? t('lessonOverview.count.vocab', { n: count })
                   : kind === 'grammar'
                     ? t('lessonOverview.count.grammar', { n: count })
-                    : t('lessonOverview.count.sentences', { n: count })
+                    : kind === 'lecture'
+                      ? t('lessonOverview.count.blocks', { n: count })
+                      : t('lessonOverview.count.sentences', { n: count })
             return (
               <li key={p.id}>
                 <LessonRow

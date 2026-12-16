@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CourseContent, LessonContent, LessonSentence } from '../content/course.ts'
+import type { LectureBlock } from '../content/lecture.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
 import { groupParts } from './coursePath.ts'
 import { isRequiredPart, lessonIdOf, partKind, splitCourse, splitLesson } from './lessonParts.ts'
@@ -21,6 +22,33 @@ const lesson = (n: number, patch: Partial<LessonContent> = {}): LessonContent =>
   dialogue,
   questions: [{ prompt: { vi: 'q' }, options: [{ vi: 'a' }, { vi: 'b' }], answer: 0 }],
   ...patch,
+})
+
+const say = (vi: string): LectureBlock => ({ type: 'say', text: { vi }, examples: [] })
+const lecture = [say('a'), say('b'), say('c')]
+
+describe('lecture part', () => {
+  const parts = splitLesson(lesson(5, { id: 'l1', lecture }))
+  it('comes first, optional, when the lesson has words', () => {
+    expect(parts.map((p) => p.id)).toEqual(['l1~l', 'l1~v1', 'l1~g', 'l1~d', 'l1~t'])
+    expect(partKind('l1~l')).toBe('lecture')
+    expect(isRequiredPart('l1~l')).toBe(false)
+    expect(parts[0]!.title).toEqual({ vi: 'Chào · Bài giảng', en: 'Hi · Lecture' })
+  })
+  it('holds only the lecture', () => {
+    expect(parts[0]).toMatchObject({ lecture, words: [], sentences: [], dialogue: null, questions: [], grammar: [] })
+    expect(parts.slice(1).every((p) => p.lecture === undefined)).toBe(true)
+  })
+  it('is the one required part of a lesson without words', () => {
+    const only = splitLesson(lesson(0, { id: 'l1', lecture, grammar: [], dialogue: null, questions: [] }))
+    expect(only.map((p) => p.id)).toEqual(['l1~b'])
+    expect(partKind('l1~b')).toBe('lecture')
+    expect(isRequiredPart('l1~b')).toBe(true)
+  })
+  it('leaves a lesson without a lecture as it was', () => {
+    expect(splitLesson(lesson(5, { id: 'l1' })).map((p) => p.id)).toEqual(['l1~v1', 'l1~g', 'l1~d', 'l1~t'])
+    expect(splitLesson(lesson(5, { id: 'l1' })).some((p) => 'lecture' in p)).toBe(false)
+  })
 })
 
 describe('splitLesson', () => {
