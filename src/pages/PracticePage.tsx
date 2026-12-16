@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../components/ui/Button.tsx'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
@@ -28,7 +28,7 @@ import { WaitForVoices } from '../features/lessons/LessonPlayer.tsx'
 import { ReviewSession, type ReviewStep } from '../features/lessons/ReviewSession.tsx'
 import type { LessonStep } from '../features/lessons/steps.ts'
 import { createSessionExercises } from '../features/practice/session.ts'
-import { selectQuickReview } from '../features/practice/quickReview.ts'
+import { reviewCandidates, selectQuickReview } from '../features/practice/quickReview.ts'
 import type { Exercise } from '../features/practice/types.ts'
 import { getWritingMistakeIds, isWritable, lessonWritingIds, selectWritingItems, WRITING_MIN_LEVEL } from '../features/practice/writing.ts'
 import { useProgress } from '../features/progress/progressContext.ts'
@@ -54,6 +54,18 @@ let nextSessionId = 0
 /** The longest a session waits for published content on a slow connection. */
 export const CONTENT_WAIT_MS = 3000
 
+/** True once `available`, and in any case after CONTENT_WAIT_MS. Latches: a later change must not unmount a running session. */
+function useReleased(available: boolean): boolean {
+  const [released, setReleased] = useState(available)
+  if (available && !released) setReleased(true)
+  useEffect(() => {
+    if (released) return
+    const timer = window.setTimeout(() => setReleased(true), CONTENT_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [released])
+  return released
+}
+
 /**
  * Sessions that build on mount wait for published content, so they don't fix
  * dictionary meanings for good. They start as soon as the sync is done or the
@@ -62,15 +74,7 @@ export const CONTENT_WAIT_MS = 3000
  */
 function WaitForContent({ children }: { children: ReactNode }) {
   const { status, cacheRead, items } = usePublishedContent()
-  const available = status === 'ready' || (cacheRead && items.length > 0)
-  // Latches: a later re-sync (going back online) must not unmount a running session
-  const [released, setReleased] = useState(available)
-  if (available && !released) setReleased(true)
-  useEffect(() => {
-    if (released) return
-    const timer = window.setTimeout(() => setReleased(true), CONTENT_WAIT_MS)
-    return () => window.clearTimeout(timer)
-  }, [released])
+  const released = useReleased(status === 'ready' || (cacheRead && items.length > 0))
   if (!released) {
     return <Loading label={t('dictionary.loadingEntries')} shape="step" />
   }
@@ -321,16 +325,14 @@ function DifficultPractice() {
 function QuickReviewPractice() {
   const { progress } = useProgress()
   const exitSession = useExitSession()
-  const [itemIds] = useState(() => [
-    ...(Object.keys(progress.items) as StudyItemId[]),
-    ...Object.keys(progress.mistakes).flatMap((key) => wordOfQuestion(key) ?? []),
-  ])
+  // Follows the answers: "again" finds the entries of the next words loaded
+  const itemIds = useMemo(() => reviewCandidates(progress, new Date(), wordOfQuestion), [progress])
   // Phones list their voices late: without one, questions to listen to are left out
   const [listens] = useState(() => getMistakesToReview(progress.mistakes, new Date()).some(isListeningQuestion))
-  const entries = useLoadItems(itemIds)
+  // Entries that are slow or can't be loaded don't stop the review: it goes on without those words
+  const loaded = useReleased(useLoadItems(itemIds) !== 'loading')
   const loading = t('dictionary.loadingEntries')
-  // Entries that can't be loaded don't stop the review: it goes on without those words
-  const review = entries === 'loading' ? <Loading label={loading} shape="step" /> : <QuickReview />
+  const review = loaded ? <QuickReview /> : <Loading label={loading} shape="step" />
 
   return (
     <>

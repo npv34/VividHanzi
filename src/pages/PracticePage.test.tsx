@@ -17,7 +17,7 @@ import { useSettings } from '../features/settings/settingsContext.ts'
 import { createFakeFetch, jsonResponse } from '../test/fakeFetch.ts'
 import { memoryStorage } from '../test/memoryStorage.ts'
 import { renderWithProviders } from '../test/renderWithProviders.tsx'
-import { PracticePage } from './PracticePage.tsx'
+import { CONTENT_WAIT_MS, PracticePage } from './PracticePage.tsx'
 import { answerCurrentExercise, startSession } from '../test/answerExercise.ts'
 
 /** Answers until the session ends: a missed choice question comes back at the end. */
@@ -255,6 +255,27 @@ describe('PracticePage: quick review with the book of mistakes', () => {
     if (screen.queryByRole('button', { name: 'Show answer' })) await answerCurrentExercise(user)
     else await choose(user, 'Đúng')
     expect(screen.getByText('Card 2 of 2')).toBeInTheDocument()
+  })
+
+  it('starts without a word whose entry is slow to arrive', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const storage = memoryStorage()
+      let progress = introduceItem(createEmptyProgress(), 'word:老师', new Date())
+      progress = introduceItem(progress, 'word:饕餮', new Date())
+      saveProgress(progress, storage)
+      const loadChunk = vi.fn(() => new Promise<never>(() => {}))
+      renderWithProviders(<PracticePage />, { storage, loadChunk, path: '/study/practice?focus=review' })
+      expect(loadChunk).toHaveBeenCalled()
+      expect(screen.queryByRole('button', { name: 'Start review' })).not.toBeInTheDocument()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(CONTENT_WAIT_MS)
+      })
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: 'Start review' }))
+      expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('with only questions that were removed, there is nothing to review', async () => {

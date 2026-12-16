@@ -18,14 +18,8 @@ interface Available {
   hasEntry: (id: StudyItemId) => boolean
 }
 
-/**
- * What Home's quick review asks: lesson questions from the book of mistakes,
- * words the learner keeps missing and due words (longest wait first), each
- * with its seats. Seats left over go to due words, questions, difficult
- * words, then the soonest upcoming, basic ones (known from the HSK level)
- * last. Learned words only, each once, the one a question is about included.
- */
-export function selectQuickReview(progress: ProgressData, now: Date, { questionWord, canAsk, hasEntry }: Available): { questions: string[]; words: StudyItemId[] } {
+/** What the review picks from, each in its order; `rest` is what is neither due nor difficult. */
+function sources(progress: ProgressData, now: Date, hasEntry: (id: StudyItemId) => boolean = () => true) {
   const learned = (Object.keys(progress.items) as StudyItemId[]).filter((id) => !isExcluded(progress, id) && hasEntry(id))
   const recordOf = (id: StudyItemId) => progress.items[id]!
   // ISO dates in UTC sort correctly as text
@@ -34,13 +28,37 @@ export function selectQuickReview(progress: ProgressData, now: Date, { questionW
   // A wrong answer sends the level back to 0
   const isRightToday = (id: StudyItemId) => recordOf(id).masteryLevel > 0 && toDateKey(new Date(recordOf(id).lastReviewedAt)) === toDateKey(now)
 
-  const mistakes = getMistakesToReview(progress.mistakes, now)
   const due = learned.filter((id) => isDue(recordOf(id), now)).sort(byNextReview)
   const known = new Set(learned)
   const difficult = getDifficultItems(progress)
     .map((item) => item.itemId)
     .filter((id) => known.has(id) && !isRightToday(id))
-  const rest = learned.toSorted((a, b) => isBasic(a) - isBasic(b) || byNextReview(a, b))
+  const first = new Set([...due, ...difficult])
+  const rest = learned.filter((id) => !first.has(id)).sort((a, b) => isBasic(a) - isBasic(b) || byNextReview(a, b))
+  return { mistakes: getMistakesToReview(progress.mistakes, now), difficult, due, rest }
+}
+
+/**
+ * The words whose entries the review should have: the first ones of each
+ * source, not everything learned, which could download most of the
+ * dictionary. One further down is used only if its entry is there already.
+ */
+export function reviewCandidates(progress: ProgressData, now: Date, questionWord: Available['questionWord']): StudyItemId[] {
+  const { mistakes, difficult, due, rest } = sources(progress, now)
+  const first = <T>(list: readonly T[]) => list.slice(0, DEFAULT_SESSION_SIZE)
+  const words = [...new Set([...first(difficult), ...first(due), ...rest])].slice(0, 2 * DEFAULT_SESSION_SIZE)
+  return [...new Set([...first(mistakes.flatMap((key) => questionWord(key) ?? [])), ...words])]
+}
+
+/**
+ * What Home's quick review asks: lesson questions from the book of mistakes,
+ * words the learner keeps missing and due words (longest wait first), each
+ * with its seats. Seats left over go to due words, questions, difficult
+ * words, then the soonest upcoming, basic ones (known from the HSK level)
+ * last. Learned words only, each once, the one a question is about included.
+ */
+export function selectQuickReview(progress: ProgressData, now: Date, { questionWord, canAsk, hasEntry }: Available): { questions: string[]; words: StudyItemId[] } {
+  const { mistakes, difficult, due, rest } = sources(progress, now, hasEntry)
 
   const questions = new Set<string>()
   const words = new Set<StudyItemId>()

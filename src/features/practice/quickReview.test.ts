@@ -3,7 +3,7 @@ import { createEmptyProgress, introduceItem, recordAnswer, setItemExcluded } fro
 import type { ProgressData } from '../progress/types.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
 import { recordQuestionAnswer } from '../progress/mistakes.ts'
-import { selectQuickReview as select } from './quickReview.ts'
+import { reviewCandidates, selectQuickReview as select } from './quickReview.ts'
 
 const now = new Date('2026-12-11T10:00:00.000Z')
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000)
@@ -124,5 +124,18 @@ describe('selectQuickReview with the book of mistakes', () => {
     const picked = select(full, now, { ...anything, canAsk: (key) => key !== 'q0', hasEntry: (id) => id !== 'word:hard0' })
     expect(picked.questions).toEqual(['q1', 'q2', 'q3', 'q4', 'q5'])
     expect(picked.words).toEqual(['word:hard1', 'word:hard2', 'word:hard3', 'word:due0', 'word:due1'])
+  })
+})
+
+describe('reviewCandidates', () => {
+  const words = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `word:${prefix}${i}` as StudyItemId)
+
+  it('names a bounded number of words, whatever was learned: hard, due, then upcoming, and those of the first questions', () => {
+    let progress = learned(...words('later', 300), ...words('due', 30))
+    words('later', 300).forEach((id, i) => (progress = withReview(progress, id, daysAgo(-1 - i))))
+    words('due', 30).forEach((id, i) => (progress = withReview(progress, id, daysAgo(30 - i))))
+    for (let i = 0; i < 15; i++) progress = { ...progress, mistakes: recordQuestionAnswer(progress.mistakes, `q${i}`, false, daysAgo(i + 1)) }
+    const candidates = reviewCandidates(progress, now, (key) => `word:${key}`)
+    expect(candidates).toEqual([...words('q', 10), ...words('due', 10), ...words('later', 10)])
   })
 })
