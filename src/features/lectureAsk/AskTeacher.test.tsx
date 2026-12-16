@@ -358,6 +358,7 @@ describe('AskTeacher: asking', () => {
     invoke.mockResolvedValueOnce(failure(502, 'provider_error'))
     await ask(user, 'Hỏi gì đó')
     expect(await screen.findByRole('button', { name: 'Gửi lại' })).toBeInTheDocument()
+    expect(screen.getByText('Chưa nhận được câu trả lời. Bạn gửi lại nhé.')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Câu hỏi của bạn' })).toHaveValue('Hỏi gì đó')
     await act(async () => {})
     expect(asks()).toHaveLength(1)

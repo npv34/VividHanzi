@@ -109,7 +109,7 @@ describe('Lesson page', () => {
         [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: lecture }])],
       ]).fetch,
     })
-    expect(await screen.findByRole('link', { name: /^Bài giảng, in progress, A short talk before you practise, 3 blocks$/ })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Bài giảng, in progress, A short talk before you practise, 3 parts$/ })).toBeInTheDocument()
     expect(screen.getByText('0/5 parts')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Continue: Bài giảng' })).toHaveAttribute('href', '/courses/k/lessons/l1~l')
   })
