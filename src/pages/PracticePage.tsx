@@ -349,7 +349,8 @@ function QuickReview() {
   const newMeanings = useMeaningResolverFactory(null)
   const createSession = (current: ProgressData) => {
     const items = (id: StudyItemId) => getStudyItem(dictionary, id)
-    const deps = { courses, items, pool: hskStudyItems, canSpeak: canSpeak(), random: Math.random }
+    const learned = (Object.keys(current.items) as StudyItemId[]).flatMap((id) => items(id) ?? [])
+    const deps = { courses, items, pool: hskStudyItems, learned, canSpeak: canSpeak(), random: Math.random }
     const rebuilt = new Map<string, LessonStep>()
     const { questions, words } = selectQuickReview(current, new Date(), {
       questionWord: wordOfQuestion,

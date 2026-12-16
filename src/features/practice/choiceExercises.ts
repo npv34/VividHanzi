@@ -154,6 +154,8 @@ export function pickDistractors(
   pool: readonly StudyItem[],
   /** Extra confusion check, on top of the rules of `type`. */
   alsoConflicts: (a: StudyItem, b: StudyItem) => boolean = () => false,
+  /** Picked already, from a better pool: kept, and filled up from this one. */
+  chosen: readonly StudyItem[] = [],
 ): StudyItem[] {
   const { isUsable } = CHOICE_RULES[type]
   const conflict = (a: StudyItem, b: StudyItem) => CHOICE_RULES[type].conflict(a, b) || alsoConflicts(a, b)
@@ -168,7 +170,7 @@ export function pickDistractors(
       // sort is stable: among equal lengths the `pool` order is kept
       .sort((a, b) => Math.abs(hanziLength(a) - length) - Math.abs(hanziLength(b) - length))
 
-  const distractors: StudyItem[] = []
+  const distractors = [...chosen]
   for (const sameKind of [true, false]) {
     for (const candidate of ranked(sameKind)) {
       if (distractors.length === CHOICE_OPTION_COUNT - 1) return distractors

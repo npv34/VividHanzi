@@ -117,6 +117,16 @@ describe('buildListenChoice', () => {
       expect(ex.options).not.toContain(homophone)
     }
   })
+  it('fills up from the preferred pools in turn, still without homophones or shared meanings', () => {
+    const sameMeaning = mk('s', '喜', 'xǐ', 'love')
+    for (let seed = 0; seed < 30; seed++) {
+      const ex = buildListenChoice(item, others, seededRandom(seed), [[homophone, others[0]!], [sameMeaning, others[1]!]]) as Extract<LessonExercise, { type: 'listen-choice' }>
+      expect(ex.options).toHaveLength(4)
+      expect(ex.options).toEqual(expect.arrayContaining([item, others[0], others[1]]))
+      expect(ex.options).not.toContain(homophone)
+      expect(ex.options).not.toContain(sameMeaning)
+    }
+  })
   it('returns null when there are not enough distractors', () => {
     const item = { kind: 'word', entry: { id: 'a', hanzi: '爱', pinyin: 'ai', meanings: 'love' } } as unknown as StudyItem
     expect(buildListenChoice(item, [item], seededRandom(1))).toBeNull()

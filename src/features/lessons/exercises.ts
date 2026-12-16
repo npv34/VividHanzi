@@ -20,9 +20,14 @@ export function buildListenChoice(
   item: StudyItem,
   pool: readonly StudyItem[],
   random: RandomFn,
+  /** Looked through before `pool`, in order. */
+  preferred: readonly (readonly StudyItem[])[] = [],
 ): LessonExercise | null {
   // Homophones are excluded: the audio would fit two options.
-  const distractors = pickDistractors('hanzi-choice', item, shuffle(pool, random), sharesReading)
+  const distractors = [...preferred, pool].reduce<StudyItem[]>(
+    (chosen, from) => (chosen.length === CHOICE_OPTION_COUNT - 1 ? chosen : pickDistractors('hanzi-choice', item, shuffle(from, random), sharesReading, chosen)),
+    [],
+  )
   if (distractors.length !== CHOICE_OPTION_COUNT - 1) return null
   return { type: 'listen-choice', item, options: shuffle([item, ...distractors], random) }
 }

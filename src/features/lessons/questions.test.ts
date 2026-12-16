@@ -37,7 +37,7 @@ const lesson = (patch: Partial<LessonContent> = {}): LessonContent => ({
 const course = (...lessons: LessonContent[]): CourseContent => ({ title: { vi: 'K' }, description: { vi: '' }, level: 1, chapters: [{ id: 'c', title: { vi: 'C' }, lessons }] })
 const published = (...lessons: LessonContent[]) => [{ slug: 'k', course: splitCourse(course(...lessons)) }]
 const item = (id: StudyItemId) => getStudyItem(hskDictionary, id)
-const deps = (courses = published(lesson()), canSpeak = true) => ({ courses, canSpeak, items: item, pool: hskStudyItems, random: seededRandom(1) })
+const deps = (courses = published(lesson()), canSpeak = true) => ({ courses, canSpeak, items: item, pool: hskStudyItems, learned: [], random: seededRandom(1) })
 const stepsOf = (content: LessonContent) =>
   courseLessons(splitCourse(course(content))).flatMap((part) =>
     buildLessonSteps(part, { items: item, grammar: () => undefined, pool: hskStudyItems, canSpeak: true, random: seededRandom(2), meanings: createMeaningResolver({ language: 'vi', setId: null }, buildMeaningIndex([])) }).map((step) => ({ step, lessonId: part.id })),
@@ -78,6 +78,19 @@ describe('rebuildQuestion', () => {
       expect(step, key).not.toBeNull()
       expect(keyOfStep(step!, 'k', 'l1')).toBe(key)
     }
+  })
+
+  it('a word to hear stands among the words of its lesson, then learned ones', () => {
+    const optionsFor = (courses: ReturnType<typeof published>) => {
+      const step = rebuildQuestion(questionKey({ kind: 'listen-choice', text: 'word:水' }), { ...deps(courses), learned: ['word:猫', 'word:狗', 'word:书'].map((id) => item(id as StudyItemId)!) })
+      if (step?.kind !== 'lesson' || step.exercise.type !== 'listen-choice') throw new Error('not the question')
+      return step.exercise.options.map((option) => option.entry.hanzi)
+    }
+    for (const option of optionsFor(published(lesson()))) expect(['朋友', '老师', '学生', '谢谢', '水']).toContain(option)
+    expect(optionsFor([]).toSorted()).toEqual(['水', '猫', '狗', '书'].toSorted())
+    const small = optionsFor(published(lesson({ words: ['word:水', 'word:朋友'] })))
+    expect(small).toContain('朋友')
+    expect(small.filter((option) => ['猫', '狗', '书'].includes(option))).toHaveLength(2)
   })
 
   it('a reading question brings the dialogue, with its options in another order', () => {

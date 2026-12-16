@@ -110,6 +110,16 @@ function findSource({ kind, text, course: slug, lesson }: QuestionRef, courses: 
   }
 }
 
+/** Every word of the first lesson that teaches this one. */
+function lessonWordsWith(id: StudyItemId, courses: Courses): StudyItemId[] {
+  for (const { course } of courses) {
+    const lessons = courseLessons(course)
+    const found = lessons.find((part) => part.words.includes(id))
+    if (found) return [...new Set(lessons.filter((part) => lessonIdOf(part.id) === lessonIdOf(found.id)).flatMap((part) => part.words))]
+  }
+  return []
+}
+
 /** Can it still be asked on this device? A cheap answer for Home, without the word's entry. */
 export function isQuestionAvailable(key: string, courses: Courses, canSpeak: boolean): boolean {
   const ref = parseQuestionKey(key)
@@ -122,18 +132,23 @@ export interface RebuildDeps {
   items: (id: StudyItemId) => StudyItem | undefined
   /** Where the other options of a question about a word come from. */
   pool: readonly StudyItem[]
+  learned: readonly StudyItem[]
   canSpeak: boolean
   random: RandomFn
 }
 
 /** The question as a step with its options in another order; null when it was edited or removed, or can't be asked here. */
-export function rebuildQuestion(key: string, { courses, items, pool, canSpeak, random }: RebuildDeps): LessonStep | null {
+export function rebuildQuestion(key: string, { courses, items, pool, learned, canSpeak, random }: RebuildDeps): LessonStep | null {
   const ref = parseQuestionKey(key)
   if (!ref || (LISTENING.has(ref.kind) && !canSpeak)) return null
   const asStep = (exercise: LessonExercise | null): LessonStep | null => exercise && { kind: 'lesson', exercise, section: 'check' }
   if (isAboutWord(ref.kind)) {
-    const item = items(ref.text as StudyItemId)
-    return item ? asStep((ref.kind === 'listen-choice' ? buildListenChoice : buildPictureChoice)(item, pool, random)) : null
+    const id = ref.text as StudyItemId
+    const item = items(id)
+    if (!item) return null
+    if (ref.kind === 'picture-choice') return asStep(buildPictureChoice(item, pool, random))
+    // Words of any level would be easy to rule out
+    return asStep(buildListenChoice(item, pool, random, [lessonWordsWith(id, courses).flatMap((word) => items(word) ?? []), learned]))
   }
   const source = findSource(ref, courses)
   switch (source?.type) {
