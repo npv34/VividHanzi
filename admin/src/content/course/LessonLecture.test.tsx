@@ -84,6 +84,21 @@ describe('LessonLecture', () => {
     expect(blocks()).toStrictEqual([{ type: 'say', text: { vi: 'x' }, examples: Array(3).fill({ zh: '', pinyin: '' }) }])
   })
 
+  it('gives an example a note, in the order the parser keeps, and leaves out a blank one', async () => {
+    const { user, blocks } = open([{ type: 'say', text: { vi: 'x' }, examples: [{ zh: '马', pinyin: 'mǎ' }] }])
+    const vi = screen.getByLabelText('Khối 1, ví dụ 1: lời giảng (tiếng Việt)')
+    const en = screen.getByLabelText('Khối 1, ví dụ 1: lời giảng (tiếng Anh)')
+    await user.type(vi, 'Con ngựa')
+    await user.type(en, 'A horse')
+    await user.type(screen.getByLabelText('Khối 1, ví dụ 1: nghĩa (tiếng Việt)'), 'ngựa')
+    const example = { zh: '马', pinyin: 'mǎ', meaning: { vi: 'ngựa' }, note: { vi: 'Con ngựa', en: 'A horse' } }
+    expect(JSON.stringify(blocks())).toBe(JSON.stringify([{ type: 'say', text: { vi: 'x' }, examples: [example] }]))
+    await user.clear(en)
+    await user.clear(vi)
+    await user.type(vi, ' ')
+    expect(blocks()).toStrictEqual([{ type: 'say', text: { vi: 'x' }, examples: [{ zh: '马', pinyin: 'mǎ', meaning: { vi: 'ngựa' } }] }])
+  })
+
   it('follows the hanzi with its own pinyin, but keeps one the teacher wrote', async () => {
     const { user } = open([{ type: 'say', text: { vi: 'x' }, examples: [{ zh: '', pinyin: '' }] }])
     const zh = screen.getByLabelText('Khối 1, ví dụ 1: chữ Hán')

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import { LECTURE_LIMITS, type AskBlock, type LectureBlock, type LectureExample, type SayBlock } from '../../../../src/features/content/lecture.ts'
+import { pickLocalized } from '../../../../src/features/content/localized.ts'
 import { wordPinyinProblem } from '../../../../src/features/content/reading.ts'
 import type { LocalizedText } from '../../../../src/features/content/types.ts'
 import { useDictionaryStore } from '../../../../src/features/dictionary/dictionaryContext.ts'
@@ -20,6 +21,8 @@ const withText = (current: LocalizedText | undefined, language: 'vi' | 'en', val
 }
 /** An optional text with nothing in it is left out. */
 const orUnset = (value: LocalizedText) => (value.vi === '' && value.en === undefined ? undefined : value)
+/** The parser's key order, whichever field is filled in first: the course diff compares lessons as JSON. */
+const EMPTY_EXAMPLE: { [K in keyof Required<LectureExample>]: LectureExample[K] } = { zh: '', pinyin: '', meaning: undefined, note: undefined }
 /** `item` with the changes; fields set to undefined are removed, so the course diff stays quiet. */
 const patched = <T extends object>(item: T, changes: Partial<T>): T =>
   Object.fromEntries(Object.entries({ ...item, ...changes }).filter(([, value]) => value !== undefined)) as T
@@ -133,7 +136,7 @@ function SayFields({ n, block, annotate, onChange }: { n: number; block: SayBloc
   const { wordIndex } = useDictionaryStore()
   const { examples } = block
   const change = (index: number, changes: Partial<LectureExample>) =>
-    onChange({ ...block, examples: examples.map((example, i) => (i === index ? patched(example, changes) : example)) })
+    onChange({ ...block, examples: examples.map((example, i) => (i === index ? patched({ ...EMPTY_EXAMPLE, ...example }, changes) : example)) })
   /** The engine's pinyin, or nothing when a character is missing or uncertain. */
   const read = (zh: string) => {
     const words = annotate ? draftSentence(zh, wordIndex, annotate).words : []
@@ -172,6 +175,13 @@ function SayFields({ n, block, annotate, onChange }: { n: number; block: SayBloc
             name={t.meaning}
             value={example.meaning}
             onChange={(value) => change(e, { meaning: orUnset(value) })}
+          />
+          <LocalizedFields
+            at={t.exampleAt(n, e + 1)}
+            name={t.note}
+            value={example.note}
+            onChange={(value) => change(e, { note: pickLocalized(value, 'vi') ? value : undefined })}
+            multiline
           />
           <div>
             <Button variant="danger-quiet" aria-label={t.removeExample(n, e + 1)} onClick={() => onChange({ ...block, examples: examples.filter((_, i) => i !== e) })}>

@@ -620,7 +620,7 @@ offers a session with only them.
 ### Lectures
 
 A lesson may carry `lecture?: LectureBlock[]` (`features/content/lecture.ts`):
-`say` blocks (talk, examples, read-along, strokes) and `ask` blocks (a quiz).
+`say` blocks (talk, examples with an optional `note`, read-along, strokes) and `ask` blocks (a quiz).
 The field, like `CourseContent.intro`, is left out when unset, so older courses
 parse, serialise and diff as before. `content_missing_vi` checks its Vietnamese
 on publish.
@@ -695,9 +695,21 @@ nothing. `SLOW_RATE` (0.6) is the slow-reading rate. Limitation: it depends on t
 voices installed on the device. Since the app only uses this interface, it can
 later be swapped for recorded audio without touching the components.
 
-`speakVietnamese(text)` reads lectures with a `vi` voice through the same queue:
-each cuts the other, and recording stops both. Without such a voice the on/off
-button is hidden and the text stays.
+A lecture block is presented whole. `lectureSegments` (`features/lessons/`) turns
+it into segments, each with its voice, rate and place in the shown text: the
+talk, then each example, its note or else its meaning, and the example again
+slowly. Hanzi inside Vietnamese text are segments for the Chinese voice; English
+is not read. `speakMixed` reads them through the same queue as `speak`, so each
+cuts the other and recording stops both; it shares `readLines` with `speakLines`
+(dialogues), but passes over a line whose voice fails. `onEnd(false)` comes at
+once when something else takes the sound, and late events are dropped.
+`useNarration` leaves out segments the device has no voice for, and holds where
+it is, to resume from the start of the segment that was cut.
+
+The word being read comes from `boundary` events: with `charLength` in Chrome,
+else the word at `charIndex` (`Intl.Segmenter`). Google's online voices send
+none: the whole segment is green then, after 0.3 s, so that it does not flash
+before the first word of a voice that does.
 
 Chrome's speech can go silent in every tab, until the browser is restarted, when
 an utterance is cancelled before it has started: a quick "Continue" in a lecture

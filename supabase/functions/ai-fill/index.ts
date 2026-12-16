@@ -7,7 +7,7 @@ import { createProviderCaller, loadActiveProvider, type ProviderOutcome } from '
 import { buildLessonRequest, buildOutlineRequest, parseCourseLessonRequest, parseCourseOutlineRequest, parseLessonReply, parseOutlineReply } from './courseImport.ts'
 import { buildGrammarNoteRequest, buildPinyinRequest, buildQuestionsRequest, parseGrammarNoteReply, parseGrammarNoteRequest, parsePinyinReply, parsePinyinRequest, parseQuestionsReply, parseQuestionsRequest } from './reviewFixes.ts'
 import { buildReviseRequest, parseReviseReply, parseReviseRequest } from './revise.ts'
-import { buildLectureRequest, parseLectureReply, parseLectureRequest } from './lecture.ts'
+import { buildLectureRequest, LECTURE_TIMEOUT_MS, parseLectureReply, parseLectureRequest } from './lecture.ts'
 import { buildContentReviewRequest, parseContentReviewRequest, parseReviewReply } from './contentReview.ts'
 
 const corsHeaders = {
@@ -79,7 +79,7 @@ Deno.serve(async (request: Request) => {
   const loaded = await loadActiveProvider(admin, (name) => Deno.env.get(name))
   if ('error' in loaded) return refundAndRespond(loaded.error === 'no_provider' || loaded.error === 'provider_not_allowed' ? 409 : 500, loaded.error)
   const { provider } = loaded
-  const callWithRetry = createProviderCaller(provider, loaded.key, requestKind)
+  const callWithRetry = createProviderCaller(provider, loaded.key, requestKind, requestKind === 'course_lecture' ? LECTURE_TIMEOUT_MS : undefined)
   // A timeout or an unusable reply may still have been billed, so it keeps the charge.
   const failWith = (failure: Extract<ProviderOutcome<unknown>, { failure: string }> | null) => {
     const charged = failure?.failure === 'timeout' || failure?.failure === 'unparseable'

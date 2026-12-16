@@ -21,7 +21,10 @@ export function blockText(block: LectureBlock, language: ContentLanguage): strin
   const lines: string[] = []
   if (block.type === 'say') {
     lines.push(pick(block.text))
-    for (const { zh, pinyin, meaning } of block.examples) lines.push(`${zh} (${pinyin})${meaning ? `: ${pick(meaning)}` : ''}`)
+    for (const { zh, pinyin, meaning, note } of block.examples) {
+      lines.push(`${zh} (${pinyin})${meaning ? `: ${pick(meaning)}` : ''}`)
+      if (note) lines.push(pick(note))
+    }
   } else {
     const { question, explain } = block
     lines.push(pick(question.prompt))

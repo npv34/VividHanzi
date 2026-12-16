@@ -57,14 +57,14 @@ export function providerExtras(baseUrl: string): Record<string, unknown> {
 export type ProviderOutcome<T> = { result: T } | { failure: 'http' | 'fetch' | 'timeout' | 'unparseable'; status?: number }
 
 /** `label` only tags the log lines. A 400 in JSON mode is retried once without response_format. */
-export function createProviderCaller(provider: { base_url: string; model: string }, key: string, label: string) {
+export function createProviderCaller(provider: { base_url: string; model: string }, key: string, label: string, timeoutMs = 60_000) {
   const callProvider = async <T>(build: (jsonMode: boolean) => ChatRequest, parse: (reply: unknown) => T | null, jsonMode: boolean): Promise<ProviderOutcome<T>> => {
     try {
       const res = await fetch(`${String(provider.base_url).replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({ ...build(jsonMode), ...providerExtras(String(provider.base_url)) }),
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(timeoutMs),
         redirect: 'error', // a redirect must not carry the key to another host
       })
       if (!res.ok) {

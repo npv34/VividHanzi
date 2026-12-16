@@ -10,9 +10,14 @@ const ask = (extra: Partial<AskBlock> = {}): AskBlock => ({
 const example = (zh: string, pinyin: string) => ({ zh, pinyin })
 
 describe('parseLecture', () => {
+  it('joins letters with their marks (text pasted from a PDF), so a word is never split from its tone', () => {
+    const nfd = (text: string) => ({ vi: text.normalize('NFD') })
+    const [block] = parseLecture([{ type: 'say', text: nfd('Nhớ'), examples: [{ zh: '马', pinyin: 'mǎ', meaning: nfd('ngựa'), note: nfd('Giống ngựa') }] }])!
+    expect(block).toEqual({ type: 'say', text: { vi: 'Nhớ' }, examples: [{ zh: '马', pinyin: 'mǎ', meaning: { vi: 'ngựa' }, note: { vi: 'Giống ngựa' } }] })
+  })
   it('round-trips a full say and ask', () => {
     const full: LectureBlock[] = [
-      say({ text: { vi: 'Lời', en: 'Words' }, examples: [{ zh: '马', pinyin: 'mǎ', meaning: { vi: 'ngựa' } }], repeat: true, strokes: true }),
+      say({ text: { vi: 'Lời', en: 'Words' }, examples: [{ zh: '马', pinyin: 'mǎ', meaning: { vi: 'ngựa' }, note: { vi: 'Con ngựa', en: 'A horse' } }], repeat: true, strokes: true }),
       ask({ listen: '你好', explain: { vi: 'Vì sao' } }),
     ]
     expect(parseLecture(JSON.parse(JSON.stringify(full)))).toEqual(full)
@@ -27,6 +32,15 @@ describe('parseLecture', () => {
       ask({ question: { prompt: { vi: '' }, options: [{ vi: '' }, { vi: '' }], answer: 0 }, listen: 'abc', explain: { vi: '', en: 'why' } }),
     ]
     expect(parseLecture(JSON.parse(JSON.stringify(half)))).toEqual(half)
+  })
+  it('leaves out a blank note and keeps a half-written one', () => {
+    const noted = (note: unknown) => parseLecture([{ ...say(), examples: [{ ...example('马', 'mǎ'), note }] }])
+    for (const blank of [undefined, 'x', { vi: '' }, { vi: ' \n', en: ' ' }]) expect(noted(blank)).toStrictEqual([say({ examples: [example('马', 'mǎ')] })])
+    expect(noted({ vi: '', en: 'A horse' })).toEqual([say({ examples: [{ ...example('马', 'mǎ'), note: { vi: '', en: 'A horse' } }] })])
+  })
+  it('gives the fields of an example in one order, as courses are compared as JSON', () => {
+    const full = { note: { vi: 'b' }, meaning: { vi: 'a' }, pinyin: 'mǎ', zh: '马' }
+    expect(JSON.stringify(parseLecture([{ ...say(), examples: [full] }])![0])).toContain('{"zh":"马","pinyin":"mǎ","meaning":{"vi":"a"},"note":{"vi":"b"}}')
   })
   it('omits repeat: false', () => {
     expect(parseLecture([{ ...say(), repeat: false }])).toEqual([say()])
@@ -46,6 +60,12 @@ describe('lectureErrors', () => {
   it('flags 5 examples', () => expect(first(say({ examples: Array(5).fill(example('马', 'mǎ')) }))).toEqual(['khối 1: quá 4 ví dụ']))
   it('flags 31 blocks', () => expect(lectureErrors(Array(31).fill(say()))).toEqual(['quá 30 khối']))
   it('flags an example without pinyin', () => expect(first(say({ examples: [example('马', '')] }))).toEqual(['khối 1: ví dụ 1 thiếu pinyin']))
+  it('flags a note of 401 characters, in either language', () => {
+    const noted = (note: { vi: string; en?: string }) => first(say({ examples: [{ ...example('马', 'mǎ'), note }] }))
+    expect(noted({ vi: 'a'.repeat(400), en: 'a'.repeat(400) })).toEqual([])
+    expect(noted({ vi: 'a'.repeat(401) })).toEqual(['khối 1: ví dụ 1 có lời giảng quá 400 ký tự'])
+    expect(noted({ vi: 'a', en: 'a'.repeat(401) })).toHaveLength(1)
+  })
   it('flags a pinyin count mismatch', () => expect(first(say({ examples: [example('马', 'mǎ ma')] }))[0]).toMatch(/^khối 1: ví dụ 1 có 1 chữ Hán nhưng pinyin có 2/))
   it('flags an example without Han', () => expect(first(say({ examples: [example('abc', '')] }))).toEqual(['khối 1: ví dụ 1 thiếu chữ Hán']))
   it('flags strokes with two characters', () => expect(first(say({ examples: [example('你好', 'nǐ hǎo')], strokes: true }))).toEqual(['khối 1: cách viết cần ví dụ đầu đúng một chữ Hán']))

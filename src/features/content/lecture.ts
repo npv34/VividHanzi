@@ -1,6 +1,6 @@
 import { isRecord } from '../../lib/guards.ts'
 import { splitSyllables } from '../../lib/tones.ts'
-import { parseLocalizedText } from './localized.ts'
+import { parseLocalizedText, pickLocalized } from './localized.ts'
 import { hasDuplicateOptions, parseQuestion, type LessonQuestion } from './question.ts'
 import { wordPinyinProblem } from './reading.ts'
 import type { LocalizedText } from './types.ts'
@@ -12,23 +12,32 @@ export interface LectureExample {
   zh: string
   pinyin: string
   meaning?: LocalizedText
+  /** What the teacher says about this example. */
+  note?: LocalizedText
 }
 export type SayBlock = { type: 'say'; text: LocalizedText; examples: LectureExample[]; repeat?: true; strokes?: true }
 export type AskBlock = { type: 'ask'; question: LessonQuestion; listen?: string; explain?: LocalizedText }
 export type LectureBlock = SayBlock | AskBlock
 
-export const LECTURE_LIMITS = { blocks: 30, text: 600, examples: 4, zh: 40 } as const
+export const LECTURE_LIMITS = { blocks: 30, text: 600, examples: 4, zh: 40, note: 400 } as const
+
+/** A letter and its marks as one character: text pasted from a PDF often has them apart, and the voice then reports half a letter. */
+function parseText(value: unknown): LocalizedText | null {
+  const text = parseLocalizedText(value)
+  return text && { vi: text.vi.normalize('NFC'), ...(text.en !== undefined && { en: text.en.normalize('NFC') }) }
+}
 
 function parseExample(value: unknown): LectureExample | null {
   if (!isRecord(value) || typeof value.zh !== 'string' || typeof value.pinyin !== 'string') return null
-  const meaning = value.meaning === undefined ? null : parseLocalizedText(value.meaning)
-  return { zh: value.zh, pinyin: value.pinyin, ...(meaning && { meaning }) }
+  const meaning = value.meaning === undefined ? null : parseText(value.meaning)
+  const note = parseText(value.note)
+  return { zh: value.zh, pinyin: value.pinyin, ...(meaning && { meaning }), ...(note && pickLocalized(note, 'vi') && { note }) }
 }
 
 function parseBlock(value: unknown): LectureBlock | null {
   if (!isRecord(value)) return null
   if (value.type === 'say') {
-    const text = parseLocalizedText(value.text)
+    const text = parseText(value.text)
     if (!text) return null
     const examples = (Array.isArray(value.examples) ? value.examples : []).map(parseExample).filter((e): e is LectureExample => e !== null)
     return { type: 'say', text, examples, ...(value.repeat === true && { repeat: true as const }), ...(value.strokes === true && { strokes: true as const }) }
@@ -49,18 +58,20 @@ export function parseLecture(value: unknown): LectureBlock[] | undefined {
   return blocks.length > 0 ? blocks : undefined
 }
 
+const longest = (text: LocalizedText | undefined) => Math.max(text?.vi.length ?? 0, text?.en?.length ?? 0)
 const noVi = (text: LocalizedText | undefined) => text === undefined || text.vi.trim() === ''
 
 function blockErrors(block: LectureBlock): string[] {
   const errors: string[] = []
   if (block.type === 'say') {
     if (noVi(block.text)) errors.push('thiếu lời giảng tiếng Việt')
-    if (Math.max(block.text.vi.length, block.text.en?.length ?? 0) > LECTURE_LIMITS.text) errors.push(`lời giảng quá ${LECTURE_LIMITS.text} ký tự`)
+    if (longest(block.text) > LECTURE_LIMITS.text) errors.push(`lời giảng quá ${LECTURE_LIMITS.text} ký tự`)
     if (block.examples.length > LECTURE_LIMITS.examples) errors.push(`quá ${LECTURE_LIMITS.examples} ví dụ`)
     block.examples.forEach((example, i) => {
       const at = `ví dụ ${i + 1}`
       if (hanCount(example.zh) === 0) errors.push(`${at} thiếu chữ Hán`)
       if (example.zh.length > LECTURE_LIMITS.zh) errors.push(`${at} quá ${LECTURE_LIMITS.zh} ký tự`)
+      if (longest(example.note) > LECTURE_LIMITS.note) errors.push(`${at} có lời giảng quá ${LECTURE_LIMITS.note} ký tự`)
       const problem = wordPinyinProblem({ text: example.zh, pinyin: example.pinyin })
       if (problem === 'missing') errors.push(`${at} thiếu pinyin`)
       if (problem === 'mismatch') errors.push(`${at} có ${hanCount(example.zh)} chữ Hán nhưng pinyin có ${splitSyllables(example.pinyin).length} âm tiết`)

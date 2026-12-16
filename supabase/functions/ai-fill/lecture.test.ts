@@ -6,7 +6,7 @@ const wrap = (content: string) => ({ choices: [{ message: { content } }] })
 const reply = (blocks: unknown) => wrap(JSON.stringify({ blocks }))
 const BAD = { ok: false, status: 400, error: 'bad_request' }
 
-const ma = { zh: '马', pinyin: 'mǎ', meaning: 'ngựa' }
+const ma = { zh: '马', pinyin: 'mǎ', meaning: 'ngựa', note: 'Con ngựa. Nhớ bốn chân.' }
 const say = (o: object = {}) => ({ type: 'say', text: 'Thanh 3 xuống thấp rồi lên.', examples: [ma], repeat: true, strokes: true, ...o })
 const ask = (o: object = {}) => ({ type: 'ask', prompt: 'Bạn nghe thấy từ nào?', options: ['mā', 'mǎ'], answer: 1, listen: '马', explain: 'Đó là thanh 3.', ...o })
 
@@ -48,9 +48,10 @@ describe('buildLectureRequest', () => {
     expect(JSON.parse(r.messages[1]!.content)).toEqual(request)
     expect('response_format' in buildLectureRequest(request, 'm', { jsonMode: false })).toBe(false)
   })
+  it('leaves room for sixteen blocks with notes', () => expect(buildLectureRequest(request, 'm').max_tokens).toBe(16000))
   it('states the limits and that a sound is shown through a whole character', () => {
     const prompt = buildLectureRequest(request, 'm', {}).messages[0]!.content
-    for (const part of ['8 đến 16 khối', '600 ký tự', '40 ký tự', '知 zhī']) expect(prompt).toContain(part)
+    for (const part of ['8 đến 16 khối', '600 ký tự', '40 ký tự', '400 ký tự', '知 zhī']) expect(prompt).toContain(part)
   })
 })
 
@@ -86,8 +87,14 @@ describe('parseLectureReply', () => {
     expect(parseLectureReply(reply([say({ examples: [...wrong, ma] })]))).toEqual([say()])
     expect(parseLectureReply(reply([say({ examples: Array(5).fill(ma) })]))).toEqual([say({ examples: Array(4).fill(ma) })])
   })
+  it('cuts a long note at the end of a sentence and keeps the example', () => {
+    const noted = (note: unknown) => (parseLectureReply(reply([say({ examples: [{ ...ma, note }] })]))![0] as { examples: { note: string }[] }).examples[0]!.note
+    expect(noted(`Câu một. ${'a'.repeat(380)}. Câu cuối bị cắt.`)).toBe(`Câu một. ${'a'.repeat(380)}.`)
+    expect(noted('a'.repeat(401))).toBe('a'.repeat(400))
+    expect(noted(undefined)).toBe('')
+  })
   it('turns strokes off unless the first example is one character, and repeat off without an example', () => {
-    const hello = { zh: '你好', pinyin: 'nǐ hǎo', meaning: 'xin chào' }
+    const hello = { zh: '你好', pinyin: 'nǐ hǎo', meaning: 'xin chào', note: '' }
     expect(parseLectureReply(reply([say({ examples: [hello, ma] }), say({ examples: [] }), say({ repeat: 'yes', strokes: 1 })]))).toEqual([
       say({ examples: [hello, ma], strokes: false }),
       say({ examples: [], repeat: false, strokes: false }),

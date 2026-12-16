@@ -1,5 +1,6 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStorage } from '../../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
@@ -17,16 +18,23 @@ vi.mock('../../account/supabase.ts', async (original) => ({
 const recorder = vi.hoisted(() => ({ startRecording: vi.fn(async () => ({ stop: async () => new Blob(['a']) })) }))
 vi.mock('../../speech/recorder.ts', () => ({ ...recorder, canRecord: () => true }))
 
-/** The device's voices, and what was read. */
+type Utterance = { text: string; lang: string; rate: number; onstart?: (e: object) => void; onend?: (e: object) => void; onerror?: (e: object) => void; onboundary?: (e: object) => void }
+/** The device's voices, what was heard, and what still waits: the first one plays. */
 let voices: { lang: string }[]
-let spoken: { text: string; lang: string }[]
+let spoken: Utterance[]
+let line: Utterance[]
 let cancel: ReturnType<typeof vi.fn>
 let voicesChanged: (() => void)[]
 
 beforeEach(() => {
   voices = [{ lang: 'zh-CN' }, { lang: 'vi-VN' }]
   spoken = []
-  cancel = vi.fn()
+  line = []
+  cancel = vi.fn(() => {
+    const [cut] = line
+    line = []
+    cut?.onerror?.({ error: 'interrupted' })
+  })
   voicesChanged = []
   vi.stubGlobal('speechSynthesis', {
     getVoices: () => voices,
@@ -34,9 +42,12 @@ beforeEach(() => {
     removeEventListener() {},
     cancel,
     resume() {},
-    speak: (u: SpeechSynthesisUtterance) => {
-      spoken.push(u)
-      u.onstart?.({} as SpeechSynthesisEvent) // heard at once
+    get speaking() {
+      return line.length > 0
+    },
+    speak: (u: Utterance) => {
+      line.push(u)
+      if (line.length === 1) hear()
     },
   })
   vi.stubGlobal(
@@ -51,6 +62,25 @@ beforeEach(() => {
   vi.stubGlobal('Audio', class { play = async () => {}; pause() {} })
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
 })
+
+/** The first one waiting starts. */
+const hear = () => {
+  if (!line[0]) return
+  spoken.push(line[0])
+  line[0].onstart?.({})
+}
+/** What plays is read to its end, `n` times. */
+const finish = (n = 1) =>
+  act(() => {
+    for (; n > 0; n--) {
+      line.shift()!.onend?.({})
+      hear()
+    }
+  })
+const boundary = (charIndex: number, charLength?: number) => act(() => line[0]!.onboundary?.({ name: 'word', charIndex, charLength }))
+/** The text on green. */
+const green = () => document.querySelector('[data-reading]')?.textContent
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
 const block: SayBlock = {
   type: 'say',
@@ -114,11 +144,19 @@ describe('LectureStep', () => {
     expect(spoken).toHaveLength(1)
   })
 
-  it('does not read English text, and then has no voice button', () => {
-    show({ text: { vi: 'Lời giảng', en: 'The talk' } })
+  it('does not read English text, only the samples; without any it has no voice buttons', () => {
+    const english = { text: { vi: 'Lời giảng', en: 'The talk' } }
+    const view = show(english)
     expect(screen.getByText('The talk')).toBeInTheDocument()
+    finish(4)
+    expect(texts()).toEqual(['马', '马', '你好', '你好'])
+    expect(toggle()).toBeInTheDocument()
+    view.unmount()
+    spoken = []
+    show({ ...english, examples: [] })
     expect(spoken).toEqual([])
     expect(screen.queryByRole('button', { name: /^Teacher's voice/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Listen to the teacher' })).not.toBeInTheDocument()
   })
 
   it('the button stops the voice and reads again, and the choice is saved', async () => {
@@ -133,26 +171,38 @@ describe('LectureStep', () => {
     expect(spoken).toHaveLength(1)
     await userEvent.click(toggle())
     expect(loadSettings(storage).lectureVoice).toBe(true)
-    expect(spoken).toHaveLength(2)
+    await waitFor(() => expect(texts()).toEqual([block.text.vi, block.text.vi]))
   })
 
-  it('has no voice button without a Vietnamese voice, until one arrives late', () => {
+  it('without a Vietnamese voice presents the samples, and starts over when one arrives late', async () => {
     voices = [{ lang: 'zh-CN' }]
     show()
-    expect(screen.queryByRole('button', { name: /^Teacher's voice/ })).not.toBeInTheDocument()
-    expect(spoken).toEqual([])
-    arrive([{ lang: 'zh-CN' }, { lang: 'vi-VN' }])
     expect(toggle()).toBeInTheDocument()
-    expect(texts()).toEqual([block.text.vi])
+    expect(texts()).toEqual(['马'])
+    arrive([{ lang: 'zh-CN' }, { lang: 'vi-VN' }])
+    await waitFor(() => expect(texts()).toEqual(['马', block.text.vi]))
+  })
+
+  it('without a Chinese voice presents the Vietnamese parts; without any voice has no voice buttons', () => {
+    voices = [{ lang: 'vi-VN' }]
+    const view = show({ examples: [{ ...block.examples[1]!, note: { vi: 'Chào.' } }] })
+    finish(2)
+    expect(texts()).toEqual([block.text.vi, 'Chào.'])
+    view.unmount()
+    voices = []
+    show()
+    expect(screen.queryByRole('button', { name: /^Teacher's voice/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Listen to the teacher' })).not.toBeInTheDocument()
   })
 
   it('a voice that arrives late does not talk over an example', async () => {
     voices = [{ lang: 'zh-CN' }]
     show()
-    await userEvent.click(screen.getAllByRole('button', { name: 'Listen again' })[0]!)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Listen again' })[1]!)
+    await waitFor(() => expect(texts()).toEqual(['马', '你好']))
     arrive([{ lang: 'zh-CN' }, { lang: 'vi-VN' }])
-    expect(toggle()).toBeInTheDocument()
-    expect(texts()).toEqual(['马'])
+    await new Promise((done) => setTimeout(done, 100))
+    expect(texts()).toEqual(['马', '你好'])
   })
 
   it('a voice that arrives late does not talk over the open ask panel', async () => {
@@ -167,7 +217,8 @@ describe('LectureStep', () => {
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Ask the teacher' }))
     arrive([{ lang: 'zh-CN' }, { lang: 'vi-VN' }])
-    expect(texts()).toEqual([])
+    await new Promise((done) => setTimeout(done, 100))
+    expect(texts()).toEqual(['马'])
   })
 
   it('recording stops the voice, and turning it on while recording reads nothing', async () => {
@@ -189,5 +240,126 @@ describe('LectureStep', () => {
     cancel.mockClear()
     view.unmount()
     expect(cancel).toHaveBeenCalled()
+  })
+
+  describe('presenting', () => {
+    const noted = { examples: [{ ...block.examples[0]!, note: { vi: 'Con ngựa, nhớ bốn chân.' } }, block.examples[1]!] }
+    const item = (i: number) => within(screen.getByRole('list', { name: 'Examples' })).getAllByRole('listitem')[i]!
+
+    it('reads the talk, then each example, its note, and the example again slowly', () => {
+      show(noted)
+      expect(screen.getByText('Con ngựa, nhớ bốn chân.')).toBeInTheDocument()
+      finish(6)
+      expect(spoken.map((u) => [u.text, u.rate])).toEqual([
+        [block.text.vi, 1],
+        ['马', 1],
+        ['Con ngựa, nhớ bốn chân.', 1],
+        ['马', 0.6],
+        ['你好', 1],
+        ['你好', 0.6],
+      ])
+      expect(green()).toBeUndefined()
+      expect(screen.getByRole('button', { name: 'Explain again' })).toBeInTheDocument()
+    })
+
+    it('puts the word being read on green, all of the segment when the voice does not say where it is', () => {
+      show(noted)
+      expect(green()).toBe(block.text.vi)
+      boundary(8, 2)
+      expect(green()).toBe('đi')
+      finish()
+      expect(green()).toBe('马')
+      finish()
+      boundary(4)
+      expect(green()).toBe('ngựa')
+      expect(item(0)).toHaveTextContent('Con ngựa, nhớ bốn chân.')
+    })
+
+    it('marks the example being presented and brings it into view', () => {
+      const scroll = vi.fn()
+      HTMLElement.prototype.scrollIntoView = scroll
+      show(noted)
+      expect(item(0)).not.toHaveAttribute('aria-current')
+      finish()
+      expect(item(0)).toHaveAttribute('aria-current', 'true')
+      expect(scroll.mock.contexts.at(-1)).toBe(item(0))
+      finish(3)
+      expect(item(0)).not.toHaveAttribute('aria-current')
+      expect(scroll.mock.contexts.at(-1)).toBe(item(1))
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+    })
+
+    it('stops, goes on from the start of the segment that was cut, and starts over when done', async () => {
+      show(noted)
+      finish(2)
+      boundary(4)
+      await press('Stop')
+      expect(green()).toBeUndefined()
+      await press('Keep listening')
+      await waitFor(() => expect(texts().slice(3)).toEqual(['Con ngựa, nhớ bốn chân.']))
+      expect(green()).toBe('Con ngựa, nhớ bốn chân.')
+      finish(4)
+      await press('Explain again')
+      await waitFor(() => expect(texts().at(-1)).toBe(block.text.vi))
+    })
+
+    it('presents on demand when the voice is off', async () => {
+      show(noted, settings({ lectureVoice: false }))
+      expect(spoken).toEqual([])
+      await press('Listen to the teacher')
+      expect(texts()).toEqual([block.text.vi])
+      // Turning the voice on meanwhile does not start over
+      await userEvent.click(toggle())
+      expect(texts()).toEqual([block.text.vi])
+      expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+    })
+
+    it('listening to an example stops it at once, and it does not go on by itself', async () => {
+      show(noted)
+      finish()
+      await userEvent.click(screen.getAllByRole('button', { name: 'Listen slowly' })[1]!)
+      expect(screen.getByRole('button', { name: 'Keep listening' })).toBeInTheDocument()
+      expect(green()).toBeUndefined()
+      await waitFor(() => expect(texts().slice(2)).toEqual(['你好']))
+      finish()
+      expect(spoken).toHaveLength(3)
+      expect(line).toEqual([])
+    })
+
+    it('recording stops it, and it cannot be started over the recording', async () => {
+      show({ ...noted, repeat: true })
+      await press('Record')
+      expect(line).toEqual([])
+      expect(screen.getByRole('button', { name: 'Keep listening' })).toBeDisabled()
+    })
+
+    it('another block starts from its beginning, and late events of the one before are ignored', async () => {
+      function Blocks() {
+        const [current, setCurrent] = useState<SayBlock>({ ...block, ...noted })
+        return <LectureStep block={current} onContinue={() => setCurrent({ type: 'say', text: { vi: 'Khối hai.' }, examples: [] })} />
+      }
+      renderWithProviders(<Blocks />)
+      finish(2)
+      const late = line[0]!
+      await press('Continue')
+      act(() => {
+        late.onboundary?.({ charIndex: 0, charLength: 3 })
+        late.onend?.({})
+      })
+      await waitFor(() => expect(texts().at(-1)).toBe('Khối hai.'))
+      expect(green()).toBe('Khối hai.')
+    })
+
+    it('a page that may not speak yet shows it as not started, and presents at the first tap', async () => {
+      const heard = speechSynthesis.speak
+      speechSynthesis.speak = (u) => void setTimeout(() => act(() => u.onerror?.({ error: 'not-allowed' } as SpeechSynthesisErrorEvent)))
+      renderWithProviders(<StrictMode><LectureStep block={block} onContinue={() => {}} /></StrictMode>)
+      await new Promise((done) => setTimeout(done, 150))
+      expect(screen.getByRole('button', { name: 'Listen to the teacher' })).toBeInTheDocument()
+      speechSynthesis.speak = heard
+      await userEvent.click(screen.getByText(block.text.vi))
+      await waitFor(() => expect(green()).toBe(block.text.vi))
+      expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+    })
   })
 })
