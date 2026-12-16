@@ -3,6 +3,7 @@ import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
 import { t } from '../../../i18n/index.ts'
+import { ExampleText } from '../../dictionary/components/ExampleSentences.tsx'
 import type { GrammarNote } from '../../grammar/types.ts'
 import { SpeakButtons } from './SpeakButtons.tsx'
 
@@ -22,7 +23,7 @@ export function GrammarStep({ note, onContinue }: { note: GrammarNote; onContinu
         {note.examples.slice(0, MAX_EXAMPLES).map((example) => (
           <li key={example.zh} className="flex items-center justify-between gap-3 rounded-xl bg-paper p-3">
             <div>
-              <HanziText className="text-xl">{example.zh}</HanziText>
+              <ExampleText chinese={example.zh} />
               <p className="text-ink-muted">{example.translation}</p>
             </div>
             <SpeakButtons text={example.zh} />

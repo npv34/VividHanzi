@@ -69,7 +69,8 @@ describe('splitLesson', () => {
   })
   it('puts sentences in the right part', () => {
     expect(byId('l~v3').sentences.map((s) => s.translation.vi)).toEqual(['甲。'])
-    expect(byId('l~v1').sentences.map((s) => s.translation.vi)).toEqual(['好', '一二'])
+    // A sentence with a blank is still a model sentence: it is ordered with its words, and asked in the grammar part
+    expect(byId('l~v1').sentences.map((s) => s.translation.vi)).toEqual(['一二', '好', '一二'])
     expect(byId('l~g').sentences).toEqual([blank])
     expect(byId('l~d').sentences).toEqual([])
   })
@@ -86,6 +87,9 @@ describe('splitLesson', () => {
   it('splits a short lesson too', () => {
     const p = splitLesson({ ...lesson(3, { grammar: [], dialogue: null, questions: [], sentences: [sentence('一二')] }), id: 's' })
     expect(p.map((x) => x.id)).toEqual(['s~v1', 's~s'])
+  })
+  it('keeps speaking when every sentence has a blank', () => {
+    expect(splitLesson({ ...full, id: 'x', sentences: [blank] }).map((p) => p.id)).toContain('x~s')
   })
   it('has no ~d without dialogue, no ~s without Han sentences', () => {
     expect(splitLesson(lesson(9, { dialogue: null })).map((p) => p.id)).toEqual(['L~v1', 'L~v2', 'L~g', 'L~t'])

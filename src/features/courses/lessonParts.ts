@@ -54,18 +54,17 @@ export function splitLesson({ lecture, ...lesson }: LessonContent): LessonConten
     title: { vi: `${lesson.title.vi} · ${name.vi}`, ...(lesson.title.en !== undefined ? { en: `${lesson.title.en} · ${name.en}` } : {}) },
     ...patch,
   })
-  const models = lesson.sentences.filter((s) => s.blank === undefined)
   const none = { grammar: [], dialogue: null, questions: [] }
   const rest = [
     ...words.map((ids, k) =>
-      make(`v${k + 1}`, NAMES.vocab(k + 1), { ...none, words: ids, sentences: models.filter((s) => partOf(s) === k) }),
+      make(`v${k + 1}`, NAMES.vocab(k + 1), { ...none, words: ids, sentences: lesson.sentences.filter((s) => partOf(s) === k) }),
     ),
     ...(lesson.grammar.length > 0
       ? [make('g', NAMES.grammar(), { dialogue: null, questions: [], sentences: lesson.sentences.filter((s) => s.blank !== undefined) })]
       : []),
     ...(lesson.dialogue ? [make('d', NAMES.text(), { grammar: [], sentences: [] })] : []),
     ...(canTestOut(lesson) ? [make('t', NAMES.review(), {})] : []),
-    ...(models.some((s) => s.words.some((w) => /\p{Script=Han}/u.test(w.text))) ? [make('s', NAMES.speak(), {})] : []),
+    ...(lesson.sentences.some((s) => s.words.some((w) => /\p{Script=Han}/u.test(w.text))) ? [make('s', NAMES.speak(), {})] : []),
   ]
   if (!lecture) return rest
   // `~b` only when nothing else is required, so adding a lecture never reopens a done lesson
