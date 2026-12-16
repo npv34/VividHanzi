@@ -34,6 +34,12 @@ export const isFinished = (state: LessonSessionState): boolean => state.index >=
 
 export const continueStep = (state: LessonSessionState): LessonSessionState => ({ ...state, index: state.index + 1 })
 
+/** Takes the current step out: it can't be done, so it doesn't count (the review). */
+export const skipStep = (state: LessonSessionState): LessonSessionState => ({ ...state, queue: state.queue.filter((_, index) => index !== state.index) })
+
+/** Is the current step one missed earlier in the session? */
+export const isRetry = (state: LessonSessionState): boolean => (state.attempts[state.queue[state.index]?.origin ?? -1] ?? 0) > 0
+
 /**
  * The words a wrong answer is about: the item of practice, writing, listen-choice and picture-choice steps.
  * Sentence-order, fill-blank and comprehension are about sentences, not StudyItems: none.

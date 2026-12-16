@@ -10,7 +10,7 @@ import { useCheckIn } from '../progress/useCheckIn.tsx'
 import { stopSpeaking } from '../speech/speech.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { SpeechStuckNote } from './LessonPlayer.tsx'
-import { answerStep, continueStep, isFinished, startLessonSession, type LessonSessionState } from './session.ts'
+import { answerStep, isFinished, isRetry, skipStep, startLessonSession, type LessonSessionState } from './session.ts'
 import type { LessonStep } from './steps.ts'
 
 /** A step of the review; `question` is its key in the book of mistakes, without one it is a word's exercise. */
@@ -72,7 +72,7 @@ export function ReviewSession({ steps, onRestart, onExit }: ReviewSessionProps) 
 
   const step = state.queue[state.index]!
   const { question } = steps[step.origin]!
-  const retry = state.index >= steps.length
+  const retry = isRetry(state)
   const answer = (correct: boolean, record?: () => void) =>
     once(() => {
       record?.()
@@ -87,13 +87,14 @@ export function ReviewSession({ steps, onRestart, onExit }: ReviewSessionProps) 
 
   return (
     <LessonStepView
-      stepKey={state.index}
+      // After a skip, another step has the same position
+      stepKey={`${state.index}:${step.origin}`}
       step={step}
       progressText={t('practice.progress', { current: state.index + 1, total })}
       value={state.index}
       max={total}
       onAnswer={answer}
-      onContinue={() => once(() => setState(continueStep(state)))}
+      onContinue={() => once(() => setState(skipStep(state)))}
       onExit={onExit}
       onUndo={undo}
       notice={
