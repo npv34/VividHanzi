@@ -30,7 +30,7 @@ function current(): SpeechSynthesis | undefined {
     synth = s;
     starting = undefined;
     onceStarted = undefined;
-    dropWaiting = undefined;
+    onTakeOver = undefined;
     stoppedAt = -Infinity;
     s.addEventListener('voiceschanged', () => {
       voices = s.getVoices();
@@ -120,18 +120,18 @@ function awaitStart(u: SpeechSynthesisUtterance, onStall?: () => void): void {
   setTimeout(() => starting === u && !settle(u) && onStall?.(), u.voice?.localService === false ? ONLINE_STALL_MS : STALL_MS);
 }
 
-/** What to tell whoever asked last, while their text still waits for its turn. */
-let dropWaiting: (() => void) | undefined;
-function replaceWaiting(onDrop?: () => void): void {
-  const dropped = dropWaiting;
-  dropWaiting = onDrop;
-  dropped?.();
+/** What to tell whoever asked last when something newer, or a stop, takes over the sound. */
+let onTakeOver: (() => void) | undefined;
+function takeOver(onDrop?: () => void): void {
+  const dropped = onTakeOver;
+  onTakeOver = onDrop;
+  if (dropped !== onDrop) dropped?.();
 }
 
-/** `onDrop`: nothing of it was heard, and no event will say so. */
+/** `onDrop`: it was taken over, or nothing of it was heard. Browsers do not always send an event for that. */
 function queue(s: SpeechSynthesis, utterances: SpeechSynthesisUtterance[], onDrop?: () => void, retry = true): void {
   playing = utterances;
-  replaceWaiting(onDrop);
+  takeOver(onDrop);
   if (retry) {
     utterances.forEach((u, i) => {
       const { onstart, onend, onerror } = u;
@@ -159,7 +159,6 @@ function queue(s: SpeechSynthesis, utterances: SpeechSynthesisUtterance[], onDro
   }
   const start = () => {
     if (playing !== utterances) return; // something newer was asked meanwhile
-    dropWaiting = undefined;
     awaitStart(utterances[0]!, () => {
       // Not started after a while: unstick once (cancel, then queue again)
       if (retry) {
@@ -205,20 +204,18 @@ function utterance(text: string, voice: SpeechSynthesisVoice | undefined, rate =
   return u;
 }
 
+type ReadingEvents = {
+  onLine?: (index: number) => void;
+  /** `charLength`: the length of the word, where the browser gives it. */
+  onBoundary?: (index: number, charIndex: number, charLength?: number) => void;
+};
+type Line = { text: string; voice: SpeechSynthesisVoice | undefined; rate?: number | undefined; lang?: string };
+
 /**
- * Reads the lines one after another, each speaker in their own voice while the
- * device has enough Chinese voices; `onEnd` runs once when all are read or reading stops.
+ * Reads the lines one after another. `onEnd(true)` once the last line was read; `onEnd(false)` when cut
+ * short (stopped, another voice, an error) or nothing could be read. `passOver`: a line that fails is skipped.
  */
-/** `onEnd(true)` once the last line was read; `onEnd(false)` when cut short (stopped, another voice, an error) or nothing could be read. */
-export function speakLines(
-  lines: readonly { text: string; speaker: string }[],
-  onEnd: (completed: boolean) => void,
-  options: { rate?: number; onLine?: (index: number) => void; onBoundary?: (index: number, charIndex: number) => void } = {},
-): void {
-  const s = current();
-  const pool = chineseVoices();
-  if (!s || pool.length === 0 || lines.length === 0) return onEnd(false);
-  const bySpeaker = new Map<string, SpeechSynthesisVoice>();
+function readLines(s: SpeechSynthesis, lines: readonly Line[], onEnd: (completed: boolean) => void, events: ReadingEvents, passOver: boolean): void {
   let ended = false;
   const end = (completed: boolean) => {
     if (ended) return;
@@ -226,26 +223,67 @@ export function speakLines(
     onEnd(completed);
   };
   const utterances = lines.map((line, i) => {
-    if (!bySpeaker.has(line.speaker)) bySpeaker.set(line.speaker, pool[bySpeaker.size % pool.length]!);
-    const u = utterance(line.text, bySpeaker.get(line.speaker), options.rate);
+    const u = utterance(line.text, line.voice, line.rate, line.lang);
+    const live = () => playing === utterances;
+    const last = i === lines.length - 1;
     // Set before queue(): it wraps the first line's onstart to notice a stalled start
-    u.onstart = () => options.onLine?.(i);
-    u.onboundary = (event) => options.onBoundary?.(i, event.charIndex);
-    if (i === lines.length - 1) u.onend = () => end(true);
+    u.onstart = () => {
+      if (!live()) return;
+      ended = false; // a slow voice that was given up is heard after all
+      events.onLine?.(i);
+    };
+    u.onboundary = (event) => {
+      if (!live() || event.name === 'sentence') return;
+      if (event.charLength) events.onBoundary?.(i, event.charIndex, event.charLength);
+      else events.onBoundary?.(i, event.charIndex);
+    };
+    if (last) u.onend = () => end(true);
     // A cancel to unstick Chrome interrupts the lines too, but they are queued again
     u.onerror = (event) => {
-      if ((event.error === 'interrupted' || event.error === 'canceled') && playing === utterances) return;
+      if ((event.error === 'interrupted' || event.error === 'canceled') && live()) return;
+      if (passOver && live() && event.error !== 'not-allowed') return last ? end(true) : undefined;
       end(false);
-      if (playing === utterances) stopSpeaking(); // the browser would go on with the next line
+      if (!live()) return;
+      if (event.error === 'not-allowed') afterTap(() => live() && readLines(s, lines, onEnd, events, passOver));
+      else stopSpeaking(); // the browser would go on with the next line
     };
     return u;
   });
   queue(s, utterances, () => end(false));
 }
 
+/** Reads a dialogue, each speaker in their own voice while the device has enough Chinese voices. `onEnd`: see readLines. */
+export function speakLines(
+  lines: readonly { text: string; speaker: string }[],
+  onEnd: (completed: boolean) => void,
+  options: { rate?: number } & ReadingEvents = {},
+): void {
+  const s = current();
+  const pool = chineseVoices();
+  if (!s || pool.length === 0 || lines.length === 0) return onEnd(false);
+  const bySpeaker = new Map<string, SpeechSynthesisVoice>();
+  const voiced = lines.map(({ text, speaker }) => {
+    if (!bySpeaker.has(speaker)) bySpeaker.set(speaker, pool[bySpeaker.size % pool.length]!);
+    return { text, voice: bySpeaker.get(speaker), rate: options.rate };
+  });
+  readLines(s, voiced, onEnd, options, false);
+}
+
+/** Reads Vietnamese and Chinese lines in turn; the caller leaves out a language the device has no voice for. `onEnd`: see readLines. */
+export function speakMixed(
+  lines: readonly { text: string; lang: 'vi' | 'zh'; rate?: number }[],
+  onEnd: (completed: boolean) => void,
+  events: ReadingEvents = {},
+): void {
+  const s = current();
+  if (!s || lines.length === 0) return onEnd(false);
+  const byLang = { vi: { voice: vietnameseVoice(), lang: VIETNAMESE }, zh: { voice: pickChineseVoice(voices), lang: LANG } };
+  readLines(s, lines.map(({ text, lang, rate }) => ({ text, rate, ...byLang[lang] })), onEnd, events, true);
+}
+
 export function stopSpeaking(): void {
   playing = [];
-  replaceWaiting();
+  takeOver();
   const s = current();
   if (!s) return;
   if (starting || s.speaking || s.pending) cut(s);

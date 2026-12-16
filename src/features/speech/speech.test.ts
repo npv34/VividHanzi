@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SLOW_RATE, canSpeak, isSpeechStuck, canSpeakVietnamese, pickChineseVoice, speak, speakLines, speakVietnamese, stopSpeaking } from './speech';
+import { SLOW_RATE, canSpeak, isSpeechStuck, canSpeakVietnamese, pickChineseVoice, speak, speakLines, speakMixed, speakVietnamese, stopSpeaking } from './speech';
 
 const voice = (lang: string, name = lang) => ({ lang, name }) as SpeechSynthesisVoice;
 
@@ -110,6 +110,119 @@ describe('speakLines', () => {
     const { fake } = install([voice('en-US')]);
     const onEnd = vi.fn();
     speakLines([{ text: '你好', speaker: '' }], onEnd);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
+    expect(fake.speak).not.toHaveBeenCalled();
+  });
+});
+
+describe('speakMixed', () => {
+  type Spoken = FakeUtterance & Record<'onstart' | 'onend' | 'onboundary' | 'onerror', (e: unknown) => void>;
+  const lines = [
+    { lang: 'vi', text: 'Con ngựa' },
+    { lang: 'zh', text: '马' },
+    { lang: 'zh', text: '马', rate: SLOW_RATE },
+  ] as const;
+  const read = () => {
+    const vn = voice('vi-VN');
+    const cn = voice('zh-CN');
+    const { fake } = install([cn, vn]);
+    const on = { onEnd: vi.fn(), onLine: vi.fn(), onBoundary: vi.fn() };
+    speakMixed(lines, on.onEnd, on);
+    return { fake, cn, vn, ...on, spoken: () => fake.speak.mock.calls.map(([u]) => u as Spoken) };
+  };
+
+  it('reads each line in the voice of its language, at its rate, through one queue', () => {
+    const { cn, vn, spoken, onEnd } = read();
+    expect(spoken()).toMatchObject([
+      { text: 'Con ngựa', lang: 'vi-VN', voice: vn, rate: 1 },
+      { text: '马', lang: 'zh-CN', voice: cn, rate: 1 },
+      { text: '马', lang: 'zh-CN', voice: cn, rate: SLOW_RATE },
+    ]);
+    spoken()[2]!.onend({});
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('reports the line and the word, with its length when the browser gives it', () => {
+    const { spoken, onLine, onBoundary } = read();
+    spoken()[0]!.onstart({});
+    expect(onLine).toHaveBeenCalledExactlyOnceWith(0);
+    spoken()[0]!.onboundary({ name: 'sentence', charIndex: 0, charLength: 8 });
+    expect(onBoundary).not.toHaveBeenCalled();
+    spoken()[0]!.onboundary({ name: 'word', charIndex: 4, charLength: 4 });
+    expect(onBoundary).toHaveBeenCalledExactlyOnceWith(0, 4, 4);
+  });
+
+  it.each([
+    ['a stop', () => stopSpeaking()],
+    ['another voice', () => speak('你好')],
+  ])('%s ends it at once, and its late events are ignored', (_name, takeOver) => {
+    const { spoken, onEnd, onLine, onBoundary } = read();
+    const [one, two, three] = spoken();
+    one!.onstart({});
+    takeOver();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
+    onLine.mockClear();
+    two!.onstart({});
+    two!.onboundary({ charIndex: 0 });
+    two!.onerror({ error: 'interrupted' });
+    three!.onend({});
+    expect(onLine).not.toHaveBeenCalled();
+    expect(onBoundary).not.toHaveBeenCalled();
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it('passes over a line whose voice fails (an online one offline, say)', () => {
+    const { fake, spoken, onEnd } = read();
+    const [one, two, three] = spoken();
+    one!.onstart({});
+    one!.onend({});
+    two!.onerror({ error: 'network' });
+    expect(onEnd).not.toHaveBeenCalled();
+    expect(fake.cancel).not.toHaveBeenCalled();
+    three!.onerror({ error: 'network' });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('is still followed when a slow voice starts after it was given up', () => {
+    vi.useFakeTimers();
+    const { spoken, onEnd, onLine } = read();
+    vi.advanceTimersByTime(5000);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
+    spoken()[0]!.onstart({});
+    expect(onLine).toHaveBeenCalledWith(0);
+    spoken()[2]!.onend({});
+    expect(onEnd).toHaveBeenLastCalledWith(true);
+  });
+
+  it('refused before the first tap, it is read from its first line at that tap', () => {
+    vi.useFakeTimers();
+    const { fake, spoken, onEnd, onLine } = read();
+    for (const u of spoken()) u.onerror({ error: 'not-allowed' });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
+    document.body.click();
+    vi.advanceTimersByTime(100);
+    expect(spoken().slice(3).map((u) => u.text)).toEqual(lines.map((line) => line.text));
+    spoken()[3]!.onstart({});
+    expect(onLine).toHaveBeenCalledExactlyOnceWith(0);
+    expect(fake.cancel).not.toHaveBeenCalled();
+    spoken()[5]!.onend({});
+    expect(onEnd).toHaveBeenLastCalledWith(true);
+  });
+
+  it('refused, then stopped or replaced, it is not read at the tap', () => {
+    vi.useFakeTimers();
+    const { fake, spoken } = read();
+    spoken()[0]!.onerror({ error: 'not-allowed' });
+    stopSpeaking();
+    document.body.click();
+    vi.advanceTimersByTime(100);
+    expect(fake.speak).toHaveBeenCalledTimes(3);
+  });
+
+  it('ends at once with nothing to read', () => {
+    const { fake } = install([voice('zh-CN')]);
+    const onEnd = vi.fn();
+    speakMixed([], onEnd);
     expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
     expect(fake.speak).not.toHaveBeenCalled();
   });
