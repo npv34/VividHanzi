@@ -50,7 +50,7 @@ export function ReviewSession({ steps, onRestart, onExit }: ReviewSessionProps) 
     last &&
     (() => {
       const step = last.state.queue[last.state.index]!
-      restoreProgress(last.progress, step.kind === 'practice' ? [getStudyItemId(step.exercise.item)] : [])
+      restoreProgress(last.progress, step.kind === 'practice' ? [getStudyItemId(step.exercise.item)] : [], steps[step.origin]!.question)
       handled.current = undefined
       setAnswered(answered.slice(0, -1))
       setState(last.state)

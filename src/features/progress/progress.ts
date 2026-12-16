@@ -212,8 +212,8 @@ export function setItemExcluded(progress: ProgressData, itemId: StudyItemId, exc
 /**
  * Undoes a session step (an answer, or a choice in Learn): puts back, from
  * `before` (the progress taken when the step's exercise was shown), the
- * records of the items it touched, plus the activity days, taught
- * characters and mistakes that changed since. Nothing else changed in between, so that
+ * records of the items it touched and of the lesson question it asked
+ * (`question`, its key), plus the activity days and taught characters that changed since. Nothing else changed in between, so that
  * is everything the step did; other items keep their current state.
  *
  * An exclusion that didn't exist before is kept as `excluded: false` instead
@@ -225,6 +225,7 @@ export function restoreProgress(
   before: ProgressData,
   itemIds: readonly StudyItemId[],
   now: Date,
+  question?: string,
 ): ProgressData {
   const items = { ...current.items }
   const writing = { ...current.writing }
@@ -245,7 +246,7 @@ export function restoreProgress(
     excluded,
     activity: restoreChangedKeys(current.activity, before.activity),
     writingTaught: restoreChangedKeys(current.writingTaught, before.writingTaught),
-    mistakes: restoreMistakes(current.mistakes, before.mistakes),
+    mistakes: question === undefined ? current.mistakes : restoreMistakes(current.mistakes, before.mistakes, question),
   }
 }
 

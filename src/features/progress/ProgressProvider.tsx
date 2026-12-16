@@ -54,8 +54,8 @@ export function ProgressProvider({ children, storage }: ProgressProviderProps) {
       markItemKnown: (itemId) => setProgress((current) => markItemKnown(current, itemId, new Date())),
       setItemExcluded: (itemId, excluded) =>
         setProgress((current) => setItemExcluded(current, itemId, excluded, new Date())),
-      restoreProgress: (before, itemIds) =>
-        setProgress((current) => restoreProgress(current, before, itemIds, new Date())),
+      restoreProgress: (before, itemIds, question) =>
+        setProgress((current) => restoreProgress(current, before, itemIds, new Date(), question)),
       applyHskLevel: (items, level) => setProgress((current) => applyHskLevel(current, items, level, new Date())),
       resetProgress: () => setProgress((current) => resetProgress(new Date(), current)),
     }),

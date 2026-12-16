@@ -18,6 +18,8 @@ import {
   restoreProgress,
   setItemExcluded,
 } from './progress.ts'
+import { recordQuestionAnswer } from './mistakes.ts'
+import type { ProgressData } from './types.ts'
 
 const monday = new Date(2026, 8, 28, 10, 0)
 const tuesday = new Date(2026, 8, 29, 9, 0)
@@ -224,6 +226,19 @@ describe('restoreProgress', () => {
     expect(restored.writingTaught).toEqual({})
     expect(restored.items['char:你']).toEqual(current.items['char:你'])
     expect(restored.activity).toEqual(before.activity)
+  })
+
+  it('touches only the undone question, also after a reload made every record a new object', () => {
+    const [a, b] = ['["fill-blank","a","k","l"]', '["fill-blank","b","k","l"]']
+    const answer = (progress: ProgressData, key: string, now: Date) => ({ ...progress, mistakes: recordQuestionAnswer(progress.mistakes, key, false, now) })
+    const before = answer(createEmptyProgress(), a, monday)
+    // Answered here, then another tab recorded `b` and missed `a` too: all of it read back from storage
+    const current: ProgressData = JSON.parse(JSON.stringify(answer(answer(before, a, tuesday), b, tuesday)))
+
+    const undone = restoreProgress(current, before, [], tuesday, a)
+    expect(undone.mistakes[a]).toMatchObject({ wrong: 1 })
+    expect(undone.mistakes[b]).toEqual(current.mistakes[b])
+    expect(restoreProgress(current, before, ['word:谢谢'], tuesday).mistakes).toEqual(current.mistakes)
   })
 
   it('undoes an exclusion by keeping the choice as not excluded, for syncing', () => {

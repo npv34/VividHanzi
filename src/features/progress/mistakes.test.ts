@@ -103,11 +103,11 @@ describe('mergeMistakes', () => {
 it('undoing an answer puts the question back as it was, as the newest version', () => {
   const before = answers([false, at(1)])
   const after = recordQuestionAnswer(before, key, false, at(2))
-  const undone = restoreMistakes(after, before)
+  const undone = restoreMistakes(after, before, key)
   expect(undone[key]).toMatchObject({ wrong: 1, wrongAt: at(1).toISOString() })
   expect(mergeMistakes(undone, after)).toEqual(undone)
   // A question that was not there leaves again instead of vanishing: a sync may have sent it already
-  const added = restoreMistakes(before, {})
+  const added = restoreMistakes(before, {}, key)
   expect(isInBook(added[key]!)).toBe(false)
   expect(mergeMistakes(added, before)).toEqual(added)
 })

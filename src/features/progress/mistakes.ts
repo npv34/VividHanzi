@@ -93,14 +93,11 @@ export function mergeMistakes(local: Mistakes, remote: Mistakes): Mistakes {
   return limit(merged)
 }
 
-/** Undoes what changed since `before`. As new versions: a sync may have sent the undone ones already. */
-export function restoreMistakes(current: Mistakes, before: Mistakes): Mistakes {
-  const restored = { ...current }
-  for (const [key, mistake] of Object.entries(current)) {
-    if (before[key] === mistake) continue
-    restored[key] = { ...(before[key] ?? { ...mistake, wrong: 0, left: true }), changedAt: changedAfter(mistake, new Date(0)) }
-  }
-  return restored
+/** Undoes an answer to one question. As a new version: a sync may have sent the undone one already. */
+export function restoreMistakes(current: Mistakes, before: Mistakes, key: string): Mistakes {
+  const mistake = current[key]
+  if (!mistake || mistake.changedAt === before[key]?.changedAt) return current
+  return { ...current, [key]: { ...(before[key] ?? { ...mistake, wrong: 0, left: true }), changedAt: changedAfter(mistake, new Date(0)) } }
 }
 
 /** The questions to ask again: in the book and not right yet today. Most wrong first, then the latest mistake. */
