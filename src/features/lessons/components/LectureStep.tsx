@@ -5,7 +5,7 @@ import { HanziText } from '../../../components/ui/HanziText.tsx'
 import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import type { LectureExample, SayBlock } from '../../content/lecture.ts'
-import { pickLocalized, pickLocalizedWithLanguage } from '../../content/localized.ts'
+import { pickLocalized } from '../../content/localized.ts'
 import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { StrokeOrder } from '../../dictionary/components/StrokeOrder.tsx'
 import { useDictionary } from '../../dictionary/dictionaryContext.ts'
@@ -14,37 +14,49 @@ import { AskTeacher } from '../../lectureAsk/AskTeacher.tsx'
 import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { canRecord } from '../../speech/recorder.ts'
-import { speakVietnamese, stopSpeaking } from '../../speech/speech.ts'
+import { PlayIcon, StopIcon } from '../../speech/icons.tsx'
 import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
-import { useCanSpeakVietnamese } from '../../speech/useCanSpeak.ts'
+import { lectureSegments, type LectureSegment } from '../lectureSegments.ts'
 import { PronunciationPractice } from './PronunciationPractice.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
+import { useNarration } from './useNarration.ts'
 import { useOwnVoice } from './useOwnVoice.tsx'
 
 const HAN = /\p{Script=Han}/gu
 /** Longer examples are judged as a sentence: the word threshold is too strict for them. */
 const MAX_WORD_LENGTH = 4
 
-/** A piece of the lecture: the talk, read aloud in Vietnamese, its examples, and what to do with the first one. */
+const PLAY_LABEL = { idle: 'lesson.lecture.start', playing: 'lesson.lecture.stop', stopped: 'lesson.lecture.resume', done: 'lesson.lecture.again' } as const
+
+/** A piece of the lecture: the talk and its examples, presented aloud word by word, and what to do with the first example. */
 export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue: () => void }) {
   const { settings, updateSettings } = useSettings()
+  const { meaningLanguage } = settings
   const voiceOn = settings.lectureVoice ?? settings.autoSpeak
-  const canRead = useCanSpeakVietnamese()
   const own = useOwnVoice()
-  const shown = pickLocalizedWithLanguage(block.text, settings.meaningLanguage)
-  const readable = shown?.language === 'vi' ? shown.text : undefined
-  // Set once the learner listens or records: a voice that arrives late must not talk over that
-  const hold = useRef(false)
+  const segments = useMemo(() => lectureSegments(block, meaningLanguage), [block, meaningLanguage])
+  const { phase, playing, segment, word, canRead, hold, start, stop } = useNarration(segments, voiceOn)
+  const recording = own.rec.phase !== 'idle'
+
+  // What is being read stays in view
+  const current = useRef<HTMLElement>(null)
+  const setCurrent = (on: boolean) => (on ? (el: HTMLElement | null) => void (current.current = el) : undefined)
   useEffect(() => {
-    if (voiceOn && canRead && readable !== undefined && !hold.current) speakVietnamese(readable)
-  }, [voiceOn, canRead, readable])
-  useEffect(() => stopSpeaking, [])
+    if (!playing) return
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    current.current?.scrollIntoView?.({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+  }, [playing, segment?.example])
 
   const toggleVoice = () => {
-    hold.current = own.rec.phase !== 'idle'
-    if (voiceOn) stopSpeaking()
-    else own.pause()
+    hold(recording || playing)
+    if (voiceOn) stop()
+    else if (!playing) own.pause()
     updateSettings({ lectureVoice: !voiceOn })
+  }
+  const toggleReading = () => {
+    if (playing) return stop()
+    own.pause()
+    start()
   }
   const voiceText = t(voiceOn ? 'lesson.lecture.voiceOn' : 'lesson.lecture.voiceOff')
   const first = block.examples[0]
@@ -56,7 +68,7 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
           <span aria-hidden="true">👩‍🏫 </span>
           {t('lesson.lecture.teacher')}
         </h2>
-        {canRead && readable !== undefined && (
+        {canRead && (
           <Button
             variant="secondary"
             className="min-h-11 px-3 py-1.5 text-sm"
@@ -68,22 +80,45 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
           </Button>
         )}
       </div>
-      <p className="whitespace-pre-line text-lg">{shown?.text}</p>
-      <div className="flex flex-col gap-4" onClickCapture={() => (hold.current = true)}>
+      <p ref={setCurrent(segment?.part === 'text')} className="scroll-my-4 whitespace-pre-line text-lg">
+        <Spoken text={pickLocalized(block.text, meaningLanguage)} part="text" segment={segment} word={word} />
+      </p>
+      <div className="flex flex-col gap-4" onClickCapture={() => hold()}>
         {block.examples.length > 0 && (
           <ul aria-label={t('lesson.examples')} className="flex flex-col gap-3">
-            {block.examples.map((example, i) => (
-              <li key={i} className="flex items-center justify-between gap-3 rounded-xl bg-paper p-3">
-                <div className="min-w-0">
-                  <HanziText className="text-3xl">{example.zh}</HanziText>
-                  <p>
-                    <PinyinText pinyin={example.pinyin} className="text-accent-strong" />
-                  </p>
-                  {example.meaning && <p className="text-ink-muted">{pickLocalized(example.meaning, settings.meaningLanguage)}</p>}
-                </div>
-                <SpeakButtons text={example.zh} />
-              </li>
-            ))}
+            {block.examples.map((example, i) => {
+              const here = segment?.example === i ? { segment, word } : {}
+              return (
+                <li
+                  key={i}
+                  ref={setCurrent(segment?.example === i)}
+                  aria-current={segment?.example === i ? 'true' : undefined}
+                  className={`flex scroll-my-4 flex-col gap-2 rounded-xl bg-paper p-3 ${segment?.example === i ? 'ring-2 ring-success' : ''}`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <HanziText className="text-3xl">
+                        <Spoken text={example.zh} part="zh" {...here} />
+                      </HanziText>
+                      <p>
+                        <PinyinText pinyin={example.pinyin} className="text-accent-strong" />
+                      </p>
+                      {example.meaning && (
+                        <p className="text-ink-muted">
+                          <Spoken text={pickLocalized(example.meaning, meaningLanguage)} part="meaning" {...here} />
+                        </p>
+                      )}
+                    </div>
+                    <SpeakButtons text={example.zh} />
+                  </div>
+                  {example.note && (
+                    <p className="whitespace-pre-line">
+                      <Spoken text={pickLocalized(example.note, meaningLanguage)} part="note" {...here} />
+                    </p>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         )}
         {block.repeat && first && canRecord() && <Repeat example={first} own={own} />}
@@ -91,11 +126,37 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
         <AskTeacher block={block} />
       </div>
       <ActionBar>
-        <Button className="min-h-11 w-full" onClick={onContinue}>
-          {t('practice.continue')}
-        </Button>
+        <div className="flex gap-3">
+          {canRead && (
+            <Button variant="secondary" className="min-h-11 flex-1 px-3" disabled={recording} onClick={toggleReading}>
+              {playing ? <StopIcon /> : <PlayIcon />}
+              {t(PLAY_LABEL[phase])}
+            </Button>
+          )}
+          <Button className="min-h-11 flex-1 px-3" onClick={onContinue}>
+            {t('practice.continue')}
+          </Button>
+        </div>
       </ActionBar>
     </Card>
+  )
+}
+
+type SpokenProps = { text: string; part: LectureSegment['part']; segment?: LectureSegment | undefined; word?: { from: number; to: number } | undefined }
+
+/** A text with the word being read on green; all of what is being read until the voice says which word. Colours only, so nothing moves. */
+function Spoken({ text, part, segment, word }: SpokenProps) {
+  if (segment?.part !== part) return text
+  const { from, to } = word ?? { from: segment.at, to: segment.at + segment.text.length }
+  return (
+    <>
+      {text.slice(0, from)}
+      {/* A voice that tells the words says the first one within 0.3 s: waiting that long, the whole text does not flash green before it */}
+      <span key={word ? 'word' : from} data-reading className={`rounded-sm bg-success box-decoration-clone text-on-accent ${word ? '' : 'transition-colors delay-300 duration-0 starting:bg-transparent starting:text-inherit'}`}>
+        {text.slice(from, to)}
+      </span>
+      {text.slice(to)}
+    </>
   )
 }
 
