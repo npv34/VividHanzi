@@ -12,6 +12,7 @@ export function CoursePreview({ content, errors: given }: { slug: string; conten
       <h2 className="text-lg font-semibold">{content.title.vi}</h2>
       {content.level !== null && <p className="text-sm text-ink-muted">{text.course.level(content.level)}</p>}
       {content.intro && <p className="text-sm text-ink-muted">{text.course.intro}</p>}
+      {content.requires && <p className="text-sm text-ink-muted">{text.course.requiresSlug(content.requires)}</p>}
       <ol className="flex flex-col gap-3">
         {content.chapters.map((chapter) => (
           <li key={chapter.id}>

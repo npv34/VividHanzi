@@ -3,6 +3,7 @@ import { t } from '../../../i18n/index.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { courseProgress, groupParts, partName, requiredParts } from '../coursePath.ts'
+import { useCourseLocks } from '../courseLock.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
 import { lessonIdOf } from '../lessonParts.ts'
 import { continueLesson, withLegacyParts } from '../path.ts'
@@ -16,7 +17,8 @@ export function ContinueCard() {
   const { settings } = useSettings()
   const language = settings.meaningLanguage
   // Before any progress, the first class course is suggested (classNames set); otherwise nothing
-  const active = useActiveCourse(courses, { fallbackToFirst: false })
+  const { lockOf } = useCourseLocks()
+  const active = useActiveCourse(courses.filter((c) => !lockOf(c.slug)), { fallbackToFirst: false })
   if (!active) return null
   const state = withLegacyParts(active.course, progress[active.slug])
   const next = continueLesson(active.course, state)

@@ -42,6 +42,8 @@ export interface CourseContent {
   level: number | null
   chapters: CourseChapter[]
   intro?: true
+  /** Slug of the course to finish first (see courses/courseLock.ts). */
+  requires?: string
 }
 
 export function emptyCourse(): CourseContent {
@@ -152,6 +154,7 @@ export function parseCourseContent(data: unknown): CourseContent | null {
     level: typeof level === 'number' && Number.isInteger(level) && level >= 1 && level <= 6 ? level : null,
     chapters,
     ...(data.intro === true && { intro: true as const }),
+    ...(typeof data.requires === 'string' && isValidSlug(data.requires) && { requires: data.requires }),
   }
 }
 

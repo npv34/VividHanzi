@@ -8,6 +8,7 @@ import { useProgress } from '../../progress/progressContext.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { useClassCourses } from '../../classes/useClassCourses.ts'
 import { pickLocalized } from '../../content/localized.ts'
+import { useCourseLocks } from '../courseLock.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
 import { lessonIdOf } from '../lessonParts.ts'
 import { activeCourseSlug, continueLesson, placementChunks, withLegacyParts } from '../path.ts'
@@ -32,7 +33,8 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
   const focus = focusSkill(learned, settings.exerciseTypes)
   const navigate = useNavigate()
   const fromClasses = useClassCourses()
-  const learnable = (c: (typeof courses)[number]) => !c.retired && c.course.chapters.some((ch) => ch.lessons.length > 0)
+  const { lockOf } = useCourseLocks()
+  const learnable = (c: (typeof courses)[number]) => !c.retired && !lockOf(c.slug) && c.course.chapters.some((ch) => ch.lessons.length > 0)
   const lowest = courses.find((c) => learnable(c) && !c.course.intro)
   // A beginner starts with the intro when there is one; placement stays with the lowest ordinary course
   const start = courses.find((c) => learnable(c) && c.course.intro) ?? lowest
@@ -101,7 +103,7 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
   const next = active && continueLesson(active.course, withLegacyParts(active.course, progress[active.slug]))
   // the lesson to continue is ContinueCard's job; only the finished state and the review live here
   if (active && next && !review) return null
-  const afterIntro = active?.course.intro && !next ? pickCourseAfterIntro(progress, courses, fromClasses) : null
+  const afterIntro = active?.course.intro && !next ? pickCourseAfterIntro(progress, courses.filter((c) => !lockOf(c.slug)), fromClasses) : null
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
       {active && next ? null : afterIntro ? (

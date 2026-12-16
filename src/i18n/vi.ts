@@ -681,6 +681,7 @@ export const vi: Record<MessageKey, string> = {
   'today.writingMistakes': 'Ôn chữ viết sai ({n})',
   'courses.continue': 'Học tiếp',
   'courses.finished': 'Bạn đã học xong khoá này.',
+  'courses.lockedBy': 'Học xong khoá “{name}” để mở khoá này.',
   'courses.placement': 'Kiểm tra xếp lớp',
   'courses.testOut': 'Kiểm tra vượt bài',
   'courses.locked': 'Chưa mở',

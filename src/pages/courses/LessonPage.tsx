@@ -3,6 +3,7 @@ import { pickLocalized } from '../../features/content/localized.ts'
 import { useClassCourses } from '../../features/classes/useClassCourses.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { continueLesson, courseLessons, findGroup, nextPart, withLegacyParts } from '../../features/courses/path.ts'
+import { useCourseLocks } from '../../features/courses/courseLock.ts'
 import { pickCourseAfterIntro } from '../../features/courses/useActiveCourse.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { lessonIdOf, partKind } from '../../features/courses/lessonParts.ts'
@@ -11,12 +12,13 @@ import { LessonPlayer } from '../../features/lessons/LessonPlayer.tsx'
 import { useSettings } from '../../features/settings/settingsContext.ts'
 import { t } from '../../i18n/index.ts'
 import { NotFoundPage } from '../NotFoundPage.tsx'
+import { CourseGate } from './CourseGate.tsx'
 import { LessonOverviewPage } from './LessonOverviewPage.tsx'
 
 /** A lesson (its parts) or one part of a published course (retired courses still open). */
 export function LessonPage() {
   const { lessonId = '' } = useParams()
-  return lessonId.includes('~') ? <LessonPartPage /> : <LessonOverviewPage lessonId={lessonId} />
+  return lessonId.includes('~') ? <CourseGate>{() => <LessonPartPage />}</CourseGate> : <LessonOverviewPage lessonId={lessonId} />
 }
 
 function LessonPartPage() {
@@ -26,6 +28,7 @@ function LessonPartPage() {
   const { meaningLanguage } = useSettings().settings
   const { progress } = useCourseProgress()
   const fromClasses = useClassCourses()
+  const { lockOf } = useCourseLocks()
   const course = courses.find((c) => c.slug === courseSlug)?.course
   const lesson = course && courseLessons(course).find((l) => l.id === lessonId)
   if (!lesson) {
@@ -42,7 +45,7 @@ function LessonPartPage() {
   const after = nextPart(course, withLegacyParts(course, progress[courseSlug]), lesson.id)
   const nextId = after && ('part' in after ? after.part.id : after.group.id)
   // Nothing left in the intro (progress as it is once this part is done): the button leads on to the next course
-  const afterIntro = course.intro && nextId === undefined && !continueLesson(course, withLegacyParts(course, progress[courseSlug])) ? pickCourseAfterIntro(progress, courses, fromClasses) : null
+  const afterIntro = course.intro && nextId === undefined && !continueLesson(course, withLegacyParts(course, progress[courseSlug])) ? pickCourseAfterIntro(progress, courses.filter((c) => !lockOf(c.slug)), fromClasses) : null
   const lessonPage = `/courses/${courseSlug}/lessons/${lessonIdOf(lesson.id)}`
   const title = pickLocalized(lesson.title, meaningLanguage)
   const player = (

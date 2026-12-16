@@ -39,6 +39,7 @@ describe('diffCourse', () => {
     const withLecture = (vi: string): CourseContent => ({ ...base, chapters: [{ ...base.chapters[0]!, lessons: [{ ...lesson('l1', 'Chào hỏi'), lecture: [{ type: 'say', text: { vi }, examples: [] }] }] }] })
     expect(diffCourse(withLecture('a'), withLecture('b'))).toEqual(['Bài «Chào hỏi» đổi nội dung'])
     expect(diffCourse(base, { ...base, intro: true })).toEqual(['Đổi đánh dấu khoá nhập môn'])
+    expect(diffCourse(base, { ...base, requires: 'hsk1' })).toEqual(['Đổi khoá phải học xong trước'])
   })
 
   it('labels chapters added, removed and renamed', () => {

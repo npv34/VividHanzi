@@ -85,12 +85,12 @@ type Row = typeof baseRow
 
 function setup(
   path: string,
-  { row = baseRow, rpc = {}, published = [] }: { row?: Row; rpc?: FakeSupabaseOptions['rpc']; published?: unknown[] } = {},
+  { row = baseRow, rpc = {}, published = [], others = [] }: { row?: Row; rpc?: FakeSupabaseOptions['rpc']; published?: unknown[]; others?: Row[] } = {},
 ) {
   const fake = createFakeSupabase({
     session: { userId: 'me', email: 'me@example.com' },
     role: 'teacher',
-    tables: { content: [row], content_published: published as never[], content_revisions: [] },
+    tables: { content: [row, ...others], content_published: published as never[], content_revisions: [] },
     rpc: {
       create_content: () => ({ data: baseRow }),
       save_content: (args) => ({
@@ -212,6 +212,26 @@ describe('CourseEditorPage', () => {
     expect((await save(1)).intro).toBe(true)
     await user.click(box)
     expect(Object.keys(await save(2))).not.toContain('intro')
+  })
+
+  it('picks the course to finish first, never one that needs this course, and clearing removes the key', async () => {
+    const user = userEvent.setup()
+    const other = (id: string, title: string, requires?: string) => ({ ...baseRow, id, slug: id, draft: { ...liveDraft, title: { vi: title }, ...(requires && { requires }) } })
+    const { fake } = setup('/content/c1', { row: { ...baseRow, draft: liveDraft }, others: [other('so-cap-1', 'Sơ cấp I'), other('hsk2', 'Khoá hai', 'hsk1')] })
+    await user.click(await screen.findByRole('button', { name: 'Sửa thông tin' }))
+    const select = screen.getByRole('combobox', { name: 'Phải học xong khoá nào trước?' })
+    await within(select).findByRole('option', { name: 'Sơ cấp I' })
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Không cần', 'Sơ cấp I'])
+    const save = async (times: number) => {
+      await user.click(screen.getByRole('button', { name: 'Lưu nháp' }))
+      await waitFor(() => expect(rpcCalls(fake.calls, 'save_content')).toHaveLength(times))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu nháp' })).toBeEnabled())
+      return (rpcCalls(fake.calls, 'save_content').at(-1)!.args as { p_draft: CourseContent }).p_draft
+    }
+    await user.selectOptions(select, 'so-cap-1')
+    expect((await save(1)).requires).toBe('so-cap-1')
+    await user.selectOptions(select, '')
+    expect(Object.keys(await save(2))).not.toContain('requires')
   })
 
   it('reports a conflict and reloads', async () => {

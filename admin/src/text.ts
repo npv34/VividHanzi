@@ -204,6 +204,10 @@ export const text = {
     wordCount: (count: number) => `${count} từ`,
     lectureCount: (count: number) => `${count} khối bài giảng`,
     intro: 'Khoá nhập môn cho người mới',
+    requires: 'Phải học xong khoá nào trước?',
+    requiresNone: 'Không cần',
+    requiresSlug: (slug: string) => `Phải học xong trước: ${slug}`,
+    requiresHint: 'Chỉ có hiệu lực khi khoá trước đã xuất bản. Học viên đang học khoá này, hoặc có khoá này trong lớp, vẫn vào được.',
     lecturePreview: {
       open: 'Đọc bài giảng',
       examples: 'Ví dụ',
