@@ -40,6 +40,10 @@ describe('lectureSegments', () => {
     expect(read('你好，你好吗？ Rồi đáp: 我很好。')).toEqual(['zh:你好，你好吗？', 'vi:Rồi đáp:', 'zh:我很好。'])
   })
 
+  it('does not read emoji at the ends of a piece', () => {
+    const block = { type: 'say' as const, text: { vi: '👋 Chào bạn 😀 好 🎉' }, examples: [] }
+    expect(lectureSegments(block, 'vi').map(({ text, at }) => [text, at])).toEqual([['Chào bạn', 3], ['好', 15]])
+  })
   it('reads only the samples to someone who sees the texts in English', () => {
     const block = { ...talk('Lời', [{ ...ma, note: { vi: 'Con ngựa 马', en: 'A horse 马' } }]), text: { vi: 'Lời', en: 'The talk 好' } }
     expect(lectureSegments(block, 'en').map((s) => s.part)).toEqual(['zh', 'zh'])
@@ -57,6 +61,7 @@ describe('wordRange', () => {
     expect(wordRange(segment, 4)).toEqual({ from: 14, to: 18 })
     expect(wordRange({ lang: 'zh', text: '我喜欢马', part: 'zh', at: 0 }, 1)).toEqual({ from: 1, to: 3 })
   })
+  it('does not trust a length past the text', () => expect(wordRange(segment, 4, 4000)).toEqual({ from: 14, to: 18 }))
   it('gives nothing between words or past the end', () => {
     expect(wordRange(segment, 8)).toBeUndefined()
     expect(wordRange(segment, 99)).toBeUndefined()

@@ -183,6 +183,30 @@ describe('speakMixed', () => {
     expect(onEnd).toHaveBeenCalledExactlyOnceWith(true);
   });
 
+  it('when every voice fails, tries once with the browser voices, and never says it was read', () => {
+    vi.useFakeTimers();
+    const { fake, spoken, onEnd } = read();
+    for (const u of spoken()) u.onerror({ error: 'network' });
+    vi.advanceTimersByTime(100);
+    expect(spoken().slice(3)).toMatchObject([{ voice: null, lang: 'vi-VN' }, { voice: null, lang: 'zh-CN' }, { voice: null, lang: 'zh-CN' }]);
+    expect(onEnd).not.toHaveBeenCalled();
+    for (const u of spoken().slice(3)) u.onerror({ error: 'network' });
+    vi.advanceTimersByTime(100);
+    expect(fake.speak).toHaveBeenCalledTimes(6);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('says so when a line in the middle never starts, and goes on if it does after all', () => {
+    vi.useFakeTimers();
+    const { spoken, onEnd, onLine } = read();
+    spoken()[0]!.onstart({});
+    spoken()[0]!.onend({});
+    vi.advanceTimersByTime(2100);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
+    spoken()[1]!.onstart({});
+    expect(onLine).toHaveBeenLastCalledWith(1);
+  });
+
   it('is still followed when a slow voice starts after it was given up', () => {
     vi.useFakeTimers();
     const { spoken, onEnd, onLine } = read();

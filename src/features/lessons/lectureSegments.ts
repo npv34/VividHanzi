@@ -18,8 +18,8 @@ export interface LectureSegment {
 const HAN = /\p{Script=Han}/u
 // With the mark that ends it: the voice needs a ？ to ask
 const CHINESE_RUN = /\p{Script=Han}+(?:[\s，。、！？；：,.!?;:…]+\p{Script=Han}+)*[，。、！？；：,.!?;:…]*/gu
-const LEADING_MARKS = /^[\p{P}\s]+/u
-const TRAILING_OPENERS = /[\p{Ps}\p{Pi}"'\s]+$/u
+const LEADING_MARKS = /^[\p{P}\p{Extended_Pictographic}\u{FE0F}\u{200D}\s]+/u
+const TRAILING_OPENERS = /[\p{Ps}\p{Pi}\p{Extended_Pictographic}\u{FE0F}\u{200D}"'\s]+$/u
 
 type Piece = Pick<LectureSegment, 'lang' | 'text' | 'at'>
 
@@ -61,7 +61,7 @@ export function lectureSegments(block: SayBlock, language: ContentLanguage): Lec
 
 /** The word being read, in the part as shown. Without `length` (Safari, Android) it is the word at `charIndex`; undefined when there is none. */
 export function wordRange({ lang, text, at }: LectureSegment, charIndex: number, length?: number): { from: number; to: number } | undefined {
-  if (length) return { from: at + charIndex, to: at + charIndex + length }
+  if (length && length > 0 && charIndex + length <= text.length) return { from: at + charIndex, to: at + charIndex + length }
   const word = new Intl.Segmenter(lang, { granularity: 'word' }).segment(text).containing(charIndex)
   return word?.isWordLike ? { from: at + word.index, to: at + word.index + word.segment.length } : undefined
 }

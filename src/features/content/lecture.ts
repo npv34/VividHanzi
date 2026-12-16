@@ -21,17 +21,23 @@ export type LectureBlock = SayBlock | AskBlock
 
 export const LECTURE_LIMITS = { blocks: 30, text: 600, examples: 4, zh: 40, note: 400 } as const
 
+/** A letter and its marks as one character: text pasted from a PDF often has them apart, and the voice then reports half a letter. */
+function parseText(value: unknown): LocalizedText | null {
+  const text = parseLocalizedText(value)
+  return text && { vi: text.vi.normalize('NFC'), ...(text.en !== undefined && { en: text.en.normalize('NFC') }) }
+}
+
 function parseExample(value: unknown): LectureExample | null {
   if (!isRecord(value) || typeof value.zh !== 'string' || typeof value.pinyin !== 'string') return null
-  const meaning = value.meaning === undefined ? null : parseLocalizedText(value.meaning)
-  const note = parseLocalizedText(value.note)
+  const meaning = value.meaning === undefined ? null : parseText(value.meaning)
+  const note = parseText(value.note)
   return { zh: value.zh, pinyin: value.pinyin, ...(meaning && { meaning }), ...(note && pickLocalized(note, 'vi') && { note }) }
 }
 
 function parseBlock(value: unknown): LectureBlock | null {
   if (!isRecord(value)) return null
   if (value.type === 'say') {
-    const text = parseLocalizedText(value.text)
+    const text = parseText(value.text)
     if (!text) return null
     const examples = (Array.isArray(value.examples) ? value.examples : []).map(parseExample).filter((e): e is LectureExample => e !== null)
     return { type: 'say', text, examples, ...(value.repeat === true && { repeat: true as const }), ...(value.strokes === true && { strokes: true as const }) }

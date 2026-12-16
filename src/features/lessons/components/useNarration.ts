@@ -34,6 +34,7 @@ export function useNarration(segments: readonly LectureSegment[], auto: boolean)
       list.map(({ segment }) => segment),
       (completed) => {
         if (!live()) return
+        if (completed) hold() // a list of voices that changes later must not start it over
         // Nothing heard yet (the page waits for the first tap, say): there is nothing to resume
         setProgress((p) => (completed ? { of: segments, phase: 'done', index: 0 } : p.phase === 'playing' ? { of: segments, phase: 'stopped', index: p.index } : p))
       },

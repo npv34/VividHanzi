@@ -138,7 +138,7 @@ function queue(s: SpeechSynthesis, utterances: SpeechSynthesisUtterance[], onDro
       // The next line is on its way, and as fragile
       const passOn = () => {
         const next = utterances[i + 1];
-        if (next && playing === utterances) awaitStart(next);
+        if (next && playing === utterances) awaitStart(next, onDrop);
       };
       u.onstart = function (event) {
         setStuck(false);
@@ -217,6 +217,7 @@ type Line = { text: string; voice: SpeechSynthesisVoice | undefined; rate?: numb
  */
 function readLines(s: SpeechSynthesis, lines: readonly Line[], onEnd: (completed: boolean) => void, events: ReadingEvents, passOver: boolean): void {
   let ended = false;
+  let heard = false;
   const end = (completed: boolean) => {
     if (ended) return;
     ended = true;
@@ -229,6 +230,7 @@ function readLines(s: SpeechSynthesis, lines: readonly Line[], onEnd: (completed
     // Set before queue(): it wraps the first line's onstart to notice a stalled start
     u.onstart = () => {
       if (!live()) return;
+      heard = true;
       ended = false; // a slow voice that was given up is heard after all
       events.onLine?.(i);
     };
@@ -241,7 +243,13 @@ function readLines(s: SpeechSynthesis, lines: readonly Line[], onEnd: (completed
     // A cancel to unstick Chrome interrupts the lines too, but they are queued again
     u.onerror = (event) => {
       if ((event.error === 'interrupted' || event.error === 'canceled') && live()) return;
-      if (passOver && live() && event.error !== 'not-allowed') return last ? end(true) : undefined;
+      if (passOver && live() && event.error !== 'not-allowed') {
+        if (!last) return;
+        if (heard || !line.voice) return end(heard);
+        // Every voice failed (online ones offline, say): once more with the browser's own
+        ended = true;
+        return readLines(s, lines.map((l) => ({ ...l, voice: undefined })), onEnd, events, passOver);
+      }
       end(false);
       if (!live()) return;
       if (event.error === 'not-allowed') afterTap(() => live() && readLines(s, lines, onEnd, events, passOver));

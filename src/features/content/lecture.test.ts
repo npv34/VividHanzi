@@ -10,6 +10,11 @@ const ask = (extra: Partial<AskBlock> = {}): AskBlock => ({
 const example = (zh: string, pinyin: string) => ({ zh, pinyin })
 
 describe('parseLecture', () => {
+  it('joins letters with their marks (text pasted from a PDF), so a word is never split from its tone', () => {
+    const nfd = (text: string) => ({ vi: text.normalize('NFD') })
+    const [block] = parseLecture([{ type: 'say', text: nfd('Nhớ'), examples: [{ zh: '马', pinyin: 'mǎ', meaning: nfd('ngựa'), note: nfd('Giống ngựa') }] }])!
+    expect(block).toEqual({ type: 'say', text: { vi: 'Nhớ' }, examples: [{ zh: '马', pinyin: 'mǎ', meaning: { vi: 'ngựa' }, note: { vi: 'Giống ngựa' } }] })
+  })
   it('round-trips a full say and ask', () => {
     const full: LectureBlock[] = [
       say({ text: { vi: 'Lời', en: 'Words' }, examples: [{ zh: '马', pinyin: 'mǎ', meaning: { vi: 'ngựa' }, note: { vi: 'Con ngựa', en: 'A horse' } }], repeat: true, strokes: true }),
