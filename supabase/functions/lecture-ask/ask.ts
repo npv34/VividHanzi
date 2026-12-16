@@ -84,11 +84,27 @@ function cutAnswer(text: string): string {
   return text.slice(0, end || MAX_ANSWER)
 }
 
+const ENTITIES: Record<string, string> = { nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", amp: '&' }
+const TAG = /<\/?(?:p|div|span|br|b|i|u|s|em|strong|mark|small|sub|sup|code|pre|a|ul|ol|li|h[1-6]|blockquote|hr|font|ruby|rt|rp|table|thead|tbody|tr|td|th)(?:\s[^<>]*)?\/?>/gi
+
+/** The app shows plain text, and a model may still send HTML or Markdown. Known tags only: "3 < 5" stays. */
+function plainText(raw: string): string {
+  return raw
+    .replace(/&(nbsp|lt|gt|quot|apos|#39|amp);/g, (_, name: string) => ENTITIES[name]!)
+    .replace(/<li(?:\s[^<>]*)?>/gi, '- ')
+    .replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6]|tr|blockquote)>/gi, '\n')
+    .replace(TAG, '')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.+?)\*\*|`([^`\n]+)`/g, (_, bold?: string, code?: string) => bold ?? code ?? '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 export function parseAskReply(reply: unknown): { answer: string } | null {
   const content = (reply as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content
   if (typeof content !== 'string') return null
   const json = extractJson(content) as { answer?: unknown } | null
-  const answer = typeof json?.answer === 'string' ? json.answer.trim() : ''
+  const answer = typeof json?.answer === 'string' ? plainText(json.answer) : ''
   return answer === '' ? null : { answer: cutAnswer(answer) }
 }
 

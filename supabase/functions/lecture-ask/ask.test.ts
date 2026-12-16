@@ -93,6 +93,21 @@ describe('parseAskReply', () => {
     expect(answer('  Thanh 3 xuống thấp. \n')).toEqual({ answer: 'Thanh 3 xuống thấp.' })
     expect(parseAskReply(reply('```json\n{"answer":"Đúng."}\n```'))).toEqual({ answer: 'Đúng.' })
   })
+  it('takes out HTML and Markdown the model adds against the prompt', () => {
+    const cases = {
+      '<p>Chữ <b>好</b> (hǎo) nghĩa là <span class="x">tốt</span>.</p>': 'Chữ 好 (hǎo) nghĩa là tốt.',
+      'Câu một.<br/>Câu hai.': 'Câu một.\nCâu hai.',
+      '<ul><li>Một</li><li>Hai</li></ul>': '- Một\n- Hai',
+      'Thanh&nbsp;3 &amp; thanh 4, &quot;mǎ&quot; &#39;mà&#39;': 'Thanh 3 & thanh 4, "mǎ" \'mà\'',
+      '&lt;b&gt;mǎ&lt;/b&gt;': 'mǎ',
+      '## Thanh 3\n**mǎ** là `ngựa`': 'Thanh 3\nmǎ là ngựa',
+    }
+    for (const [raw, clean] of Object.entries(cases)) expect(answer(raw)).toEqual({ answer: clean })
+    expect(answer('<b></b><br>')).toBeNull()
+  })
+  it('leaves ordinary signs alone', () => {
+    for (const text of ['3 < 5 và 5 > 3', 'Động từ + 了 * 2', '<mā> đọc ngang', 'Thanh 1 -> thanh 4']) expect(answer(text)).toEqual({ answer: text })
+  })
   it('gives null when empty or unreadable', () => {
     for (const bad of ['', '  ', 5, null]) expect(answer(bad)).toBeNull()
     for (const bad of [reply('không có json'), reply(null), null, {}, { choices: [] }]) expect(parseAskReply(bad)).toBeNull()
