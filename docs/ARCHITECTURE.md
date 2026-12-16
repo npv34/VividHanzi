@@ -700,11 +700,12 @@ each cuts the other, and recording stops both. Without such a voice the on/off
 button is hidden and the text stays.
 
 Chrome's speech can go silent in every tab, until the browser is restarted, when
-an utterance is cancelled before it has started. React's StrictMode does this
-under `npm run dev` (effects run twice), for lectures and new words alike;
-production builds do not run effects twice. To check audio, build with the local
-Supabase values in the environment (`npm run build` alone uses the hosted
-project from `.env.production`), then `npm run preview`.
+an utterance is cancelled before it has started: a quick "Continue" in a lecture
+is enough. So `speech.ts` never does that: a stop, or a newer text, waits for the
+start and cuts then. Always go through it; never call `speechSynthesis.cancel()`
+elsewhere. When nothing starts even after a second try, `useSpeechStuck()` is true
+and the lesson says to restart the browser. A page opened or reloaded may not
+speak before the first tap; what was refused is read at that tap.
 
 ### Internationalization
 

@@ -28,11 +28,16 @@ function current(): SpeechSynthesis | undefined {
   const s = (globalThis as { speechSynthesis?: SpeechSynthesis }).speechSynthesis;
   if (s && s !== synth) {
     synth = s;
+    starting = undefined;
+    onceStarted = undefined;
+    stoppedAt = -Infinity;
     s.addEventListener('voiceschanged', () => {
       voices = s.getVoices();
     });
     // Leaving or reloading the page: stop, so Chrome keeps no half-read utterance stuck
-    globalThis.addEventListener?.('pagehide', () => s.cancel());
+    globalThis.addEventListener?.('pagehide', () => {
+      if (!starting) s.cancel();
+    });
   }
   if (s) voices = s.getVoices();
   return s;
@@ -64,29 +69,108 @@ const AFTER_CANCEL_MS = 60;
 /** When stopSpeaking() last cut something. */
 let stoppedAt = -Infinity;
 
-// Chrome can also stay "speaking" forever after a cut-off utterance: nothing queued ever starts
+// Chrome goes silent in every tab, until it is restarted, when an utterance is cancelled before it
+// starts: a cut then waits for the start. `starting` was handed over and has not been heard yet.
+let starting: SpeechSynthesisUtterance | undefined;
+let onceStarted: (() => void) | undefined;
+
+// Already silent (another site did it, say), nothing queued ever starts. An online voice may just be slow
 const STALL_MS = 1200;
+const ONLINE_STALL_MS = 6000;
+
+let stuck = false;
+const stuckListeners = new Set<() => void>();
+function setStuck(value: boolean): void {
+  if (stuck === value) return;
+  stuck = value;
+  stuckListeners.forEach((fn) => fn());
+}
+/** Nothing could be started: only restarting the browser brings the sound back. */
+export const isSpeechStuck = (): boolean => stuck;
+export function subscribeSpeechStuck(fn: () => void): () => void {
+  stuckListeners.add(fn);
+  return () => stuckListeners.delete(fn);
+}
+
+/** Cancels what plays, then runs `next` a moment later. */
+function cut(s: SpeechSynthesis, next?: () => void): void {
+  const cancel = () => {
+    stoppedAt = Date.now();
+    s.cancel();
+    if (next) setTimeout(next, AFTER_CANCEL_MS);
+  };
+  if (starting) onceStarted = cancel;
+  else cancel();
+}
+
+/** `u` was heard, failed or gave up: a cut that waited for it goes ahead. */
+function settle(u: SpeechSynthesisUtterance): boolean {
+  if (starting !== u) return false;
+  starting = undefined;
+  const waiting = onceStarted;
+  onceStarted = undefined;
+  waiting?.();
+  return waiting !== undefined;
+}
 
 function queue(s: SpeechSynthesis, utterances: SpeechSynthesisUtterance[], retry = true): void {
   playing = utterances;
-  const busy = s.speaking || s.pending;
-  if (busy) s.cancel();
-  let started = false;
-  const first = utterances[0]!;
-  const onstart = first.onstart;
-  first.onstart = function (event) {
-    started = true;
-    onstart?.call(this, event);
-  };
+  utterances.forEach((u, i) => {
+    const { onstart, onend, onerror } = u;
+    u.onstart = function (event) {
+      setStuck(false);
+      onstart?.call(this, event);
+      settle(u);
+    };
+    u.onend = function (event) {
+      onend?.call(this, event);
+      settle(u);
+      // The next line is on its way, and as fragile
+      if (playing === utterances) starting = utterances[i + 1];
+    };
+    u.onerror = function (event) {
+      settle(u);
+      onerror?.call(this, event);
+    };
+  });
   const start = () => {
     if (playing !== utterances) return; // something newer was asked meanwhile
+    const first = utterances[0]!;
+    starting = first;
     s.resume();
     utterances.forEach((u) => s.speak(u));
-    // Not started after a while: unstick once (cancel, then queue again)
-    if (retry) setTimeout(() => !started && playing === utterances && (s.cancel(), queue(s, utterances, false)), STALL_MS);
+    setTimeout(
+      () => {
+        if (starting !== first || settle(first)) return;
+        s.cancel();
+        // Not started after a while: unstick once (cancel, then queue again)
+        if (retry) queue(s, utterances, false);
+        else setStuck(true);
+      },
+      first.voice?.localService === false ? ONLINE_STALL_MS : STALL_MS,
+    );
   };
-  if (busy || Date.now() - stoppedAt < AFTER_CANCEL_MS) setTimeout(start, AFTER_CANCEL_MS);
+  if (starting || s.speaking || s.pending) cut(s, start);
+  else if (Date.now() - stoppedAt < AFTER_CANCEL_MS) setTimeout(start, AFTER_CANCEL_MS);
   else start();
+}
+
+// A page opened or reloaded may not speak before the first tap: what was refused is read then
+let refused: (() => void) | undefined;
+function afterTap(read: () => void): void {
+  if (!refused) {
+    const tapped = () => {
+      document.removeEventListener('click', tapped);
+      document.removeEventListener('keydown', tapped);
+      const again = refused;
+      refused = undefined;
+      // After what the tap itself does: it may ask for another sound, or leave
+      setTimeout(() => again?.());
+    };
+    document.addEventListener('click', tapped);
+    document.addEventListener('keydown', tapped);
+  }
+  refused = read;
 }
 
 function utterance(text: string, voice: SpeechSynthesisVoice | undefined, rate = 1, lang = LANG): SpeechSynthesisUtterance {
@@ -137,8 +221,9 @@ export function speakLines(
 export function stopSpeaking(): void {
   playing = [];
   const s = current();
-  if (s?.speaking || s?.pending) stoppedAt = Date.now();
-  s?.cancel();
+  if (!s) return;
+  if (starting || s.speaking || s.pending) cut(s);
+  else s.cancel();
 }
 
 export function speak(text: string, options: { rate?: number } = {}): void {
@@ -160,6 +245,7 @@ function speakWith(s: SpeechSynthesis, voice: SpeechSynthesisVoice, text: string
   utterances[0]!.onerror = (event) => {
     if (event.error === 'interrupted' || event.error === 'canceled') return;
     if (playing !== utterances) return; // stopped or replaced meanwhile: the learner may be recording
+    if (event.error === 'not-allowed') return afterTap(() => playing === utterances && speakWith(s, voice, text, rate, lang));
     queue(s, [utterance(text, undefined, rate, lang)]);
   };
   queue(s, utterances);
