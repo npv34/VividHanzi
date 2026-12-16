@@ -3,7 +3,7 @@ import { newLessonId, type CourseContent, type LessonContent } from '../../../..
 const allIds = (course: CourseContent) =>
   new Set(course.chapters.flatMap((chapter) => [chapter.id, ...chapter.lessons.map((lesson) => lesson.id)]))
 
-function swap<T>(items: T[], index: number, offset: -1 | 1): T[] {
+export function swap<T>(items: T[], index: number, offset: -1 | 1): T[] {
   const target = index + offset
   if (target < 0 || target >= items.length) return items
   const next = [...items]

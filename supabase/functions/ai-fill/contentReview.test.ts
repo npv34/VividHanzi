@@ -50,6 +50,12 @@ it('tells AI how readings and lessons write pinyin', () => {
   expect(buildContentReviewRequest([unit('a')], 'm').messages[0]!.content).toContain('chỉ gồm lỗi')
 })
 
+it('asks AI to check the theory, the examples and the quizzes of a lecture', () => {
+  const prompt = buildContentReviewRequest([unit('a')], 'm').messages[0]!.content
+  const lessonLine = prompt.split('\n').find((line) => line.startsWith('- "lesson"'))!
+  for (const part of ['"lecture"', 'lý thuyết', 'ví dụ', 'câu đố', 'hiểu nhầm']) expect(lessonLine).toContain(part)
+})
+
 describe('parseReviewReply', () => {
   it('keeps asked ids only, clears issues of ok units, caps issues at 3, leaves out missing units', () => {
     const body = reply({

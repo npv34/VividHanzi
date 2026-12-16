@@ -97,6 +97,23 @@ describe('Lesson page', () => {
     expect(screen.getByRole('link', { name: 'Continue: Từ vựng 2' })).toHaveAttribute('href', '/courses/k/lessons/l1~v2')
   })
 
+  it('shows the lecture first, with its block count, and continues at it', async () => {
+    const say = { type: 'say', text: { vi: 'Xin chào' }, examples: [] }
+    const lecture = { ...course, chapters: [{ ...course.chapters[0]!, lessons: [{ ...course.chapters[0]!.lessons[0]!, lecture: [say, say, say] }] }] }
+    renderWithProviders(<AppRoutes />, {
+      path: '/courses/k/lessons/l1',
+      storage: memoryStorage(),
+      contentConfig: config,
+      fetchFn: createFakeFetch([
+        [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'k', version: 1 }])],
+        [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: lecture }])],
+      ]).fetch,
+    })
+    expect(await screen.findByRole('link', { name: /^Bài giảng, in progress, A short talk before you practise, 3 parts$/ })).toBeInTheDocument()
+    expect(screen.getByText('0/5 parts')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Continue: Bài giảng' })).toHaveAttribute('href', '/courses/k/lessons/l1~l')
+  })
+
   it('a locked lesson says so and has no part links', async () => {
     open('/courses/k/lessons/l2')
     expect(await screen.findByText('Finish the previous lesson to open this one.')).toBeInTheDocument()

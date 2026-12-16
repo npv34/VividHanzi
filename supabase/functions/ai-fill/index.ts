@@ -7,6 +7,7 @@ import { createProviderCaller, loadActiveProvider, type ProviderOutcome } from '
 import { buildLessonRequest, buildOutlineRequest, parseCourseLessonRequest, parseCourseOutlineRequest, parseLessonReply, parseOutlineReply } from './courseImport.ts'
 import { buildGrammarNoteRequest, buildPinyinRequest, buildQuestionsRequest, parseGrammarNoteReply, parseGrammarNoteRequest, parsePinyinReply, parsePinyinRequest, parseQuestionsReply, parseQuestionsRequest } from './reviewFixes.ts'
 import { buildReviseRequest, parseReviseReply, parseReviseRequest } from './revise.ts'
+import { buildLectureRequest, parseLectureReply, parseLectureRequest } from './lecture.ts'
 import { buildContentReviewRequest, parseContentReviewRequest, parseReviewReply } from './contentReview.ts'
 
 const corsHeaders = {
@@ -50,6 +51,7 @@ Deno.serve(async (request: Request) => {
     : bodyKind === 'questions' ? parseQuestionsRequest(body)
     : bodyKind === 'content_review' ? parseContentReviewRequest(body)
     : bodyKind === 'course_revise' ? parseReviseRequest(body)
+    : bodyKind === 'course_lecture' ? parseLectureRequest(body)
     : parseAiFillRequest(body)
   if (!parsed.ok) return respond(parsed.status, { error: parsed.error })
   const requestKind = parsed.kind
@@ -149,6 +151,15 @@ Deno.serve(async (request: Request) => {
       (reply) => parseQuestionsReply(reply, questionsRequest.count),
     )
     return 'result' in outcome ? respond(200, { questions: outcome.result }) : failWith(outcome)
+  }
+
+  if (parsed.kind === 'course_lecture') {
+    const lectureRequest = parsed
+    const outcome = await callWithRetry(
+      (jsonMode) => buildLectureRequest(lectureRequest, provider.model, { jsonMode }),
+      parseLectureReply,
+    )
+    return 'result' in outcome ? respond(200, { blocks: outcome.result }) : failWith(outcome)
   }
 
   const { kind, items } = parsed

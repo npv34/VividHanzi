@@ -1,23 +1,21 @@
 import { isRecord } from '../../lib/guards.ts'
 import { splitSyllables } from '../../lib/tones.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
+import { parseLecture, lectureErrors, type LectureBlock } from './lecture.ts'
 import { isValidSlug, parseLocalizedText } from './localized.ts'
+import { hasDuplicateOptions, parseQuestion, type LessonQuestion } from './question.ts'
 import { parseReadingContent, validateReading, wordPinyinProblem, type ReadingContent, type ReadingContentWord } from './reading.ts'
 import type { LocalizedText } from './types.ts'
 
 const HAN = /\p{Script=Han}/u
+
+export { hasDuplicateOptions, type LessonQuestion }
 
 export interface LessonSentence {
   words: ReadingContentWord[]
   translation: LocalizedText
   /** Index of the word used for fill-in-the-blank. */
   blank?: number
-}
-
-export interface LessonQuestion {
-  prompt: LocalizedText
-  options: LocalizedText[]
-  answer: number
 }
 
 export interface LessonContent {
@@ -29,6 +27,7 @@ export interface LessonContent {
   sentences: LessonSentence[]
   dialogue: ReadingContent | null
   questions: LessonQuestion[]
+  lecture?: LectureBlock[]
 }
 
 export interface CourseChapter {
@@ -42,6 +41,7 @@ export interface CourseContent {
   description: LocalizedText
   level: number | null
   chapters: CourseChapter[]
+  intro?: true
 }
 
 export function emptyCourse(): CourseContent {
@@ -88,16 +88,6 @@ function parseSentence(value: unknown): LessonSentence | null {
   return { words, translation, ...(hasBlank && { blank }) }
 }
 
-function parseQuestion(value: unknown): LessonQuestion | null {
-  if (!isRecord(value) || !Array.isArray(value.options)) return null
-  const prompt = parseLocalizedText(value.prompt)
-  const options = value.options.map(parseLocalizedText)
-  if (!prompt || options.length < 2 || options.some((option) => option === null)) return null
-  const { answer } = value
-  if (typeof answer !== 'number' || !Number.isInteger(answer) || answer < 0 || answer >= options.length) return null
-  return { prompt, options: options as LocalizedText[], answer }
-}
-
 function parseLesson(value: unknown): LessonContent | null {
   if (!isRecord(value) || typeof value.id !== 'string') return null
   const title = parseLocalizedText(value.title)
@@ -115,6 +105,7 @@ function parseLesson(value: unknown): LessonContent | null {
       }
     }
   }
+  const lecture = parseLecture(value.lecture)
   return {
     id: value.id,
     title,
@@ -124,6 +115,7 @@ function parseLesson(value: unknown): LessonContent | null {
     sentences: list(value.sentences).map(parseSentence).filter((s): s is LessonSentence => s !== null),
     dialogue,
     questions: list(value.questions).map(parseQuestion).filter((q): q is LessonQuestion => q !== null),
+    ...(lecture && { lecture }),
   }
 }
 
@@ -159,13 +151,8 @@ export function parseCourseContent(data: unknown): CourseContent | null {
     description: parseLocalizedText(data.description) ?? { vi: '' },
     level: typeof level === 'number' && Number.isInteger(level) && level >= 1 && level <= 6 ? level : null,
     chapters,
+    ...(data.intro === true && { intro: true as const }),
   }
-}
-
-/** Two options with the same text would both be correct. */
-export function hasDuplicateOptions(question: LessonQuestion): boolean {
-  const texts = question.options.map((option) => option.vi.trim().toLowerCase())
-  return new Set(texts).size !== texts.length
 }
 
 function noVi(text: LocalizedText | undefined): boolean {
@@ -206,8 +193,9 @@ export function validateCourseLocated(content: CourseContent): { errors: CourseI
       const at = `Chương ${c} bài ${li + 1}`
       const push = (message: string) => add(message, chapter.id, lesson.id)
       if (noVi(lesson.title)) push(`${at} thiếu tên tiếng Việt`)
-      if (lesson.words.length === 0) push(`${at} chưa có từ mới nào`)
+      if (lesson.words.length === 0 && !lesson.lecture) push(`${at} chưa có từ mới nào`)
       noMeaning += new Set(lesson.words.filter((id) => noVi(lesson.meanings?.[id]))).size
+      for (const error of lectureErrors(lesson.lecture ?? [])) push(`${at} bài giảng ${error}`)
       lesson.sentences.forEach((sentence, si) => {
         if (noVi(sentence.translation)) push(`${at} câu mẫu ${si + 1} thiếu bản dịch tiếng Việt`)
         for (const word of sentence.words) {

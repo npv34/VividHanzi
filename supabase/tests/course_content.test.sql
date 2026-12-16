@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(26);
 
 create temp table b as select '{
   "title":{"vi":"Khoá"},
@@ -24,6 +24,11 @@ select is(public.content_missing_vi('course', (select jsonb_set(d, '{chapters,0,
 select is(public.content_missing_vi('course', (select d #- '{chapters,0,lessons,0,questions,0,prompt,vi}' from b)), true, 'câu hỏi thiếu prompt');
 select is(public.content_missing_vi('course', (select d #- '{chapters,0,lessons,0,questions,0,options,1,vi}' from b)), true, 'một phương án thiếu vi');
 select is(public.content_missing_vi('course', (select d #- '{chapters,0,lessons,0,dialogue,title,translation,vi}' from b)), true, 'hội thoại thiếu tên');
+
+select is(public.content_missing_vi('course', (select jsonb_set(d, '{chapters,0,lessons,0}', '{"id":"l2","title":{"vi":"Giảng"},"words":[],"lecture":[{"type":"say","text":{"vi":"Lời"},"examples":[]},{"type":"ask","question":{"prompt":{"vi":"hỏi"},"options":[{"vi":"A"},{"vi":"B"}],"answer":0}}]}') from b)), false, 'bài chỉ có bài giảng');
+select is(public.content_missing_vi('course', (select jsonb_set(d, '{chapters,0,lessons,0,lecture}', '[{"type":"say","text":{"vi":" "},"examples":[]}]') from b)), true, 'say thiếu vi');
+select is(public.content_missing_vi('course', (select jsonb_set(d, '{chapters,0,lessons,0,lecture}', '[{"type":"ask","question":{"prompt":{"vi":""},"options":[{"vi":"A"},{"vi":"B"}],"answer":0}}]') from b)), true, 'ask thiếu đề');
+select is(public.content_missing_vi('course', (select jsonb_set(d, '{chapters,0,lessons,0,lecture}', '[{"type":"ask","question":{"prompt":{"vi":"h"},"options":[{"vi":"A"},{"vi":""}],"answer":0}}]') from b)), true, 'ask thiếu phương án');
 select is(public.content_missing_vi('course', (select d #- '{chapters,0,lessons,0,dialogue,paragraphs,0,sentences,0,translation,vi}' from b)), true, 'hội thoại thiếu dịch câu');
 select is(public.content_missing_vi('course', (select jsonb_set(d, '{chapters,0}', '5') from b)), true, 'chương sai kiểu');
 select is(public.content_missing_vi('course', (select jsonb_set(d, '{chapters,0,lessons,0,sentences}', '[3]') from b)), true, 'câu sai kiểu');

@@ -2,7 +2,8 @@
 // active AI provider, at most one per learner per week. Never writes ai_usage.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { createProviderCaller, loadActiveProvider } from '../_shared/aiProvider.ts'
-import { buildInsightRequest, isOverWeeklyLimit, isPeekRequest, parseInsightReply, parseInsightSummary, readInsightBody, weekOf } from './insight.ts'
+import { readJsonBody } from '../_shared/readBody.ts'
+import { buildInsightRequest, isOverWeeklyLimit, isPeekRequest, parseInsightReply, parseInsightSummary, weekOf } from './insight.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -40,7 +41,7 @@ Deno.serve(async (request: Request) => {
   if (existingError) return respond(500, { error: 'server_error' })
   if (existing) return respond(200, existing)
 
-  const read = await readInsightBody(request)
+  const read = await readJsonBody(request)
   if ('tooLarge' in read) return respond(413, { error: 'too_large' })
   const { body } = read
   if (isPeekRequest(body)) return respond(200, { none: true })

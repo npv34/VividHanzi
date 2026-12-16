@@ -50,14 +50,22 @@ const fetchFn = createFakeFetch([
 function CoursesLoaded() {
   return usePublishedCourses().courses.length > 0 ? <p>courses loaded</p> : null
 }
-const open = (storage = memoryStorage(), dueCount = 0) =>
+const lecture = (id: string) => ({ id, title: { vi: `Giảng ${id}` }, words: [], grammar: [], sentences: [], dialogue: null, questions: [], lecture: [{ type: 'say', text: { vi: 'Một' }, examples: [] }] })
+const introData = { title: { vi: 'Nhập môn' }, description: { vi: '' }, level: null, intro: true, chapters: [{ id: 'ci', title: { vi: 'Chương' }, lessons: [lecture('i1'), lecture('i2')] }] }
+/** An intro course published beside HSK 2 and HSK 1 (`withHsk` off: on its own). */
+const introFetch = (withHsk = true) =>
+  createFakeFetch([
+    [/select=content_id,kind/, jsonResponse([{ content_id: 'i', kind: 'course', slug: 'intro', version: 1 }, ...(withHsk ? [{ content_id: 'a', kind: 'course', slug: 'hsk2', version: 1 }, { content_id: 'b', kind: 'course', slug: 'hsk1', version: 1 }] : [])])],
+    [/select=content_id,data/, jsonResponse([{ content_id: 'i', data: introData }, ...(withHsk ? [{ content_id: 'a', data: course('Khoá 2', 2, ['m1']) }, { content_id: 'b', data: course('Khoá 1', 1, ['l1', 'l2']) }] : [])])],
+  ]).fetch
+const open = (storage = memoryStorage(), dueCount = 0, fetch = fetchFn) =>
   renderWithProviders(
     <>
       <CourseToday dueCount={dueCount} canReview={dueCount > 0} />
       <CoursesLoaded />
       <AppRoutes />
     </>,
-    { path: '/nowhere', storage, contentConfig: config, fetchFn },
+    { path: '/nowhere', storage, contentConfig: config, fetchFn: fetch },
   )
 const done = (...ids: string[]) => ({
   lessons: Object.fromEntries(ids.map((id) => [id, { status: 'done' as const, score: 1, at: '2026-01-01T00:00:00.000Z' }])),
@@ -83,6 +91,50 @@ describe('CourseToday', () => {
   it('day one: links to the placement test of the lowest-level course', async () => {
     open()
     expect(await screen.findByRole('link', { name: 'Placement test' })).toHaveAttribute('href', '/courses/hsk1/placement')
+  })
+
+  describe('with an intro course', () => {
+    it('day one: beginner opens the intro, placement goes to the lowest other course', async () => {
+      const storage = memoryStorage()
+      open(storage, 0, introFetch())
+      expect(await screen.findByRole('link', { name: 'Placement test' })).toHaveAttribute('href', '/courses/hsk1/placement')
+      await userEvent.setup().click(screen.getByRole('button', { name: "I'm a beginner" }))
+      await waitFor(() => expect(loadCourseProgress(storage).intro).toBeDefined())
+      expect(await screen.findByRole('link', { name: /^Continue:/ })).toHaveAttribute('href', expect.stringMatching(/^\/courses\/intro\/lessons\/i1~/))
+      expect(loadCourseProgress(storage).hsk1).toBeUndefined()
+    })
+
+    it('day one with a lecture-only course: no placement button', async () => {
+      const only = createFakeFetch([
+        [/select=content_id,kind/, jsonResponse([{ content_id: 'l', kind: 'course', slug: 'talk', version: 1 }])],
+        [/select=content_id,data/, jsonResponse([{ content_id: 'l', data: { ...introData, intro: false } }])],
+      ]).fetch
+      open(memoryStorage(), 0, only)
+      expect(await screen.findByRole('button', { name: "I'm a beginner" })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
+    })
+
+    it('day one with only the intro: no placement button', async () => {
+      open(memoryStorage(), 0, introFetch(false))
+      expect(await screen.findByRole('button', { name: "I'm a beginner" })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
+    })
+
+    it('finished: goes on to the course, also beside the review button', async () => {
+      const storage = memoryStorage()
+      saveCourseProgress({ intro: done('i1~b', 'i2~b') }, storage)
+      open(storage, 3, introFetch())
+      expect(await screen.findByRole('link', { name: 'Go to Khoá 1' })).toHaveAttribute('href', '/courses/hsk1')
+      expect(screen.getByRole('link', { name: 'Review today: 3 words' })).toBeInTheDocument()
+      expect(screen.queryByText("You've finished this course.")).not.toBeInTheDocument()
+    })
+
+    it('finished with nothing to go on to: as for any finished course', async () => {
+      const storage = memoryStorage()
+      saveCourseProgress({ intro: done('i1~b', 'i2~b') }, storage)
+      open(storage, 0, introFetch(false))
+      expect(await screen.findByText("You've finished this course.")).toBeInTheDocument()
+    })
   })
 
   it('day one: the goal chooser sets the daily goal', async () => {

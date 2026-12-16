@@ -5,6 +5,8 @@ import { isValidSlug } from '../../../../src/features/content/localized.ts'
 import { emptyReading, type ReadingContentWord } from '../../../../src/features/content/reading.ts'
 import type { LessonContent } from '../../../../src/features/content/course.ts'
 import type { TopicSetContent } from '../../../../src/features/content/topicSet.ts'
+import { useDictionary } from '../../../../src/features/dictionary/dictionaryContext.ts'
+import { getStudyItem } from '../../../../src/features/dictionary/studyItem.ts'
 import { grammarPoints } from '../../../../src/data/grammar.ts'
 import { text } from '../../text.ts'
 import { contentTitle, listContent } from '../contentApi.ts'
@@ -13,6 +15,8 @@ import { ReadingParagraphs } from '../reading/ReadingParagraphs.tsx'
 import { ReadingTextInput } from '../reading/ReadingTextInput.tsx'
 import { TopicSetItems } from '../topicSet/TopicSetItems.tsx'
 import { Tabs } from '../../components/Tabs.tsx'
+import { LectureDraftDialog } from './LectureDraftDialog.tsx'
+import { LessonLecture } from './LessonLecture.tsx'
 import { LessonQuestions } from './LessonQuestions.tsx'
 import { LessonSentences } from './LessonSentences.tsx'
 import { ordered } from './ordered.ts'
@@ -25,10 +29,14 @@ type Props = {
   /** Gets a function of the lesson as it is when applied: the editor's handlers can run after an await. */
   onChange: (update: (lesson: LessonContent) => LessonContent) => void
   client: SupabaseClient
+  /** Learners may already have finished it. */
+  published?: boolean
   /** Text a review item points at (a word or a sentence): shown and focused when `n` changes. */
   focus?: { text: string; n: number }
   /** Given only while the course can be edited and no import runs: shows the "rebuild from PDF" button. */
   onRebuild?: () => void
+  /** The lesson as it is when called. Given only while the course can be edited: the AI draft of the lecture needs it. */
+  lessonNow?: () => LessonContent | undefined
 }
 
 const textOf = (el: Element) => Array.from(el.querySelectorAll('[role="group"] button'), (b) => b.textContent ?? '').join('')
@@ -41,12 +49,13 @@ function findTarget(root: HTMLElement, target: string): HTMLElement | null {
   return words.find((b) => b.textContent === target) ?? words.find((b) => b.getAttribute('aria-invalid') === 'true') ?? words[0] ?? null
 }
 
-/** Everything of one lesson: title, words, grammar, example sentences, dialogue and questions. */
-export function LessonEditor({ lesson, onChange, client, focus, onRebuild }: Props) {
+/** Everything of one lesson: title, lecture, words, grammar, example sentences, dialogue and questions. */
+export function LessonEditor({ lesson, onChange, client, published, focus, onRebuild, lessonNow }: Props) {
   const id = useId()
   const root = useRef<HTMLElement>(null)
   const pending = useRef<string | null>(null)
   const { annotate, failed: engineFailed } = useAnnotate()
+  const dictionary = useDictionary()
   const [newSlug, setNewSlug] = useState('')
   const [slugError, setSlugError] = useState<string | null>(null)
   const [extraNotes, setExtraNotes] = useState<[string, string][]>([])
@@ -167,10 +176,31 @@ export function LessonEditor({ lesson, onChange, client, focus, onRebuild }: Pro
         selected={tab}
         onSelect={setTab}
         tabs={[
+          { id: 'lecture', label: `${text.course.lesson.lecture} (${lesson.lecture?.length ?? 0})`, panel: (
+            // Without a block there is no lecture: an empty one would count as one in the validation
+            <LessonLecture
+              blocks={lesson.lecture ?? []}
+              onChange={(blocks) => patch({ lecture: blocks.length > 0 ? blocks : undefined })}
+              annotate={annotate}
+              aiDraft={
+                lessonNow && (
+                  <LectureDraftDialog
+                    client={client}
+                    lesson={lesson}
+                    words={lesson.words.flatMap((itemId) => getStudyItem(dictionary, itemId)?.entry.hanzi ?? [])}
+                    grammar={lesson.grammar.map((slug) => notes.get(slug) || slug)}
+                    lessonNow={lessonNow}
+                    onDraft={(lecture) => patch({ lecture })}
+                  />
+                )
+              }
+            />
+          ) },
           { id: 'words', label: `${text.course.lesson.words} (${lesson.words.length})`, panel: (
             <>
       <section aria-label={text.course.lesson.words} className="flex flex-col gap-3">
         <h3 className="text-lg font-semibold">{text.course.lesson.words}</h3>
+        {published && lesson.lecture && lesson.words.length === 0 && <p className="text-danger">{text.course.lesson.publishedNoWords}</p>}
         <TopicSetItems content={wordSet} onChange={(next) => patch({ words: next.itemIds, meanings: next.meanings })} />
       </section>
             </>

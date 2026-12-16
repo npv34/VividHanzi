@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_BODY_CHARS, MAX_WEEKLY_ATTEMPTS, buildInsightRequest, isOverWeeklyLimit, isPeekRequest, readInsightBody, parseInsightReply, parseInsightSummary, weekOf, type InsightSummary } from './insight.ts'
+import { MAX_WEEKLY_ATTEMPTS, buildInsightRequest, isOverWeeklyLimit, isPeekRequest, parseInsightReply, parseInsightSummary, weekOf, type InsightSummary } from './insight.ts'
 
 const example = {
   language: 'vi',
@@ -118,20 +118,6 @@ describe('weekOf', () => {
     expect(weekOf(new Date('2026-12-13T16:30:00Z'))).toBe('2026-12-07')
     expect(weekOf(new Date('2026-12-20T16:59:00Z'))).toBe('2026-12-14')
     expect(weekOf(new Date('2027-01-01T03:00:00Z'))).toBe('2026-12-28')
-  })
-})
-
-describe('readInsightBody', () => {
-  const post = (body: string, headers: Record<string, string> = {}) => new Request('http://x/', { method: 'POST', body, headers })
-  it('parses a body up to 16 KB and returns null for junk', async () => {
-    expect(MAX_BODY_CHARS).toBe(16 * 1024)
-    expect(await readInsightBody(post('{"peek":true}'))).toEqual({ body: { peek: true } })
-    expect(await readInsightBody(post('not json'))).toEqual({ body: null })
-    expect(await readInsightBody(post(`"${'a'.repeat(MAX_BODY_CHARS - 2)}"`))).toEqual({ body: 'a'.repeat(MAX_BODY_CHARS - 2) })
-  })
-  it('refuses a larger body, by its header or by its actual length', async () => {
-    expect(await readInsightBody(post('{}', { 'Content-Length': String(MAX_BODY_CHARS + 1) }))).toEqual({ tooLarge: true })
-    expect(await readInsightBody(post(`"${'a'.repeat(MAX_BODY_CHARS)}"`))).toEqual({ tooLarge: true })
   })
 })
 

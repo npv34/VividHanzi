@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seededRandom } from '../../lib/random.ts'
 import type { LessonContent, LessonSentence } from '../content/course.ts'
+import type { LectureBlock } from '../content/lecture.ts'
 import type { StudyItem, StudyItemId } from '../dictionary/studyItem.ts'
 import type { GrammarNote } from '../grammar/types.ts'
 import { dictionaryMeanings, type MeaningResolver } from '../meanings/resolveMeaning.ts'
@@ -242,6 +243,39 @@ describe('buildLessonSteps: speak step', () => {
   it('adds none when the device cannot record, or the part has no sentence', () => {
     expect(speakSteps(run(full, true, 1, false))).toHaveLength(0)
     expect(speakSteps(run({ ...full, sentences: [] }, true, 1, true))).toHaveLength(0)
+  })
+})
+
+describe('lecture steps', () => {
+  const say = (n: number): LectureBlock => ({ type: 'say', text: { vi: `Đoạn ${n}` }, examples: [] })
+  const ask = (listen?: string): LectureBlock => ({ type: 'ask', question: full.questions[0]!, ...(listen && { listen }) })
+  const blocks = [say(1), ask(), ask('马'), say(2)]
+  const empty = { ...full, words: [], grammar: [], sentences: [], dialogue: null, questions: [] }
+
+  it.each(['l1~l', 'l1~b'])('%s gives every block in order, all 30 of them', (id) => {
+    const lecture = Array.from({ length: 30 }, (_, i) => (i % 3 === 2 ? ask() : say(i)))
+    expect(run({ ...empty, id, lecture })).toEqual(
+      lecture.map((block) => ({ kind: block.type === 'say' ? 'lecture' : 'lecture-ask', block, section: 'lecture' })),
+    )
+  })
+  it('leaves out the questions to hear without a Chinese voice', () => {
+    const blocksOf = (canSpeak: boolean) => run({ ...empty, id: 'l1~b', lecture: blocks }, canSpeak).map((s) => 'block' in s && s.block)
+    expect(blocksOf(true)).toEqual(blocks)
+    expect(blocksOf(false)).toEqual([blocks[0], blocks[1], blocks[3]])
+  })
+  it('leaves out a question with two identical options', () => {
+    const twice: LectureBlock = { type: 'ask', question: { prompt: { vi: 'q' }, options: [{ vi: 'a' }, { vi: 'a' }], answer: 0 } }
+    expect(run({ ...empty, id: 'l1~b', lecture: [twice, say(1)] })).toHaveLength(1)
+  })
+  it('an unsplit lesson (preview) gets them first, then its usual steps unchanged', () => {
+    const steps = run({ ...full, lecture: blocks })
+    expect(steps.slice(0, 4).map((s) => s.section)).toEqual(Array(4).fill('lecture'))
+    expect(steps.slice(4)).toEqual(run(full))
+  })
+  it('never reach a quiz', () => {
+    const deps = { items: (id: StudyItemId) => items.get(id), grammar: () => note, pool, canSpeak: true, random: seededRandom(3), meanings: dictionaryMeanings }
+    expect(quizSteps({ ...full, lecture: blocks }, deps, 100).some((s) => s.section === 'lecture')).toBe(false)
+    expect(run({ ...full, id: 'l1~t', lecture: blocks }).some((s) => 'block' in s)).toBe(false)
   })
 })
 

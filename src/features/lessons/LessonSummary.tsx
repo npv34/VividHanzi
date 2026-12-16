@@ -30,19 +30,22 @@ export const PASS_SCORE = 0.8
 
 type LessonSummaryProps = {
   score: number
+  /** Instead of the PASS_SCORE rule: a lecture is done at its end, whatever the score. */
+  passed?: boolean
   newWords: number
   missed: readonly StudyItem[]
   onRetry: () => void
   onExit: () => void
   /** Plan 4 wires "next lesson"; without it the button is not shown. */
   onNext?: () => void
+  /** Text of the next button, instead of "Next part". */
+  nextLabel?: string
 }
 
-export function LessonSummary({ score, newWords, missed, onRetry, onExit, onNext }: LessonSummaryProps) {
+export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, missed, onRetry, onExit, onNext, nextLabel }: LessonSummaryProps) {
   const meanings = useMeaning()
   const { progress } = useProgress()
   const streak = getCurrentStreak(progress.activity, new Date())
-  const passed = score >= PASS_SCORE
   useFeedbackSound('finish')
   const tiles = [
     { label: t('lesson.summary.accuracyLabel'), value: `${Math.round(score * 100)}%` },
@@ -86,7 +89,7 @@ export function LessonSummary({ score, newWords, missed, onRetry, onExit, onNext
       <ActionBar>
         <div className="flex flex-col gap-3">
           {!passed && <Button onClick={onRetry}>{t('lesson.summary.retry')}</Button>}
-          {passed && onNext && <Button onClick={onNext}>{t('lesson.summary.next')}</Button>}
+          {passed && onNext && <Button onClick={onNext}>{nextLabel ?? t('lesson.summary.next')}</Button>}
           <Button variant={passed && !onNext ? 'primary' : 'secondary'} onClick={onExit}>
             {t('lesson.summary.later')}
           </Button>

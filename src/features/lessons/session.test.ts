@@ -53,6 +53,21 @@ describe('lesson session', () => {
     expect(options[answer]?.vi).toBe('B')
   })
 
+  it('a lecture question is graded and comes back reordered with its right answer; the talk is not graded', () => {
+    const talk: LessonStep = { kind: 'lecture', block: { type: 'say', text: { vi: 'x' }, examples: [] }, section: 'lecture' }
+    const question = { prompt: { vi: 'q' }, options: [{ vi: 'A' }, { vi: 'B' }, { vi: 'C' }], answer: 1 }
+    const quiz: LessonStep = { kind: 'lecture-ask', block: { type: 'ask', question, listen: '马' }, section: 'lecture' }
+    expect([isGraded(talk), isGraded(quiz)]).toEqual([false, true])
+    const s = answerStep(startLessonSession([quiz]), false)
+    expect(s.firstTry).toEqual({ correct: 0, graded: 1 })
+    const retry = s.queue[1]!
+    if (retry.kind !== 'lecture-ask') throw new Error('not a retry of the question')
+    const { options, answer } = retry.block.question
+    expect(options.map((o) => o.vi)).not.toEqual(['A', 'B', 'C'])
+    expect(options[answer]?.vi).toBe('B')
+    expect(retry.block.listen).toBe('马')
+  })
+
   it('retries a step at most twice, and missed has no duplicates', () => {
     let s = startLessonSession([drill('b')])
     for (let i = 0; i < 3; i++) s = answerStep(s, false)

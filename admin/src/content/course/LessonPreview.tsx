@@ -39,7 +39,7 @@ export function LessonPreview({ lesson }: { lesson: LessonContent }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [session])
 
-  if (lesson.words.length === 0) return <p className="text-ink-muted">{text.course.previewEmpty}</p>
+  if (lesson.words.length === 0 && !lesson.lecture) return <p className="text-ink-muted">{text.course.previewEmpty}</p>
   if (session === null) return <Button variant="secondary" onClick={() => setSession(Date.now())}>{text.course.preview}</Button>
   return (
     <div className="rounded-xl border border-line p-4">

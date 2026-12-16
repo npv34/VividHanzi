@@ -83,7 +83,8 @@ table, irreversibly: export any old readings before running `db push`.
 
 `admin-users` is the Edge Function that bans and unbans accounts; it refuses
 to ban an admin (demote them first). The service role key is used only inside
-the Edge Functions `admin-users`, `ai-fill` and `learner-insight`; Supabase
+the Edge Functions `admin-users`, `ai-fill`, `learner-insight` and
+`lecture-ask`; Supabase
 provides it to them as `SUPABASE_SERVICE_ROLE_KEY`. Never put that key in a `.env`
 file or in browser code. The function is deployed with JWT verification on
 (`supabase/config.jsonc`), and it also checks that the caller is an admin.
@@ -99,6 +100,7 @@ the admin UI; the key itself is a Supabase secret.
 npx supabase db push                               # 1. creates the AI tables
 npx supabase functions deploy ai-fill
 npx supabase functions deploy learner-insight      # weekly study notes for learners
+npx supabase functions deploy lecture-ask          # learners' questions inside a lecture
 npx supabase secrets set AI_KEY_OPENAI=sk-...      # name must match key_secret
 ```
 
@@ -134,6 +136,26 @@ viên" on the AI page. Each learner who studied that week costs at most one AI
 call per week, and at most 3 attempts a week, failed ones included (then
 `429 weekly_limit`); these calls do not count against the daily limit. Only the study
 numbers are sent to the provider, never a name, email or user id.
+
+### Asking the AI teacher
+
+`lecture-ask` answers a learner's question about the lecture block on screen,
+with the same active provider. It is off until an admin turns on "Học viên hỏi
+giảng viên AI trong bài giảng" on the AI page. While it is off, learners see no
+button; a signed-out learner sees a link to sign in only while it is on.
+
+- Limits: 10 questions per learner per day and 500 per day for the whole app.
+  The day starts at 00:00 in Vietnam. They are constants in
+  `supabase/functions/lecture-ask/ask.ts`; the learner app and the AI page
+  state them too.
+- These questions do not count against the teachers' daily AI limit.
+- The app limit caps the cost, not availability: anyone can create an account,
+  and 50 accounts asking 10 questions each use up the day for everybody.
+- A provider HTTP error or network error gives the question back. A timeout or
+  an unreadable reply counts, since it may have been billed.
+- The provider gets the lesson title, the block, the question and at most two
+  earlier exchanges about that block, never a name, email or user id. Questions
+  and answers are not stored or logged; only the number asked per day is kept.
 
 ## Import a PDF textbook
 
@@ -231,6 +253,47 @@ teacher only adds the Vietnamese translation. Examples a teacher writes
 themselves need a Vietnamese translation too. Unpublishing a built-in grammar
 note brings back the app's original version.
 
+### Lectures
+
+A lesson can start with a lecture ("Bài giảng" tab in the lesson editor): up to
+30 blocks, one phone screen each.
+
+- **Lời giảng**: a short talk (Vietnamese required, at most 600 characters)
+  with up to 4 examples. Pinyin is filled in from the hanzi; check it. "Đọc
+  theo" lets the learner record the first example, "cách viết" shows its
+  strokes (it must be a single hanzi).
+- **Câu đố**: a question with its options, optionally hanzi the device reads
+  aloud, and an explanation shown after the answer. A wrong one is asked again
+  at the end.
+
+Keep hanzi and pinyin in the examples, not in the talk: the talk is read by the
+device's Vietnamese voice, which misreads them. To show a sound, use a hanzi
+that has it (知 for zh), since a voice cannot read a lone consonant.
+
+"AI soạn bài giảng" drafts the blocks from "Bài này cần giảng gì?". It costs
+one AI call and can take up to a minute; the dialog can be closed meanwhile,
+but stay in the course. An existing lecture is replaced only after you agree.
+The draft is not saved by itself: read it, fix it, then save. The reviewer
+reads the whole lecture on the review page ("Đọc bài giảng").
+
+A lesson needs new words or a lecture. Where a lesson has both, the lecture is
+optional for learners and suggested first, so adding one to a published lesson
+does not reopen that lesson for those who finished it. Adding words to a
+lecture-only lesson does reopen it: add the new lesson at the end of the
+course, not before where learners are. A lesson inserted before them pulls
+them back to it and can relock a lesson. To add theory to a running course,
+put the lecture inside an existing lesson that has words. A lecture is
+finished by reaching its end, whatever the score.
+
+### The intro course
+
+Tick "Khoá nhập môn cho người mới" in the course information. The course then
+comes first in the list, "Mới bắt đầu" on a newcomer's Home opens it, and it
+has no placement test ("Kiểm tra xếp lớp" goes to the lowest other course).
+When it is finished the learner is sent on to a course in progress, else their
+class's course, else the lowest one. No other course is locked behind it. Use
+one intro course only.
+
 ### Readings
 
 A reading is written by pasting its Chinese text, not by typing every word:
@@ -317,6 +380,37 @@ Run `npx supabase db push` (the migrations) before or together with deploying
 the learner app. Until then, the learner app's request for published content
 fails harmlessly with 404s in the console.
 
+### Releasing lectures and the intro course
+
+Merging (pushing) to `main` deploys the learner app by itself
+(`.github/workflows/deploy.yml`), and a Cloudflare Pages project connected to
+the repo builds the admin app too. So do steps 1 to 3 from the branch
+**before merging**, and merge for step 4. Everyone must reload any open admin
+tab before writing or reviewing a lecture: old admin code silently drops
+lectures when it saves, and shows no change when reviewing.
+
+In this order:
+
+1. `npx supabase db push`: `20261220000001_course_lecture.sql` and
+   `20261220000002_lecture_ask.sql`.
+2. Deploy `lecture-ask`, `ai-fill` (lecture drafts and the review of lectures)
+   and `learner-insight` (its request reader moved to `_shared/`).
+3. Check `lecture-ask` signed out: `{"peek": true}` must answer 200, and a
+   question must answer 401.
+
+   ```bash
+   URL=https://<project>.supabase.co/functions/v1/lecture-ask
+   curl -i "$URL" -H "apikey: <publishable key>" -H 'Content-Type: application/json' \
+     -d '{"peek":true}'
+   curl -i "$URL" -H "apikey: <publishable key>" -H 'Content-Type: application/json' \
+     -d '{"language":"vi","lesson":"x","block":"x","question":"x","history":[]}'
+   ```
+4. Merge to `main`: the learner app and the admin app deploy.
+5. Only then publish the intro course. An older app ignores lectures and would
+   show it as an empty course. A teacher should read every lesson and listen to
+   it on a phone first.
+6. Turn on "Học viên hỏi giảng viên AI trong bài giảng" when you want it.
+
 ## Security notes
 
 - Permissions are enforced by row level security and SQL functions in the
@@ -327,8 +421,8 @@ fails harmlessly with 404s in the console.
   access token to expire (1 hour at most), so the learner app keeps working
   until then. Admins cannot be banned; demote them first.
 - A teacher can save and submit only drafts they wrote; admins can edit any.
-- The service role key exists only inside the `admin-users`, `ai-fill` and
-  `learner-insight` Edge Functions.
+- The service role key exists only inside the `admin-users`, `ai-fill`,
+  `learner-insight` and `lecture-ask` Edge Functions.
 
 ## Deleting drafts
 

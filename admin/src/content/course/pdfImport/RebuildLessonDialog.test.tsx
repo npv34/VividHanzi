@@ -103,8 +103,21 @@ describe('RebuildLessonDialog', () => {
     expect(callCourseLesson.mock.calls[0]![2]).toBe('Bài một')
     expect(course.chapters[0]!.lessons.map((l) => l.id)).toEqual(['l1', 'l2'])
     expect(course.chapters[0]!.lessons[0]).toMatchObject({ words: ['w1'], title: { vi: 'Tên của cô', en: 'Mine' } })
+    expect(Object.keys(course.chapters[0]!.lessons[0]!)).not.toContain('lecture')
     expect(onReviewsChanged).toHaveBeenCalled()
     expect(success).toHaveBeenCalledWith('Đã dựng lại bài.')
+  })
+
+  it('keeps the lecture the lesson has', async () => {
+    const lecture = [{ type: 'say' as const, text: { vi: 'Lời giảng' }, examples: [] }]
+    course.chapters[0]!.lessons[0]!.lecture = lecture
+    saveRecord('c1', record())
+    const user = userEvent.setup()
+    renderDialog()
+    await choose(user)
+    await user.click(await screen.findByRole('button', { name: 'Dựng lại (1 lượt AI)' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(course.chapters[0]!.lessons[0]).toMatchObject({ words: ['w1'], lecture })
   })
 
   it('replaces the old review items of the lesson with the new ones', async () => {

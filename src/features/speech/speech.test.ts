@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SLOW_RATE, canSpeak, pickChineseVoice, speak, speakLines, stopSpeaking } from './speech';
+import { SLOW_RATE, canSpeak, canSpeakVietnamese, pickChineseVoice, speak, speakLines, speakVietnamese, stopSpeaking } from './speech';
 
 const voice = (lang: string, name = lang) => ({ lang, name }) as SpeechSynthesisVoice;
 
@@ -217,5 +217,60 @@ describe('canSpeak / speak', () => {
     list.push(voice('zh-CN'));
     listeners.voiceschanged?.();
     expect(m.canSpeak()).toBe(true);
+  });
+});
+
+describe('speakVietnamese', () => {
+  it('reads with a Vietnamese voice, and does nothing without one', () => {
+    const none = install([voice('zh-CN'), voice('en-US')]).fake;
+    expect(canSpeakVietnamese()).toBe(false);
+    speakVietnamese('Xin chào');
+    expect(none.speak).not.toHaveBeenCalled();
+
+    const vn = voice('vi_VN');
+    const { fake } = install([voice('zh-CN'), vn]);
+    expect(canSpeakVietnamese()).toBe(true);
+    speakVietnamese('Xin chào');
+    expect(fake.speak.mock.calls[0]?.[0]).toMatchObject({ text: 'Xin chào', lang: 'vi-VN', voice: vn });
+  });
+
+  it.each([
+    ['Vietnamese cancels Chinese', () => speak('你好'), () => speakVietnamese('Xin chào'), 'Xin chào'],
+    ['Chinese cancels Vietnamese', () => speakVietnamese('Xin chào'), () => speak('你好'), '你好'],
+  ])('%s: one queue', (_name, first, second, last) => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN'), voice('vi-VN')]);
+    first();
+    fake.speaking = true;
+    second();
+    expect(fake.cancel).toHaveBeenCalledTimes(1);
+    expect(fake.speak).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(100);
+    expect(fake.speak).toHaveBeenCalledTimes(2);
+    expect(fake.speak.mock.calls[1]?.[0]).toMatchObject({ text: last });
+    vi.useRealTimers();
+  });
+
+  it('a voice that fails after it was stopped does not start again (the learner may be recording)', () => {
+    const { fake } = install([voice('vi-VN')]);
+    speakVietnamese('Xin chào');
+    const u = fake.speak.mock.calls[0]?.[0] as FakeUtterance & { onerror: (e: { error: string }) => void };
+    stopSpeaking();
+    u.onerror({ error: 'network' });
+    expect(fake.speak).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits a moment after a stop that cut something: Chrome would drop it (the next block of a lecture)', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('vi-VN')]);
+    speakVietnamese('Một');
+    fake.speaking = true;
+    stopSpeaking();
+    fake.speaking = false;
+    speakVietnamese('Hai');
+    expect(fake.speak).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(100);
+    expect(fake.speak).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 });

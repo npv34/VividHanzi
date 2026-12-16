@@ -90,6 +90,18 @@ published from the admin (see [`ADMIN.md`](ADMIN.md)), so everyone can read
 them, signed in or not. They are cached with the rest of the published content,
 so they also open offline.
 
+## Asking the AI teacher
+
+Inside a lecture, a signed-in learner can ask about the block on screen, if an
+admin turned the feature on (see [`ADMIN.md`](ADMIN.md#asking-the-ai-teacher)).
+It needs an account because of the limit of 10 questions a day. Signed out, the
+button is a link to Profile. The question, the block and up to two earlier
+exchanges go through the `lecture-ask` Edge Function to the AI provider,
+without name, email or user id. They are not stored: the panel is empty again
+on the next block. Supabase keeps only how many questions each account asked
+per day (`lecture_ask_usage`, readable by the server alone, deleted with the
+account).
+
 ## Setup (one time)
 
 1. Create the tables: link the project and apply the migrations with

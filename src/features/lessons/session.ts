@@ -1,4 +1,5 @@
 import { shuffle, type RandomFn } from '../../lib/random.ts'
+import type { LessonQuestion } from '../content/course.ts'
 import type { StudyItem } from '../dictionary/studyItem.ts'
 import type { LessonStep } from './steps.ts'
 
@@ -17,7 +18,8 @@ export interface LessonSessionState {
 
 const MAX_RETRIES = 2
 
-export const isGraded = (step: LessonStep): boolean => step.kind === 'practice' || step.kind === 'lesson' || step.kind === 'writing'
+export const isGraded = (step: LessonStep): boolean =>
+  step.kind === 'practice' || step.kind === 'lesson' || step.kind === 'writing' || step.kind === 'lecture-ask'
 
 export function startLessonSession(
   steps: LessonStep[],
@@ -51,6 +53,11 @@ function reorder<T>(list: readonly T[], random: RandomFn): T[] {
   return [...list]
 }
 
+function reorderQuestion(question: LessonQuestion, random: RandomFn): LessonQuestion {
+  const order = reorder(question.options.map((_, i) => i), random)
+  return { ...question, options: order.map((i) => question.options[i]!), answer: order.indexOf(question.answer) }
+}
+
 /** A retry shows its options in a new order, so the answer can't be remembered by its place. */
 function retryOf(step: QueuedStep, random: RandomFn): QueuedStep {
   if (step.kind === 'practice') {
@@ -69,6 +76,7 @@ function retryOf(step: QueuedStep, random: RandomFn): QueuedStep {
         return step
     }
   }
+  if (step.kind === 'lecture-ask') return { ...step, block: { ...step.block, question: reorderQuestion(step.block.question, random) } }
   if (step.kind !== 'lesson') return step
   const exercise = step.exercise
   switch (exercise.type) {
@@ -79,12 +87,8 @@ function retryOf(step: QueuedStep, random: RandomFn): QueuedStep {
       return { ...step, exercise: { ...exercise, options: reorder(exercise.options, random) } }
     case 'sentence-order':
       return { ...step, exercise: { ...exercise, tiles: reorder(exercise.tiles, random) } }
-    case 'comprehension': {
-      const { question } = exercise
-      const order = reorder(question.options.map((_, i) => i), random)
-      const reordered = { ...question, options: order.map((i) => question.options[i]!), answer: order.indexOf(question.answer) }
-      return { ...step, exercise: { ...exercise, question: reordered } }
-    }
+    case 'comprehension':
+      return { ...step, exercise: { ...exercise, question: reorderQuestion(exercise.question, random) } }
   }
 }
 

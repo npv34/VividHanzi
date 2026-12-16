@@ -65,6 +65,7 @@ src/
     myStudies/      Sets the user follows and when they last studied them (localStorage)
     practice/       Exercise types, session generation, exercise components
     progress/       Progress tracking, statistics, streak, persistence
+    lectureAsk/     Asking the AI teacher about a lecture block (panel, one availability check per lecture)
     srs/            Spaced repetition (simple, replaceable algorithm)
     settings/       User settings (session, theme, tone colors and numbers)
     install/        Installing the app on the home screen (banner and Settings section)
@@ -84,7 +85,7 @@ admin/              Separate admin app (own Vite root, built by build:admin into
   admin/src/content/reading/  Reading editor: pasted text → draft, sentence and word editing, new words, questions, legacy JSON import
 supabase/
   migrations/       Database schema, RLS policies and SQL functions (applied by db push)
-  functions/        Edge Functions (admin-users: ban and unban accounts)
+  functions/        Edge Functions: admin-users (ban and unban), ai-fill (teachers' AI), learner-insight (weekly note), lecture-ask (questions in a lecture); _shared/ is common code
   tests/            pgTAP tests, run with npm run db:test
   seed.sql          Local-only test helpers; never run on a real project
 ```
@@ -616,6 +617,30 @@ is closest. Then they are shuffled.
 at least 3 times and right less than 60% of the time. Progress lists them and
 offers a session with only them.
 
+### Lectures
+
+A lesson may carry `lecture?: LectureBlock[]` (`features/content/lecture.ts`):
+`say` blocks (talk, examples, read-along, strokes) and `ask` blocks (a quiz).
+The field, like `CourseContent.intro`, is left out when unset, so older courses
+parse, serialise and diff as before. `content_missing_vi` checks its Vietnamese
+on publish.
+
+- **Part**: `splitLesson` puts the lecture first. Its id says whether it is
+  required: `~b` when nothing else in the lesson is, else `~l` (optional), so a
+  lecture added to a finished lesson never reopens it. `firstUndone` suggests
+  `~l` first while no part of the lesson is done.
+- **Playing**: `buildLessonSteps` turns blocks into steps (`LectureStep`,
+  `LectureQuestion`). Reaching the end finishes the part whatever the score.
+  First answers count in `activity` (goal and streak) without touching any
+  word's schedule; a lecture without quizzes counts as one. Quizzes to listen
+  to are left out on a device without a Chinese voice.
+- **Intro course**: `intro: true` sorts first and is what "I'm new" opens; the
+  placement test skips it.
+- **Asking**: `LectureAskProvider` asks `lecture-ask` once per lecture whether
+  it is on. The app sends the block's text, so the function does not read the
+  course. `take_lecture_ask` checks both daily limits and counts in one locked
+  step. The admin preview has no provider, hence no button.
+
 ### Persistence
 
 `localStorage` behind a small module (`loadProgress` / `saveProgress`
@@ -669,6 +694,17 @@ false when there is no `speechSynthesis` or no Chinese voice, and `speak` then d
 nothing. `SLOW_RATE` (0.6) is the slow-reading rate. Limitation: it depends on the
 voices installed on the device. Since the app only uses this interface, it can
 later be swapped for recorded audio without touching the components.
+
+`speakVietnamese(text)` reads lectures with a `vi` voice through the same queue:
+each cuts the other, and recording stops both. Without such a voice the on/off
+button is hidden and the text stays.
+
+Chrome's speech can go silent in every tab, until the browser is restarted, when
+an utterance is cancelled before it has started. React's StrictMode does this
+under `npm run dev` (effects run twice), for lectures and new words alike;
+production builds do not run effects twice. To check audio, build with the local
+Supabase values in the environment (`npm run build` alone uses the hosted
+project from `.env.production`), then `npm run preview`.
 
 ### Internationalization
 

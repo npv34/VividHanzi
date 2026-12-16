@@ -294,6 +294,11 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
     setContent({ ...content, [key]: { vi, ...(en && { en }) } })
   }
 
+  const setIntro = (on: boolean) => {
+    const { intro: _, ...rest } = content
+    setContent(on ? { ...rest, intro: true } : rest)
+  }
+
   const field = (key: string, label: string, value: string, onValue: (value: string) => void) => (
     <div className="flex flex-col gap-1">
       <label htmlFor={`${id}-${key}`} className="font-medium">
@@ -448,6 +453,10 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
           ))}
         </select>
       </div>
+      <label className="flex items-center gap-2 font-medium">
+        <input type="checkbox" checked={content.intro === true} onChange={(event) => setIntro(event.target.checked)} className="size-5 shrink-0 accent-accent" />
+        {text.course.intro}
+      </label>
     </div>
   )
 
@@ -556,8 +565,10 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
             <LessonEditor
               lesson={lesson}
               client={client}
+              published={publishedIds.has(lesson.id)}
               onRebuild={canEdit && (row.status === 'draft' || row.status === 'changes_requested') && !building ? () => setRebuilding(lesson.id) : undefined}
               focus={reviewFocus?.lessonId === lesson.id ? reviewFocus : undefined}
+              lessonNow={canEdit ? () => latest.current.chapters.flatMap((c) => c.lessons).find((l) => l.id === lesson.id) : undefined}
               onChange={(update) =>
                 setContent((current) => {
                   const found = current.chapters.flatMap((c) => c.lessons).find((l) => l.id === lesson.id)

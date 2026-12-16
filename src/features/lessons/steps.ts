@@ -1,6 +1,7 @@
 import { shuffle, type RandomFn } from '../../lib/random.ts'
 import { hasDuplicateOptions, type LessonContent, type LessonSentence } from '../content/course.ts'
 import { partKind, type PartKind } from '../courses/lessonParts.ts'
+import type { AskBlock, SayBlock } from '../content/lecture.ts'
 import type { ReadingContent } from '../content/reading.ts'
 import type { StudyItem, StudyItemId } from '../dictionary/studyItem.ts'
 import type { GrammarNote } from '../grammar/types.ts'
@@ -12,7 +13,7 @@ import { buildFillBlank, buildListenChoice, buildPictureChoice, buildSentenceOrd
 import type { LessonExercise } from './types.ts'
 
 /** The part of the lesson a step belongs to, shown on the progress line. */
-export type LessonSection = 'vocab' | 'grammar' | 'sentences' | 'dialogue' | 'check'
+export type LessonSection = 'lecture' | 'vocab' | 'grammar' | 'sentences' | 'dialogue' | 'check'
 
 type StepBody =
   | { kind: 'intro'; item: StudyItem }
@@ -23,6 +24,8 @@ type StepBody =
   | { kind: 'dialogue'; reading: ReadingContent }
   /** Say a sentence: listen, record, play back. Never graded. */
   | { kind: 'speak'; sentence: LessonSentence }
+  | { kind: 'lecture'; block: SayBlock }
+  | { kind: 'lecture-ask'; block: AskBlock }
 
 export type LessonStep = StepBody & { section: LessonSection }
 
@@ -57,7 +60,17 @@ export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, ma
     const spoken = deps.canRecord ? lesson.sentences.filter((s) => s.words.some((w) => HAN.test(w.text))) : []
     return spoken.slice(0, MAX_SPEAK_STEPS).map((sentence) => ({ kind: 'speak', sentence, section: 'sentences' }))
   }
-  return buildContentSteps(lesson, deps, maxSteps, kind)
+  return [...lectureSteps(lesson, deps), ...buildContentSteps(lesson, deps, maxSteps, kind)]
+}
+
+/** Outside buildContentSteps: a lecture is never cut to MAX_STEPS and never asked in a quiz. */
+function lectureSteps({ lecture = [] }: LessonContent, { canSpeak }: LessonStepDeps): LessonStep[] {
+  return lecture.flatMap((block): LessonStep[] => {
+    if (block.type === 'say') return [{ kind: 'lecture', block, section: 'lecture' }]
+    // Nothing to hear without a voice; two identical options would both be right
+    if ((block.listen && !canSpeak) || hasDuplicateOptions(block.question)) return []
+    return [{ kind: 'lecture-ask', block, section: 'lecture' }]
+  })
 }
 
 function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps: number, kind: PartKind | null): LessonStep[] {

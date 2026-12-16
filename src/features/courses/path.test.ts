@@ -4,6 +4,7 @@ import {
   activeCourseSlug,
   continueLesson,
   findGroup,
+  firstUndone,
   groupStatus,
   nextPart,
   withLegacyParts,
@@ -12,6 +13,7 @@ import {
   sortCourses,
 } from './path.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
+import { isGroupDone } from './coursePath.ts'
 import { splitCourse } from './lessonParts.ts'
 import type { CourseState } from './progress.ts'
 
@@ -74,6 +76,61 @@ describe('continueLesson', () => {
   })
   it('returns undefined when all are done', () => {
     expect(continueLesson(c, state(...['l1', 'l2', 'l3', 'l4'].flatMap(required)))).toBeUndefined()
+  })
+})
+
+describe('a lecture part', () => {
+  const current = (lessonId: string) => ({ lessonId, step: 0, seed: 1, fingerprint: 'f', firstTry: { correct: 0, graded: 0 }, updatedAt: '2026-01-02' })
+  const lc = course([['l1~l', 'l1~v1', 'l1~t', 'l2~v1', 'l2~t'], ['l3~b']])
+  const group = (id: string) => findGroup(lc, id)!
+  it('is suggested first to a new learner', () => {
+    expect(firstUndone(group('l1'), undefined)?.id).toBe('l1~l')
+    expect(continueLesson(lc, undefined)?.id).toBe('l1~l')
+  })
+  it('is not suggested once any part is done, or current points at another part', () => {
+    expect(firstUndone(group('l1'), state('l1~v1'))?.id).toBe('l1~t')
+    expect(continueLesson(lc, state('l1~v1'))?.id).toBe('l1~t')
+    expect(firstUndone(group('l1'), { lessons: {}, current: current('l1~t') })?.id).toBe('l1~v1')
+  })
+  it('is resumed while the lesson is not done, even with a part done', () => {
+    expect(continueLesson(lc, { ...state('l1~v1'), current: current('l1~l') })?.id).toBe('l1~l')
+    expect(firstUndone(group('l1'), { ...state('l1~v1'), current: current('l1~l') })?.id).toBe('l1~l')
+    expect(firstUndone(group('l1'), { ...state('l1~v1', 'l1~t'), current: current('l1~l') })).toBeUndefined()
+  })
+  it('is not resumed once the lesson is done', () => {
+    expect(continueLesson(lc, { ...state('l1~v1', 'l1~t'), current: current('l1~l') })?.id).toBe('l2~v1')
+  })
+  it('never relocks a lesson that was done before the lecture was added', () => {
+    expect(isGroupDone(group('l1'), state('l1~v1', 'l1~t'))).toBe(true)
+    expect(groupStatus(lc, state('l1~v1', 'l1~t'), 'l2')).toBe('open')
+    expect(continueLesson(lc, state('l1~v1', 'l1~t'))?.id).toBe('l2~v1')
+  })
+  it('counts old-format progress as started', () => {
+    expect(firstUndone(group('l1'), state('l1~1'))?.id).toBe('l1~v1')
+    expect(continueLesson(lc, state('l1~1'))?.id).toBe('l1~v1')
+    for (const id of ['l1~2', 'l1', 'l1~s']) {
+      expect(firstUndone(group('l1'), { lessons: {}, current: current(id) })?.id).toBe('l1~v1')
+      expect(continueLesson(lc, { lessons: {}, current: current(id) })?.id).toBe('l1~v1')
+    }
+  })
+  it('is followed by the first vocabulary part', () => {
+    expect(nextPart(lc, undefined, 'l1~l')).toEqual({ part: expect.objectContaining({ id: 'l1~v1' }) })
+  })
+  it('as ~b is required: the lesson is not done without it, and the next group follows it', () => {
+    expect(isGroupDone(group('l3'), undefined)).toBe(false)
+    expect(isGroupDone(group('l3'), state('l3~b'))).toBe(true)
+    expect(nextPart(lc, state('l3~b'), 'l3~b')).toBeUndefined()
+    expect(nextPart(course([['a~b'], ['b~v1']]), state('a~b'), 'a~b')).toEqual({ group: expect.objectContaining({ id: 'b' }) })
+  })
+  it('keeps old-style progress working', () => {
+    const split = splitCourse({
+      ...course([]),
+      chapters: [{ id: 'c', title: { vi: 'c' }, lessons: [{ ...lesson('l1'), words: ['word:一', 'word:二'] as StudyItemId[], lecture: [{ type: 'say', text: { vi: 'a' }, examples: [] }] }] }],
+    })
+    const after = withLegacyParts(split, { lessons: { l1: doneAt() } })
+    expect(after?.lessons['l1~v1']).toBeDefined()
+    expect(after?.lessons['l1~l']).toBeUndefined()
+    expect(groupStatus(split, after, 'l1')).toBe('done')
   })
 })
 
@@ -142,6 +199,13 @@ describe('sortCourses', () => {
   })
 })
 
+describe('sortCourses with an intro', () => {
+  it('puts the intro first whatever its level', () => {
+    const items = [{ course: course([], 1) }, { course: { ...course([], 5), intro: true as const } }, { course: course([], null) }]
+    expect(sortCourses(items).map((i) => i.course.level)).toEqual([5, 1, null])
+  })
+})
+
 describe('activeCourseSlug', () => {
   it('picks the latest activity among the slugs', () => {
     const p = {
@@ -178,6 +242,13 @@ describe('placementChunks', () => {
   it('skips chapters without lessons', () => {
     const chunks = placementChunks(course([[], ['a'], ['b']]))
     expect(chunks.map((k) => [k.chapterIndex, k.count])).toEqual([[1, 7], [2, 7]])
+  })
+})
+
+describe('placementChunks with a lecture', () => {
+  it('takes the first part that is not a lecture, and keeps chapter indexes', () => {
+    const chunks = placementChunks(course([['a~b'], ['b~l', 'b~v1', 'b~t'], []]))
+    expect(chunks.map((k) => [k.chapterIndex, k.lesson.id])).toEqual([[1, 'b~v1']])
   })
 })
 

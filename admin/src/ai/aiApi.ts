@@ -3,6 +3,7 @@ import type { AiFillItem, AiFillKind } from '../../../supabase/functions/ai-fill
 import type { DraftQuestion, GrammarNoteReply, GrammarNoteRequest, PinyinItem, QuestionsRequest } from '../../../supabase/functions/ai-fill/reviewFixes.ts'
 import type { GrammarChoice, ImportLesson, ImportOutline } from '../../../supabase/functions/ai-fill/courseImport.ts'
 import type { ReviewResult, ReviewUnit } from '../../../supabase/functions/ai-fill/contentReview.ts'
+import type { DraftBlock, LectureDraftRequest } from '../../../supabase/functions/ai-fill/lecture.ts'
 import type { ReviseReply, ReviseRequest } from '../../../supabase/functions/ai-fill/revise.ts'
 import type { AiFillResult } from './aiFill.ts'
 import { toAdminApiError } from '../lib/apiError.ts'
@@ -89,6 +90,13 @@ export async function callQuestions(client: SupabaseClient, req: QuestionsReques
   return questions
 }
 
+export async function callLecture(client: SupabaseClient, request: LectureDraftRequest): Promise<DraftBlock[]> {
+  const data = await invokeAiFill(client, { kind: 'course_lecture', ...request })
+  const blocks = typeof data === 'object' && data !== null ? (data as { blocks?: DraftBlock[] }).blocks : undefined
+  if (!Array.isArray(blocks)) throw new AiFillError('provider_error')
+  return blocks
+}
+
 export async function callCourseOutline(client: SupabaseClient, digest: string, pageCount: number): Promise<ImportOutline> {
   const data = await invokeAiFill(client, { kind: 'course_outline', digest, pageCount })
   const outline = typeof data === 'object' && data !== null ? (data as { outline?: ImportOutline }).outline : undefined
@@ -154,6 +162,17 @@ export async function getLearnerInsights(client: SupabaseClient): Promise<boolea
 
 export async function setLearnerInsights(client: SupabaseClient, on: boolean): Promise<void> {
   const { error } = await client.from('ai_settings').update({ learner_insights: on }).eq('id', true)
+  if (error) throw toAdminApiError(error)
+}
+
+export async function getLectureAsk(client: SupabaseClient): Promise<boolean> {
+  const { data, error } = await client.from('ai_settings').select('lecture_ask').single()
+  if (error) throw toAdminApiError(error)
+  return (data as { lecture_ask?: boolean }).lecture_ask === true
+}
+
+export async function setLectureAsk(client: SupabaseClient, on: boolean): Promise<void> {
+  const { error } = await client.from('ai_settings').update({ lecture_ask: on }).eq('id', true)
   if (error) throw toAdminApiError(error)
 }
 

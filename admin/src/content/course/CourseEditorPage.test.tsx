@@ -181,6 +181,39 @@ describe('CourseEditorPage', () => {
     expect(screen.getByRole('button', { name: 'Xoá bài Bài mới' })).toBeEnabled()
   })
 
+  it('warns against adding words to a published lesson that only has a lecture', async () => {
+    const user = userEvent.setup()
+    const lecture = [{ type: 'say', text: { vi: 'x' }, examples: [] }]
+    const lessons = [{ ...lesson('l1', 'Một'), lecture }, { ...lesson('l2', 'Hai'), lecture }, { ...lesson('l3', 'Ba'), words: ['char:你'], lecture }]
+    const draft = { ...liveDraft, chapters: [{ ...liveDraft.chapters[0], lessons }] }
+    const live = { ...liveDraft, chapters: [{ ...liveDraft.chapters[0], lessons: [lessons[0], lessons[2]] }] }
+    setup('/content/c1', { row: { ...baseRow, draft }, published: [{ content_id: 'c1', version: 1, data: live, published_at: LOADED_AT }] })
+    const warning = 'Bài này đã xuất bản. Thêm từ mới thì học viên đã xong bài phải học thêm phần mới. Nên thêm bài mới ở cuối khoá.'
+    const outline = await screen.findByRole('navigation', { name: text.course.chapters })
+    await user.click(within(outline).getByRole('button', { name: /^Bài 2 · Hai/ }))
+    await user.click(within(outline).getByRole('button', { name: /^Bài 3 · Ba/ }))
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+    await user.click(within(outline).getByRole('button', { name: /^Bài 1 · Một/ }))
+    expect(screen.getByText(warning)).toBeVisible()
+  })
+
+  it('marks an intro course, and unticking removes the key', async () => {
+    const user = userEvent.setup()
+    const { fake } = setup('/content/c1', { row: { ...baseRow, draft: liveDraft } })
+    await user.click(await screen.findByRole('button', { name: 'Sửa thông tin' }))
+    const box = screen.getByRole('checkbox', { name: 'Khoá nhập môn cho người mới' })
+    const save = async (times: number) => {
+      await user.click(screen.getByRole('button', { name: 'Lưu nháp' }))
+      await waitFor(() => expect(rpcCalls(fake.calls, 'save_content')).toHaveLength(times))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu nháp' })).toBeEnabled())
+      return (rpcCalls(fake.calls, 'save_content').at(-1)!.args as { p_draft: CourseContent }).p_draft
+    }
+    await user.click(box)
+    expect((await save(1)).intro).toBe(true)
+    await user.click(box)
+    expect(Object.keys(await save(2))).not.toContain('intro')
+  })
+
   it('reports a conflict and reloads', async () => {
     const user = userEvent.setup()
     setup('/content/c1', {

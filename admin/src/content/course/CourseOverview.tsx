@@ -128,6 +128,7 @@ export function CourseOverview({ course, source, statuses, infoForm, onOpenLesso
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{text.course.lessonItem(number, name)}</span>
                         <span className="block truncate text-sm text-ink-muted">
+                          {lesson.lecture && `${text.course.lectureCount(lesson.lecture.length)} · `}
                           {t.counts(
                             lesson.words.length,
                             lesson.sentences.length,

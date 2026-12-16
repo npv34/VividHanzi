@@ -35,6 +35,12 @@ describe('diffCourse', () => {
     ])
   })
 
+  it('labels a lecture change and the intro flag', () => {
+    const withLecture = (vi: string): CourseContent => ({ ...base, chapters: [{ ...base.chapters[0]!, lessons: [{ ...lesson('l1', 'Chào hỏi'), lecture: [{ type: 'say', text: { vi }, examples: [] }] }] }] })
+    expect(diffCourse(withLecture('a'), withLecture('b'))).toEqual(['Bài «Chào hỏi» đổi nội dung'])
+    expect(diffCourse(base, { ...base, intro: true })).toEqual(['Đổi đánh dấu khoá nhập môn'])
+  })
+
   it('labels chapters added, removed and renamed', () => {
     const draft = { ...base, chapters: [{ ...base.chapters[0]!, title: { vi: 'Mới' } }, { id: 'c9', title: { vi: 'Chín' }, lessons: [] }] }
     expect(diffCourse(base, draft)).toEqual(['Chương «Chương một» đổi tên thành «Mới»', 'Thêm chương «Chín»', 'Bỏ chương «Chương hai»', 'Bỏ bài «Gia đình»'])
