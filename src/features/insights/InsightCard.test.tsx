@@ -3,6 +3,7 @@ import { act, cleanup, configure, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountContext } from '../account/accountContext.ts'
 import * as classesApi from '../classes/classesApi.ts'
+import { MyClassesProvider } from '../classes/MyClassesProvider.tsx'
 import { createEmptyProgress, recordAnswer } from '../progress/progress.ts'
 import { saveCourseProgress } from '../courses/progress.ts'
 import { saveProgress } from '../progress/storage.ts'
@@ -54,7 +55,9 @@ function renderCard(signedIn = true, answered = 10) {
   saveProgress(progress, storage)
   renderWithProviders(
     <AccountContext value={{ enabled: true, loading: false, user: signedIn ? { id: 'u', email: null } : null, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
-      <InsightCard />
+      <MyClassesProvider>
+        <InsightCard />
+      </MyClassesProvider>
     </AccountContext>,
     { storage },
   )
@@ -192,5 +195,23 @@ describe('InsightCard', () => {
     const body = invoke.mock.calls[0]![1].body
     expect(body.course).toMatchObject({ title: 'Course', next: 'Lesson 1' })
     expect(body.actions).toContain('next_lesson')
+  })
+
+  it('never points at a locked course', async () => {
+    const lesson = { id: 'l1', title: { vi: 'Bài 1' }, words: [], grammar: [], sentences: [], questions: [] }
+    const course = { title: { vi: 'Khoá' }, description: { vi: '' }, level: 1, chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [lesson] }] }
+    content.state.value = {
+      status: 'ready',
+      courses: [
+        { contentId: 'a', slug: 'first', course, retired: false },
+        { contentId: 'x', slug: 'hsk1', course: { ...course, requires: 'first' }, retired: false },
+      ],
+    }
+    invoke.mockResolvedValue({ data: { text: 'Fresh note', actions: ['next_lesson'], week: weekOf(new Date()) }, error: null })
+    renderCard()
+
+    expect(await screen.findByText('Fresh note')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(invoke.mock.calls[0]![1].body.course).toBeUndefined()
   })
 })

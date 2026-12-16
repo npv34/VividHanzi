@@ -2,6 +2,7 @@ import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { Card } from '../../components/ui/Card.tsx'
 import { t } from '../../i18n/index.ts'
 import { useMyClasses } from '../classes/useMyClasses.ts'
+import { useCourseLocks } from '../courses/courseLock.ts'
 import { useCourseProgress } from '../courses/courseProgressContext.ts'
 import { lessonIdOf } from '../courses/lessonParts.ts'
 import { activeCourseSlug, continueLesson, withLegacyParts } from '../courses/path.ts'
@@ -19,7 +20,8 @@ const PRACTICE: Partial<Record<ActionCode, string>> = {
 export function InsightCard() {
   const insight = useWeeklyInsight()
   const inClass = useMyClasses().classes.some((c) => c.status === 'member')
-  const { courses } = usePublishedCourses()
+  const { isOpen } = useCourseLocks()
+  const courses = usePublishedCourses().courses.filter((c) => isOpen(c.slug))
   const { progress } = useCourseProgress()
   if (!insight) return null
 

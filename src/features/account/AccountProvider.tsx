@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getUiLocale } from '../../i18n/index.ts'
 import { getBrowserStorage, type KeyValueStorage } from '../../lib/storage.ts'
+import { MyClassesProvider } from '../classes/MyClassesProvider.tsx'
 import { loadSettings } from '../settings/settings.ts'
 import { observeStorage } from '../sync/observeStorage.ts'
 import { clearSnapshot, isSyncedKey } from '../sync/snapshot.ts'
@@ -212,7 +213,10 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
 
   return (
     <AccountContext value={value}>
-      <Fragment key={dataVersion}>{children(userStorage)}</Fragment>
+      {/* Outside the key: a sync that remounts the app does not load the classes again */}
+      <MyClassesProvider>
+        <Fragment key={dataVersion}>{children(userStorage)}</Fragment>
+      </MyClassesProvider>
     </AccountContext>
   )
 }

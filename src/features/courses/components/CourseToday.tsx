@@ -8,6 +8,7 @@ import { useProgress } from '../../progress/progressContext.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { useClassCourses } from '../../classes/useClassCourses.ts'
 import { pickLocalized } from '../../content/localized.ts'
+import { useCourseLocks } from '../courseLock.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
 import { lessonIdOf } from '../lessonParts.ts'
 import { activeCourseSlug, continueLesson, placementChunks, withLegacyParts } from '../path.ts'
@@ -23,7 +24,8 @@ const GOAL_MINUTES = [
 
 /** The course part of Home "Today": day-one choices, or the lesson to continue, plus today's review. */
 export function CourseToday({ dueCount, canReview }: { dueCount: number; canReview: boolean }) {
-  const { courses } = usePublishedCourses()
+  const { isOpen } = useCourseLocks()
+  const courses = usePublishedCourses().courses.filter((c) => isOpen(c.slug))
   const { progress, startCourse } = useCourseProgress()
   const { settings, updateSettings } = useSettings()
   const { progress: learned } = useProgress()

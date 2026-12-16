@@ -688,6 +688,7 @@ export const en = {
   'today.writingMistakes': 'Review words written wrong ({n})',
   'courses.continue': 'Continue',
   'courses.finished': "You've finished this course.",
+  'courses.lockedBy': 'Finish “{name}” to unlock this course.',
   'courses.placement': 'Placement test',
   'courses.testOut': 'Test out',
   'courses.locked': 'Locked',

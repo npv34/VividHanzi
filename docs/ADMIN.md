@@ -380,6 +380,20 @@ Run `npx supabase db push` (the migrations) before or together with deploying
 the learner app. Until then, the learner app's request for published content
 fails harmlessly with 404s in the console.
 
+### A course that needs another one first
+
+In the course details, "Phải học xong khoá nào trước?" picks one course the
+learner must finish first. The locked course stays in the list with a lock and
+a link to the other one. It opens by itself when:
+
+- every required part of the first course is done;
+- the learner already studies the locked course;
+- the locked course belongs to one of the learner's classes;
+- the first course is no longer published.
+
+It guides the learning path and is not security: the check runs in the app.
+Reload admin tabs opened before this field existed, as they drop it on saving.
+
 ### Releasing lectures and the intro course
 
 Merging (pushing) to `main` deploys the learner app by itself

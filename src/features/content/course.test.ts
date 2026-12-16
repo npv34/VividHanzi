@@ -29,6 +29,9 @@ describe('parseCourseContent', () => {
     expect(parseCourseContent({ ...raw, intro: true })).toEqual({ ...raw, intro: true })
     expect('intro' in parseCourseContent({ ...raw, intro: 'yes' })!).toBe(false)
     expect('intro' in parseCourseContent({ ...raw, intro: false })!).toBe(false)
+    expect('requires' in plain).toBe(false)
+    expect(parseCourseContent({ ...raw, requires: 'hsk1' })).toEqual({ ...raw, requires: 'hsk1' })
+    for (const bad of ['', 'Khoá 1', 5]) expect('requires' in parseCourseContent({ ...raw, requires: bad })!).toBe(false)
   })
   it('keeps a full course unchanged', () => {
     const full = course(lesson('l1', { dialogue: { ...emptyReading(), title: { words: [], translation: { vi: 'T' } } }, questions: [{ prompt: { vi: 'Hỏi' }, options: [{ vi: 'A' }, { vi: 'B' }], answer: 1 }] }))
