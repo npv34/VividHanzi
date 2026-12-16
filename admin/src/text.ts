@@ -440,7 +440,7 @@ export const text = {
         discard: 'Bỏ bản AI soạn',
         dropped: 'Bài này đã bị xoá hoặc bạn đã rời khoá học, nên bản AI soạn không được dùng.',
       },
-      publishedNoWords: 'Bài này đã xuất bản. Thêm từ mới thì học viên đã xong bài phải học thêm phần mới. Nên tạo bài mới.',
+      publishedNoWords: 'Bài này đã xuất bản. Thêm từ mới thì học viên đã xong bài phải học thêm phần mới. Nên thêm bài mới ở cuối khoá.',
       words: 'Từ mới',
       grammar: 'Ngữ pháp',
       grammarAttached: 'Ghi chú ngữ pháp của bài',

@@ -246,7 +246,7 @@ ai_settings.lecture_ask boolean not null default false
 
 - [ ] **Step 1: Write failing tests**
   - Tab "Bài giảng (n)" comes first in `LessonEditor`. Add a talk, add a quiz, edit text in both languages, add and remove examples, move up and down, delete. Removing the last block removes the `lecture` key. Typing hanzi in an example fills its pinyin with `annotate`, and a pinyin already there is kept.
-  - Words tab of a published lesson with a lecture and no words shows: "Bài này đã xuất bản. Thêm từ mới thì học viên đã xong bài phải học thêm phần mới. Nên tạo bài mới."
+  - Words tab of a published lesson with a lecture and no words shows: "Bài này đã xuất bản. Thêm từ mới thì học viên đã xong bài phải học thêm phần mới. Nên thêm bài mới ở cuối khoá."
   - Checkbox "Khoá nhập môn cho người mới" in course details sets `intro: true`, and unticking removes the key.
   - `LessonPreview` plays a lecture-only lesson. `CourseOverview` and `CoursePreview` show "n khối bài giảng"; `CoursePreview` can open every block: text, examples, options with the right answer marked, listening text, explanation.
   - `planRow`: the lecture is in the lesson's unit; when the unit would pass `UNIT_MAX_CHARS`, the lecture goes in its own unit(s) split between blocks, none over the limit for a maximum-size lecture. `checksOf` names "bài giảng".

@@ -188,7 +188,7 @@ describe('CourseEditorPage', () => {
     const draft = { ...liveDraft, chapters: [{ ...liveDraft.chapters[0], lessons }] }
     const live = { ...liveDraft, chapters: [{ ...liveDraft.chapters[0], lessons: [lessons[0], lessons[2]] }] }
     setup('/content/c1', { row: { ...baseRow, draft }, published: [{ content_id: 'c1', version: 1, data: live, published_at: LOADED_AT }] })
-    const warning = 'Bài này đã xuất bản. Thêm từ mới thì học viên đã xong bài phải học thêm phần mới. Nên tạo bài mới.'
+    const warning = 'Bài này đã xuất bản. Thêm từ mới thì học viên đã xong bài phải học thêm phần mới. Nên thêm bài mới ở cuối khoá.'
     const outline = await screen.findByRole('navigation', { name: text.course.chapters })
     await user.click(within(outline).getByRole('button', { name: /^Bài 2 · Hai/ }))
     await user.click(within(outline).getByRole('button', { name: /^Bài 3 · Ba/ }))

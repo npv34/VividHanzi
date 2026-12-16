@@ -84,7 +84,7 @@ type LectureBlock =
 
 **Xếp lớp** (`placementChunks`) hiện lấy phần đầu tiên của mỗi chương, nên sẽ lấy nhầm bài giảng. Đổi thành phần đầu tiên **có từ mới** của chương; chương không có phần nào như vậy thì không ra câu hỏi. Đạt một chương phía sau thì chương đó cũng được tính là đã xong, như cách đánh dấu hiện nay.
 
-**Bài chỉ có bài giảng về sau được thêm từ mới:** bài có thêm phần bắt buộc, nên người đã xong thành chưa xong. Hiện thêm hội thoại vào một bài cũng như vậy, nên bản này không xử lý riêng. Thẻ Từ mới của bài đó ghi lời nhắc và khuyên tạo bài mới. *(tự quyết)*
+**Bài chỉ có bài giảng về sau được thêm từ mới:** bài có thêm phần bắt buộc, nên người đã xong thành chưa xong. Hiện thêm hội thoại vào một bài cũng như vậy, nên bản này không xử lý riêng. Thẻ Từ mới của bài đó ghi lời nhắc và khuyên thêm bài mới ở cuối khoá. *(tự quyết)*
 
 Các chỗ khác phải theo: `buildLessonSteps`, `partCount` (số khối), `lessonMinutes` (0,5 phút mỗi khối), dòng phụ trên trang bài, tên khối trên thanh tiến độ. Bài giảng không bị cắt theo `MAX_STEPS`.
 
