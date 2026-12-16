@@ -108,6 +108,17 @@ describe('parseAskReply', () => {
   it('leaves ordinary signs alone', () => {
     for (const text of ['3 < 5 và 5 > 3', 'Động từ + 了 * 2', '<mā> đọc ngang', 'Thanh 1 -> thanh 4']) expect(answer(text)).toEqual({ answer: text })
   })
+  it('keeps a lone one-letter tag a model writes as a sound, and strips a pair or a leading p', () => {
+    for (const text of ['Phân biệt <a> và <u>', 'âm <u> đọc tròn môi', 'Đọc <i> như i', 'Có <b> và <s> riêng']) expect(answer(text)).toEqual({ answer: text })
+    const cases = {
+      '<b>好</b> là tốt': '好 là tốt',
+      '<a href="x">link</a>': 'link',
+      '<b><i>x</i></b>': 'x',
+      '<p>Một\n<p>Hai</p>': 'Một\nHai',
+      'Một<br><p>Hai': 'Một\nHai',
+    }
+    for (const [raw, clean] of Object.entries(cases)) expect(answer(raw)).toEqual({ answer: clean })
+  })
   it('gives null when empty or unreadable', () => {
     for (const bad of ['', '  ', 5, null]) expect(answer(bad)).toBeNull()
     for (const bad of [reply('không có json'), reply(null), null, {}, { choices: [] }]) expect(parseAskReply(bad)).toBeNull()

@@ -85,15 +85,23 @@ function cutAnswer(text: string): string {
 }
 
 const ENTITIES: Record<string, string> = { nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", amp: '&' }
-const TAG = /<\/?(?:p|div|span|br|b|i|u|s|em|strong|mark|small|sub|sup|code|pre|a|ul|ol|li|h[1-6]|blockquote|hr|font|ruby|rt|rp|table|thead|tbody|tr|td|th)(?:\s[^<>]*)?\/?>/gi
+// <a>, <b>, <i>, <u>, <s>, <p> can also be a sound ("âm <u>"): they go only as a pair, or a <p> opening a line
+const PAIR = /<([abisu])(?:\s[^<>]*)?>([\s\S]*?)<\/\1>/gi
+const TAG = /<\/?(?:div|span|br|em|strong|mark|small|sub|sup|code|pre|ul|ol|li|h[1-6]|blockquote|hr|font|ruby|rt|rp|table|thead|tbody|tr|td|th)(?:\s[^<>]*)?\/?>/gi
+
+function unpair(text: string): string {
+  const out = text.replace(PAIR, '$2')
+  return out === text ? text : unpair(out)
+}
 
 /** The app shows plain text, and a model may still send HTML or Markdown. Known tags only: "3 < 5" stays. */
 function plainText(raw: string): string {
-  return raw
+  return unpair(raw
     .replace(/&(nbsp|lt|gt|quot|apos|#39|amp);/g, (_, name: string) => ENTITIES[name]!)
     .replace(/<li(?:\s[^<>]*)?>/gi, '- ')
     .replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6]|tr|blockquote)>/gi, '\n')
     .replace(TAG, '')
+    .replace(/^<p(?:\s[^<>]*)?>/gim, ''))
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/\*\*(.+?)\*\*|`([^`\n]+)`/g, (_, bold?: string, code?: string) => bold ?? code ?? '')
     .replace(/\n{3,}/g, '\n\n')
