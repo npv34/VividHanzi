@@ -1,7 +1,8 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { createFakeSupabase, type FakeCall } from '../../test/fakeSupabase.ts'
+import { loadAnnotate } from '../reading/pinyinEngine.ts'
 import { renderAdmin } from '../../test/renderAdmin.tsx'
 
 const lesson = {
@@ -88,11 +89,11 @@ describe('LessonEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Thêm lời giảng' }))
     await user.click(screen.getByRole('button', { name: 'Thêm ví dụ' }))
     await user.type(screen.getByLabelText('Khối 1, ví dụ 1: nghĩa (tiếng Việt)'), 'nước')
-    await waitFor(async () => {
-      await user.clear(screen.getByLabelText('Khối 1, ví dụ 1: chữ Hán'))
-      await user.type(screen.getByLabelText('Khối 1, ví dụ 1: chữ Hán'), '水')
-      expect(screen.getByLabelText('Khối 1, ví dụ 1: pinyin')).toHaveValue('shuǐ')
-    })
+    // Typing before the pinyin engine is in gives no pinyin, and a retry would type again
+    await loadAnnotate()
+    await act(async () => {})
+    await user.type(screen.getByLabelText('Khối 1, ví dụ 1: chữ Hán'), '水')
+    await waitFor(() => expect(screen.getByLabelText('Khối 1, ví dụ 1: pinyin')).toHaveValue('shuǐ'))
     expect(screen.getByRole('tab', { name: 'Bài giảng (1)' })).toBeInTheDocument()
     const l = await saved(user, fake)
     expect(l.lecture).toStrictEqual([{ type: 'say', text: { vi: '' }, examples: [{ zh: '水', pinyin: 'shuǐ', meaning: { vi: 'nước' } }] }])
