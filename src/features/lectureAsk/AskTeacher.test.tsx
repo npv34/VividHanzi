@@ -553,6 +553,30 @@ describe('AskTeacher: the full-screen chat', () => {
     }
   })
 
+  it('opens at the end, and stays there when the keyboard takes room, unless the learner scrolled up', async () => {
+    const view = Object.assign(new EventTarget(), { height: 667, offsetTop: 0, scale: 1 })
+    vi.stubGlobal('visualViewport', view)
+    // jsdom has no layout: 1000 px of messages in a chat with 150 px of bars
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(1000)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => parseFloat(screen.getByRole('dialog').style.height) - 150)
+    try {
+      const user = userEvent.setup()
+      setup()
+      await open(user)
+      const messages = screen.getByRole('log').parentElement!.parentElement!
+      expect(messages.scrollTop).toBe(1000)
+      const keyboard = (height: number) => act(() => void Object.assign(view, { height }).dispatchEvent(new Event('resize')))
+      messages.scrollTop = 1000 - 517 // the end, as a browser clamps it
+      keyboard(360)
+      expect(messages.scrollTop).toBe(1000)
+      messages.scrollTop = 100
+      keyboard(667)
+      expect(messages.scrollTop).toBe(100)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('keeps the focus inside when the form goes away', async () => {
     const user = userEvent.setup()
     setup()
