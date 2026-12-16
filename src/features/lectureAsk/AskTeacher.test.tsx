@@ -82,6 +82,28 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('AskTeacher: where the reply lands', () => {
+  it('brings each new reply into view: a long panel grows below the fold', async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this.textContent ?? '')
+    }
+    try {
+      const user = userEvent.setup()
+      setup()
+      await open(user)
+      await ask(user, 'Một')
+      await screen.findByText('Một')
+      expect(scrolled).toEqual([expect.stringContaining('Một')])
+      await ask(user, 'Hai')
+      await screen.findByText('Hai')
+      expect(scrolled).toEqual([expect.stringContaining('Một'), expect.stringContaining('Hai')])
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  })
+})
+
 describe('AskTeacher: whether there is a button', () => {
   it('renders nothing outside a lecture (the admin preview)', () => {
     setup(first, { wrap: false })

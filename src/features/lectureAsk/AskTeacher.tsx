@@ -51,6 +51,12 @@ function Panel({ block }: { block: LectureBlock }) {
     if (open) input.current?.focus()
   }, [open])
 
+  // The reply pushes the form down, below the fold once the panel is long
+  const newest = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (items.length > 0) newest.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [items.length])
+
   const out = failure === 'daily_limit' || failure === 'app_limit' || ask.remaining === 0
   const noForm = open && (out || failure === 'unauthorized')
   useEffect(() => {
@@ -91,7 +97,7 @@ function Panel({ block }: { block: LectureBlock }) {
 
   const offline = !ask.online
   return (
-    <section className="flex scroll-mb-28 flex-col gap-3">
+    <section className="flex flex-col gap-3">
       <Button ref={toggler} variant="secondary" className="min-h-11 w-full" aria-expanded={open} aria-controls={id} disabled={offline && !open} onClick={toggle}>
         {offline && !open ? t('lesson.ask.offline') : (
           <>
@@ -106,7 +112,7 @@ function Panel({ block }: { block: LectureBlock }) {
           <div role="status" className="flex flex-col gap-3">
             <ul className="flex flex-col gap-3">
               {items.map((item, i) => (
-                <li key={i} className="flex flex-col gap-1">
+                <li key={i} ref={i === items.length - 1 ? newest : undefined} className="flex flex-col gap-1">
                   <p>
                     <span className="font-medium">{t('lesson.ask.you')}: </span>
                     {item.question}
