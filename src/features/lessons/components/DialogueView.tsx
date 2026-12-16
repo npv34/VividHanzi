@@ -21,7 +21,7 @@ const SPEAK_BUTTON = 'flex min-h-11 min-w-11 items-center justify-center rounded
 type Reading = { turn: number; word: number } | null
 
 /** The lesson dialogue as chat bubbles: who says what, the line and the word being read highlighted. */
-export function DialogueView({ content }: { content: ReadingContent }) {
+export function DialogueView({ content, allLines = false }: { content: ReadingContent; /** Already read once: every line is there from the start. */ allLines?: boolean }) {
   const { meaningLanguage } = useSettings().settings
   const canSpeak = useCanSpeak()
   const turns = dialogueTurns(content)
@@ -35,7 +35,7 @@ export function DialogueView({ content }: { content: ReadingContent }) {
   const [reading, setReading] = useState<Reading>(null)
   const [playingAll, setPlayingAll] = useState(false)
   // Lines appear as they are spoken (or with Next line): the newest one is always the one being said
-  const [visible, setVisible] = useState(0)
+  const [visible, setVisible] = useState(allLines ? turns.length : 0)
   const bubbles = useRef<(HTMLLIElement | null)[]>([])
   // Each read() gets a number: callbacks of an earlier reading (late cancel events) are ignored
   const generation = useRef(0)

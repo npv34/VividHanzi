@@ -1,11 +1,12 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, configure, render, screen } from '@testing-library/react'
 import { useEffect } from 'react'
 import { describe, expect, it } from 'vitest'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { useProgress, type ProgressContextValue } from './progressContext.ts'
 import { ProgressProvider } from './ProgressProvider.tsx'
-import { resetProgress } from './progress.ts'
+import { recordAnswer, resetProgress } from './progress.ts'
 import { loadProgress, PROGRESS_STORAGE_KEY, saveProgress } from './storage.ts'
+import type { ProgressData } from './types.ts'
 
 /** Renders the provider and returns a function to read the current context. */
 function renderProvider(storage = memoryStorage()) {
@@ -36,6 +37,20 @@ describe('ProgressProvider', () => {
     expect(loadProgress(storage).items['char:你']).toMatchObject({ timesSeen: 1, timesCorrect: 1 })
   })
 
+  it('records a lesson question once per answer, also under StrictMode', () => {
+    configure({ reactStrictMode: true })
+    try {
+      const storage = memoryStorage()
+      const getContext = renderProvider(storage)
+      const key = '["listen-choice","word:好"]'
+      act(() => getContext().recordQuestion(key, false))
+      expect(loadProgress(storage).mistakes[key]).toMatchObject({ wrong: 1 })
+      expect(loadProgress(storage).activity).toEqual({})
+    } finally {
+      configure({ reactStrictMode: false })
+    }
+  })
+
   it('loads saved progress on startup', () => {
     const storage = memoryStorage()
     const first = renderProvider(storage)
@@ -54,8 +69,8 @@ describe('ProgressProvider', () => {
 
     act(() => getContext().resetProgress())
 
-    expect(getContext().progress).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, resetAt: expect.any(String) })
-    expect(loadProgress(storage)).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, resetAt: expect.any(String) })
+    expect(getContext().progress).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, mistakes: {}, resetAt: expect.any(String) })
+    expect(loadProgress(storage)).toEqual({ items: {}, writing: {}, writingTaught: {}, activity: {}, excluded: {}, mistakes: {}, resetAt: expect.any(String) })
   })
 
   it('takes over what another tab saved, so an answer here does not undo a deletion there', () => {
@@ -74,6 +89,32 @@ describe('ProgressProvider', () => {
     storage.removeItem(PROGRESS_STORAGE_KEY)
     changed(null)
     expect(storage.getItem(PROGRESS_STORAGE_KEY)).toBeNull()
+  })
+
+  it('a tab still running an app from before the book does not empty it, and the two do not answer each other for ever', () => {
+    const storage = memoryStorage()
+    const getContext = renderProvider(storage)
+    const key = '["listen-choice","word:好"]'
+    /** The old app saves what it knows of the stored progress. */
+    const oldTabSaves = (change: (progress: ProgressData) => ProgressData) => {
+      const { mistakes: _, ...known } = change(loadProgress(storage))
+      const newValue = JSON.stringify({ version: 1, ...known })
+      storage.setItem(PROGRESS_STORAGE_KEY, newValue)
+      act(() => void window.dispatchEvent(new StorageEvent('storage', { key: PROGRESS_STORAGE_KEY, newValue })))
+      return newValue
+    }
+    act(() => getContext().recordQuestion(key, false))
+
+    const echo = oldTabSaves((progress) => progress)
+    expect(getContext().progress.mistakes[key]).toMatchObject({ wrong: 1 })
+    expect(storage.getItem(PROGRESS_STORAGE_KEY)).toBe(echo)
+
+    oldTabSaves((progress) => recordAnswer(progress, 'char:你', true, new Date()))
+    expect(getContext().progress.items['char:你']).toBeDefined()
+    expect(loadProgress(storage).mistakes[key]).toMatchObject({ wrong: 1 })
+
+    oldTabSaves((progress) => resetProgress(new Date(), progress))
+    expect(getContext().progress.mistakes).toEqual({})
   })
 
   it('useProgress outside the provider throws a clear error', () => {

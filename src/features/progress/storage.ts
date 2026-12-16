@@ -1,6 +1,7 @@
 import { isRecord, readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
+import { isMistake, parseQuestionKey } from './mistakes.ts'
 import { createEmptyProgress } from './progress.ts'
-import type { DailyActivity, ExcludedItem, ItemProgress, ProgressData } from './types.ts'
+import type { DailyActivity, ExcludedItem, ItemProgress, Mistakes, ProgressData } from './types.ts'
 
 export const PROGRESS_STORAGE_KEY = 'hanzivocab.progress'
 
@@ -36,6 +37,8 @@ export function loadProgress(storage?: KeyValueStorage): ProgressData {
     activity: keepValid(saved.activity, isDailyActivity),
     // Same for the items the user chose not to learn
     excluded: isRecord(saved.excluded) ? keepValid(saved.excluded, isExcludedItem) : {},
+    // Same for the questions answered wrong
+    mistakes: isRecord(saved.mistakes) ? withValidKeys(keepValid(saved.mistakes, isMistake)) : {},
     ...(isString(saved.resetAt) && !Number.isNaN(Date.parse(saved.resetAt)) && { resetAt: new Date(saved.resetAt).toISOString() }),
   }
 }
@@ -48,6 +51,8 @@ function keepValid<T>(record: Record<string, unknown>, isValid: (value: unknown)
   }
   return result
 }
+
+const withValidKeys = (mistakes: Mistakes): Mistakes => Object.fromEntries(Object.entries(mistakes).filter(([key]) => parseQuestionKey(key) !== null))
 
 /** Drops a `lastWrong` that is not `true`, keeping the record. */
 function withValidLastWrong(records: Record<string, ItemProgress>): Record<string, ItemProgress> {

@@ -29,6 +29,8 @@ type LessonStepViewProps = {
   onAnswer: (correct: boolean, record?: () => void) => void
   onContinue: () => void
   onExit: () => void
+  /** Undoes the last answer (the review only). */
+  onUndo?: () => void
   /** Shown at the top of the middle part. */
   notice?: ReactNode
   /** Without it (quiz, preview) practice answers are not recorded. */
@@ -36,10 +38,10 @@ type LessonStepViewProps = {
 }
 
 /** One lesson step inside its frame; the caller owns the session state. */
-export function LessonStepView({ step, stepKey, progressText, value, max, onAnswer: answer, onContinue: next, onExit, notice, recordResult }: LessonStepViewProps) {
+export function LessonStepView({ step, stepKey, progressText, value, max, onAnswer: answer, onContinue: next, onExit, onUndo, notice, recordResult }: LessonStepViewProps) {
   const dictionary = useDictionary()
   return (
-    <SessionFrame progressText={progressText} value={value} max={max} onExit={onExit} notice={notice}>
+    <SessionFrame progressText={progressText} value={value} max={max} onExit={onExit} onUndo={onUndo} notice={notice}>
       {(lookUp) => {
         const practice = (exercise: Exercise) => (
           <ExerciseView

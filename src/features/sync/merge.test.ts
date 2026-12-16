@@ -22,8 +22,8 @@ function customSet(id: string, updatedAt: string, name = id): CustomSet {
 describe('mergeProgress', () => {
   it('keeps items that exist on only one side', () => {
     const merged = mergeProgress(
-      { excluded: {}, items: { 'char:你': item('char:你', '2026-09-28T10:00:00.000Z') }, writingTaught: {}, writing: {}, activity: {} },
-      { excluded: {}, items: { 'char:好': item('char:好', '2026-09-27T10:00:00.000Z') }, writingTaught: {}, writing: {}, activity: {} },
+      { excluded: {}, items: { 'char:你': item('char:你', '2026-09-28T10:00:00.000Z') }, mistakes: {}, writingTaught: {}, writing: {}, activity: {} },
+      { excluded: {}, items: { 'char:好': item('char:好', '2026-09-27T10:00:00.000Z') }, mistakes: {}, writingTaught: {}, writing: {}, activity: {} },
     )
     expect(Object.keys(merged.items).toSorted()).toEqual(['char:你', 'char:好'])
   })
@@ -31,14 +31,14 @@ describe('mergeProgress', () => {
   it('for an item on both sides, keeps the one reviewed later', () => {
     const older = item('char:你', '2026-09-28T10:00:00.000Z', 5)
     const newer = item('char:你', '2026-09-29T10:00:00.000Z', 2)
-    expect(mergeProgress({ excluded: {}, items: { 'char:你': older }, writingTaught: {}, writing: {}, activity: {} }, { excluded: {}, items: { 'char:你': newer }, writingTaught: {}, writing: {}, activity: {} }).items['char:你']).toBe(newer)
-    expect(mergeProgress({ excluded: {}, items: { 'char:你': newer }, writingTaught: {}, writing: {}, activity: {} }, { excluded: {}, items: { 'char:你': older }, writingTaught: {}, writing: {}, activity: {} }).items['char:你']).toBe(newer)
+    expect(mergeProgress({ excluded: {}, items: { 'char:你': older }, mistakes: {}, writingTaught: {}, writing: {}, activity: {} }, { excluded: {}, items: { 'char:你': newer }, mistakes: {}, writingTaught: {}, writing: {}, activity: {} }).items['char:你']).toBe(newer)
+    expect(mergeProgress({ excluded: {}, items: { 'char:你': newer }, mistakes: {}, writingTaught: {}, writing: {}, activity: {} }, { excluded: {}, items: { 'char:你': older }, mistakes: {}, writingTaught: {}, writing: {}, activity: {} }).items['char:你']).toBe(newer)
   })
 
   it('writing: lastWrong follows the record reviewed later', () => {
     const wrong: ItemProgress = { ...item('char:你', '2026-09-29T10:00:00.000Z'), lastWrong: true }
     const old = item('char:你', '2026-09-28T10:00:00.000Z')
-    const side = (record: ItemProgress) => ({ excluded: {}, items: {}, writingTaught: {}, writing: { 'char:你': record }, activity: {} })
+    const side = (record: ItemProgress) => ({ excluded: {}, items: {}, mistakes: {}, writingTaught: {}, writing: { 'char:你': record }, activity: {} })
     expect(mergeProgress(side(wrong), side(old)).writing['char:你']?.lastWrong).toBe(true)
     const passed = item('char:你', '2026-09-30T10:00:00.000Z')
     expect(mergeProgress(side(wrong), side(passed)).writing['char:你']?.lastWrong).toBeUndefined()
@@ -47,15 +47,15 @@ describe('mergeProgress', () => {
   it('on the same review time, keeps the one seen more times', () => {
     const date = '2026-09-28T10:00:00.000Z'
     const more = item('char:你', date, 4)
-    expect(mergeProgress({ excluded: {}, items: { 'char:你': item('char:你', date, 1) }, writingTaught: {}, writing: {}, activity: {} }, { excluded: {}, items: { 'char:你': more }, writingTaught: {}, writing: {}, activity: {} }).items['char:你']).toBe(more)
+    expect(mergeProgress({ excluded: {}, items: { 'char:你': item('char:你', date, 1) }, mistakes: {}, writingTaught: {}, writing: {}, activity: {} }, { excluded: {}, items: { 'char:你': more }, mistakes: {}, writingTaught: {}, writing: {}, activity: {} }).items['char:你']).toBe(more)
   })
 
   it('merges writing progress the same way, apart from recognition', () => {
     const older = item('char:你', '2026-09-28T10:00:00.000Z')
     const newer = item('char:你', '2026-09-29T10:00:00.000Z')
     const merged = mergeProgress(
-      { excluded: {}, items: {}, writingTaught: {}, writing: { 'char:你': newer }, activity: {} },
-      { excluded: {}, items: { 'char:你': older }, writingTaught: {}, writing: { 'char:你': older, 'char:好': older }, activity: {} },
+      { excluded: {}, items: {}, mistakes: {}, writingTaught: {}, writing: { 'char:你': newer }, activity: {} },
+      { excluded: {}, items: { 'char:你': older }, mistakes: {}, writingTaught: {}, writing: { 'char:你': older, 'char:好': older }, activity: {} },
     )
     expect(merged.writing['char:你']).toBe(newer)
     expect(Object.keys(merged.writing).toSorted()).toEqual(['char:你', 'char:好'])
@@ -65,8 +65,8 @@ describe('mergeProgress', () => {
   it("for a word excluded or brought back on both sides, keeps the latest choice", () => {
     const excludedMonday = { excluded: true, changedAt: '2026-09-28T10:00:00.000Z' }
     const undoneTuesday = { excluded: false, changedAt: '2026-09-29T10:00:00.000Z' }
-    const local = { items: {}, writingTaught: {}, writing: {}, activity: {}, excluded: { 'word:你': undoneTuesday, 'word:好': excludedMonday } }
-    const remote = { items: {}, writingTaught: {}, writing: {}, activity: {}, excluded: { 'word:你': excludedMonday } }
+    const local = { items: {}, mistakes: {}, writingTaught: {}, writing: {}, activity: {}, excluded: { 'word:你': undoneTuesday, 'word:好': excludedMonday } }
+    const remote = { items: {}, mistakes: {}, writingTaught: {}, writing: {}, activity: {}, excluded: { 'word:你': excludedMonday } }
 
     expect(mergeProgress(local, remote).excluded).toEqual({ 'word:你': undoneTuesday, 'word:好': excludedMonday })
     expect(mergeProgress(remote, local).excluded).toEqual({ 'word:你': undoneTuesday, 'word:好': excludedMonday })
@@ -75,8 +75,8 @@ describe('mergeProgress', () => {
   it('joins the characters taught for writing, keeping the earliest date', () => {
     const empty = { excluded: {}, items: {}, writing: {}, activity: {} }
     const merged = mergeProgress(
-      { ...empty, writingTaught: { 你: '2026-09-29T10:00:00.000Z', 好: '2026-09-28T10:00:00.000Z' } },
-      { ...empty, writingTaught: { 你: '2026-09-27T10:00:00.000Z', 谢: '2026-09-30T10:00:00.000Z' } },
+      { ...empty, mistakes: {}, writingTaught: { 你: '2026-09-29T10:00:00.000Z', 好: '2026-09-28T10:00:00.000Z' } },
+      { ...empty, mistakes: {}, writingTaught: { 你: '2026-09-27T10:00:00.000Z', 谢: '2026-09-30T10:00:00.000Z' } },
     )
     expect(merged.writingTaught).toEqual({
       你: '2026-09-27T10:00:00.000Z',
@@ -87,8 +87,8 @@ describe('mergeProgress', () => {
 
   it('keeps the day record with more answers instead of adding them up', () => {
     const merged = mergeProgress(
-      { excluded: {}, items: {}, writingTaught: {}, writing: {}, activity: { '2026-09-28': { answers: 10, correct: 8 }, '2026-09-29': { answers: 2, correct: 1 } } },
-      { excluded: {}, items: {}, writingTaught: {}, writing: {}, activity: { '2026-09-28': { answers: 4, correct: 4 }, '2026-09-27': { answers: 3, correct: 3 } } },
+      { excluded: {}, items: {}, mistakes: {}, writingTaught: {}, writing: {}, activity: { '2026-09-28': { answers: 10, correct: 8 }, '2026-09-29': { answers: 2, correct: 1 } } },
+      { excluded: {}, items: {}, mistakes: {}, writingTaught: {}, writing: {}, activity: { '2026-09-28': { answers: 4, correct: 4 }, '2026-09-27': { answers: 3, correct: 3 } } },
     )
     expect(merged.activity).toEqual({
       '2026-09-27': { answers: 3, correct: 3 },
@@ -107,6 +107,7 @@ describe('mergeProgress after progress was deleted', () => {
     writingTaught: Object.fromEntries(days.map((d) => [d, at(d)])),
     activity: Object.fromEntries(days.map((d) => [`2026-09-${d}`, { answers: 5, correct: 5 }])),
     excluded: Object.fromEntries(days.map((d) => [`char:${d}`, { excluded: true, changedAt: at(d) }])),
+    mistakes: {},
     ...(resetAt && { resetAt }),
   })
   const kept = (p: ProgressData) => [p.items, p.writing, p.writingTaught, p.activity, p.excluded].map((r) => Object.keys(r).map((k) => k.slice(-2)).toSorted().join(' '))
@@ -146,6 +147,12 @@ describe('mergeProgress after progress was deleted', () => {
 
   it('adds no date when nothing was ever deleted', () => {
     expect(mergeProgress(side(['10']), side(['11']))).not.toHaveProperty('resetAt')
+  })
+
+  it('a deletion also empties the book of mistakes, except what was answered wrong after it', () => {
+    const mistake = (day: string) => ({ wrong: 1, wrongAt: at(day), changedAt: at(day) })
+    const other = { ...side([]), mistakes: { old: mistake('19'), later: mistake('21') } }
+    expect(mergeProgress(side([], at('20')), other).mistakes).toEqual({ later: mistake('21') })
   })
 })
 

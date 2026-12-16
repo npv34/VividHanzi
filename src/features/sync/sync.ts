@@ -1,5 +1,5 @@
 import { readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
-import { clearSnapshot, mergeSnapshots, normalizeSnapshot, parseSnapshot, readSnapshot, writeSnapshot, type Snapshot } from './snapshot.ts'
+import { clearSnapshot, mergeSnapshots, normalizeSnapshot, parseSnapshot, readSnapshot, withBookOf, writeSnapshot, type Snapshot } from './snapshot.ts'
 import { loadSyncState, planSync, saveSyncState } from './syncState.ts'
 
 /** Where an account's unsynced changes wait when another account takes over this browser (not a synced key: never cleared or uploaded as such). */
@@ -62,8 +62,9 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
   const action = planSync(state && { ...state, dirty: dirty || hasPending }, remote?.updatedAt ?? null)
   if (action === 'none') return false
   if (action === 'pull' && remote) {
-    writeSnapshot(normalizeSnapshot(remote.data), storage)
-    saveSyncState({ userId, syncedAt: remote.updatedAt, dirty: changeCount() !== countAfterLoad }, storage)
+    const { snapshot, added } = withBookOf(readSnapshot(storage), remote.data)
+    writeSnapshot(snapshot, storage)
+    saveSyncState({ userId, syncedAt: remote.updatedAt, dirty: added || changeCount() !== countAfterLoad }, storage)
     return true
   }
 
@@ -73,7 +74,10 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
   const cloudCopy = action === 'merge' ? remote?.data : undefined
   const account = hasPending ? (cloudCopy ? mergeSnapshots(pending, cloudCopy) : pending) : cloudCopy
   const local = readSnapshot(storage)
-  const upload = account ? mergeSnapshots(local, account, joining) : local
+  const mine = account ? mergeSnapshots(local, account, joining) : local
+  // A plain upload replaces the cloud's copy: a tab on an older app may have saved `local` without the book
+  const book = action === 'push' && remote ? withBookOf(remote.data, mine) : undefined
+  const upload = book?.added ? book.snapshot : mine
 
   // Written here only once uploaded: the app still has the old data in memory, and an answer given
   // meanwhile saves all of it over this
@@ -81,6 +85,8 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
   // The count is this tab's alone: another tab's changes show only in what is stored
   const moved = changeCount() !== countAfterLoad || JSON.stringify(readSnapshot(storage)) !== JSON.stringify(local)
   if (account !== undefined) writeSnapshot(moved ? mergeSnapshots(readSnapshot(storage), upload, joining) : upload, storage)
+  // Not reported as a change: reloading the app after each answer would end the session being played
+  else if (upload !== mine) writeSnapshot(moved ? withBookOf(upload, readSnapshot(storage)).snapshot : upload, storage)
   dropPending()
   saveSyncState({ userId, syncedAt, dirty: moved }, storage)
   return account !== undefined

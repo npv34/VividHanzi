@@ -13,6 +13,7 @@ import {
 } from '../courses/progress.ts'
 import { CUSTOM_SETS_STORAGE_KEY, loadCustomSets, saveCustomSets } from '../customSets/storage.ts'
 import { MY_STUDIES_STORAGE_KEY, loadMyStudies, saveMyStudies } from '../myStudies/storage.ts'
+import { createEmptyProgress } from '../progress/progress.ts'
 import { PROGRESS_STORAGE_KEY, loadProgress, saveProgress } from '../progress/storage.ts'
 import { loadSettings, saveSettings, SETTINGS_STORAGE_KEY } from '../settings/settings.ts'
 import { mergeCustomSets, mergeMyStudies, mergeProgress } from './merge.ts'
@@ -93,6 +94,24 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot, joining = fals
   saveSettings(loadSettings(SETTINGS_STORAGE_KEY in local ? localData : remoteData), merged)
 
   return readSnapshot(merged)
+}
+
+/**
+ * A copy with the book of mistakes of another one merged in: an app from
+ * before the book, on another device or in another tab, saves copies without
+ * it. A deletion in `copy` empties the other book too. `added`: `copy` lacked
+ * part of the result.
+ */
+export function withBookOf(other: Snapshot, copy: Snapshot): { snapshot: Snapshot; added: boolean } {
+  const snapshot = normalizeSnapshot(copy)
+  if (!(PROGRESS_STORAGE_KEY in copy)) return { snapshot, added: false }
+  const data = toStorage(snapshot)
+  const theirs = loadProgress(toStorage(other))
+  const own = loadProgress(data)
+  const sameReset = own.resetAt === theirs.resetAt
+  const merged = mergeProgress({ ...createEmptyProgress(), mistakes: theirs.mistakes, ...(sameReset && own.resetAt !== undefined && { resetAt: own.resetAt }) }, own)
+  saveProgress(merged, data)
+  return { snapshot: readSnapshot(data), added: Object.entries(merged.mistakes).some(([key, mistake]) => own.mistakes[key] !== mistake) }
 }
 
 /**

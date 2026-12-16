@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { KeyValueStorage } from '../../lib/storage.ts'
+import { mergeMistakes, recordQuestionAnswer } from './mistakes.ts'
 import { applyHskLevel, introduceItem, markCharactersTaught, markItemKnown, recordAnswer, recordStudy, recordWritingAnswer, resetProgress, restoreProgress, setItemExcluded } from './progress.ts'
 import { EXERCISE_SKILLS } from './skills.ts'
 import { ProgressContext, type ProgressContextValue } from './progressContext.ts'
@@ -26,7 +27,15 @@ export function ProgressProvider({ children, storage }: ProgressProviderProps) {
   // Removed (null) is a sign-out, after which the page reloads
   useEffect(() => {
     const takeOver = (event: StorageEvent) => {
-      if (event.key === PROGRESS_STORAGE_KEY && event.newValue !== null) setProgress(loadProgress(storage))
+      if (event.key !== PROGRESS_STORAGE_KEY || event.newValue === null) return
+      const saved = loadProgress(storage)
+      setProgress((current) => {
+        if (saved.resetAt !== current.resetAt) return saved
+        // A tab still running an app from before the book of mistakes saves without it. Nothing new
+        // besides that: not saved again, or the two tabs would answer each other for ever
+        const merged = { ...saved, mistakes: mergeMistakes(current.mistakes, saved.mistakes) }
+        return JSON.stringify(merged) === JSON.stringify(current) ? current : merged
+      })
     }
     window.addEventListener('storage', takeOver)
     return () => window.removeEventListener('storage', takeOver)
@@ -45,14 +54,16 @@ export function ProgressProvider({ children, storage }: ProgressProviderProps) {
         )
       },
       recordStudy: (correct) => setProgress((current) => recordStudy(current, correct, new Date())),
+      recordQuestion: (key, correct) =>
+        setProgress((current) => ({ ...current, mistakes: recordQuestionAnswer(current.mistakes, key, correct, new Date()) })),
       introduceItem: (itemId) => setProgress((current) => introduceItem(current, itemId, new Date())),
       markCharactersTaught: (characters) =>
         setProgress((current) => markCharactersTaught(current, characters, new Date())),
       markItemKnown: (itemId) => setProgress((current) => markItemKnown(current, itemId, new Date())),
       setItemExcluded: (itemId, excluded) =>
         setProgress((current) => setItemExcluded(current, itemId, excluded, new Date())),
-      restoreProgress: (before, itemIds) =>
-        setProgress((current) => restoreProgress(current, before, itemIds, new Date())),
+      restoreProgress: (before, itemIds, question) =>
+        setProgress((current) => restoreProgress(current, before, itemIds, new Date(), question)),
       applyHskLevel: (items, level) => setProgress((current) => applyHskLevel(current, items, level, new Date())),
       resetProgress: () => setProgress((current) => resetProgress(new Date(), current)),
     }),

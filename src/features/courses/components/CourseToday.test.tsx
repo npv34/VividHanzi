@@ -7,7 +7,10 @@ import { createFakeFetch, jsonResponse } from '../../../test/fakeFetch.ts'
 import { memoryStorage } from '../../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { createEmptyProgress, recordAnswer, recordWritingAnswer } from '../../progress/progress.ts'
+import { toDateKey } from '../../../lib/dates.ts'
+import { questionKey } from '../../progress/mistakes.ts'
 import { saveProgress } from '../../progress/storage.ts'
+import type { Mistake } from '../../progress/types.ts'
 import { loadSettings, saveSettings } from '../../settings/settings.ts'
 import { loadCourseProgress, saveCourseProgress } from '../progress.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
@@ -21,7 +24,7 @@ const lesson = (id: string) => ({
   grammar: [],
   sentences: [],
   dialogue: emptyReading(),
-  questions: Array.from({ length: 6 }, () => ({ prompt: { vi: 'Hỏi' }, options: [{ vi: 'Đúng' }, { vi: 'Sai' }], answer: 0 })),
+  questions: ['Hỏi', 'Hỏi 2', 'Hỏi 3', 'Hỏi 4', 'Hỏi 5', 'Hỏi 6'].map((prompt) => ({ prompt: { vi: prompt }, options: [{ vi: 'Đúng' }, { vi: 'Sai' }], answer: 0 })),
 })
 const course = (title: string, level: number, ids: string[]) => ({
   title: { vi: title },
@@ -125,7 +128,7 @@ describe('CourseToday', () => {
       saveCourseProgress({ intro: done('i1~b', 'i2~b') }, storage)
       open(storage, 3, introFetch())
       expect(await screen.findByRole('link', { name: 'Go to Khoá 1' })).toHaveAttribute('href', '/courses/hsk1')
-      expect(screen.getByRole('link', { name: 'Review today: 3 words' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Review today' })).toBeInTheDocument()
       expect(screen.queryByText("You've finished this course.")).not.toBeInTheDocument()
     })
 
@@ -162,13 +165,49 @@ describe('CourseToday', () => {
     saveCourseProgress({ hsk1: done(id) }, storage)
     open(storage, 3)
     // The review shows while courses load too, then is drawn again once they are in
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Review today: 3 words' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Review today' })).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: /^Continue/ })).not.toBeInTheDocument()
   })
 
   it('links to the review when words are due', async () => {
     open(memoryStorage(), 3)
-    expect(await screen.findByRole('link', { name: 'Review today: 3 words' })).toHaveAttribute('href', '/study/practice?focus=review')
+    expect(await screen.findByRole('link', { name: 'Review today' })).toHaveAttribute('href', '/study/practice?focus=review')
+  })
+
+  describe('the book of mistakes', () => {
+    const old = '2026-01-01T00:00:00.000Z'
+    const ref = (text: string) => questionKey({ kind: 'comprehension', text: `${text}\n\nĐúng`, course: 'hsk1', lesson: 'l1' })
+    const withBook = (texts: string[], progress = createEmptyProgress(), patch: Partial<Mistake> = {}) => {
+      const storage = memoryStorage()
+      saveProgress({ ...progress, mistakes: Object.fromEntries(texts.map((text) => [ref(text), { wrong: 1, wrongAt: old, changedAt: old, ...patch }])) }, storage)
+      return storage
+    }
+
+    it('offers the review for a question to ask again, with no word learned', async () => {
+      open(withBook(['Hỏi']))
+      expect(await screen.findByRole('link', { name: 'Quick review' })).toHaveAttribute('href', '/study/practice?focus=review')
+      expect(screen.queryByText(/^Today's focus/)).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['was removed', withBook(['Đã gỡ', 'Cũng gỡ'])],
+      ['was right today', withBook(['Hỏi'], undefined, { rightOn: toDateKey(new Date()) })],
+      ['left the book', withBook(['Hỏi'], undefined, { left: true })],
+    ])('offers nothing when the question %s', async (_, storage) => {
+      open(storage)
+      await screen.findByText('courses loaded')
+      expect(screen.queryByRole('link', { name: 'Quick review' })).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Today's focus/)).not.toBeInTheDocument()
+    })
+
+    it('names the weak points, then the weak skill, two at most', async () => {
+      let progress = createEmptyProgress()
+      for (let i = 0; i < 20; i++) progress = recordAnswer(progress, 'word:你好', i < 10, new Date(), { tones: i < 10 })
+      const storage = withBook(['Hỏi', 'Hỏi 2'], progress)
+      open(storage, 1)
+      await screen.findByText('courses loaded')
+      expect(screen.getByText("Today's focus: Reading · Tones (50% right)")).toBeInTheDocument()
+    })
   })
 
   describe('words written wrong', () => {
@@ -190,7 +229,7 @@ describe('CourseToday', () => {
     it('has no link when there are none', async () => {
       open(memoryStorage(), 3)
       await screen.findByText('courses loaded')
-      expect(screen.getByRole('link', { name: 'Review today: 3 words' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Review today' })).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: /written wrong/ })).not.toBeInTheDocument()
     })
 

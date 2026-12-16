@@ -49,6 +49,25 @@ describe('saveProgress / loadProgress', () => {
     expect(loadProgress(storage)).toEqual(createEmptyProgress())
   })
 
+  it('keeps the book of mistakes, also kinds from a newer app, dropping only broken entries', () => {
+    const day = '2026-09-28T10:00:00.000Z'
+    const good = { wrong: 2, wrongAt: day, changedAt: day }
+    const mistakes = {
+      '["sentence-order","我是学生","hsk1","l1"]': { ...good, rightOn: '2026-09-28' },
+      '["new-kind","x"]': { ...good, left: true, extra: 1 },
+      '["listen-choice","word:好"]': { ...good, changedAt: 'soon' },
+      '["listen-choice","word:你"]': { ...good, wrong: '2' },
+      '["listen-choice","word:他"]': null,
+      nonsense: good,
+    }
+    const progress = recordAnswer(createEmptyProgress(), 'char:你', true, now)
+    const load = (value: unknown) => loadProgress(memoryStorage({ 'hanzivocab.progress': JSON.stringify({ version: 1, ...progress, mistakes: value }) }))
+    expect(Object.keys(load(mistakes).mistakes)).toEqual(Object.keys(mistakes).slice(0, 2))
+    expect(load(mistakes).mistakes['["new-kind","x"]']).toEqual({ ...good, left: true, extra: 1 })
+    expect(load(mistakes).items).toEqual(progress.items)
+    expect(load('?')).toEqual(progress)
+  })
+
   it('also keeps the items the user chose not to learn, dropping malformed ones', () => {
     const progress = setItemExcluded(createEmptyProgress(), 'word:谢谢', true, now)
     const storage = memoryStorage()

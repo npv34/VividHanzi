@@ -34,6 +34,12 @@ export const isFinished = (state: LessonSessionState): boolean => state.index >=
 
 export const continueStep = (state: LessonSessionState): LessonSessionState => ({ ...state, index: state.index + 1 })
 
+/** Takes the current step out: it can't be done, so it doesn't count (the review). */
+export const skipStep = (state: LessonSessionState): LessonSessionState => ({ ...state, queue: state.queue.filter((_, index) => index !== state.index) })
+
+/** Is the current step one missed earlier in the session? */
+export const isRetry = (state: LessonSessionState): boolean => (state.attempts[state.queue[state.index]?.origin ?? -1] ?? 0) > 0
+
 /**
  * The words a wrong answer is about: the item of practice, writing, listen-choice and picture-choice steps.
  * Sentence-order, fill-blank and comprehension are about sentences, not StudyItems: none.
@@ -53,7 +59,7 @@ function reorder<T>(list: readonly T[], random: RandomFn): T[] {
   return [...list]
 }
 
-function reorderQuestion(question: LessonQuestion, random: RandomFn): LessonQuestion {
+export function reorderQuestion(question: LessonQuestion, random: RandomFn): LessonQuestion {
   const order = reorder(question.options.map((_, i) => i), random)
   return { ...question, options: order.map((i) => question.options[i]!), answer: order.indexOf(question.answer) }
 }
@@ -92,7 +98,7 @@ function retryOf(step: QueuedStep, random: RandomFn): QueuedStep {
   }
 }
 
-export function answerStep(state: LessonSessionState, correct: boolean, random: RandomFn = Math.random): LessonSessionState {
+export function answerStep(state: LessonSessionState, correct: boolean, random: RandomFn = Math.random, maxRetries = MAX_RETRIES): LessonSessionState {
   const step = state.queue[state.index]
   if (!step || !isGraded(step)) return continueStep(state)
   const retries = state.attempts[step.origin] ?? 0
@@ -103,7 +109,7 @@ export function answerStep(state: LessonSessionState, correct: boolean, random: 
   if (correct) return next
   const item = stepItem(step)
   if (item && !state.missed.some((m) => m.entry.id === item.entry.id)) next.missed = [...state.missed, item]
-  if (retries < MAX_RETRIES) {
+  if (retries < maxRetries) {
     next.queue = [...state.queue, retryOf(step, random)]
     next.attempts = { ...state.attempts, [step.origin]: retries + 1 }
   }

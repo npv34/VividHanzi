@@ -12,6 +12,8 @@ export interface ProgressContextValue {
   recordResult: (result: ExerciseResult) => void
   /** Counts an answer about no item for the day (see recordStudy in progress.ts). */
   recordStudy: (correct: boolean) => void
+  /** Saves the first answer of a session to a lesson question (see recordQuestionAnswer in mistakes.ts). */
+  recordQuestion: (key: string, correct: boolean) => void
   /** Marks an item as learned (Learn session). */
   introduceItem: (itemId: StudyItemId) => void
   /** Marks characters as taught for writing (see markCharactersTaught). */
@@ -20,8 +22,8 @@ export interface ProgressContextValue {
   markItemKnown: (itemId: StudyItemId) => void
   /** Marks an item as one the user doesn't want to learn, or undoes it (see setItemExcluded). */
   setItemExcluded: (itemId: StudyItemId, excluded: boolean) => void
-  /** Undoes a session step on those items, back to `before` (see restoreProgress in progress.ts). */
-  restoreProgress: (before: ProgressData, itemIds: readonly StudyItemId[]) => void
+  /** Undoes a session step on those items, and on the lesson question with that key, back to `before` (see restoreProgress in progress.ts). */
+  restoreProgress: (before: ProgressData, itemIds: readonly StudyItemId[], question?: string) => void
   /** Applies the user's HSK level to those items (see applyHskLevel in progress.ts). */
   applyHskLevel: (items: readonly LeveledItem[], level: HskLevel | null) => void
   resetProgress: () => void

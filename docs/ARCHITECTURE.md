@@ -106,7 +106,7 @@ Four sections in the main navigation; Progress and Settings hang off the profile
 | Home | `/` | Overall progress, streak, pending reviews, Today's Word (one HSK 3-5 word per calendar day, the same for everyone: a fixed shuffled order indexed by date, so none repeats until all have been shown; `features/todaysWord`), sets being studied. |
 | Study | `/study`, `/study/hsk`, `/study/topics`, `/study/custom` | My Studies, HSK, Topics and My sets tabs with set cards. `/study/custom/new` creates a set. |
 | Set | `/study/sets/:setId` | Learn and Study actions with their counts, progress (mastered, learning, not started) and vocabulary. |
-| Session | `/study/practice?set=:setId&mode=learn` or `&mode=study` | Learn (new vocabulary) or Study (review of what has been learned) for a set; without `set`, a mixed session of all vocabulary; `?focus=difficult`, only the difficult items. Dictionary button. |
+| Session | `/study/practice?set=:setId&mode=learn` or `&mode=study` | Learn (new vocabulary) or Study (review of what has been learned) for a set; without `set`, a mixed session of all vocabulary; `?focus=difficult`, only the difficult items; `?focus=review`, Home's quick review. Dictionary button. |
 | Dictionary | `/dictionary`, `/vocabulary/:id`, `/characters/:hanzi` | Global search and detail pages. `q` and `kind` go in the URL. |
 | Profile | `/profile`, `/profile/stats` | Overview tab: mastered, reviews, streak, account, classes, sets and recent items. Statistics tab: accuracy, longest streak, charts, skills, difficult items. |
 | Settings | `/settings`, `/settings/:section` | A list; each section (study, theme, tones, data, credits…) has its own page. |
@@ -434,6 +434,7 @@ interface ProgressData {
   items: Partial<Record<StudyItemId, ItemProgress>>
   activity: Record<string, { answers: number; correct: number }> // per day "2026-09-28"
   excluded: Partial<Record<StudyItemId, { excluded: boolean; changedAt: string }>> // "Don't learn"
+  mistakes: Record<string, Mistake> // lesson questions answered wrong, see "Book of mistakes"
 }
 ```
 
@@ -617,6 +618,35 @@ is closest. Then they are shuffled.
 at least 3 times and right less than 60% of the time. Progress lists them and
 offers a session with only them.
 
+### Book of mistakes
+
+Lesson questions (listening, picture, ordering, fill-in, reading, lecture
+quizzes) have no spaced repetition of their own. `ProgressData.mistakes` keeps
+the ones answered wrong, at most 300 (`progress/mistakes.ts`). Word exercises
+and writing stay in `items` and `writing`.
+
+- **Which question**: the key (`questionKey`) holds its kind, its own text, the
+  course slug and the lesson id without its part suffix; a listening or picture
+  question about one word, only the word. No content is copied:
+  `lessons/questions.ts` finds the question again in the published courses, and
+  leaves out one that was edited or removed. The key of a lecture quiz or
+  reading question includes the right answer, since quizzes share prompts. The
+  kinds are saved data: never rename one.
+- **Recording**: the first answer of a session, in a saved lesson
+  (`LessonPlayer`) or the review; never in a preview, placement or test-out. A
+  question leaves after being right on two different local days since the last
+  mistake. It stays in the data with `left`, so another device does not bring it
+  back; over the limit, those go first.
+- **Quick review** (`?focus=review`): `selectQuickReview` fills 10 seats: 5
+  questions, 3 difficult words, 2 due words, then whatever there is.
+  `ReviewSession` plays both kinds with the lesson session and `LessonStepView`.
+  A question's answer counts for the day and touches no word's schedule.
+  Only the entries of the first words of each source are loaded
+  (`reviewCandidates`), for at most `CONTENT_WAIT_MS`.
+- **Home** names up to two weak points (`weakPoints` over the questions the
+  review can ask, then `focusSkill`). Its button gives no number: Home can't
+  know yet which entries, courses and voices the session will find.
+
 ### Lectures
 
 A lesson may carry `lecture?: LectureBlock[]` (`features/content/lecture.ts`):
@@ -676,6 +706,10 @@ synced across devices.
 - **Merge** (`merge.ts`): for each character or word, the one reviewed
   latest is kept; for each day, the record with more answers; sets are unioned.
   Progress the user deleted does not come back (`resetAt`, see ACCOUNTS.md).
+  Each question in the book of mistakes keeps the version changed last. Plain
+  downloads and uploads merge the book too (`withBookOf`), and so does a tab
+  that takes over what another tab saved: an app from before the book saves
+  copies without it, which must not empty the others.
   It only happens when both sides have changed or the first time a
   device uses the account. Known limitation: a set removed on one
   device comes back if another device had it and both had changed

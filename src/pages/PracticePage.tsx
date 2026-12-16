@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../components/ui/Button.tsx'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
@@ -8,7 +8,7 @@ import { PageHeader } from '../components/ui/PageHeader.tsx'
 import { CustomNotesView } from '../features/customSets/components/CustomNotesView.tsx'
 import { useCustomSet } from '../features/customSets/customSetsContext.ts'
 import { LoadEntries } from '../features/dictionary/components/LoadEntries.tsx'
-import { useDictionary } from '../features/dictionary/dictionaryContext.ts'
+import { useDictionary, useLoadItems } from '../features/dictionary/dictionaryContext.ts'
 import { hskStudyItems, hskWordItems } from '../features/dictionary/hskDictionary.ts'
 import { getStudyItem, getStudyItemId, type StudyItem, type StudyItemId } from '../features/dictionary/studyItem.ts'
 import { useMyStudies } from '../features/myStudies/myStudiesContext.ts'
@@ -23,11 +23,16 @@ import { findGroup } from '../features/courses/path.ts'
 import { usePublishedCourses } from '../features/courses/usePublishedCourses.ts'
 import { pickLocalized } from '../features/content/localized.ts'
 import { useMeaningResolverFactory } from '../features/meanings/useMeaningResolver.ts'
+import { isListeningQuestion, rebuildQuestion, wordOfQuestion } from '../features/lessons/questions.ts'
+import { WaitForVoices } from '../features/lessons/LessonPlayer.tsx'
+import { ReviewSession, type ReviewStep } from '../features/lessons/ReviewSession.tsx'
+import type { LessonStep } from '../features/lessons/steps.ts'
 import { createSessionExercises } from '../features/practice/session.ts'
-import { selectQuickReview } from '../features/practice/quickReview.ts'
+import { reviewCandidates, selectQuickReview } from '../features/practice/quickReview.ts'
 import type { Exercise } from '../features/practice/types.ts'
 import { getWritingMistakeIds, isWritable, lessonWritingIds, selectWritingItems, WRITING_MIN_LEVEL } from '../features/practice/writing.ts'
 import { useProgress } from '../features/progress/progressContext.ts'
+import { getMistakesToReview } from '../features/progress/mistakes.ts'
 import { getDifficultItems } from '../features/progress/stats.ts'
 import type { ProgressData } from '../features/progress/types.ts'
 import { isWritingOnly, type Settings } from '../features/settings/settings.ts'
@@ -39,6 +44,8 @@ import { getSetPath, getSetSessionPath } from '../features/studySets/setPaths.ts
 import { getStudySet } from '../features/studySets/studySets.ts'
 import type { StudySet } from '../features/studySets/types.ts'
 import { usePublishedContent } from '../features/content/contentContext.ts'
+import { canSpeak } from '../features/speech/speech.ts'
+import { shuffle } from '../lib/random.ts'
 import { t } from '../i18n/index.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 
@@ -46,6 +53,18 @@ let nextSessionId = 0
 
 /** The longest a session waits for published content on a slow connection. */
 export const CONTENT_WAIT_MS = 3000
+
+/** True once `available`, and in any case after CONTENT_WAIT_MS. Latches: a later change must not unmount a running session. */
+function useReleased(available: boolean): boolean {
+  const [released, setReleased] = useState(available)
+  if (available && !released) setReleased(true)
+  useEffect(() => {
+    if (released) return
+    const timer = window.setTimeout(() => setReleased(true), CONTENT_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [released])
+  return released
+}
 
 /**
  * Sessions that build on mount wait for published content, so they don't fix
@@ -55,15 +74,7 @@ export const CONTENT_WAIT_MS = 3000
  */
 function WaitForContent({ children }: { children: ReactNode }) {
   const { status, cacheRead, items } = usePublishedContent()
-  const available = status === 'ready' || (cacheRead && items.length > 0)
-  // Latches: a later re-sync (going back online) must not unmount a running session
-  const [released, setReleased] = useState(available)
-  if (available && !released) setReleased(true)
-  useEffect(() => {
-    if (released) return
-    const timer = window.setTimeout(() => setReleased(true), CONTENT_WAIT_MS)
-    return () => window.clearTimeout(timer)
-  }, [released])
+  const released = useReleased(status === 'ready' || (cacheRead && items.length > 0))
   if (!released) {
     return <Loading label={t('dictionary.loadingEntries')} shape="step" />
   }
@@ -81,14 +92,14 @@ function useExitSession() {
  * of the pool that can be written (none if nothing is known well enough to
  * read yet). `poolSize` tells an empty pool apart from nothing to write.
  */
-function createPracticeSession(pool: readonly StudyItem[], progress: ProgressData, settings: Settings, meanings: MeaningResolver) {
+function createPracticeSession(pool: readonly StudyItem[], progress: ProgressData, settings: Settings, meanings: MeaningResolver, size: number = settings.sessionSize) {
   nextSessionId += 1
   const exercises: Exercise[] = isWritingOnly(settings.exerciseTypes)
-    ? selectWritingItems(pool, progress, new Date(), settings.sessionSize).map((item) => ({ type: 'writing', item }))
+    ? selectWritingItems(pool, progress, new Date(), size).map((item) => ({ type: 'writing', item }))
     : // Wrong answers come from the whole dictionary, even if the set is small
       createSessionExercises(pool, {
         progress,
-        size: settings.sessionSize,
+        size,
         distractorPool: hskStudyItems,
         definitions: getDefinitions(settings.exerciseTypes),
         writing: settings.exerciseTypes.includes('writing'),
@@ -310,28 +321,86 @@ function DifficultPractice() {
   )
 }
 
-/** Home's daily quick review: learned items only (see selectQuickReview), taken on entering. */
+/** Home's daily quick review: lesson questions from the book of mistakes and learned words (see selectQuickReview). */
 function QuickReviewPractice() {
   const { progress } = useProgress()
-  const [itemIds] = useState(() => selectQuickReview(progress, new Date()))
+  const exitSession = useExitSession()
+  // Follows the answers: "again" finds the entries of the next words loaded
+  const itemIds = useMemo(() => reviewCandidates(progress, new Date(), wordOfQuestion), [progress])
+  // Phones list their voices late: without one, questions to listen to are left out
+  const [listens] = useState(() => getMistakesToReview(progress.mistakes, new Date()).some(isListeningQuestion))
+  // Entries that are slow or can't be loaded don't stop the review: it goes on without those words
+  const loaded = useReleased(useLoadItems(itemIds) !== 'loading')
+  const loading = t('dictionary.loadingEntries')
+  const review = loaded ? <QuickReview /> : <Loading label={loading} shape="step" />
 
   return (
     <>
       <PageHeader title={t('practice.reviewTitle')} description={t('practice.reviewDescription')} />
-      <LoadEntries itemIds={itemIds}>
-        <FocusSession
-          itemIds={itemIds}
-          empty={
-            <>
-              <p className="text-lg">{t('practice.reviewEmpty')}</p>
-              <ButtonLink to="/courses" variant="secondary">
-                {t('nav.courses')}
-              </ButtonLink>
-            </>
-          }
-        />
-      </LoadEntries>
+      <WaitForContent>{listens ? <WaitForVoices loading={loading} onExit={exitSession}>{review}</WaitForVoices> : review}</WaitForContent>
     </>
+  )
+}
+
+function QuickReview() {
+  const exitSession = useExitSession()
+  const dictionary = useDictionary()
+  const { courses } = usePublishedCourses()
+  const { progress } = useProgress()
+  const { settings } = useSettings()
+  const newMeanings = useMeaningResolverFactory(null)
+  const createSession = (current: ProgressData) => {
+    const items = (id: StudyItemId) => getStudyItem(dictionary, id)
+    const learned = (Object.keys(current.items) as StudyItemId[]).flatMap((id) => items(id) ?? [])
+    const deps = { courses, items, pool: hskStudyItems, learned, canSpeak: canSpeak(), random: Math.random }
+    const rebuilt = new Map<string, LessonStep>()
+    const { questions, words } = selectQuickReview(current, new Date(), {
+      questionWord: wordOfQuestion,
+      hasEntry: (id) => items(id) !== undefined,
+      canAsk: (key) => {
+        const step = rebuildQuestion(key, deps)
+        if (step) rebuilt.set(key, step)
+        return step !== null
+      },
+    })
+    const { exercises, ...session } = createPracticeSession(words.flatMap((id) => items(id) ?? []), current, settings, newMeanings(), words.length)
+    const steps = shuffle<ReviewStep>([
+      ...exercises.map((exercise) => ({ step: { kind: 'practice' as const, exercise, section: 'check' as const } })),
+      ...questions.map((question) => ({ step: rebuilt.get(question)!, question })),
+    ])
+    return { ...session, steps }
+  }
+  const [session, setSession] = useState(() => createSession(progress))
+  const [started, setStarted] = useState(false)
+  const [chooseOpen, setChooseOpen] = useState(false)
+
+  if (session.poolSize === 0 && session.steps.length === 0) {
+    return (
+      <Card className="mx-auto flex max-w-xl flex-col items-start gap-4">
+        <p className="text-lg">{t('practice.reviewEmpty')}</p>
+        <ButtonLink to="/courses" variant="secondary">
+          {t('nav.courses')}
+        </ButtonLink>
+      </Card>
+    )
+  }
+  if (!started) {
+    // The session is rebuilt with the exercise types just chosen
+    const start = () => {
+      setSession(createSession(progress))
+      setStarted(true)
+    }
+    return <SessionStart onStart={start} chooseOpen={chooseOpen} />
+  }
+  if (session.steps.length === 0) return <NothingToWrite onChooseTypes={() => {
+          setChooseOpen(true)
+          setStarted(false)
+        }} />
+
+  return (
+    <MeaningResolverContext value={session.meanings}>
+      <ReviewSession key={session.id} steps={session.steps} onRestart={() => setSession(createSession(progress))} onExit={exitSession} />
+    </MeaningResolverContext>
   )
 }
 

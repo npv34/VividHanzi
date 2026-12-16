@@ -21,6 +21,7 @@ import { canSpeak, stopSpeaking } from '../speech/speech.ts'
 import { useSpeechStuck } from '../speech/useCanSpeak.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { LessonSummary, PASS_SCORE } from './LessonSummary.tsx'
+import { keyOfStep } from './questions.ts'
 import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState } from './session.ts'
 import { buildLessonSteps, type LessonSection } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
@@ -127,7 +128,7 @@ function LessonSessionBody({
   const dictionary = useDictionary()
   const grammarNotes = useGrammarNotes()
   const { progress: courseProgress, setCurrent, markLessonDone, clearCurrent } = useCourseProgress()
-  const { recordResult, recordStudy, introduceItem } = useProgress()
+  const { recordResult, recordStudy, recordQuestion, introduceItem } = useProgress()
   const course = persist ? courseSlug : undefined
   const checkIn = useCheckIn(persist)
   // Only vocabulary parts teach their words
@@ -251,6 +252,8 @@ function LessonSessionBody({
     once(() => {
       record?.()
       if (persist && step.kind === 'lecture-ask' && !retry) recordStudy(correct)
+      const key = course !== undefined && !retry && keyOfStep(step, course, lesson.id)
+      if (key) recordQuestion(key, correct)
       advance(answerStep(state, correct))
     })
   // Past the lesson's own steps come the redone questions
@@ -274,7 +277,7 @@ function LessonSessionBody({
   )
 }
 
-function SpeechStuckNote() {
+export function SpeechStuckNote() {
   return useSpeechStuck() && <p role="status" className="rounded-xl border border-line bg-surface p-3 text-sm">{t('lesson.speechStuck')}</p>
 }
 

@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { t } from '../../i18n/index.ts'
+import { getStudyItemId } from '../dictionary/studyItem.ts'
+import { SessionFrame } from '../practice/components/SessionFrame.tsx'
+import { SessionSummary } from '../practice/components/SessionSummary.tsx'
+import { useProgress } from '../progress/progressContext.ts'
+import type { ProgressData } from '../progress/types.ts'
+import { useCheckIn } from '../progress/useCheckIn.tsx'
+import { stopSpeaking } from '../speech/speech.ts'
+import { LessonStepView } from './components/LessonStepView.tsx'
+import { SpeechStuckNote } from './LessonPlayer.tsx'
+import { answerStep, isFinished, isRetry, skipStep, startLessonSession, type LessonSessionState } from './session.ts'
+import type { LessonStep } from './steps.ts'
+
+/** A step of the review; `question` is its key in the book of mistakes, without one it is a word's exercise. */
+export interface ReviewStep {
+  step: LessonStep
+  question?: string
+}
+
+type ReviewSessionProps = {
+  steps: readonly ReviewStep[]
+  onRestart: () => void
+  /** The ✕ button: leaves the session. */
+  onExit: () => void
+}
+
+/** Home's quick review: word exercises and lesson questions in one session, the missed ones asked again until right. */
+export function ReviewSession({ steps, onRestart, onExit }: ReviewSessionProps) {
+  const [state, setState] = useState(() => startLessonSession(steps.map(({ step }) => step)))
+  // Before each answer, to undo them one by one: the session, and the progress when the step was shown
+  const [answered, setAnswered] = useState<{ state: LessonSessionState; progress: ProgressData }[]>([])
+  const { progress, recordResult, recordQuestion, recordStudy, restoreProgress } = useProgress()
+  const [shown, setShown] = useState({ state, progress })
+  if (shown.state !== state) setShown({ state, progress })
+  const navigate = useNavigate()
+  const checkIn = useCheckIn()
+  // A double tap must not answer the next step too
+  const handled = useRef<LessonSessionState>(undefined)
+  useEffect(() => stopSpeaking, [])
+
+  const once = (action: () => void) => {
+    if (handled.current === state) return
+    handled.current = state
+    action()
+  }
+  const last = answered.at(-1)
+  const undo =
+    last &&
+    (() => {
+      const step = last.state.queue[last.state.index]!
+      restoreProgress(last.progress, step.kind === 'practice' ? [getStudyItemId(step.exercise.item)] : [], steps[step.origin]!.question)
+      handled.current = undefined
+      setAnswered(answered.slice(0, -1))
+      setState(last.state)
+    })
+
+  const total = state.queue.length
+  if (isFinished(state)) {
+    const { correct, graded } = state.firstTry
+    return (
+      <SessionFrame progressText={t('practice.progress', { current: total, total })} value={total} max={total} onExit={onExit} onUndo={checkIn.screen ? undefined : undo}>
+        {() =>
+          checkIn.screen ?? (
+            <SessionSummary summary={{ total: graded, correct, wrong: graded - correct }} missedItems={state.missed} onRestart={onRestart} onHome={() => checkIn.leave(() => navigate('/'))} />
+          )
+        }
+      </SessionFrame>
+    )
+  }
+
+  const step = state.queue[state.index]!
+  const { question } = steps[step.origin]!
+  const retry = isRetry(state)
+  const answer = (correct: boolean, record?: () => void) =>
+    once(() => {
+      record?.()
+      if (question !== undefined) {
+        // Like a word's answer, each one counts for the day; only the first counts for the book
+        recordStudy(correct)
+        if (!retry) recordQuestion(question, correct)
+      }
+      setAnswered([...answered, { state, progress: shown.progress }])
+      setState(answerStep(state, correct, Math.random, Infinity))
+    })
+
+  return (
+    <LessonStepView
+      // After a skip, another step has the same position
+      stepKey={`${state.index}:${step.origin}`}
+      step={step}
+      progressText={t('practice.progress', { current: state.index + 1, total })}
+      value={state.index}
+      max={total}
+      onAnswer={answer}
+      onContinue={() => once(() => setState(skipStep(state)))}
+      onExit={onExit}
+      onUndo={undo}
+      notice={
+        <>
+          <SpeechStuckNote />
+          {retry && <p className="text-center text-sm text-ink-muted">{t('practice.retry')}</p>}
+        </>
+      }
+      recordResult={(result) => recordResult({ ...result, ...(retry && { retry: true as const }) })}
+    />
+  )
+}

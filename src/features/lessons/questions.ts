@@ -1,0 +1,209 @@
+/**
+ * Lesson questions in the book of mistakes (see progress/mistakes.ts): which
+ * question a step asks, and the step built again later from the courses
+ * published now. Pure functions.
+ */
+import { WORD_IMAGES } from '../../data/wordImages.ts'
+import type { RandomFn } from '../../lib/random.ts'
+import { hasDuplicateOptions, type CourseContent, type LessonQuestion, type LessonSentence } from '../content/course.ts'
+import type { AskBlock } from '../content/lecture.ts'
+import { pickLocalized } from '../content/localized.ts'
+import type { ReadingContent } from '../content/reading.ts'
+import { lessonIdOf } from '../courses/lessonParts.ts'
+import { courseLessons } from '../courses/path.ts'
+import { getStudyItemId, type StudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
+import { hanziOfId } from '../practice/writing.ts'
+import { getMistakesToReview, parseQuestionKey, questionKey, type QuestionRef } from '../progress/mistakes.ts'
+import type { Mistakes } from '../progress/types.ts'
+import { buildFillBlank, buildListenChoice, buildPictureChoice, buildSentenceOrder } from './exercises.ts'
+import { reorderQuestion } from './session.ts'
+import type { LessonStep } from './steps.ts'
+import type { LessonExercise } from './types.ts'
+
+/** Saved in the learner's progress: never rename one. */
+export type QuestionKind =
+  | 'listen-choice'
+  | 'picture-choice'
+  | 'sentence-order'
+  | 'listen-order'
+  | 'fill-blank'
+  | 'comprehension'
+  | 'lecture-ask'
+  | 'lecture-listen'
+
+const LISTENING: ReadonlySet<string> = new Set<QuestionKind>(['listen-choice', 'listen-order', 'lecture-listen'])
+
+const sentenceText = (sentence: LessonSentence) => sentence.words.map((word) => word.text).join('')
+const blankWord = ({ words, blank }: LessonSentence) => (blank === undefined ? '' : (words[blank]?.text ?? ''))
+/** The blank is marked in place and its word follows: one sentence can be asked with different blanks. */
+const blankText = (sentence: LessonSentence) =>
+  `${sentence.words.map((word, index) => (index === sentence.blank ? '＿' : word.text)).join('')}\n${blankWord(sentence)}`
+/** With what is heard and the right answer: quizzes often share a prompt ("Listen and choose"). */
+const askText = ({ prompt, options, answer }: LessonQuestion, listen = '') =>
+  [pickLocalized(prompt, 'vi'), listen, pickLocalized(options[answer], 'vi')].join('\n')
+
+/** The question a step asks; undefined for a step that is not one, or whose answers are kept by word (practice, writing). */
+function refOfStep(step: LessonStep): { kind: QuestionKind; text: string } | undefined {
+  if (step.kind === 'lecture-ask') return { kind: step.block.listen ? 'lecture-listen' : 'lecture-ask', text: askText(step.block.question, step.block.listen) }
+  if (step.kind !== 'lesson') return undefined
+  const { exercise } = step
+  switch (exercise.type) {
+    case 'listen-choice':
+    case 'picture-choice':
+      return { kind: exercise.type, text: getStudyItemId(exercise.item) }
+    case 'sentence-order':
+      return { kind: exercise.listen ? 'listen-order' : 'sentence-order', text: sentenceText(exercise.sentence) }
+    case 'fill-blank':
+      return { kind: 'fill-blank', text: blankText(exercise.sentence) }
+    case 'comprehension':
+      return { kind: 'comprehension', text: askText(exercise.question) }
+  }
+}
+
+const isAboutWord = (kind: string) => kind === 'listen-choice' || kind === 'picture-choice'
+
+/** The key of a step's question, the same whichever part of the lesson asks it; about a word, whichever lesson. */
+export function keyOfStep(step: LessonStep, course: string, lessonId: string): string | undefined {
+  const ref = refOfStep(step)
+  return ref && questionKey(isAboutWord(ref.kind) ? ref : { ...ref, course, lesson: lessonIdOf(lessonId) })
+}
+
+export const isListeningQuestion = (key: string): boolean => LISTENING.has(parseQuestionKey(key)?.kind ?? '')
+
+/** The word a question is about, for listening and picture questions. */
+export function wordOfQuestion(key: string): StudyItemId | undefined {
+  const ref = parseQuestionKey(key)
+  return ref && isAboutWord(ref.kind) ? (ref.text as StudyItemId) : undefined
+}
+
+type Courses = readonly { slug: string; course: CourseContent }[]
+type Source =
+  | { type: 'sentence'; sentence: LessonSentence; words: string[] }
+  | { type: 'comprehension'; question: LessonQuestion; dialogue: ReadingContent }
+  | { type: 'ask'; block: AskBlock }
+
+function findSource({ kind, text, course: slug, lesson }: QuestionRef, courses: Courses): Source | undefined {
+  const course = courses.find((c) => c.slug === slug)?.course
+  const parts = course ? courseLessons(course).filter((part) => lessonIdOf(part.id) === lesson) : []
+  switch (kind as QuestionKind) {
+    case 'sentence-order':
+    case 'listen-order':
+    case 'fill-blank': {
+      const textOf = kind === 'fill-blank' ? blankText : sentenceText
+      const sentence = parts.flatMap((part) => part.sentences).find((s) => textOf(s) === text)
+      return sentence && { type: 'sentence', sentence, words: parts.flatMap((part) => part.words).map(hanziOfId) }
+    }
+    case 'comprehension':
+      for (const { dialogue, questions } of parts) {
+        const question = dialogue && questions.find((q) => askText(q) === text && !hasDuplicateOptions(q))
+        if (question) return { type: 'comprehension', question, dialogue }
+      }
+      return undefined
+    case 'lecture-ask':
+    case 'lecture-listen': {
+      const block = parts
+        .flatMap((part) => part.lecture ?? [])
+        .find((b): b is AskBlock => b.type === 'ask' && askText(b.question, b.listen) === text && !hasDuplicateOptions(b.question))
+      return block && { type: 'ask', block }
+    }
+    default:
+      return undefined
+  }
+}
+
+/** Every word of the first lesson that teaches this one. */
+function lessonWordsWith(id: StudyItemId, courses: Courses): StudyItemId[] {
+  for (const { course } of courses) {
+    const lessons = courseLessons(course)
+    const found = lessons.find((part) => part.words.includes(id))
+    if (found) return [...new Set(lessons.filter((part) => lessonIdOf(part.id) === lessonIdOf(found.id)).flatMap((part) => part.words))]
+  }
+  return []
+}
+
+export interface RebuildDeps {
+  courses: Courses
+  items: (id: StudyItemId) => StudyItem | undefined
+  /** Where the other options of a question about a word come from. */
+  pool: readonly StudyItem[]
+  learned: readonly StudyItem[]
+  canSpeak: boolean
+  random: RandomFn
+}
+
+/** The question as a step with its options in another order; null when it was edited or removed, or can't be asked here. */
+export function rebuildQuestion(key: string, { courses, items, pool, learned, canSpeak, random }: RebuildDeps): LessonStep | null {
+  const ref = parseQuestionKey(key)
+  if (!ref || (LISTENING.has(ref.kind) && !canSpeak)) return null
+  const asStep = (exercise: LessonExercise | null): LessonStep | null => exercise && { kind: 'lesson', exercise, section: 'check' }
+  if (isAboutWord(ref.kind)) {
+    const id = ref.text as StudyItemId
+    const item = items(id)
+    if (!item) return null
+    if (ref.kind === 'picture-choice') return asStep(buildPictureChoice(item, pool, random))
+    // Words of any level would be easy to rule out
+    return asStep(buildListenChoice(item, pool, random, [lessonWordsWith(id, courses).flatMap((word) => items(word) ?? []), learned]))
+  }
+  const source = findSource(ref, courses)
+  switch (source?.type) {
+    case undefined:
+      return null
+    case 'ask':
+      return { kind: 'lecture-ask', block: { ...source.block, question: reorderQuestion(source.block.question, random) }, section: 'check' }
+    case 'comprehension':
+      return asStep({ type: 'comprehension', question: reorderQuestion(source.question, random), dialogue: source.dialogue })
+    case 'sentence': {
+      const { sentence, words } = source
+      if (ref.kind === 'fill-blank') return asStep(buildFillBlank(sentence, words, random))
+      const listen = ref.kind === 'listen-order'
+      // No distractor tiles by ear, as in the lesson
+      return asStep(buildSentenceOrder(sentence, listen ? [] : words, random, listen))
+    }
+  }
+}
+
+interface Availability {
+  courses: Courses
+  canSpeak: boolean
+  /** Is the word's entry here, or could it still be downloaded? */
+  mayHaveEntry: (id: StudyItemId) => boolean
+}
+
+/** Will rebuildQuestion give a step? For Home, which loads no entries: one not here yet counts as there. */
+export function isQuestionAvailable(key: string, { courses, canSpeak, mayHaveEntry }: Availability): boolean {
+  const word = wordOfQuestion(key)
+  if (word === undefined) return rebuildQuestion(key, { courses, canSpeak, items: () => undefined, pool: [], learned: [], random: () => 0 }) !== null
+  // The general pool always has enough other options
+  return mayHaveEntry(word) && (isListeningQuestion(key) ? canSpeak : WORD_IMAGES[hanziOfId(word)] !== undefined)
+}
+
+export type WeakGroup = 'listening' | 'grammar' | 'order' | 'reading'
+
+/** Picture questions and lecture quizzes to read are about no skill of their own. */
+const GROUPS: readonly { group: WeakGroup; kinds: ReadonlySet<string> }[] = [
+  { group: 'listening', kinds: LISTENING },
+  { group: 'grammar', kinds: new Set<QuestionKind>(['fill-blank']) },
+  { group: 'order', kinds: new Set<QuestionKind>(['sentence-order']) },
+  { group: 'reading', kinds: new Set<QuestionKind>(['comprehension']) },
+]
+const MIN_WEAK_QUESTIONS = 2
+
+/** What the questions to ask again have in common, the largest group first; grammar with the word missed most. */
+export function weakPoints(mistakes: Mistakes, now: Date): { group: WeakGroup; word?: string }[] {
+  const toReview = getMistakesToReview(mistakes, now).flatMap((key) => {
+    const ref = parseQuestionKey(key)
+    return ref ? [{ ...ref, wrong: mistakes[key]!.wrong }] : []
+  })
+  return GROUPS.map(({ group, kinds }) => ({ group, questions: toReview.filter(({ kind }) => kinds.has(kind)) }))
+    .filter(({ questions }) => questions.length >= MIN_WEAK_QUESTIONS)
+    .toSorted((a, b) => b.questions.length - a.questions.length)
+    .map(({ group, questions }) => {
+      if (group !== 'grammar') return { group }
+      const wrongBy = new Map<string, number>()
+      for (const { text, wrong } of questions) {
+        const word = text.slice(text.lastIndexOf('\n') + 1)
+        wrongBy.set(word, (wrongBy.get(word) ?? 0) + wrong)
+      }
+      return { group, word: [...wrongBy].toSorted(([, a], [, b]) => b - a)[0]![0] }
+    })
+}
