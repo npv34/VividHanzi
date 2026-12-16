@@ -34,7 +34,10 @@ beforeEach(() => {
     removeEventListener() {},
     cancel,
     resume() {},
-    speak: (u: { text: string; lang: string }) => spoken.push(u),
+    speak: (u: SpeechSynthesisUtterance) => {
+      spoken.push(u)
+      u.onstart?.({} as SpeechSynthesisEvent) // heard at once
+    },
   })
   vi.stubGlobal(
     'SpeechSynthesisUtterance',

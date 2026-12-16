@@ -16,7 +16,8 @@ import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
 import { useProgress } from '../progress/progressContext.ts'
 import { useCheckIn } from '../progress/useCheckIn.tsx'
 import { canRecord } from '../speech/recorder.ts'
-import { canSpeak } from '../speech/speech.ts'
+import { canSpeak, stopSpeaking } from '../speech/speech.ts'
+import { useSpeechStuck } from '../speech/useCanSpeak.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { LessonSummary, PASS_SCORE } from './LessonSummary.tsx'
 import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState } from './session.ts'
@@ -204,6 +205,8 @@ function LessonSessionBody({
     onFinished?.(finalScore)
   }, [finished, finalScore, passed, countsAtEnd, course, lesson, teaches, markLessonDone, clearCurrent, introduceItem, recordStudy, onFinished])
 
+  useEffect(() => stopSpeaking, [])
+
   // The last screens fill the progress bar
   const total = state.queue.length + setup.startAt
   const endFrame = (content: ReactNode) => (
@@ -263,10 +266,14 @@ function LessonSessionBody({
       onAnswer={answer}
       onContinue={next}
       onExit={onExit}
-      notice={!setup.speaks && <NoVoiceNote />}
+      notice={setup.speaks ? <SpeechStuckNote /> : <NoVoiceNote />}
       recordResult={course !== undefined ? (result) => recordResult({ ...result, ...(retry && { retry: true as const }) }) : undefined}
     />
   )
+}
+
+function SpeechStuckNote() {
+  return useSpeechStuck() && <p role="status" className="rounded-xl border border-line bg-surface p-3 text-sm">{t('lesson.speechStuck')}</p>
 }
 
 /** Without a Chinese voice the lesson is silent and has no listening exercises: say why and how to fix it. */

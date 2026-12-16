@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { canSpeak, canSpeakVietnamese } from './speech.ts'
+import { canSpeak, canSpeakVietnamese, isSpeechStuck, subscribeSpeechStuck } from './speech.ts'
 
 // Chrome lists no voice at first: re-read when the list arrives
 function subscribe(onChange: () => void): () => void {
@@ -17,4 +17,9 @@ export function useCanSpeak(): boolean {
 /** Like useCanSpeak, for a Vietnamese voice. */
 export function useCanSpeakVietnamese(): boolean {
   return useSyncExternalStore(subscribe, canSpeakVietnamese, () => false)
+}
+
+/** Whether the browser stopped speaking for good (see isSpeechStuck). */
+export function useSpeechStuck(): boolean {
+  return useSyncExternalStore(subscribeSpeechStuck, isSpeechStuck, () => false)
 }

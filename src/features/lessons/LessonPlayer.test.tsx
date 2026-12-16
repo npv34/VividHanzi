@@ -137,7 +137,7 @@ describe('LessonPlayer, a lecture part', () => {
 
   it('Continue and leaving stop the Vietnamese voice', async () => {
     const cancel = vi.fn()
-    vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'zh-CN' }, { lang: 'vi-VN' }], addEventListener() {}, removeEventListener() {}, cancel, speak: vi.fn(), resume() {} })
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'zh-CN' }, { lang: 'vi-VN' }], addEventListener() {}, removeEventListener() {}, cancel, speak: (u: SpeechSynthesisUtterance) => u.onstart?.({} as SpeechSynthesisEvent), resume() {} })
     vi.stubGlobal('SpeechSynthesisUtterance', class {})
     const { view } = play(part('l1~b', [say('Một'), say('Hai')]))
     await screen.findByText('Một')

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SLOW_RATE, canSpeak, canSpeakVietnamese, pickChineseVoice, speak, speakLines, speakVietnamese, stopSpeaking } from './speech';
+import { SLOW_RATE, canSpeak, isSpeechStuck, canSpeakVietnamese, pickChineseVoice, speak, speakLines, speakVietnamese, stopSpeaking } from './speech';
 
 const voice = (lang: string, name = lang) => ({ lang, name }) as SpeechSynthesisVoice;
 
@@ -30,7 +30,14 @@ function install(voices: SpeechSynthesisVoice[]) {
   return { fake, listeners, voices };
 }
 
+/** The newest utterance is heard. */
+function started(fake: ReturnType<typeof install>['fake']) {
+  fake.speaking = true;
+  (fake.speak.mock.calls.at(-1)![0] as { onstart: (e: unknown) => void }).onstart({});
+}
+
 afterEach(() => {
+  vi.useRealTimers();
   Reflect.deleteProperty(globalThis, 'speechSynthesis');
   Reflect.deleteProperty(globalThis, 'SpeechSynthesisUtterance');
 });
@@ -78,6 +85,7 @@ describe('speakLines', () => {
     spoken[2]!.onend!();
     spoken[0]!.onerror!({ error: 'synthesis-failed' });
     expect(onEnd).toHaveBeenCalledTimes(1);
+    (spoken[1] as unknown as { onstart: (e: unknown) => void }).onstart({}); // the browser goes on after an error
     stopSpeaking();
     expect(fake.cancel).toHaveBeenCalled();
   });
@@ -178,7 +186,7 @@ describe('canSpeak / speak', () => {
     const { fake } = install([voice('zh-CN')]);
     speak('你好');
     expect(fake.speak).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(1300);
+    vi.advanceTimersByTime(2100);
     expect(fake.cancel).toHaveBeenCalledTimes(1);
     expect(fake.speak).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(5000);
@@ -241,7 +249,7 @@ describe('speakVietnamese', () => {
     vi.useFakeTimers();
     const { fake } = install([voice('zh-CN'), voice('vi-VN')]);
     first();
-    fake.speaking = true;
+    started(fake);
     second();
     expect(fake.cancel).toHaveBeenCalledTimes(1);
     expect(fake.speak).toHaveBeenCalledTimes(1);
@@ -264,7 +272,7 @@ describe('speakVietnamese', () => {
     vi.useFakeTimers();
     const { fake } = install([voice('vi-VN')]);
     speakVietnamese('Một');
-    fake.speaking = true;
+    started(fake);
     stopSpeaking();
     fake.speaking = false;
     speakVietnamese('Hai');
@@ -272,5 +280,179 @@ describe('speakVietnamese', () => {
     vi.advanceTimersByTime(100);
     expect(fake.speak).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
+  });
+});
+
+describe('Chrome goes silent for good when an utterance is cancelled before it starts', () => {
+  const texts = (fake: ReturnType<typeof install>['fake']) => fake.speak.mock.calls.map(([u]) => (u as FakeUtterance).text);
+
+  it('a stop waits for the start, then cuts', () => {
+    const { fake } = install([voice('vi-VN')]);
+    speakVietnamese('Một');
+    fake.speaking = true;
+    stopSpeaking();
+    expect(fake.cancel).not.toHaveBeenCalled();
+    started(fake);
+    expect(fake.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('a quick next step waits too, and only the newest is read', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN'), voice('vi-VN')]);
+    speakVietnamese('Một');
+    stopSpeaking();
+    speakVietnamese('Hai');
+    stopSpeaking();
+    speak('三');
+    vi.advanceTimersByTime(300);
+    expect(fake.cancel).not.toHaveBeenCalled();
+    started(fake);
+    fake.speaking = false;
+    vi.advanceTimersByTime(100);
+    expect(fake.cancel).toHaveBeenCalledTimes(1);
+    expect(texts(fake)).toEqual(['Một', '三']);
+  });
+
+  it('between two lines counts as not started', () => {
+    const { fake } = install([voice('zh-CN')]);
+    speakLines([{ text: '你好', speaker: '' }, { text: '再见', speaker: '' }], () => {});
+    const [one, two] = fake.speak.mock.calls.map(([u]) => u as { onstart: (e: unknown) => void; onend: (e: unknown) => void });
+    one!.onstart({});
+    one!.onend({});
+    stopSpeaking();
+    expect(fake.cancel).not.toHaveBeenCalled();
+    two!.onstart({});
+    expect(fake.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not wait forever for one that never starts', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN')]);
+    speak('一');
+    speak('二');
+    vi.advanceTimersByTime(2100);
+    expect(texts(fake)).toEqual(['一', '二']);
+  });
+
+  it('gives an online voice longer before unsticking', () => {
+    vi.useFakeTimers();
+    const { fake } = install([{ ...voice('zh-CN'), localService: false }]);
+    speak('你好');
+    vi.advanceTimersByTime(3000);
+    expect(fake.cancel).not.toHaveBeenCalled();
+  });
+
+  it('recovers when a later line never starts', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN')]);
+    speakLines([{ text: '一', speaker: '' }, { text: '二', speaker: '' }], () => {});
+    const one = fake.speak.mock.calls[0]![0] as { onstart: (e: unknown) => void; onend: (e: unknown) => void };
+    one.onstart({});
+    one.onend({});
+    speak('三');
+    vi.advanceTimersByTime(2200);
+    expect(texts(fake)).toEqual(['一', '二', '三']);
+  });
+
+  it('lets a slow voice start on the second try: no further cancel', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN')]);
+    speak('你好');
+    vi.advanceTimersByTime(5000);
+    expect(fake.cancel).toHaveBeenCalledTimes(1);
+    expect(isSpeechStuck()).toBe(true);
+    started(fake);
+    expect(isSpeechStuck()).toBe(false);
+  });
+
+  it('after an error in the middle, the line that follows is stopped, but only once it started', () => {
+    const { fake } = install([voice('zh-CN')]);
+    const onEnd = vi.fn();
+    speakLines([{ text: '一', speaker: '' }, { text: '二', speaker: '' }], onEnd);
+    const [one, two] = fake.speak.mock.calls.map(([u]) => u as { onstart: (e: unknown) => void; onerror: (e: { error: string }) => void });
+    one!.onstart({});
+    one!.onerror({ error: 'synthesis-failed' });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
+    expect(fake.cancel).not.toHaveBeenCalled();
+    two!.onstart({});
+    expect(fake.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells speakLines when nothing could be read: never started, or replaced before its turn', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN')]);
+    const never = vi.fn();
+    speakLines([{ text: '一', speaker: '' }], never);
+    vi.advanceTimersByTime(5000);
+    expect(never).toHaveBeenCalledExactlyOnceWith(false);
+    started(fake);
+    speak('二');
+    const replaced = vi.fn();
+    speakLines([{ text: '三', speaker: '' }], replaced);
+    expect(replaced).not.toHaveBeenCalled();
+    speak('四');
+    expect(replaced).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('says the browser is stuck when nothing starts after the second try, until something is heard', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN')]);
+    speak('你好');
+    vi.advanceTimersByTime(2100);
+    expect(isSpeechStuck()).toBe(false);
+    vi.advanceTimersByTime(2100);
+    expect(isSpeechStuck()).toBe(true);
+    speak('再见');
+    started(fake);
+    expect(isSpeechStuck()).toBe(false);
+  });
+});
+
+describe('a page that may not speak before the first tap', () => {
+  const refused = (fake: ReturnType<typeof install>['fake']) => (fake.speak.mock.calls.at(-1)![0] as { onerror: (e: { error: string }) => void }).onerror({ error: 'not-allowed' });
+  const tap = () => {
+    document.body.click();
+    vi.advanceTimersByTime(100);
+  };
+
+  it('reads what was refused at the first tap, once', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('vi-VN')]);
+    speakVietnamese('Xin chào');
+    refused(fake);
+    expect(fake.speak).toHaveBeenCalledTimes(1);
+    tap();
+    expect(fake.speak.mock.calls[1]?.[0]).toMatchObject({ text: 'Xin chào', lang: 'vi-VN' });
+    tap();
+    expect(fake.speak).toHaveBeenCalledTimes(2);
+  });
+
+  it('but not when the tap is on a button or a link: it leads somewhere else', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('vi-VN')]);
+    speakVietnamese('Xin chào');
+    refused(fake);
+    const button = document.body.appendChild(document.createElement('button'));
+    button.click();
+    button.remove();
+    tap();
+    expect(fake.speak).toHaveBeenCalledTimes(1);
+  });
+
+  it('but not when that tap asked for something else, or stopped', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN'), voice('vi-VN')]);
+    speakVietnamese('Xin chào');
+    refused(fake);
+    speak('你好');
+    started(fake);
+    tap();
+    expect(fake.speak).toHaveBeenCalledTimes(2);
+    speakVietnamese('Một');
+    vi.advanceTimersByTime(100);
+    refused(fake);
+    stopSpeaking();
+    tap();
+    expect(fake.speak).toHaveBeenCalledTimes(3);
   });
 });
