@@ -94,6 +94,8 @@ describe('a lecture part', () => {
   })
   it('is resumed while the lesson is not done, even with a part done', () => {
     expect(continueLesson(lc, { ...state('l1~v1'), current: current('l1~l') })?.id).toBe('l1~l')
+    expect(firstUndone(group('l1'), { ...state('l1~v1'), current: current('l1~l') })?.id).toBe('l1~l')
+    expect(firstUndone(group('l1'), { ...state('l1~v1', 'l1~t'), current: current('l1~l') })).toBeUndefined()
   })
   it('is not resumed once the lesson is done', () => {
     expect(continueLesson(lc, { ...state('l1~v1', 'l1~t'), current: current('l1~l') })?.id).toBe('l2~v1')
@@ -102,6 +104,14 @@ describe('a lecture part', () => {
     expect(isGroupDone(group('l1'), state('l1~v1', 'l1~t'))).toBe(true)
     expect(groupStatus(lc, state('l1~v1', 'l1~t'), 'l2')).toBe('open')
     expect(continueLesson(lc, state('l1~v1', 'l1~t'))?.id).toBe('l2~v1')
+  })
+  it('counts old-format progress as started', () => {
+    expect(firstUndone(group('l1'), state('l1~1'))?.id).toBe('l1~v1')
+    expect(continueLesson(lc, state('l1~1'))?.id).toBe('l1~v1')
+    for (const id of ['l1~2', 'l1', 'l1~s']) {
+      expect(firstUndone(group('l1'), { lessons: {}, current: current(id) })?.id).toBe('l1~v1')
+      expect(continueLesson(lc, { lessons: {}, current: current(id) })?.id).toBe('l1~v1')
+    }
   })
   it('is followed by the first vocabulary part', () => {
     expect(nextPart(lc, undefined, 'l1~l')).toEqual({ part: expect.objectContaining({ id: 'l1~v1' }) })

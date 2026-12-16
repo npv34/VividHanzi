@@ -45,6 +45,10 @@ describe('lecture part', () => {
     expect(partKind('l1~b')).toBe('lecture')
     expect(isRequiredPart('l1~b')).toBe(true)
   })
+  it('is ~l, not ~b, when a wordless lesson has a dialogue, so it never reopens', () => {
+    expect(splitLesson(lesson(0, { id: 'l1', lecture })).map((p) => p.id)).toEqual(['l1~l', 'l1~g', 'l1~d'])
+    expect(splitLesson(lesson(0, { id: 'l1', lecture, grammar: [], questions: [] })).map((p) => p.id)).toEqual(['l1~l', 'l1~d'])
+  })
   it('leaves a lesson without a lecture as it was', () => {
     expect(splitLesson(lesson(5, { id: 'l1' })).map((p) => p.id)).toEqual(['l1~v1', 'l1~g', 'l1~d', 'l1~t'])
     expect(splitLesson(lesson(5, { id: 'l1' })).some((p) => 'lecture' in p)).toBe(false)

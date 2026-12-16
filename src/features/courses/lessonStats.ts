@@ -32,7 +32,7 @@ export function partCount(part: LessonContent, publishedGrammarIds: ReadonlySet<
   }
 }
 
-/** About how long the required parts take: rounded up to 5 minutes, at least 5. Speaking is optional and not counted. */
+/** About how long the required parts take: rounded up to 5 minutes, at least 5. The lecture counts, even when optional; speaking is not counted. */
 export function lessonMinutes(group: LessonGroup, publishedGrammarIds: ReadonlySet<string>): number {
   let minutes = 0
   for (const part of group.parts) {

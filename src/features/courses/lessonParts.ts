@@ -56,10 +56,7 @@ export function splitLesson({ lecture, ...lesson }: LessonContent): LessonConten
   })
   const models = lesson.sentences.filter((s) => s.blank === undefined)
   const none = { grammar: [], dialogue: null, questions: [] }
-  return [
-    ...(lecture
-      ? [make(total === 0 ? 'b' : 'l', NAMES.lecture(), { words: [], grammar: [], sentences: [], dialogue: null, questions: [], lecture })]
-      : []),
+  const rest = [
     ...words.map((ids, k) =>
       make(`v${k + 1}`, NAMES.vocab(k + 1), { ...none, words: ids, sentences: models.filter((s) => partOf(s) === k) }),
     ),
@@ -70,6 +67,10 @@ export function splitLesson({ lecture, ...lesson }: LessonContent): LessonConten
     ...(canTestOut(lesson) ? [make('t', NAMES.review(), {})] : []),
     ...(models.some((s) => s.words.some((w) => /\p{Script=Han}/u.test(w.text))) ? [make('s', NAMES.speak(), {})] : []),
   ]
+  if (!lecture) return rest
+  // `~b` only when nothing else is required, so adding a lecture never reopens a done lesson
+  const suffix = rest.some((p) => isRequiredPart(p.id)) ? 'l' : 'b'
+  return [make(suffix, NAMES.lecture(), { words: [], grammar: [], sentences: [], dialogue: null, questions: [], lecture }), ...rest]
 }
 
 /** The course with every lesson replaced by its parts. */

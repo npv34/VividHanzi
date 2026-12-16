@@ -28,11 +28,18 @@ export function groupStatus(course: CourseContent, state: CourseState | undefine
   return index === 0 || isDone(groups[index - 1]) || groups.slice(index + 1).some(isDone) ? 'open' : 'locked'
 }
 
-/** The optional lecture leads only a fresh start: nothing in the lesson done, and not already inside another part of it. */
+/**
+ * The optional lecture leads a fresh start: no saved id of the lesson (old-format ones too) is done or current.
+ * It is also kept while it is the current part and the lesson is not done.
+ */
 export function firstUndone(group: LessonGroup, state: CourseState | undefined): LessonContent | undefined {
   const lecture = group.parts.find((p) => partKind(p.id) === 'lecture' && !isRequiredPart(p.id))
-  const started = group.parts.some((p) => state?.lessons[p.id] !== undefined || (p !== lecture && p.id === state?.current?.lessonId))
-  if (lecture && !started) return lecture
+  if (lecture && state?.lessons[lecture.id] === undefined) {
+    const inLesson = (id: string | undefined) => id !== undefined && lessonIdOf(id) === group.id
+    const resuming = state?.current?.lessonId === lecture.id && !isGroupDone(group, state)
+    const started = Object.keys(state?.lessons ?? {}).some(inLesson) || (inLesson(state?.current?.lessonId) && state?.current?.lessonId !== lecture.id)
+    if (resuming || !started) return lecture
+  }
   return requiredParts(group).find((p) => state?.lessons[p.id] === undefined)
 }
 
