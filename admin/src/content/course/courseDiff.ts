@@ -23,6 +23,7 @@ export function diffCourse(published: CourseContent | null, draft: CourseContent
   if (!same(published.title, draft.title)) changes.push('Tên khoá học đổi')
   if (!same(published.description, draft.description)) changes.push('Mô tả khoá học đổi')
   if (published.level !== draft.level) changes.push('Cấp độ đổi')
+  if (!published.intro !== !draft.intro) changes.push('Đổi đánh dấu khoá nhập môn')
 
   const oldChapters = new Map(published.chapters.map((c) => [c.id, c]))
   const newChapters = new Map(draft.chapters.map((c) => [c.id, c]))

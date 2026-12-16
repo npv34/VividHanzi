@@ -21,6 +21,15 @@ function course(l: LessonContent = lesson('l1')): CourseContent {
 }
 
 describe('parseCourseContent', () => {
+  it('omits lecture and intro when unset, keeps them when set', () => {
+    const plain = parseCourseContent(JSON.parse(JSON.stringify(course())))!
+    expect('lecture' in plain.chapters[0]!.lessons[0]!).toBe(false)
+    expect('intro' in plain).toBe(false)
+    const raw = JSON.parse(JSON.stringify(course(lesson('l1', { lecture: [{ type: 'say', text: { vi: 'Lời' }, examples: [] }] }))))
+    expect(parseCourseContent({ ...raw, intro: true })).toEqual({ ...raw, intro: true })
+    expect('intro' in parseCourseContent({ ...raw, intro: 'yes' })!).toBe(false)
+    expect('intro' in parseCourseContent({ ...raw, intro: false })!).toBe(false)
+  })
   it('keeps a full course unchanged', () => {
     const full = course(lesson('l1', { dialogue: { ...emptyReading(), title: { words: [], translation: { vi: 'T' } } }, questions: [{ prompt: { vi: 'Hỏi' }, options: [{ vi: 'A' }, { vi: 'B' }], answer: 1 }] }))
     expect(parseCourseContent(JSON.parse(JSON.stringify(full)))).toEqual(full)
@@ -175,6 +184,19 @@ describe('validateCourseLocated', () => {
     c.chapters.push({ id: 'c2', title: { vi: '' }, lessons: [] })
     expect(validateCourse(c).errors).toEqual(validateCourseLocated(c).errors.map((e) => e.message))
     expect(validateCourse(c).errors.length).toBeGreaterThan(3)
+  })
+})
+
+describe('validateCourse lecture', () => {
+  const lectureOnly = (extra: Partial<LessonContent> = {}) => lesson('l1', { words: [], meanings: undefined, lecture: [{ type: 'say', text: { vi: 'Lời' }, examples: [] }], ...extra })
+  it('needs no words when there is a lecture', () => {
+    expect(validateCourse(course(lectureOnly())).errors).toEqual([])
+    expect(validateCourse(course(lesson('l1', { words: [] }))).errors).toContain('Chương 1 bài 1 chưa có từ mới nào')
+  })
+  it('prefixes lecture errors and locates them', () => {
+    const bad = course(lectureOnly({ lecture: [{ type: 'say', text: { vi: '' }, examples: [] }] }))
+    expect(validateCourse(bad).errors).toEqual(['Chương 1 bài 1 bài giảng khối 1: thiếu lời giảng tiếng Việt'])
+    expect(validateCourseLocated(bad).errors[0]).toMatchObject({ chapterId: 'c1', lessonId: 'l1' })
   })
 })
 
