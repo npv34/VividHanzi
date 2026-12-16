@@ -16,8 +16,20 @@ const block: AskBlock = {
 }
 
 describe('LectureQuestion', () => {
+  it('plays what there is to hear by itself, once, and nothing in a question without sound', () => {
+    speech.speak.mockClear()
+    const { unmount } = renderWithProviders(<LectureQuestion block={block} onAnswer={() => {}} />)
+    expect(speech.speak).toHaveBeenCalledExactlyOnceWith('马')
+    unmount()
+    speech.speak.mockClear()
+    const { listen: _, ...silent } = block
+    renderWithProviders(<LectureQuestion block={silent} onAnswer={() => {}} />)
+    expect(speech.speak).not.toHaveBeenCalled()
+  })
+
   it('the listen button plays the hanzi to hear', async () => {
     renderWithProviders(<LectureQuestion block={block} onAnswer={() => {}} />)
+    speech.speak.mockClear()
     await userEvent.click(screen.getByRole('button', { name: 'Listen again' }))
     expect(speech.speak).toHaveBeenCalledWith('马')
   })
