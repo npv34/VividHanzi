@@ -67,6 +67,18 @@ describe('AiProvidersPage', () => {
     void fake
   })
 
+  it('shows the lecture questions switch, off by default, naming both limits, and saves a change', async () => {
+    const user = userEvent.setup()
+    const { limitUpdates } = setup()
+    const box = await screen.findByRole('checkbox', { name: 'Học viên hỏi giảng viên AI trong bài giảng' })
+    await waitFor(() => expect(box).not.toBeDisabled())
+    expect(box).not.toBeChecked()
+    expect(screen.getByText(/10 câu mỗi học viên mỗi ngày/)).toHaveTextContent(/500 câu mỗi ngày cho cả app/)
+    await user.click(box)
+    await waitFor(() => expect(limitUpdates).toEqual([{ lecture_ask: true }]))
+    expect(box).toBeChecked()
+  })
+
   it('lists providers and activates one through the rpc', async () => {
     const user = userEvent.setup()
     const { fake } = setup()

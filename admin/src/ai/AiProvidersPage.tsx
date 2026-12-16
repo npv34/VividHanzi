@@ -7,7 +7,7 @@ import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { Dialog } from '../components/Dialog.tsx'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
-import { deleteAiProvider, getAiDailyLimit, getLearnerInsights, setLearnerInsights, listAiProviders, saveAiProvider, setActiveAiProvider, setAiDailyLimit, type AiProvider } from './aiApi.ts'
+import { deleteAiProvider, getAiDailyLimit, getLearnerInsights, getLectureAsk, setLearnerInsights, setLectureAsk, listAiProviders, saveAiProvider, setActiveAiProvider, setAiDailyLimit, type AiProvider } from './aiApi.ts'
 
 const inputClasses = 'w-full rounded-xl border border-line bg-surface px-3 py-2'
 const SAMPLE_URLS = [
@@ -190,7 +190,8 @@ export function AiProvidersPage() {
         </form>
       </Dialog>
       <DailyLimit client={client} />
-      <LearnerInsights client={client} />
+      <AiSwitch client={client} get={getLearnerInsights} set={setLearnerInsights} label={text.ai.insightsLabel} hint={text.ai.insightsHint} error={text.ai.insightsError} loadError={text.ai.insightsLoadError} />
+      <AiSwitch client={client} get={getLectureAsk} set={setLectureAsk} label={text.ai.lectureAskLabel} hint={text.ai.lectureAskHint} error={text.ai.insightsError} loadError={text.ai.lectureAskLoadError} />
       <div className="rounded-xl border border-line bg-surface p-4">
         <p className="text-sm text-ink-muted">
           {text.ai.secretsNote} <code>{text.ai.secretsCommand}</code>
@@ -286,28 +287,39 @@ function DailyLimit({ client }: { client: SupabaseClient }) {
   )
 }
 
-function LearnerInsights({ client }: { client: SupabaseClient }) {
+type AiSwitchProps = {
+  client: SupabaseClient
+  get: (client: SupabaseClient) => Promise<boolean>
+  set: (client: SupabaseClient, on: boolean) => Promise<void>
+  label: string
+  hint: string
+  error: string
+  loadError: string
+}
+
+/** A learner-facing AI feature on or off (a column of the ai_settings row). */
+function AiSwitch({ client, get, set, label, hint, error, loadError }: AiSwitchProps) {
   const toast = useToast()
   const [on, setOn] = useState<boolean | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
 
   useEffect(() => {
     let cancelled = false
-    getLearnerInsights(client).then(
+    get(client).then(
       (v) => !cancelled && setOn(v),
       () => !cancelled && setLoadFailed(true),
     )
     return () => {
       cancelled = true
     }
-  }, [client])
+  }, [client, get])
 
   const change = async (next: boolean) => {
     try {
-      await setLearnerInsights(client, next)
+      await set(client, next)
       setOn(next)
     } catch {
-      toast.error(text.ai.insightsError)
+      toast.error(error)
     }
   }
 
@@ -315,15 +327,15 @@ function LearnerInsights({ client }: { client: SupabaseClient }) {
     <section className="mt-6 rounded-xl border border-line bg-surface p-4">
       {loadFailed ? (
         <p role="alert" className="text-danger">
-          {text.ai.insightsLoadError}
+          {loadError}
         </p>
       ) : (
         <label className="flex items-center gap-2 font-medium">
           <input type="checkbox" checked={on === true} disabled={on === null} onChange={(event) => void change(event.target.checked)} />
-          {text.ai.insightsLabel}
+          {label}
         </label>
       )}
-      <p className="mt-2 text-sm text-ink-muted">{text.ai.insightsHint}</p>
+      <p className="mt-2 text-sm text-ink-muted">{hint}</p>
     </section>
   )
 }

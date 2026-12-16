@@ -157,6 +157,17 @@ export async function setLearnerInsights(client: SupabaseClient, on: boolean): P
   if (error) throw toAdminApiError(error)
 }
 
+export async function getLectureAsk(client: SupabaseClient): Promise<boolean> {
+  const { data, error } = await client.from('ai_settings').select('lecture_ask').single()
+  if (error) throw toAdminApiError(error)
+  return (data as { lecture_ask?: boolean }).lecture_ask === true
+}
+
+export async function setLectureAsk(client: SupabaseClient, on: boolean): Promise<void> {
+  const { error } = await client.from('ai_settings').update({ lecture_ask: on }).eq('id', true)
+  if (error) throw toAdminApiError(error)
+}
+
 /** AI calls each user may make per day (the ai_settings row, admins only). */
 export async function getAiDailyLimit(client: SupabaseClient): Promise<number> {
   const { data, error } = await client.from('ai_settings').select('daily_limit').single()

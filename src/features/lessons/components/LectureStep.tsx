@@ -10,6 +10,7 @@ import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { StrokeOrder } from '../../dictionary/components/StrokeOrder.tsx'
 import { useDictionary } from '../../dictionary/dictionaryContext.ts'
 import { getCharacter } from '../../dictionary/dictionary.ts'
+import { AskTeacher } from '../../lectureAsk/AskTeacher.tsx'
 import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { canRecord } from '../../speech/recorder.ts'
@@ -88,6 +89,7 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
         {block.repeat && first && canRecord() && <Repeat example={first} own={own} />}
         {block.strokes && first && <Strokes zh={first.zh} />}
       </div>
+      <AskTeacher block={block} />
       <ActionBar>
         <Button className="min-h-11 w-full" onClick={onContinue}>
           {t('practice.continue')}

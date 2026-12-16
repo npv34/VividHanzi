@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeSupabase } from '../test/fakeSupabase.ts'
 import { text } from '../text.ts'
-import { AiFillError, aiErrorMessage, callAiFill, callCourseLesson, callContentReview, callCourseOutline, deleteAiProvider, saveAiProvider, setActiveAiProvider } from './aiApi.ts'
+import { AiFillError, aiErrorMessage, callAiFill, callCourseLesson, callContentReview, callCourseOutline, deleteAiProvider, getLectureAsk, saveAiProvider, setLectureAsk, setActiveAiProvider } from './aiApi.ts'
 
 const items = [{ id: 'a', zh: '我' }]
 
@@ -111,5 +111,21 @@ describe('provider writes', () => {
     await setActiveAiProvider(fake, '1')
     expect(log).toEqual([`insert ${JSON.stringify(f)}`, `update ${JSON.stringify(f)} id=1`, 'delete id=1'])
     expect(fake.calls).toEqual([{ type: 'rpc', name: 'set_active_ai_provider', args: { p_id: '1' } }])
+  })
+})
+
+describe('lecture_ask switch', () => {
+  it('reads false when the row says so or the column is missing, true when on', async () => {
+    const read = (row: object) => getLectureAsk(createFakeSupabase({ tables: { ai_settings: [{ id: true, ...row }] } }))
+    expect(await read({ lecture_ask: true })).toBe(true)
+    expect(await read({ lecture_ask: false })).toBe(false)
+    expect(await read({})).toBe(false)
+  })
+
+  it('writes lecture_ask on the single settings row', async () => {
+    const updates: unknown[] = []
+    const client = { from: (table: string) => ({ update: (v: unknown) => ({ eq: async (c: string, val: unknown) => (updates.push([table, v, c, val]), { error: null }) }) }) }
+    await setLectureAsk(client as never, true)
+    expect(updates).toEqual([['ai_settings', { lecture_ask: true }, 'id', true]])
   })
 })

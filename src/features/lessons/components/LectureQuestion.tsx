@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Card } from '../../../components/ui/Card.tsx'
 import type { AskBlock } from '../../content/lecture.ts'
 import { pickLocalized } from '../../content/localized.ts'
+import { AskTeacher } from '../../lectureAsk/AskTeacher.tsx'
 import { optionColumns } from '../../practice/choiceState.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { AnswerOptions } from './AnswerOptions.tsx'
@@ -35,6 +36,7 @@ export function LectureQuestion({ block, onAnswer }: { block: AskBlock; onAnswer
       {selected !== undefined && (
         <LessonFeedback correct={correct} answer={options[question.answer]} translation={pickLocalized(explain, meaningLanguage)} onContinue={() => onAnswer(correct)} />
       )}
+      {selected !== undefined && <AskTeacher block={block} />}
     </Card>
   )
 }
