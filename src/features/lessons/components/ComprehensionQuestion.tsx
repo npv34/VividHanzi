@@ -29,7 +29,7 @@ export function ComprehensionQuestion({ exercise, onAnswer }: Props) {
       <h2 className="text-center text-xl font-medium">{pickLocalized(question.prompt, meaningLanguage)}</h2>
       {exercise.dialogue && (
         <details onToggle={(event) => setDialogueOpen(event.currentTarget.open)}>
-          <summary className="flex min-h-11 cursor-pointer items-center text-accent-strong">{t('review.dialogue')}</summary>
+          <summary className="cursor-pointer py-2.5 text-accent-strong">{t('review.dialogue')}</summary>
           {/* Folding it stops the voice */}
           {dialogueOpen && <DialogueView content={exercise.dialogue} allLines />}
         </details>
