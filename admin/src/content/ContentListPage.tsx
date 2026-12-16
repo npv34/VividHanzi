@@ -11,6 +11,8 @@ import type { ReviewUnit } from '../../../supabase/functions/ai-fill/contentRevi
 import { isRunning, type ReviewRun } from '../ai/reviewRun.ts'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { Dialog } from '../components/Dialog.tsx'
+import { Pagination } from '../components/Pagination.tsx'
+import { usePages } from '../components/pagination.ts'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
 import { BulkSubmitDialog } from './BulkSubmitDialog.tsx'
@@ -107,6 +109,15 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
     }
   }, [client, kind, status, key, reload])
 
+  const current = loaded?.key === key ? loaded : null
+  const query = fold(search.trim())
+  const rows = (current?.rows ?? []).filter(
+    (row) =>
+      (author === '' || row.authorId === author) &&
+      (query === '' || fold(contentTitle(row.kind, row.draft)).includes(query) || fold(row.slug).includes(query)),
+  )
+  const paged = usePages(rows)
+
   if (auth.status !== 'ready') return null
 
   const filterLink = (next: { kind?: ContentKind; status?: ContentStatus }) => {
@@ -122,16 +133,10 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
     const next = new URLSearchParams(params)
     if (value) next.set('author', value)
     else next.delete('author')
+    next.delete('page')
     setParams(next, { replace: true })
   }
 
-  const current = loaded?.key === key ? loaded : null
-  const query = fold(search.trim())
-  const rows = (current?.rows ?? []).filter(
-    (row) =>
-      (author === '' || row.authorId === author) &&
-      (query === '' || fold(contentTitle(row.kind, row.draft)).includes(query) || fold(row.slug).includes(query)),
-  )
   // Grammar page: drafts the user may send for review. Review queue: every row, to publish
   const publish = status === 'in_review' && !!fixedStatus
   const canBulk = publish || (kind === 'grammar' && !!fixedKind)
@@ -234,7 +239,10 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
             id={`${id}-search`}
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              paged.restart()
+            }}
             autoComplete="off"
             className="rounded-xl border border-line bg-surface px-3 py-2"
           />
@@ -320,7 +328,7 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((row) => (
+              {paged.shown.map((row) => (
                 <tr key={row.id}>
                   <td className="px-4 py-2">
                     {pickable.includes(row) && (
@@ -360,6 +368,7 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
           </table>
         </div>
       )}
+      <Pagination {...paged.pager} />
       <Dialog title={text.aiReview.confirmTitle} open={confirmCalls !== null} onClose={() => setConfirmCalls(null)}>
         <div className="flex flex-col gap-3">
           <p>{text.aiReview.confirmBody(confirmCalls ?? 0)}</p>

@@ -4,6 +4,8 @@ import { Button } from "../../../src/components/ui/Button.tsx";
 import { PageHeader } from "../../../src/components/ui/PageHeader.tsx";
 import { useAdminAuth } from "../auth/adminAuthContext.ts";
 import { Dialog } from "../components/Dialog.tsx";
+import { Pagination } from "../components/Pagination.tsx";
+import { usePages } from "../components/pagination.ts";
 import { Tabs } from "../components/Tabs.tsx";
 import { useToast } from "../components/toastContext.ts";
 import { text } from "../text.ts";
@@ -41,14 +43,16 @@ export function ClassesPage() {
     };
   }, [client, tab, reload]);
 
+  const shown = classes?.filter(
+    (c) => (c.archivedAt !== null) === (tab === "archived"),
+  );
+  const paged = usePages(shown ?? []);
+
   if (auth.status !== "ready") return null;
   const isAdmin = auth.role === "admin";
   const columns = isAdmin
     ? [...text.classes.columns, text.classes.teacherColumn]
     : text.classes.columns;
-  const shown = classes?.filter(
-    (c) => (c.archivedAt !== null) === (tab === "archived"),
-  );
 
   const create = async () => {
     if (!client || busy) return;
@@ -75,7 +79,7 @@ export function ClassesPage() {
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {shown?.map((c) => (
+          {paged.shown.map((c) => (
             <tr
               key={c.id}
               onClick={() => void navigate(`/classes/${c.id}`)}
@@ -120,7 +124,10 @@ export function ClassesPage() {
   );
 
   const body = shown ? (
-    table
+    <>
+      {table}
+      <Pagination {...paged.pager} />
+    </>
   ) : loadFailed ? null : (
     <p role="status">{text.loading}</p>
   );
@@ -157,6 +164,7 @@ export function ClassesPage() {
         onSelect={(id) => {
           setClasses(null);
           setTab(id as "active" | "archived");
+          paged.restart();
         }}
         tabs={[
           {
