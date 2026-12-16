@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button } from '../../components/ui/Button.tsx'
 import { t } from '../../i18n/index.ts'
 import type { LectureBlock } from '../content/lecture.ts'
+import { pickLocalized } from '../content/localized.ts'
 import { useMeaningLanguage } from '../settings/settingsContext.ts'
 import { stopSpeaking } from '../speech/speech.ts'
+import { AskDialog } from './AskDialog.tsx'
 import { askLecture, blockText, type AskFailure, type Exchange } from './lectureAsk.ts'
 import { useLectureAsk } from './lectureAskContext.ts'
 
@@ -51,22 +53,17 @@ function Panel({ block }: { block: LectureBlock }) {
     if (open) input.current?.focus()
   }, [open])
 
-  // The reply pushes the form down, below the fold once the panel is long
+  // Keeps the newest message in view: the question just sent, then its answer
   const newest = useRef<HTMLLIElement>(null)
   useEffect(() => {
-    if (items.length > 0) newest.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [items.length])
+    if (open && (pending || items.length > 0)) newest.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, pending, items.length])
 
   const out = failure === 'daily_limit' || failure === 'app_limit' || ask.remaining === 0
-  const noForm = open && (out || failure === 'unauthorized')
-  useEffect(() => {
-    // The form goes away: focus on a button, where Enter and Space do not reach the lesson's shortcuts
-    if (noForm && document.activeElement === document.body) toggler.current?.focus()
-  }, [noForm])
 
-  const toggle = () => {
-    if (!open) stopSpeaking()
-    setOpen(!open)
+  const show = () => {
+    stopSpeaking()
+    setOpen(true)
   }
 
   const send = async () => {
@@ -96,10 +93,12 @@ function Panel({ block }: { block: LectureBlock }) {
   }
 
   const offline = !ask.online
+  // A conversation stays readable without a network
+  const unavailable = offline && items.length === 0 && question === ''
   return (
-    <section className="flex flex-col gap-3">
-      <Button ref={toggler} variant="secondary" className="min-h-11 w-full" aria-expanded={open} aria-controls={id} disabled={offline && !open} onClick={toggle}>
-        {offline && !open ? t('lesson.ask.offline') : (
+    <>
+      <Button ref={toggler} variant="secondary" className="min-h-11 w-full" aria-haspopup="dialog" disabled={unavailable && !open} onClick={show}>
+        {unavailable && !open ? t('lesson.ask.offline') : (
           <>
             <span aria-hidden="true">💬 </span>
             {t('lesson.ask.button')}
@@ -107,68 +106,91 @@ function Panel({ block }: { block: LectureBlock }) {
         )}
       </Button>
       {open && (
-        <div id={id} className="flex flex-col gap-3 rounded-xl bg-paper p-3">
-          {ask.remaining !== undefined && !out && <p className="text-sm text-ink-muted">{t('lesson.ask.remaining', { n: ask.remaining })}</p>}
-          <div role="status" className="flex flex-col gap-3">
-            <ul className="flex flex-col gap-3">
+        <AskDialog
+          opener={toggler}
+          subtitle={ask.remaining !== undefined && !out ? t('lesson.ask.remaining', { n: ask.remaining }) : undefined}
+          onClose={() => setOpen(false)}
+          footer={
+            <>
+              {failure === 'unauthorized' ? (
+                <SignInLink className="min-h-11" />
+              ) : out ? (
+                <p role="status">{t(failure === 'daily_limit' ? 'lesson.ask.dailyLimit' : failure === 'app_limit' ? 'lesson.ask.appLimit' : 'lesson.ask.noneLeft')}</p>
+              ) : (
+                <form
+                  className="flex flex-col gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    void send()
+                  }}
+                >
+                  {failure === 'failed' && (
+                    <p role="alert" className="text-danger">
+                      {t('lesson.ask.failed')}
+                    </p>
+                  )}
+                  {offline && <p className="text-ink-muted">{t('lesson.ask.offline')}</p>}
+                  <div className="flex gap-2">
+                    <label className="sr-only" htmlFor={`${id}-q`}>
+                      {t('lesson.ask.label')}
+                    </label>
+                    {/* text-base: a smaller font makes iOS zoom the page on focus. While waiting, the question is a message above; a failure brings it back */}
+                    <input
+                      id={`${id}-q`}
+                      ref={input}
+                      value={pending ? '' : question}
+                      maxLength={MAX_QUESTION}
+                      readOnly={pending}
+                      autoComplete="off"
+                      placeholder={t('lesson.ask.placeholder')}
+                      onChange={(event) => setQuestion(event.target.value)}
+                      className="min-h-12 min-w-0 flex-1 rounded-xl border border-line bg-paper px-4 text-base"
+                    />
+                    <Button type="submit" className="min-h-12 px-5" disabled={pending || offline || question.trim() === ''}>
+                      {t(failure === 'failed' ? 'lesson.ask.resend' : 'lesson.ask.send')}
+                    </Button>
+                  </div>
+                </form>
+              )}
+              <p className="text-center text-xs text-ink-muted">{t('lesson.ask.disclaimer')}</p>
+            </>
+          }
+        >
+          <section className="rounded-xl border border-line bg-surface p-3 text-sm text-ink-muted">
+            <h3 className="font-medium">{t('lesson.ask.about')}</h3>
+            <p className="line-clamp-3">{pickLocalized(block.type === 'say' ? block.text : block.question.prompt, language)}</p>
+          </section>
+          <Bubble who="teacher">{t('lesson.ask.hello')}</Bubble>
+          <div role="log" aria-label={t('lesson.ask.messages')}>
+            <ol className="flex flex-col gap-4">
               {items.map((item, i) => (
-                <li key={i} ref={i === items.length - 1 ? newest : undefined} className="flex flex-col gap-1">
-                  <p>
-                    <span className="font-medium">{t('lesson.ask.you')}: </span>
-                    {item.question}
-                  </p>
-                  <p className="whitespace-pre-line">
-                    <span className="font-medium">{t('lesson.ask.teacher')}: </span>
-                    {item.answer}
-                  </p>
-                  <p className="text-sm text-ink-muted">{t('lesson.ask.disclaimer')}</p>
+                <li key={i} ref={!pending && i === items.length - 1 ? newest : undefined} className="flex scroll-mb-4 flex-col gap-4">
+                  <Bubble who="learner">{item.question}</Bubble>
+                  <Bubble who="teacher">{item.answer}</Bubble>
                 </li>
               ))}
-            </ul>
-            {pending && <p className="text-ink-muted">{t('lesson.ask.waiting')}</p>}
-          </div>
-          {failure === 'unauthorized' ? (
-            <SignInLink />
-          ) : out ? (
-            <p role="status" className="text-ink-muted">
-              {t(failure === 'daily_limit' ? 'lesson.ask.dailyLimit' : failure === 'app_limit' ? 'lesson.ask.appLimit' : 'lesson.ask.noneLeft')}
-            </p>
-          ) : (
-            <form
-              className="flex flex-col gap-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                void send()
-              }}
-            >
-              <label className="text-sm font-medium" htmlFor={`${id}-q`}>
-                {t('lesson.ask.label')}
-              </label>
-              {failure === 'failed' && (
-                <p role="alert" className="text-danger">
-                  {t('lesson.ask.failed')}
-                </p>
+              {pending && (
+                <li ref={newest} className="flex scroll-mb-4 flex-col gap-4">
+                  <Bubble who="learner">{question.trim()}</Bubble>
+                  <Bubble who="teacher" muted>
+                    {t('lesson.ask.waiting')}
+                  </Bubble>
+                </li>
               )}
-              {offline && <p className="text-ink-muted">{t('lesson.ask.offline')}</p>}
-              <div className="flex gap-2">
-                {/* text-base: a smaller font makes iOS zoom the page on focus */}
-                <input
-                  id={`${id}-q`}
-                  ref={input}
-                  value={question}
-                  maxLength={MAX_QUESTION}
-                  readOnly={pending}
-                  onChange={(event) => setQuestion(event.target.value)}
-                  className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-base"
-                />
-                <Button type="submit" className="min-h-11" disabled={pending || offline || question.trim() === ''}>
-                  {t(failure === 'failed' ? 'lesson.ask.resend' : 'lesson.ask.send')}
-                </Button>
-              </div>
-            </form>
-          )}
-        </div>
+            </ol>
+          </div>
+        </AskDialog>
       )}
-    </section>
+    </>
+  )
+}
+
+function Bubble({ who, muted = false, children }: { who: 'learner' | 'teacher'; muted?: boolean; children: ReactNode }) {
+  const learner = who === 'learner'
+  return (
+    <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${learner ? 'self-end rounded-br-md bg-accent text-on-accent' : 'self-start rounded-bl-md border border-line bg-surface'} ${muted ? 'text-ink-muted' : ''}`}>
+      <span className="sr-only">{t(learner ? 'lesson.ask.you' : 'lesson.ask.teacher')}: </span>
+      <p className="whitespace-pre-line break-words">{children}</p>
+    </div>
   )
 }
