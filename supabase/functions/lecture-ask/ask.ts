@@ -1,5 +1,6 @@
 /** Plain TypeScript (no Deno APIs) so that vitest can test it. */
 import { extractJson, type ChatRequest } from '../_shared/aiProvider.ts'
+import { cutAtSentence } from '../_shared/cutAtSentence.ts'
 
 export const USER_DAILY = 10
 export const APP_DAILY = 500
@@ -70,20 +71,6 @@ export function buildAskRequest(request: LectureAskRequest, model: string, opts:
   return opts.jsonMode ? { ...chat, response_format: { type: 'json_object' } } : chat
 }
 
-// A Latin mark ends a sentence only before a space or the end, so that "3.5" is not one.
-const SENTENCE_END = /[.!?…]["”’)]*(?=\s|$)|[。！？]["”’）」]*/g
-
-function cutAnswer(text: string): string {
-  if (text.length <= MAX_ANSWER) return text
-  let end = 0
-  for (const match of text.matchAll(SENTENCE_END)) {
-    const after = match.index + match[0].length
-    if (after > MAX_ANSWER) break
-    end = after
-  }
-  return text.slice(0, end || MAX_ANSWER)
-}
-
 const ENTITIES: Record<string, string> = { nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", amp: '&' }
 // <a>, <b>, <i>, <u>, <s>, <p> can also be a sound ("âm <u>"): they go only as a pair, or a <p> opening a line
 const PAIR = /<([abisu])(?:\s[^<>]*)?>([\s\S]*?)<\/\1>/gi
@@ -113,7 +100,7 @@ export function parseAskReply(reply: unknown): { answer: string } | null {
   if (typeof content !== 'string') return null
   const json = extractJson(content) as { answer?: unknown } | null
   const answer = typeof json?.answer === 'string' ? plainText(json.answer) : ''
-  return answer === '' ? null : { answer: cutAnswer(answer) }
+  return answer === '' ? null : { answer: cutAtSentence(answer, MAX_ANSWER) }
 }
 
 /** What a learner may still ask, given the day's usage rows of everyone. */

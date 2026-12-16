@@ -23,14 +23,14 @@ describe('lectureRequest', () => {
 describe('toLectureBlocks', () => {
   it('writes Vietnamese only and leaves out what is empty or off', () => {
     const drafts: DraftBlock[] = [
-      { type: 'say', text: 'Chào', examples: [{ zh: '马', pinyin: 'mǎ', meaning: 'ngựa' }, { zh: '好', pinyin: 'hǎo', meaning: '' }], repeat: true, strokes: true },
+      { type: 'say', text: 'Chào', examples: [{ zh: '马', pinyin: 'mǎ', meaning: 'ngựa', note: 'Con ngựa.' }, { zh: '好', pinyin: 'hǎo', meaning: '', note: '' }], repeat: true, strokes: true },
       { type: 'say', text: 'Hai', examples: [], repeat: false, strokes: false },
       { type: 'ask', prompt: 'Từ nào?', options: ['a', 'b'], answer: 1, listen: '马', explain: 'Vì' },
       { type: 'ask', prompt: 'Từ nào?', options: ['a', 'b'], answer: 0, listen: '', explain: '' },
     ]
     const question = { prompt: { vi: 'Từ nào?' }, options: [{ vi: 'a' }, { vi: 'b' }] }
     expect(toLectureBlocks(drafts)).toStrictEqual([
-      { type: 'say', text: { vi: 'Chào' }, examples: [{ zh: '马', pinyin: 'mǎ', meaning: { vi: 'ngựa' } }, { zh: '好', pinyin: 'hǎo' }], repeat: true, strokes: true },
+      { type: 'say', text: { vi: 'Chào' }, examples: [{ zh: '马', pinyin: 'mǎ', meaning: { vi: 'ngựa' }, note: { vi: 'Con ngựa.' } }, { zh: '好', pinyin: 'hǎo' }], repeat: true, strokes: true },
       { type: 'say', text: { vi: 'Hai' }, examples: [] },
       { type: 'ask', question: { ...question, answer: 1 }, listen: '马', explain: { vi: 'Vì' } },
       { type: 'ask', question: { ...question, answer: 0 } },
@@ -40,7 +40,7 @@ describe('toLectureBlocks', () => {
   it('gives no lecture error and survives a reload, whatever the model replied', () => {
     const texts = ['x', ' x\n', '', '\u3000', 'a'.repeat(600), 'a'.repeat(601), null, 7]
     const examples = [
-      { zh: '马', pinyin: 'mǎ' }, { zh: ' 马 ', pinyin: '  mǎ ', meaning: 5 }, { zh: '好！', pinyin: 'hǎo' }, { zh: '花儿', pinyin: 'huā r' }, { zh: '花儿', pinyin: 'huār' },
+      { zh: '马', pinyin: 'mǎ' }, { zh: ' 马 ', pinyin: '  mǎ ', meaning: 5 }, { zh: '好！', pinyin: 'hǎo', note: 'Tốt. '.repeat(100) }, { zh: '好', pinyin: 'hǎo', note: ' ' }, { zh: '花儿', pinyin: 'huā r' }, { zh: '花儿', pinyin: 'huār' },
       { zh: '你好，马', pinyin: 'nǐ\u00a0hǎo\tmǎ' }, { zh: '𠮷', pinyin: 'jí' }, { zh: '〇', pinyin: 'líng' }, { zh: 'ABC', pinyin: '' }, { zh: '马'.repeat(40), pinyin: 'mǎ '.repeat(40) }, 'x', {},
     ]
     const says = [

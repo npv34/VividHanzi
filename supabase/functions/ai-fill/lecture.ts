@@ -1,18 +1,23 @@
 /** Plain TypeScript (no Deno APIs) so that vitest can test it. */
 import { extractJson, type ChatRequest } from './provider.ts'
-import { IMPORT_MAX_TOKENS } from './courseImport.ts'
+import { cutAtSentence } from '../_shared/cutAtSentence.ts'
 import { contentOf, text, withJsonMode } from './reviewFixes.ts'
 
 const bad = { ok: false, status: 400, error: 'bad_request' } as const
 const hanCount = (value: string) => value.match(/\p{Script=Han}/gu)?.length ?? 0
 
 /** A copy of LECTURE_LIMITS in src/features/content/lecture.ts, which this function cannot import; a test compares them. */
-export const LECTURE_LIMITS = { blocks: 30, text: 600, examples: 4, zh: 40 }
+export const LECTURE_LIMITS = { blocks: 30, text: 600, examples: 4, zh: 40, note: 400 }
 export const LECTURE_REQUEST_LIMITS = { title: 200, brief: 2000, words: 60, word: 40, grammar: 20, grammarTitle: 200 }
+
+/** Sixteen blocks at every limit come to about 13500 tokens, taking 2.4 Vietnamese characters a token. */
+const LECTURE_MAX_TOKENS = 16000
+/** So many tokens can take over a minute; Supabase ends a request with no answer at 150 seconds. */
+export const LECTURE_TIMEOUT_MS = 120_000
 
 export type LectureDraftRequest = { title: string; brief: string; words: string[]; grammar: string[] }
 export type DraftBlock =
-  | { type: 'say'; text: string; examples: { zh: string; pinyin: string; meaning: string }[]; repeat: boolean; strokes: boolean }
+  | { type: 'say'; text: string; examples: { zh: string; pinyin: string; meaning: string; note: string }[]; repeat: boolean; strokes: boolean }
   | { type: 'ask'; prompt: string; options: string[]; answer: number; listen: string; explain: string }
 
 const isTextList = (value: unknown, count: number, length: number): value is string[] =>
@@ -32,9 +37,10 @@ Bạn nhận "title" (tên bài), "brief" (giáo viên muốn bài này giảng 
 Hãy soạn 8 đến 16 khối, theo thứ tự học, giảng đủ những gì "brief" yêu cầu và chỉ dạy điều bạn chắc chắn đúng.
 Giọng thân thiện, dễ hiểu. Mỗi khối chỉ một ý. Cứ 2 đến 3 khối lời giảng thì có một khối câu đố về điều vừa giảng.
 
-Khối lời giảng: {"type":"say","text":"…","examples":[{"zh":"…","pinyin":"…","meaning":"…"}],"repeat":false,"strokes":false}
-- "text": lời giảng tiếng Việt, 2 đến 4 câu ngắn, không bao giờ quá 600 ký tự. Lời giảng được giọng máy tiếng Việt đọc lên, mà giọng này đọc sai chữ Hán và pinyin, nên không viết chữ Hán hay pinyin trong "text": để chúng ở "examples".
+Khối lời giảng: {"type":"say","text":"…","examples":[{"zh":"…","pinyin":"…","meaning":"…","note":"…"}],"repeat":false,"strokes":false}
+- "text": lời giảng tiếng Việt, 2 đến 4 câu ngắn, không bao giờ quá 600 ký tự. Lời giảng được giọng máy đọc lên, mà giọng máy đọc sai pinyin, còn học viên mới thì chưa đọc được chữ Hán, nên không viết chữ Hán hay pinyin trong "text": để chúng ở "examples".
 - "examples": 0 đến 4 ví dụ; cần nhiều hơn thì tách thành hai khối. "zh" là chữ Hán giản thể, tối đa 40 ký tự. "pinyin" có dấu thanh, các âm tiết cách nhau bằng dấu cách, số âm tiết bằng số chữ Hán của "zh" (儿 đọc là "r" cũng tính là một âm tiết). "meaning" là nghĩa tiếng Việt ngắn gọn.
+- "note": ví dụ nào cũng phải có, là lời giảng viên nói về ví dụ đó ngay sau khi đọc mẫu: 1 đến 3 câu tiếng Việt ngắn, không bao giờ quá 400 ký tự, giải thích nghĩa, cách đọc hoặc mẹo nhớ. Giọng máy đọc "note" lên, nên không viết pinyin trong đó; cần nhắc lại chữ Hán của ví dụ thì viết được.
 - "repeat": true khi học viên nên đọc theo ví dụ đầu tiên; khi đó phải có ít nhất một ví dụ.
 - "strokes": true khi cần xem cách viết ví dụ đầu tiên; khi đó "zh" của ví dụ đầu phải là đúng một chữ Hán.
 
@@ -53,7 +59,7 @@ export function buildLectureRequest({ title, brief, words, grammar }: LectureDra
       { role: 'system' as const, content: LECTURE_PROMPT },
       { role: 'user' as const, content: JSON.stringify({ title, brief, words, grammar }) },
     ],
-    max_tokens: IMPORT_MAX_TOKENS,
+    max_tokens: LECTURE_MAX_TOKENS,
   }, opts)
 }
 
@@ -63,10 +69,11 @@ function parseBlock(raw: unknown): DraftBlock | null {
     const say = text(block.text)
     if (say === '' || say.length > LECTURE_LIMITS.text) return null
     const examples = (Array.isArray(block.examples) ? block.examples : [])
-      .map((example: { zh?: unknown; pinyin?: unknown; meaning?: unknown } | null) => ({
+      .map((example: { zh?: unknown; pinyin?: unknown; meaning?: unknown; note?: unknown } | null) => ({
         zh: text(example?.zh),
         pinyin: text(example?.pinyin).split(/\s+/).join(' '),
         meaning: text(example?.meaning),
+        note: cutAtSentence(text(example?.note), LECTURE_LIMITS.note),
       }))
       .filter(({ zh, pinyin }) => hanCount(zh) > 0 && zh.length <= LECTURE_LIMITS.zh && pinyin !== '' && pinyin.split(' ').length === hanCount(zh))
       .slice(0, LECTURE_LIMITS.examples)

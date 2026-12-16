@@ -102,7 +102,7 @@ describe('planRow', () => {
     expect(p.units.map(checksOf)).toEqual([[c.nameAndDescription, c.chapters], [c.words, c.sentences], [c.dialogue, c.questions], [c.words, c.sentences]])
   })
 
-  const say = (t = 'Lời') => ({ type: 'say', text: vi_(t), examples: [{ zh: '马', pinyin: 'mǎ', meaning: vi_('ngựa') }] })
+  const say = (t = 'Lời') => ({ type: 'say', text: vi_(t), examples: [{ zh: '马', pinyin: 'mǎ', meaning: vi_('ngựa'), note: vi_('Nhớ bốn chân') }] })
   const ask = { type: 'ask', question: { prompt: vi_('Thanh mấy?'), options: [vi_('Thanh 3'), vi_('Thanh 4')], answer: 1 }, listen: '骂', explain: vi_('Đi xuống') }
 
   it('sends the lecture in the unit of its lesson, with the answer as text', () => {
@@ -111,7 +111,7 @@ describe('planRow', () => {
     expect(JSON.parse(p.units[1]!.content)).toMatchObject({
       words: [{ zh: '你好' }],
       lecture: [
-        { type: 'say', text: 'Lời', examples: [{ zh: '马', pinyin: 'mǎ', vi: 'ngựa' }] },
+        { type: 'say', text: 'Lời', examples: [{ zh: '马', pinyin: 'mǎ', vi: 'ngựa', note: 'Nhớ bốn chân' }] },
         { type: 'ask', prompt: 'Thanh mấy?', options: ['Thanh 3', 'Thanh 4'], answer: 'Thanh 4', listen: '骂', explain: 'Đi xuống' },
       ],
     })
@@ -120,7 +120,7 @@ describe('planRow', () => {
   })
 
   it('splits a maximum-size lecture between blocks, apart from the rest of the lesson', () => {
-    const biggest = { type: 'say', text: vi_('\n'.repeat(600)), examples: Array.from({ length: 4 }, () => ({ zh: '马'.repeat(40), pinyin: 'zhuāng '.repeat(40).trim(), meaning: vi_('"'.repeat(200)) })) }
+    const biggest = { type: 'say', text: vi_('\n'.repeat(600)), examples: Array.from({ length: 4 }, () => ({ zh: '马'.repeat(40), pinyin: 'zhuāng '.repeat(40).trim(), meaning: vi_('"'.repeat(200)), note: vi_('a'.repeat(400)) })) }
     const lecture = Array.from({ length: 30 }, () => biggest)
     const p = planRow(course([{ ...lesson('a', 'Chào', 1, 3500), dialogue: dialogue(3500), lecture }]))
     expect(p.tooLong).toEqual([])

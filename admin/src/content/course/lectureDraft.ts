@@ -19,7 +19,7 @@ export function toLectureBlocks(drafts: DraftBlock[]): LectureBlock[] {
       ? {
           type: 'say',
           text: { vi: draft.text },
-          examples: draft.examples.map(({ zh, pinyin, meaning }) => ({ zh, pinyin, ...(meaning && { meaning: { vi: meaning } }) })),
+          examples: draft.examples.map(({ zh, pinyin, meaning, note }) => ({ zh, pinyin, ...(meaning && { meaning: { vi: meaning } }), ...(note && { note: { vi: note } }) })),
           ...(draft.repeat && { repeat: true as const }),
           ...(draft.strokes && { strokes: true as const }),
         }

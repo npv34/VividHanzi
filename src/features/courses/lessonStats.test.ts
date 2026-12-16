@@ -25,10 +25,10 @@ const published = new Set(['shi', 'de'])
 const say: LectureBlock = { type: 'say', text: { vi: 'a' }, examples: [] }
 
 describe('lecture stats', () => {
-  it('counts the blocks and takes half a minute each', () => {
+  it('counts the blocks and takes a minute each', () => {
     expect(partCount(part('l~l', { lecture: [say, say, say] }), published)).toBe(3)
     const group: LessonGroup = { id: 'l', title: { vi: 'l' }, parts: [part('l~b', { lecture: Array.from({ length: 22 }, () => say) })] }
-    expect(lessonMinutes(group, published)).toBe(15)
+    expect(lessonMinutes(group, published)).toBe(25)
   })
 })
 

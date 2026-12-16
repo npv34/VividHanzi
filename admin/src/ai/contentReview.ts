@@ -105,7 +105,7 @@ function readingPieces(row: ContentRow): Piece[] {
 const question = (q: LessonQuestion) => ({ prompt: q.prompt.vi, options: q.options.map((o) => o.vi), answer: q.options[q.answer]!.vi })
 const lectureBlock = (b: LectureBlock) =>
   b.type === 'say'
-    ? { type: b.type, text: b.text.vi, examples: b.examples.map((e) => ({ zh: e.zh, pinyin: e.pinyin, vi: e.meaning?.vi ?? '' })) }
+    ? { type: b.type, text: b.text.vi, examples: b.examples.map((e) => ({ zh: e.zh, pinyin: e.pinyin, vi: e.meaning?.vi ?? '', ...(e.note && { note: e.note.vi }) })) }
     : { type: b.type, ...question(b.question), ...(b.listen && { listen: b.listen }), ...(b.explain && { explain: b.explain.vi }) }
 
 /** One piece; over the cap, the lecture goes apart, split between blocks; then the dialogue goes apart with the questions about it, and a dialogue still over it is split by paragraphs. */

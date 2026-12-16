@@ -30,6 +30,12 @@ export function LecturePreview({ blocks }: { blocks: LectureBlock[] }) {
                     <li key={e} className="rounded-lg bg-paper p-2">
                       <HanziText className="text-xl">{example.zh}</HanziText> <span className="text-accent-strong">{example.pinyin}</span>
                       {example.meaning && <Both value={example.meaning} />}
+                      {example.note && (
+                        <div>
+                          <p className="text-sm text-ink-muted">{t.note}</p>
+                          <Both value={example.note} />
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>

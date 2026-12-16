@@ -20,6 +20,11 @@ describe('blockText', () => {
     expect(blockText(say, 'en')).toBe('Tone 3 dips, then rises.\n你好 (nǐ hǎo): hello')
   })
 
+  it('gives the note of an example', () => {
+    const noted: SayBlock = { ...say, examples: [{ ...say.examples[0]!, note: { vi: 'Câu chào hằng ngày.', en: 'An everyday greeting.' } }] }
+    expect(blockText(noted, 'vi')).toBe('Thanh 3 xuống rồi lên.\n你好 (nǐ hǎo): xin chào\nCâu chào hằng ngày.')
+  })
+
   it('gives a quiz with its options, the right answer and the explanation', () => {
     expect(blockText(ask, 'en')).toBe('Which tone?\n1. Tone 3\n2. Tone 4\nRight answer: Tone 3\nExplanation: Down, then up.')
   })
@@ -29,7 +34,7 @@ describe('blockText', () => {
     const full: SayBlock = {
       type: 'say',
       text: { vi: long, en: long },
-      examples: Array.from({ length: 4 }, () => ({ zh: '你'.repeat(40), pinyin: 'nǐ '.repeat(40), meaning: { vi: long, en: long } })),
+      examples: Array.from({ length: 4 }, () => ({ zh: '你'.repeat(40), pinyin: 'nǐ '.repeat(40), meaning: { vi: long, en: long }, note: { vi: 'a'.repeat(400) } })),
     }
     expect(blockText(full, 'vi').length).toBeLessThanOrEqual(3000)
   })

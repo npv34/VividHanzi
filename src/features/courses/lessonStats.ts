@@ -5,6 +5,7 @@ import type { LessonGroup } from './coursePath.ts'
 import { partKind } from './lessonParts.ts'
 
 export const MINUTES_PER_WORD = 1
+export const MINUTES_PER_LECTURE_BLOCK = 1
 export const MINUTES_PER_ITEM = 0.5
 
 const HAN = /\p{Script=Han}/u
@@ -39,7 +40,7 @@ export function lessonMinutes(group: LessonGroup, publishedGrammarIds: ReadonlyS
     const kind = partKind(part.id)
     if (kind === 'speak') continue
     const count = partCount(part, publishedGrammarIds) ?? 0
-    minutes += count * (kind === 'vocab' ? MINUTES_PER_WORD : MINUTES_PER_ITEM)
+    minutes += count * (kind === 'vocab' ? MINUTES_PER_WORD : kind === 'lecture' ? MINUTES_PER_LECTURE_BLOCK : MINUTES_PER_ITEM)
   }
   return Math.max(5, Math.ceil(minutes / 5) * 5)
 }
