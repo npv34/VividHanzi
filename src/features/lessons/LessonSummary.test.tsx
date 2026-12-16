@@ -40,6 +40,14 @@ describe('LessonSummary', () => {
     expect(screen.getByRole('button', { name: 'Back to course' })).toBeInTheDocument()
   })
 
+  it('`passed` overrides the score rule, and the score still shows', () => {
+    renderWithProviders(<LessonSummary score={0.5} passed newWords={0} missed={[]} onRetry={vi.fn()} onExit={vi.fn()} onNext={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
+    expect(screen.getByText('50%')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next part' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Redo lesson' })).not.toBeInTheDocument()
+  })
+
   it('plays the finish sound once when shown', () => {
     vi.mocked(playSound).mockClear()
     renderWithProviders(<LessonSummary score={1} newWords={0} missed={[]} onRetry={vi.fn()} onExit={vi.fn()} />)

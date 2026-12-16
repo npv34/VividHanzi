@@ -31,6 +31,8 @@ export interface Settings {
   toneNumbers: boolean
   /** Lessons read a new word aloud once when it appears. */
   autoSpeak: boolean
+  /** Lectures are read aloud in Vietnamese; unset follows `autoSpeak`. */
+  lectureVoice?: boolean
   /** A short sound when an answer is shown right or wrong, and when a lesson or session ends. */
   soundEffects: boolean
   /**
@@ -86,6 +88,7 @@ export function loadSettings(storage?: KeyValueStorage, languages: readonly stri
     toneColors: typeof saved.toneColors === 'boolean' ? saved.toneColors : DEFAULT_SETTINGS.toneColors,
     toneNumbers: typeof saved.toneNumbers === 'boolean' ? saved.toneNumbers : DEFAULT_SETTINGS.toneNumbers,
     autoSpeak: typeof saved.autoSpeak === 'boolean' ? saved.autoSpeak : DEFAULT_SETTINGS.autoSpeak,
+    ...(typeof saved.lectureVoice === 'boolean' && { lectureVoice: saved.lectureVoice }),
     soundEffects: typeof saved.soundEffects === 'boolean' ? saved.soundEffects : DEFAULT_SETTINGS.soundEffects,
     exerciseTypes: loadExerciseTypes(saved),
     theme: isThemePreference(saved.theme) ? saved.theme : DEFAULT_SETTINGS.theme,

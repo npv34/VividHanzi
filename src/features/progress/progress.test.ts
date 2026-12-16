@@ -12,6 +12,7 @@ import {
   markItemKnown,
   MASTERED_LEVEL,
   recordAnswer,
+  recordStudy,
   recordWritingAnswer,
   resetProgress,
   restoreProgress,
@@ -52,6 +53,18 @@ describe('recordWritingAnswer', () => {
     expect(recordWritingAnswer(retried, 'word:谢谢', true, tuesday).writing['word:谢谢']?.lastWrong).toBeUndefined()
     // A retry pass on a word not marked wrong does not mark it
     expect(recordWritingAnswer(createEmptyProgress(), 'word:谢谢', true, monday, true).writing['word:谢谢']?.lastWrong).toBeUndefined()
+  })
+})
+
+describe('recordStudy', () => {
+  it('counts for the day, and nothing else changes', () => {
+    const before = recordAnswer(createEmptyProgress(), 'word:谢谢', true, monday)
+    const wrong = recordStudy(before, false, monday)
+    const right = recordStudy(wrong, true, monday)
+    expect(wrong.activity['2026-09-28']).toEqual({ answers: 2, correct: 1 })
+    expect(right.activity['2026-09-28']).toEqual({ answers: 3, correct: 2 })
+    expect(right.items).toBe(before.items)
+    expect(right.writing).toBe(before.writing)
   })
 })
 

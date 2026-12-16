@@ -30,6 +30,8 @@ export const PASS_SCORE = 0.8
 
 type LessonSummaryProps = {
   score: number
+  /** Instead of the PASS_SCORE rule: a lecture is done at its end, whatever the score. */
+  passed?: boolean
   newWords: number
   missed: readonly StudyItem[]
   onRetry: () => void
@@ -38,11 +40,10 @@ type LessonSummaryProps = {
   onNext?: () => void
 }
 
-export function LessonSummary({ score, newWords, missed, onRetry, onExit, onNext }: LessonSummaryProps) {
+export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, missed, onRetry, onExit, onNext }: LessonSummaryProps) {
   const meanings = useMeaning()
   const { progress } = useProgress()
   const streak = getCurrentStreak(progress.activity, new Date())
-  const passed = score >= PASS_SCORE
   useFeedbackSound('finish')
   const tiles = [
     { label: t('lesson.summary.accuracyLabel'), value: `${Math.round(score * 100)}%` },

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { canSpeak } from './speech.ts'
+import { canSpeak, canSpeakVietnamese } from './speech.ts'
 
 // Chrome lists no voice at first: re-read when the list arrives
 function subscribe(onChange: () => void): () => void {
@@ -12,4 +12,9 @@ function subscribe(onChange: () => void): () => void {
 /** Whether the device has a Chinese voice, updated when the browser's voices arrive. */
 export function useCanSpeak(): boolean {
   return useSyncExternalStore(subscribe, canSpeak, () => false)
+}
+
+/** Like useCanSpeak, for a Vietnamese voice. */
+export function useCanSpeakVietnamese(): boolean {
+  return useSyncExternalStore(subscribe, canSpeakVietnamese, () => false)
 }

@@ -55,6 +55,17 @@ describe('exercise types', () => {
   })
 })
 
+describe('lectureVoice', () => {
+  const load = (saved: object) => loadSettings(memoryStorage({ 'hanzivocab.settings': JSON.stringify({ version: 1, ...saved }) }))
+
+  it('keeps a saved choice, and stays unset otherwise', () => {
+    expect(load({ lectureVoice: false }).lectureVoice).toBe(false)
+    expect(load({ lectureVoice: true }).lectureVoice).toBe(true)
+    expect('lectureVoice' in load({})).toBe(false)
+    expect('lectureVoice' in load({ lectureVoice: 'yes' })).toBe(false)
+  })
+})
+
 describe('isSessionSize', () => {
   it('only accepts the available options', () => {
     expect(isSessionSize(5)).toBe(true)

@@ -1,6 +1,7 @@
 export const SLOW_RATE = 0.6;
 
 const LANG = 'zh-CN';
+const VIETNAMESE = 'vi-VN';
 
 export function pickChineseVoice(
   voices: readonly SpeechSynthesisVoice[],
@@ -41,6 +42,12 @@ export function canSpeak(): boolean {
   return current() !== undefined && pickChineseVoice(voices) !== undefined;
 }
 
+const vietnameseVoice = () => voices.find((v) => /^vi([-_]|$)/i.test(v.lang));
+
+export function canSpeakVietnamese(): boolean {
+  return current() !== undefined && vietnameseVoice() !== undefined;
+}
+
 /** Every Chinese voice of the device, the best one first. */
 function chineseVoices(): SpeechSynthesisVoice[] {
   const best = pickChineseVoice(voices);
@@ -54,6 +61,8 @@ function chineseVoices(): SpeechSynthesisVoice[] {
 // and queue a moment after a cancel.
 let playing: SpeechSynthesisUtterance[] = [];
 const AFTER_CANCEL_MS = 60;
+/** When stopSpeaking() last cut something. */
+let stoppedAt = -Infinity;
 
 // Chrome can also stay "speaking" forever after a cut-off utterance: nothing queued ever starts
 const STALL_MS = 1200;
@@ -76,13 +85,13 @@ function queue(s: SpeechSynthesis, utterances: SpeechSynthesisUtterance[], retry
     // Not started after a while: unstick once (cancel, then queue again)
     if (retry) setTimeout(() => !started && playing === utterances && (s.cancel(), queue(s, utterances, false)), STALL_MS);
   };
-  if (busy) setTimeout(start, AFTER_CANCEL_MS);
+  if (busy || Date.now() - stoppedAt < AFTER_CANCEL_MS) setTimeout(start, AFTER_CANCEL_MS);
   else start();
 }
 
-function utterance(text: string, voice: SpeechSynthesisVoice | undefined, rate = 1): SpeechSynthesisUtterance {
+function utterance(text: string, voice: SpeechSynthesisVoice | undefined, rate = 1, lang = LANG): SpeechSynthesisUtterance {
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = LANG;
+  u.lang = lang;
   if (voice) u.voice = voice;
   u.rate = rate;
   return u;
@@ -127,18 +136,31 @@ export function speakLines(
 
 export function stopSpeaking(): void {
   playing = [];
-  current()?.cancel();
+  const s = current();
+  if (s?.speaking || s?.pending) stoppedAt = Date.now();
+  s?.cancel();
 }
 
 export function speak(text: string, options: { rate?: number } = {}): void {
   const s = current();
   const voice = pickChineseVoice(voices);
-  if (!s || !voice) return;
-  const u = utterance(text, voice, options.rate);
-  // A voice that fails (an online one offline, say): once more with the browser's own Chinese voice
-  u.onerror = (event) => {
+  if (s && voice) speakWith(s, voice, text, options.rate);
+}
+
+/** Reads Vietnamese; nothing without a Vietnamese voice. Same queue as speak(): each cuts the other. */
+export function speakVietnamese(text: string): void {
+  const s = current();
+  const voice = vietnameseVoice();
+  if (s && voice) speakWith(s, voice, text, 1, VIETNAMESE);
+}
+
+function speakWith(s: SpeechSynthesis, voice: SpeechSynthesisVoice, text: string, rate?: number, lang?: string): void {
+  const utterances = [utterance(text, voice, rate, lang)];
+  // A voice that fails (an online one offline, say): once more with the browser's own voice for the language
+  utterances[0]!.onerror = (event) => {
     if (event.error === 'interrupted' || event.error === 'canceled') return;
-    queue(s, [utterance(text, undefined, options.rate)]);
+    if (playing !== utterances) return; // stopped or replaced meanwhile: the learner may be recording
+    queue(s, [utterance(text, undefined, rate, lang)]);
   };
-  queue(s, [u]);
+  queue(s, utterances);
 }

@@ -24,6 +24,7 @@ import { buildLessonSteps, type LessonSection } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
 
 const SECTION_LABELS: Record<LessonSection, MessageKey> = {
+  lecture: 'lesson.section.lecture',
   vocab: 'lesson.section.vocab',
   grammar: 'lesson.section.grammar',
   sentences: 'lesson.section.sentences',
@@ -121,11 +122,12 @@ function LessonSessionBody({
   const dictionary = useDictionary()
   const grammarNotes = useGrammarNotes()
   const { progress: courseProgress, setCurrent, markLessonDone, clearCurrent } = useCourseProgress()
-  const { recordResult, introduceItem } = useProgress()
+  const { recordResult, recordStudy, introduceItem } = useProgress()
   const course = persist ? courseSlug : undefined
   const checkIn = useCheckIn(persist)
   // Only vocabulary parts teach their words
   const teaches = partKind(lesson.id) === 'vocab'
+  const isLecture = partKind(lesson.id) === 'lecture'
 
   // Built once: resumes the saved position when the lesson comes out the same, else starts over
   const [setup] = useState(() => {
@@ -180,12 +182,17 @@ function LessonSessionBody({
   const finished = (setup.steps.length > 0 || (course !== undefined && isRequiredPart(lesson.id))) && isFinished(state)
   // Nothing to play counts as full marks
   const finalScore = setup.steps.length === 0 ? 1 : lessonScore(state)
+  // Reaching the end of a lecture is enough
+  const passed = isLecture || finalScore >= PASS_SCORE
+  // Its questions count for the day as they are answered; without any, the end does
+  const countsAtEnd = persist && isLecture && !setup.steps.some((step) => step.kind === 'lecture-ask')
   const finishedOnce = useRef(false)
   useEffect(() => {
     if (!finished || finishedOnce.current) return
     finishedOnce.current = true
+    if (countsAtEnd) recordStudy(true)
     if (course !== undefined) {
-      if (finalScore >= PASS_SCORE) {
+      if (passed) {
         markLessonDone(course, lesson.id, finalScore)
         if (teaches) lesson.words.forEach(introduceItem)
       } else {
@@ -193,7 +200,7 @@ function LessonSessionBody({
       }
     }
     onFinished?.(finalScore)
-  }, [finished, finalScore, course, lesson, teaches, markLessonDone, clearCurrent, introduceItem, onFinished])
+  }, [finished, finalScore, passed, countsAtEnd, course, lesson, teaches, markLessonDone, clearCurrent, introduceItem, recordStudy, onFinished])
 
   // The last screens fill the progress bar
   const total = state.queue.length + setup.startAt
@@ -207,6 +214,7 @@ function LessonSessionBody({
       checkIn.screen ?? (
         <LessonSummary
           score={finalScore}
+          passed={passed}
           newWords={teaches ? lesson.words.length : 0}
           missed={state.missed}
           onRetry={onRetry}
@@ -234,11 +242,12 @@ function LessonSessionBody({
   const answer = (correct: boolean, record?: () => void) =>
     once(() => {
       record?.()
+      if (persist && step.kind === 'lecture-ask' && !retry) recordStudy(correct)
       advance(answerStep(state, correct))
     })
   // Past the lesson's own steps come the redone questions
   const retry = state.index >= originalCount
-  const section = retry ? t('lesson.section.retry') : t(SECTION_LABELS[step.section])
+  const section = retry && !isLecture ? t('lesson.section.retry') : t(SECTION_LABELS[step.section])
   const progressText = `${section} · ${t('lesson.progress', { current: state.index + setup.startAt + 1, total })}`
 
   return (

@@ -1,0 +1,138 @@
+import { configure, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { memoryStorage } from '../../test/memoryStorage.ts'
+import { renderWithProviders } from '../../test/renderWithProviders.tsx'
+import type { LessonContent } from '../content/course.ts'
+import type { LectureBlock } from '../content/lecture.ts'
+import { loadCourseProgress } from '../courses/progress.ts'
+import { loadProgress } from '../progress/storage.ts'
+import { LessonPlayer } from './LessonPlayer.tsx'
+
+const say = (vi: string): LectureBlock => ({ type: 'say', text: { vi }, examples: [] })
+const ask = (prompt: string, listen?: string): LectureBlock => ({
+  type: 'ask',
+  question: { prompt: { vi: prompt }, options: [{ vi: 'Đúng' }, { vi: 'Sai' }], answer: 0 },
+  ...(listen && { listen }),
+})
+const part = (id: string, lecture: LectureBlock[]): LessonContent => ({
+  id, title: { vi: 'Bài' }, words: [], grammar: [], sentences: [], dialogue: null, questions: [], lecture,
+})
+
+type User = ReturnType<typeof userEvent.setup>
+const next = async (user: User) => user.click(await screen.findByRole('button', { name: 'Continue' }))
+const answer = async (user: User, option: 'Đúng' | 'Sai') => {
+  await user.click(await screen.findByRole('button', { name: option }))
+  await user.click(screen.getByRole('button', { name: 'Check' }))
+  await next(user)
+}
+const play = (lesson: LessonContent, storage = memoryStorage(), persist = true, onExit = () => {}) => {
+  const view = renderWithProviders(<LessonPlayer lesson={lesson} courseSlug="c" persist={persist} onExit={onExit} />, { storage })
+  return { storage, view }
+}
+const today = (storage: ReturnType<typeof memoryStorage>) => Object.values(loadProgress(storage).activity)
+const done = (storage: ReturnType<typeof memoryStorage>, id: string) => loadCourseProgress(storage).c?.lessons[id]
+
+describe('LessonPlayer, a lecture part', () => {
+  it('at 50% is done with its score and shows the passed summary; a first answer counts for the day, a retry does not', async () => {
+    const user = userEvent.setup()
+    const { storage } = play(part('l1~b', [say('Một'), ask('Hỏi 1'), ask('Hỏi 2')]))
+    expect((await screen.findAllByText('Lecture · Step 1 of 3')).length).toBeGreaterThan(0)
+    await next(user)
+    await answer(user, 'Sai')
+    await answer(user, 'Đúng')
+    expect(screen.queryByText(/Try again/)).not.toBeInTheDocument()
+    await answer(user, 'Đúng') // the missed one again
+
+    expect(await screen.findByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
+    expect(screen.getByText('50%')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Redo lesson' })).not.toBeInTheDocument()
+    expect(done(storage, 'l1~b')?.score).toBe(0.5)
+    expect(today(storage)).toEqual([{ answers: 2, correct: 1 }])
+    expect(loadProgress(storage).items).toEqual({})
+  })
+
+  it('resumed, it does not count the earlier answers again', async () => {
+    const user = userEvent.setup()
+    const lesson = part('l1~l', [ask('Hỏi 1'), say('Hai')])
+    const { storage, view } = play(lesson)
+    await answer(user, 'Đúng')
+    view.unmount()
+    play(lesson, storage)
+    expect(await screen.findByText('Hai')).toBeInTheDocument()
+    await next(user)
+    expect(await screen.findByText('100%')).toBeInTheDocument()
+    expect(today(storage)).toEqual([{ answers: 1, correct: 1 }])
+  })
+
+  it('without a question it counts once at the end, also under StrictMode, and the check-in sees it', async () => {
+    configure({ reactStrictMode: true })
+    try {
+      const user = userEvent.setup()
+      const { storage } = play(part('l1~b', [say('Một')]))
+      await screen.findByText('Một')
+      expect(today(storage)).toEqual([])
+      await next(user)
+      await user.click(await screen.findByRole('button', { name: 'Back to course' }))
+      expect(screen.getByRole('heading', { name: 'Checked in!' })).toBeInTheDocument()
+      expect(today(storage)).toEqual([{ answers: 1, correct: 1 }])
+    } finally {
+      configure({ reactStrictMode: false })
+    }
+  })
+
+  it('without a Chinese voice and with only listening questions, plays the talk, is done and counts once', async () => {
+    const user = userEvent.setup()
+    const { storage } = play(part('l1~b', [say('Một'), ask('Nghe', '马'), say('Hai')]))
+    await screen.findByText('Một')
+    await next(user)
+    await screen.findByText('Hai')
+    await next(user)
+    expect(await screen.findByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
+    expect(done(storage, 'l1~b')?.score).toBe(1)
+    expect(today(storage)).toEqual([{ answers: 1, correct: 1 }])
+  })
+
+  it('a preview counts nothing', async () => {
+    const user = userEvent.setup()
+    const asked = play(part('l1~b', [ask('Hỏi')]), undefined, false)
+    await answer(user, 'Đúng')
+    await screen.findByText('100%')
+    asked.view.unmount()
+    const told = play(part('l1~b', [say('Một')]), undefined, false)
+    await next(user)
+    await screen.findByText('100%')
+    for (const { storage } of [asked, told]) {
+      expect(today(storage)).toEqual([])
+      expect(loadCourseProgress(storage)).toEqual({})
+    }
+  })
+
+  it('Continue and leaving stop the Vietnamese voice', async () => {
+    const cancel = vi.fn()
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'zh-CN' }, { lang: 'vi-VN' }], addEventListener() {}, removeEventListener() {}, cancel, speak: vi.fn(), resume() {} })
+    vi.stubGlobal('SpeechSynthesisUtterance', class {})
+    const { view } = play(part('l1~b', [say('Một'), say('Hai')]))
+    await screen.findByText('Một')
+    cancel.mockClear()
+    await next(userEvent.setup())
+    await waitFor(() => expect(cancel).toHaveBeenCalled())
+    cancel.mockClear()
+    view.unmount()
+    expect(cancel).toHaveBeenCalled()
+  })
+})
+
+it('a text part at 50% is still not done', async () => {
+  const user = userEvent.setup()
+  const question = (prompt: string) => ({ prompt: { vi: prompt }, options: [{ vi: 'Đúng' }, { vi: 'Sai' }], answer: 0 })
+  const dialogue = { title: { words: [], translation: { vi: '' } }, level: null, tags: [], paragraphs: [], questions: [], vocabulary: [] }
+  const { lecture: _, ...base } = part('l1~d', [])
+  const { storage } = play({ ...base, dialogue, questions: [question('Hỏi 1'), question('Hỏi 2')] })
+  await next(user)
+  await answer(user, 'Sai')
+  await answer(user, 'Đúng')
+  await answer(user, 'Đúng')
+  expect(await screen.findByRole('heading', { name: 'Not quite there yet' })).toBeInTheDocument()
+  expect(done(storage, 'l1~d')).toBeUndefined()
+})

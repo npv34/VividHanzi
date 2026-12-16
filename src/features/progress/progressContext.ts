@@ -10,6 +10,8 @@ export interface ProgressContextValue {
   recordAnswer: (itemId: StudyItemId, correct: boolean) => void
   /** Saves an exercise's answer: writing ones to writing progress, the rest to recognition. */
   recordResult: (result: ExerciseResult) => void
+  /** Counts an answer about no item for the day (see recordStudy in progress.ts). */
+  recordStudy: (correct: boolean) => void
   /** Marks an item as learned (Learn session). */
   introduceItem: (itemId: StudyItemId) => void
   /** Marks characters as taught for writing (see markCharactersTaught). */
