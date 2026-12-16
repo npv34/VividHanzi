@@ -108,6 +108,15 @@ describe('LectureDraftDialog', () => {
     expect(page.calls).toHaveLength(2)
   })
 
+  it('keeps focus in the dialog after a failure, so Escape still closes it', async () => {
+    const page = await open()
+    await ask(page)
+    page.calls[0]!.answer(failure())
+    await within(screen.getByRole('dialog')).findByText('Đã hết lượt AI hôm nay.')
+    await page.user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('says it failed even when the dialog was closed', async () => {
     const page = await open()
     await ask(page)

@@ -48,8 +48,8 @@ export function LectureDraftDialog({ client, lesson, words, grammar, lessonNow, 
   }, [])
   // The button that had focus goes away when the phase changes: keep focus in the dialog
   useEffect(() => {
-    if (phase.state !== 'form') closeButton.current?.focus()
-  }, [phase.state])
+    if (phase.state !== 'form' || phase.error) closeButton.current?.focus()
+  }, [phase])
   // Leaving loses the draft: ask first (the browser shows its own wording)
   const unfinished = phase.state !== 'form'
   useEffect(() => {
