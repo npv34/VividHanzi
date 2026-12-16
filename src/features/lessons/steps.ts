@@ -60,7 +60,7 @@ export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, ma
     const spoken = deps.canRecord ? lesson.sentences.filter((s) => s.words.some((w) => HAN.test(w.text))) : []
     return spoken.slice(0, MAX_SPEAK_STEPS).map((sentence) => ({ kind: 'speak', sentence, section: 'sentences' }))
   }
-  return [...lectureSteps(lesson, deps), ...buildContentSteps(lesson, deps, maxSteps, kind)]
+  return [...lectureSteps(lesson, deps), ...buildContentSteps(lesson, deps, kind === 'grammar' ? Infinity : maxSteps, kind)]
 }
 
 /** Outside buildContentSteps: a lecture is never cut to MAX_STEPS and never asked in a quiz. */
@@ -121,20 +121,17 @@ function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps
     }
   })
 
-  const usedBlank = new Set<number>()
+  const blanks = has('grammar') && lesson.grammar.length > 0 ? lesson.sentences.flatMap((sentence) => buildFillBlank(sentence, hanzi, random) ?? []) : []
   for (const slug of has('grammar') ? lesson.grammar : []) {
     const note = deps.grammar(slug)
-    // A blank sentence needs no note: unpublished notes must not leave the part empty
-    if (note) add({ kind: 'grammar', note }, RANK.grammar, 'grammar')
-    for (const [i, sentence] of lesson.sentences.entries()) {
-      if (sentence.blank === undefined || usedBlank.has(i)) continue
-      const exercise = buildFillBlank(sentence, hanzi, random)
-      if (!exercise) continue
-      usedBlank.add(i)
-      lessonStep(exercise, RANK.grammar, 'grammar')
-      break
-    }
+    if (!note) continue
+    add({ kind: 'grammar', note }, RANK.grammar, 'grammar')
+    // The sentence that practises this note, if there is one
+    const at = blanks.findIndex((b) => b.type === 'fill-blank' && (note.word === b.answer || note.alsoShownOn?.includes(b.answer)))
+    if (at >= 0) lessonStep(blanks.splice(at, 1)[0]!, RANK.grammar, 'grammar')
   }
+  // The others after the notes, published or not
+  for (const blank of blanks) lessonStep(blank, RANK.grammar, 'grammar')
 
   let hasRead = false
   ;(has('vocab') ? lesson.sentences : []).forEach((sentence, i) => {

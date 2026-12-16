@@ -82,7 +82,7 @@ export function ExampleSentences({ item, opener }: { item: StudyItem; opener: En
  * sentence is split into words, each one opens its entry, and the readings
  * the engine wasn't sure of are filled in from those words (see
  * sentenceReadings.ts). What is still uncertain has no tone color, and its
- * count goes to `onUncertain`.
+ * count goes to `onUncertain`. Without `opener` the words open nothing.
  */
 export function ExampleText({
   chinese,
@@ -90,7 +90,7 @@ export function ExampleText({
   onUncertain,
 }: {
   chinese: string
-  opener: EntryOpener
+  opener?: EntryOpener
   onUncertain?: (count: number) => void
 }) {
   const [annotated, setAnnotated] = useState<{ chinese: string; tokens: SentenceToken[] }>()
@@ -121,7 +121,7 @@ export function ExampleText({
     if (uncertain !== undefined) onUncertain?.(uncertain)
   }, [uncertain, onUncertain])
 
-  if (tokens) return <AnnotatedSentence tokens={tokens} links={words && { words, opener }} />
+  if (tokens) return <AnnotatedSentence tokens={tokens} links={words && opener && { words, opener }} />
   return <HanziText className="text-xl">{chinese}</HanziText>
 }
 

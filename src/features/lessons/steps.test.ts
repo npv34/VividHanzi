@@ -207,6 +207,21 @@ describe('buildLessonSteps: by part type', () => {
     expect(steps.some((s) => s.kind === 'lesson' && s.exercise.type === 'fill-blank')).toBe(true)
   })
 
+  it('a grammar part shows every note, however many, and then every blank sentence', () => {
+    const many = Array.from({ length: 23 }, (_, i) => `n${i}`)
+    const lesson = part('g', { ...full, grammar: many, sentences: full.sentences.map((s) => ({ ...s, blank: 1 })) })
+    const steps = buildLessonSteps(lesson, { items: (id) => items.get(id), grammar: (id) => ({ ...note, id, word: '无' }), pool, canSpeak: true, random: seededRandom(1), meanings: dictionaryMeanings })
+    expect(steps.filter((s) => s.kind === 'grammar')).toHaveLength(23)
+    expect(steps.slice(23).map((s) => s.kind === 'lesson' && s.exercise.type)).toEqual(['fill-blank', 'fill-blank', 'fill-blank'])
+  })
+
+  it('asks about a note right after it: the sentence whose blank is its word', () => {
+    const notes: Record<string, GrammarNote> = { g1: { ...note, id: 'g1', word: '大' }, g2: { ...note, id: 'g2', word: '爱' } }
+    const lesson = part('g', { ...full, grammar: ['g1', 'g2'], sentences: [sentence(['他', '爱', '吃'], 1), sentence(['他', '大'], 1), sentence(['好', '书'], 1)] })
+    const steps = buildLessonSteps(lesson, { items: (id) => items.get(id), grammar: (slug) => notes[slug], pool, canSpeak: true, random: seededRandom(1), meanings: dictionaryMeanings })
+    expect(steps.map((s) => (s.kind === 'grammar' ? s.note.id : s.kind === 'lesson' && s.exercise.type === 'fill-blank' ? s.exercise.answer : s.kind))).toEqual(['g1', '大', 'g2', '爱', '书'])
+  })
+
   it('a text part has the dialogue and its questions, no intro', () => {
     const steps = run(part('d', { ...full, sentences: [] }))
     expect(kinds(steps)).toContain('dialogue')
