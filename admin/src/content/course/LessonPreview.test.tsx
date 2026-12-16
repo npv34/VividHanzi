@@ -42,6 +42,23 @@ describe('LessonPreview', () => {
     expect(screen.queryByRole('button', { name: text.course.preview })).toBeNull()
   })
 
+  it('plays a lecture-only lesson, half-written blocks included, without the "ask the teacher" button', async () => {
+    const user = userEvent.setup()
+    renderPreview({
+      ...lesson([]),
+      lecture: [
+        { type: 'say', text: { vi: 'Lời giảng' }, examples: [{ zh: '', pinyin: '' }], repeat: true, strokes: true },
+        { type: 'ask', question: { prompt: { vi: 'Thanh mấy?' }, options: [{ vi: 'Thanh 3' }, { vi: 'Thanh 4' }], answer: 0 } },
+      ],
+    })
+    await user.click(screen.getByRole('button', { name: text.course.preview }))
+    expect(await screen.findByText('Lời giảng')).toBeInTheDocument()
+    expect(screen.queryByText(/[Hh]ỏi giảng viên/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await user.click(await screen.findByRole('button', { name: /Thanh 3/ }))
+    expect(screen.queryByText(/[Hh]ỏi giảng viên/)).not.toBeInTheDocument()
+  })
+
   it('opens the player, closes on exit and never touches localStorage', async () => {
     const spy = vi.spyOn(Storage.prototype, 'setItem')
     const user = userEvent.setup()

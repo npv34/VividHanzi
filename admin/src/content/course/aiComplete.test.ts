@@ -37,6 +37,11 @@ describe('planCompletion', () => {
     expect(plan.missingDialogue).toEqual([{ lessonId: 'B', title: 'B' }])
     expect(plan.blanks.length).toBeGreaterThan(0)
   })
+  it('does not ask for a dialogue in a lesson that only has a lecture', () => {
+    const lecture = [{ type: 'say' as const, text: { vi: 'x' }, examples: [] }]
+    const p = planCompletion(course(lesson('A', { lecture }), lesson('B', { lecture, words: ['w1' as never] })), [], new Set(), hanziOf)
+    expect(p.missingDialogue.map((m) => m.lessonId)).toEqual(['B'])
+  })
   it('estimates calls by the formula', () => {
     expect(estimateCalls(plan, 9)).toBe(chunkItems(plan.blanks).length + plan.pinyinBatches + 1 + 1 + 1)
   })

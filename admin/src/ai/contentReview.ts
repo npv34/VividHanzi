@@ -1,5 +1,6 @@
-import type { LessonContent, LessonSentence } from '../../../src/features/content/course.ts'
+import type { LessonContent, LessonQuestion, LessonSentence } from '../../../src/features/content/course.ts'
 import { parseCourseContent } from '../../../src/features/content/course.ts'
+import type { LectureBlock } from '../../../src/features/content/lecture.ts'
 import { isRecord } from '../../../src/lib/guards.ts'
 import { parseReadingContent, type ReadingContent, type ReadingContentSentence, type ReadingContentWord } from '../../../src/features/content/reading.ts'
 import { parseTopicSetContent } from '../../../src/features/content/topicSet.ts'
@@ -73,11 +74,11 @@ function topicSetPieces(row: ContentRow): Piece[] {
 }
 
 /** Runs of whole paragraphs, each under the cap unless a single paragraph is over it. */
-function paragraphRuns<T>(paragraphs: T[], wrap: (run: T[]) => unknown): Piece[] {
+function paragraphRuns<T>(paragraphs: T[], wrap: (run: T[]) => unknown, label = 'Đoạn'): Piece[] {
   const pieces: Piece[] = []
   let from = 0
   const flush = (to: number) =>
-    to > from && pieces.push({ where: to - from === 1 ? `Đoạn ${to}` : `Đoạn ${from + 1}-${to}`, content: JSON.stringify(wrap(paragraphs.slice(from, to))) })
+    to > from && pieces.push({ where: to - from === 1 ? `${label} ${to}` : `${label} ${from + 1}-${to}`, content: JSON.stringify(wrap(paragraphs.slice(from, to))) })
   paragraphs.forEach((_, i) => {
     if (i > from && JSON.stringify(wrap(paragraphs.slice(from, i + 1))).length > UNIT_MAX_CHARS) {
       flush(i)
@@ -100,18 +101,33 @@ function readingPieces(row: ContentRow): Piece[] {
   return [...pieces, ...paragraphRuns(readingParagraphs(r), (paragraphs) => ({ paragraphs }))]
 }
 
-/** One piece; over the cap, the dialogue goes apart with the questions about it, and a dialogue still over it is split by paragraphs. */
+// The answer as text: AI miscounts an index
+const question = (q: LessonQuestion) => ({ prompt: q.prompt.vi, options: q.options.map((o) => o.vi), answer: q.options[q.answer]!.vi })
+const lectureBlock = (b: LectureBlock) =>
+  b.type === 'say'
+    ? { type: b.type, text: b.text.vi, examples: b.examples.map((e) => ({ zh: e.zh, pinyin: e.pinyin, vi: e.meaning?.vi ?? '' })) }
+    : { type: b.type, ...question(b.question), ...(b.listen && { listen: b.listen }), ...(b.explain && { explain: b.explain.vi }) }
+
+/** One piece; over the cap, the lecture goes apart, split between blocks; then the dialogue goes apart with the questions about it, and a dialogue still over it is split by paragraphs. */
 function lessonPieces(l: LessonContent, where: string): Piece[] {
   const rest = {
     title: l.title.vi,
     words: l.words.map((id) => ({ zh: bare(id), meaning: l.meanings?.[id]?.vi ?? '' })),
     sentences: l.sentences.map(lessonSentence),
   }
-  // The answer as text: AI miscounts an index
-  const questions = l.questions.map((q) => ({ prompt: q.prompt.vi, options: q.options.map((o) => o.vi), answer: q.options[q.answer]!.vi }))
+  const questions = l.questions.map(question)
   const dialogue = l.dialogue && { ...readingHead(l.dialogue), paragraphs: readingParagraphs(l.dialogue) }
-  const whole = JSON.stringify({ ...rest, questions, dialogue })
-  if (!dialogue || whole.length <= UNIT_MAX_CHARS) return [{ where, content: whole }]
+  const lecture = l.lecture?.map(lectureBlock)
+  const whole = JSON.stringify({ ...rest, questions, dialogue, lecture })
+  if (whole.length <= UNIT_MAX_CHARS) return [{ where, content: whole }]
+  if (lecture) {
+    const others = l.words.length > 0 || l.sentences.length > 0 || l.questions.length > 0 || l.dialogue !== null
+    return [
+      ...(others ? lessonPieces({ ...l, lecture: undefined }, where) : []),
+      ...paragraphRuns(lecture, (run) => ({ title: l.title.vi, lecture: run }), 'Khối').map((p) => ({ ...p, where: `${text.aiReview.lectureOf(where)} · ${p.where}` })),
+    ]
+  }
+  if (!dialogue) return [{ where, content: whole }]
   const own = { where, content: JSON.stringify(rest) }
   const title = l.title.vi
   const apart = { where: text.aiReview.dialogueOf(where), content: JSON.stringify({ title, questions, dialogue }) }
@@ -162,7 +178,7 @@ export function checksOf(unit: ReviewUnit): string[] {
   const has = (v: unknown) => Array.isArray(v) && v.length > 0
   switch (unit.kind) {
     case 'lesson':
-      return [has(data.words) && c.words, has(data.sentences) && c.sentences, data.dialogue && c.dialogue, has(data.questions) && c.questions].filter((x) => typeof x === 'string')
+      return [has(data.lecture) && c.lecture, has(data.words) && c.words, has(data.sentences) && c.sentences, data.dialogue && c.dialogue, has(data.questions) && c.questions].filter((x) => typeof x === 'string')
     case 'reading':
       return has(data.paragraphs) ? [c.paragraphs] : [c.title, has(data.questions) && c.questionText, has(data.vocabulary) && c.words].filter((x) => typeof x === 'string')
     case 'grammar':

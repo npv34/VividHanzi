@@ -21,6 +21,13 @@ describe('parseLecture', () => {
     const bad = [{ type: 'other' }, { type: 'say', examples: [] }, { ...ask(), question: { ...ask().question, answer: 5 } }, say()]
     expect(parseLecture(bad)).toEqual([say()])
   })
+  it('keeps blocks still being written', () => {
+    const half: LectureBlock[] = [
+      say({ text: { vi: '' }, examples: [{ zh: '', pinyin: '' }, { zh: '马', pinyin: '', meaning: { vi: '', en: 'horse' } }], repeat: true, strokes: true }),
+      ask({ question: { prompt: { vi: '' }, options: [{ vi: '' }, { vi: '' }], answer: 0 }, listen: 'abc', explain: { vi: '', en: 'why' } }),
+    ]
+    expect(parseLecture(JSON.parse(JSON.stringify(half)))).toEqual(half)
+  })
   it('omits repeat: false', () => {
     expect(parseLecture([{ ...say(), repeat: false }])).toEqual([say()])
   })

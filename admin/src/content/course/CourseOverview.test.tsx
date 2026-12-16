@@ -40,8 +40,8 @@ const form = (
     <input />
   </label>
 )
-const show = (c: CourseContent, onOpenLesson = vi.fn()) =>
-  render(<CourseOverview course={c} source="" statuses={c === three ? statuses : new Map()} infoForm={form} onOpenLesson={onOpenLesson} />)
+const show = (c: CourseContent, onOpenLesson = vi.fn(), given = c === three ? statuses : new Map()) =>
+  render(<CourseOverview course={c} source="" statuses={given} infoForm={form} onOpenLesson={onOpenLesson} />)
 const titleBox = () => screen.queryByRole('textbox', { name: 'Tên khoá học (tiếng Việt)' })
 
 describe('CourseOverview', () => {
@@ -71,6 +71,13 @@ describe('CourseOverview', () => {
     expect(errors).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getAllByRole('button', { name: /^Mở bài/ })).toHaveLength(1)
     expect(screen.queryByRole('heading', { name: 'Chương B' })).toBeNull()
+  })
+
+  it('counts the lecture blocks of a lesson that has some', () => {
+    const lectured = { ...lesson('l1', 'Một'), lecture: [{ type: 'say' as const, text: { vi: 'x' }, examples: [] }] }
+    show({ ...three, chapters: [{ ...three.chapters[0]!, lessons: [lectured, lesson('l2', 'Hai')] }] }, vi.fn(), statuses)
+    expect(screen.getByRole('button', { name: /^Mở bài 1/ })).toHaveTextContent('1 khối bài giảng · 0 từ')
+    expect(screen.getByRole('button', { name: /^Mở bài 2/ })).not.toHaveTextContent('bài giảng')
   })
 
   it('opens a lesson', async () => {

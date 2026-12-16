@@ -22,7 +22,7 @@ export interface CompletionPlan {
 
 const lessonsOf = (course: CourseContent): LessonContent[] => course.chapters.flatMap((c) => c.lessons)
 
-/** What the AI can still fill in the course, and what it cannot (lessons with no dialogue). */
+/** What the AI can still fill in the course, and what it cannot (lessons with no dialogue, unless they only have a lecture). */
 export function planCompletion(
   course: CourseContent,
   reviews: ReviewItem[],
@@ -38,7 +38,7 @@ export function planCompletion(
     pinyinBatches: Math.ceil(pinyinTargets(course, pinyinItems).asks.length / PINYIN_MAX_ITEMS),
     grammarPoints: pendingGrammar(course, reviews, seen),
     questionLessons: lessons.filter((l) => questionsRequest(l) !== null).map((l) => l.id),
-    missingDialogue: lessons.filter((l) => l.dialogue === null).map((l) => ({ lessonId: l.id, title: l.title.vi })),
+    missingDialogue: lessons.filter((l) => l.dialogue === null && !(l.lecture && l.words.length === 0)).map((l) => ({ lessonId: l.id, title: l.title.vi })),
   }
 }
 

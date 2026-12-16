@@ -30,7 +30,7 @@ type Props = {
   onReviewsChanged: () => void
 }
 
-/** Builds one lesson again from a PDF and puts it in the place of the old one (same id, same title). */
+/** Builds one lesson again from a PDF and puts it in the place of the old one (same id, title and lecture). */
 export function RebuildLessonDialog({ client, contentId, lessonId, lessonTitle, open, onClose, onApply, onReviewsChanged }: Props) {
   const store = useDictionaryStore()
   const { annotate } = useAnnotate()
@@ -108,10 +108,10 @@ export function RebuildLessonDialog({ client, contentId, lessonId, lessonTitle, 
     }
     if (!alive.current) return
     try {
-      // The title the teacher has now stays
+      // The title and the lecture the teacher has now stay: the PDF gives no lecture
       await onApply((course) => {
         const current = course.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId)
-        return current ? updateLesson(course, { ...made.lesson, title: current.title }) : course
+        return current ? updateLesson(course, { ...made.lesson, title: current.title, ...(current.lecture && { lecture: current.lecture }) }) : course
       })
     } catch {
       // onApply already shows why

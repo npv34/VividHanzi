@@ -102,6 +102,42 @@ describe('planRow', () => {
     expect(p.units.map(checksOf)).toEqual([[c.nameAndDescription, c.chapters], [c.words, c.sentences], [c.dialogue, c.questions], [c.words, c.sentences]])
   })
 
+  const say = (t = 'Lời') => ({ type: 'say', text: vi_(t), examples: [{ zh: '马', pinyin: 'mǎ', meaning: vi_('ngựa') }] })
+  const ask = { type: 'ask', question: { prompt: vi_('Thanh mấy?'), options: [vi_('Thanh 3'), vi_('Thanh 4')], answer: 1 }, listen: '骂', explain: vi_('Đi xuống') }
+
+  it('sends the lecture in the unit of its lesson, with the answer as text', () => {
+    const p = planRow(course([{ ...lesson('a', 'Chào', 1), lecture: [say(), ask] }]))
+    expect(p.units).toHaveLength(2)
+    expect(JSON.parse(p.units[1]!.content)).toMatchObject({
+      words: [{ zh: '你好' }],
+      lecture: [
+        { type: 'say', text: 'Lời', examples: [{ zh: '马', pinyin: 'mǎ', vi: 'ngựa' }] },
+        { type: 'ask', prompt: 'Thanh mấy?', options: ['Thanh 3', 'Thanh 4'], answer: 'Thanh 4', listen: '骂', explain: 'Đi xuống' },
+      ],
+    })
+    expect(checksOf(p.units[1]!)).toEqual([text.aiReview.check.lecture, text.aiReview.check.words, text.aiReview.check.sentences])
+    expect(text.aiReview.check.lecture).toBe('bài giảng')
+  })
+
+  it('splits a maximum-size lecture between blocks, apart from the rest of the lesson', () => {
+    const biggest = { type: 'say', text: vi_('\n'.repeat(600)), examples: Array.from({ length: 4 }, () => ({ zh: '马'.repeat(40), pinyin: 'zhuāng '.repeat(40).trim(), meaning: vi_('"'.repeat(200)) })) }
+    const lecture = Array.from({ length: 30 }, () => biggest)
+    const p = planRow(course([{ ...lesson('a', 'Chào', 1, 3500), dialogue: dialogue(3500), lecture }]))
+    expect(p.tooLong).toEqual([])
+    expect(p.units.every((u) => u.content.length <= 6000)).toBe(true)
+    expect(p.units.map((u) => u.where).slice(0, 4)).toEqual([text.aiReview.courseInfo, 'Chào', text.aiReview.dialogueOf('Chào'), 'Chào · Bài giảng · Khối 1'])
+    const parts = p.units.slice(3).map((u) => JSON.parse(u.content))
+    expect(parts.flatMap((d) => d.lecture)).toHaveLength(30)
+    expect(parts.every((d) => d.title === 'Chào')).toBe(true)
+    expect(checksOf(p.units[3]!)).toEqual([text.aiReview.check.lecture])
+  })
+
+  it('sends no empty unit next to the split lecture of a lesson with nothing else', () => {
+    const p = planRow(course([{ ...lesson('a', 'Chào'), words: [], lecture: Array.from({ length: 30 }, () => say('y'.repeat(600))) }]))
+    expect(p.units[1]!.where).toMatch(/^Chào · Bài giảng · Khối 1-\d+$/)
+    expect(p.units.slice(1).flatMap((u) => JSON.parse(u.content).lecture)).toHaveLength(30)
+  })
+
   it('sends the word meanings of a reading', () => {
     const p = planRow(row('r1', 'reading', { title: sent(5), level: null, tags: [], paragraphs: [{ sentences: [{ words: [word('我', 'wǒ', 'tôi')], translation: vi_('Tôi') }] }], questions: [], vocabulary: [] }))
     expect(JSON.parse(p.units[1]!.content).paragraphs[0].sentences[0].words).toEqual([{ zh: '我', vi: 'tôi' }])

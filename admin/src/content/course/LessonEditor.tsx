@@ -13,6 +13,7 @@ import { ReadingParagraphs } from '../reading/ReadingParagraphs.tsx'
 import { ReadingTextInput } from '../reading/ReadingTextInput.tsx'
 import { TopicSetItems } from '../topicSet/TopicSetItems.tsx'
 import { Tabs } from '../../components/Tabs.tsx'
+import { LessonLecture } from './LessonLecture.tsx'
 import { LessonQuestions } from './LessonQuestions.tsx'
 import { LessonSentences } from './LessonSentences.tsx'
 import { ordered } from './ordered.ts'
@@ -25,6 +26,8 @@ type Props = {
   /** Gets a function of the lesson as it is when applied: the editor's handlers can run after an await. */
   onChange: (update: (lesson: LessonContent) => LessonContent) => void
   client: SupabaseClient
+  /** Learners may already have finished it. */
+  published?: boolean
   /** Text a review item points at (a word or a sentence): shown and focused when `n` changes. */
   focus?: { text: string; n: number }
   /** Given only while the course can be edited and no import runs: shows the "rebuild from PDF" button. */
@@ -41,8 +44,8 @@ function findTarget(root: HTMLElement, target: string): HTMLElement | null {
   return words.find((b) => b.textContent === target) ?? words.find((b) => b.getAttribute('aria-invalid') === 'true') ?? words[0] ?? null
 }
 
-/** Everything of one lesson: title, words, grammar, example sentences, dialogue and questions. */
-export function LessonEditor({ lesson, onChange, client, focus, onRebuild }: Props) {
+/** Everything of one lesson: title, lecture, words, grammar, example sentences, dialogue and questions. */
+export function LessonEditor({ lesson, onChange, client, published, focus, onRebuild }: Props) {
   const id = useId()
   const root = useRef<HTMLElement>(null)
   const pending = useRef<string | null>(null)
@@ -167,10 +170,15 @@ export function LessonEditor({ lesson, onChange, client, focus, onRebuild }: Pro
         selected={tab}
         onSelect={setTab}
         tabs={[
+          { id: 'lecture', label: `${text.course.lesson.lecture} (${lesson.lecture?.length ?? 0})`, panel: (
+            // Without a block there is no lecture: an empty one would count as one in the validation
+            <LessonLecture blocks={lesson.lecture ?? []} onChange={(blocks) => patch({ lecture: blocks.length > 0 ? blocks : undefined })} annotate={annotate} />
+          ) },
           { id: 'words', label: `${text.course.lesson.words} (${lesson.words.length})`, panel: (
             <>
       <section aria-label={text.course.lesson.words} className="flex flex-col gap-3">
         <h3 className="text-lg font-semibold">{text.course.lesson.words}</h3>
+        {published && lesson.lecture && lesson.words.length === 0 && <p className="text-danger">{text.course.lesson.publishedNoWords}</p>}
         <TopicSetItems content={wordSet} onChange={(next) => patch({ words: next.itemIds, meanings: next.meanings })} />
       </section>
             </>

@@ -81,6 +81,30 @@ describe('LessonEditor', () => {
     expect(Object.keys(saved1)).toEqual(['id', 'title', 'words', 'meanings', 'grammar', 'sentences', 'dialogue', 'questions'])
   })
 
+  it('has the lecture tab first; a draft block reaches the saved lesson, and removing the last one removes the key', async () => {
+    const { user, fake } = await open()
+    expect(screen.getAllByRole('tab')[0]).toHaveTextContent('Bài giảng (0)')
+    await tab(user, /^Bài giảng/)
+    await user.click(screen.getByRole('button', { name: 'Thêm lời giảng' }))
+    await user.click(screen.getByRole('button', { name: 'Thêm ví dụ' }))
+    await user.type(screen.getByLabelText('Khối 1, ví dụ 1: nghĩa (tiếng Việt)'), 'nước')
+    await waitFor(async () => {
+      await user.clear(screen.getByLabelText('Khối 1, ví dụ 1: chữ Hán'))
+      await user.type(screen.getByLabelText('Khối 1, ví dụ 1: chữ Hán'), '水')
+      expect(screen.getByLabelText('Khối 1, ví dụ 1: pinyin')).toHaveValue('shuǐ')
+    })
+    expect(screen.getByRole('tab', { name: 'Bài giảng (1)' })).toBeInTheDocument()
+    const l = await saved(user, fake)
+    expect(l.lecture).toStrictEqual([{ type: 'say', text: { vi: '' }, examples: [{ zh: '水', pinyin: 'shuǐ', meaning: { vi: 'nước' } }] }])
+  })
+
+  it('removes the lecture key with the last block', async () => {
+    const { user, fake } = await open(false, { lecture: [{ type: 'say', text: { vi: 'x' }, examples: [] }] })
+    await tab(user, /^Bài giảng/)
+    await user.click(screen.getByRole('button', { name: 'Xoá khối 1' }))
+    expect(Object.keys(await saved(user, fake))).not.toContain('lecture')
+  })
+
   it('drafts a sentence with pinyin and sets its blank', async () => {
     const { user, fake } = await open()
     await tab(user, /^Câu mẫu/)
