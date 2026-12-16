@@ -6,6 +6,7 @@ import type { CourseContent } from '../../../../src/features/content/course.ts'
 import type { PdfImportDialog as RealDialog } from './pdfImport/PdfImportDialog.tsx'
 import { createFakeSupabase, type FakeCall, type FakeSupabaseOptions } from '../../test/fakeSupabase.ts'
 import { text } from '../../text.ts'
+import * as contentApi from '../contentApi.ts'
 import { renderAdmin } from '../../test/renderAdmin.tsx'
 import { grammarPoints } from '../../../../src/data/grammar.ts'
 
@@ -232,6 +233,21 @@ describe('CourseEditorPage', () => {
     expect((await save(1)).requires).toBe('so-cap-1')
     await user.selectOptions(select, '')
     expect(Object.keys(await save(2))).not.toContain('requires')
+  })
+
+  it('says when the list of courses to finish first is loading or failed', async () => {
+    const user = userEvent.setup()
+    let fail = () => {}
+    const list = vi.spyOn(contentApi, 'listContent').mockImplementation((_client, options) =>
+      options?.kind === 'course' ? new Promise((_, reject) => (fail = () => reject(new Error('offline')))) : Promise.resolve([]),
+    )
+    setup('/content/c1', { row: { ...baseRow, draft: liveDraft } })
+    await user.click(await screen.findByRole('button', { name: 'Sửa thông tin' }))
+    expect(screen.getByText(text.course.requiresLoading)).toBeInTheDocument()
+    fail()
+    expect(await screen.findByText(text.course.requiresLoadError)).toBeInTheDocument()
+    expect(screen.queryByText(text.course.requiresLoading)).not.toBeInTheDocument()
+    list.mockRestore()
   })
 
   it('reports a conflict and reloads', async () => {

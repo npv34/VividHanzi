@@ -17,8 +17,8 @@ export function ContinueCard() {
   const { settings } = useSettings()
   const language = settings.meaningLanguage
   // Before any progress, the first class course is suggested (classNames set); otherwise nothing
-  const { lockOf } = useCourseLocks()
-  const active = useActiveCourse(courses.filter((c) => !lockOf(c.slug)), { fallbackToFirst: false })
+  const { isOpen } = useCourseLocks()
+  const active = useActiveCourse(courses.filter((c) => isOpen(c.slug)), { fallbackToFirst: false })
   if (!active) return null
   const state = withLegacyParts(active.course, progress[active.slug])
   const next = continueLesson(active.course, state)

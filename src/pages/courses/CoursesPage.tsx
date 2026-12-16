@@ -26,8 +26,8 @@ export function CoursesPage() {
   const { courses: all, status } = usePublishedCourses()
   const courses = all.filter((c) => !c.retired)
   const fromClasses = useClassCourses()
-  const { lockOf } = useCourseLocks()
-  const active = useActiveCourse(courses.filter((c) => !lockOf(c.slug)), { fallbackToFirst: true })
+  const { lockOf, isOpen } = useCourseLocks()
+  const active = useActiveCourse(courses.filter((c) => isOpen(c.slug)), { fallbackToFirst: true })
   const classNamesOf = (slug: string) => fromClasses.find((c) => c.slug === slug)?.classNames
   const classOthers = fromClasses.filter((c) => c.slug !== active?.slug)
   const others = courses.filter((c) => c.slug !== active?.slug && !fromClasses.some((k) => k.slug === c.slug))

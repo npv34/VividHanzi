@@ -24,7 +24,8 @@ const GOAL_MINUTES = [
 
 /** The course part of Home "Today": day-one choices, or the lesson to continue, plus today's review. */
 export function CourseToday({ dueCount, canReview }: { dueCount: number; canReview: boolean }) {
-  const { courses } = usePublishedCourses()
+  const { isOpen } = useCourseLocks()
+  const courses = usePublishedCourses().courses.filter((c) => isOpen(c.slug))
   const { progress, startCourse } = useCourseProgress()
   const { settings, updateSettings } = useSettings()
   const { progress: learned } = useProgress()
@@ -33,8 +34,7 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
   const focus = focusSkill(learned, settings.exerciseTypes)
   const navigate = useNavigate()
   const fromClasses = useClassCourses()
-  const { lockOf } = useCourseLocks()
-  const learnable = (c: (typeof courses)[number]) => !c.retired && !lockOf(c.slug) && c.course.chapters.some((ch) => ch.lessons.length > 0)
+  const learnable = (c: (typeof courses)[number]) => !c.retired && c.course.chapters.some((ch) => ch.lessons.length > 0)
   const lowest = courses.find((c) => learnable(c) && !c.course.intro)
   // A beginner starts with the intro when there is one; placement stays with the lowest ordinary course
   const start = courses.find((c) => learnable(c) && c.course.intro) ?? lowest
@@ -103,7 +103,7 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
   const next = active && continueLesson(active.course, withLegacyParts(active.course, progress[active.slug]))
   // the lesson to continue is ContinueCard's job; only the finished state and the review live here
   if (active && next && !review) return null
-  const afterIntro = active?.course.intro && !next ? pickCourseAfterIntro(progress, courses.filter((c) => !lockOf(c.slug)), fromClasses) : null
+  const afterIntro = active?.course.intro && !next ? pickCourseAfterIntro(progress, courses, fromClasses) : null
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
       {active && next ? null : afterIntro ? (

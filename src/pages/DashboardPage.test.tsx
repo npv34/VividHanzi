@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AccountContext } from '../features/account/accountContext.ts'
 import * as classesApi from '../features/classes/classesApi.ts'
+import { MyClassesProvider } from '../features/classes/MyClassesProvider.tsx'
 import { emptyReading } from '../features/content/reading.ts'
 import { saveCourseProgress } from '../features/courses/progress.ts'
 import { createFakeFetch, jsonResponse } from '../test/fakeFetch.ts'
@@ -49,7 +50,9 @@ describe('DashboardPage', () => {
     const noop = () => Promise.resolve()
     renderWithProviders(
       <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
-        <DashboardPage />
+        <MyClassesProvider>
+          <DashboardPage />
+        </MyClassesProvider>
       </AccountContext>,
     )
     await vi.waitFor(() => expect(classesApi.myClasses).toHaveBeenCalled())
@@ -61,7 +64,9 @@ describe('DashboardPage', () => {
     const noop = () => Promise.resolve()
     renderWithProviders(
       <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
-        <DashboardPage />
+        <MyClassesProvider>
+          <DashboardPage />
+        </MyClassesProvider>
       </AccountContext>,
     )
 
@@ -73,7 +78,9 @@ describe('DashboardPage', () => {
     const noop = () => Promise.resolve()
     renderWithProviders(
       <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
-        <DashboardPage />
+        <MyClassesProvider>
+          <DashboardPage />
+        </MyClassesProvider>
       </AccountContext>,
     )
     await vi.waitFor(() => expect(classesApi.myClasses).toHaveBeenCalled())

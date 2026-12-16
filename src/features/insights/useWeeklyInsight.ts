@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAccount } from '../account/accountContext.ts'
 import { getSupabaseConfig, loadSupabaseClient } from '../account/supabase.ts'
+import { useCourseLocks } from '../courses/courseLock.ts'
 import { useCourseProgress } from '../courses/courseProgressContext.ts'
 import { usePublishedCourses } from '../courses/usePublishedCourses.ts'
 import { formatPinyin, getMeanings } from '../dictionary/dictionary.ts'
@@ -29,7 +30,9 @@ export function useWeeklyInsight(): WeeklyInsight | undefined {
   const userId = user?.id
   const { progress } = useProgress()
   const { progress: courseProgress } = useCourseProgress()
-  const { courses, status } = usePublishedCourses()
+  const { courses: published, status } = usePublishedCourses()
+  const { isOpen } = useCourseLocks()
+  const courses = published.filter((c) => isOpen(c.slug))
   const dictionary = useDictionary()
   const language = useMeaningLanguage()
   const [insight, setInsight] = useState<WeeklyInsight>()

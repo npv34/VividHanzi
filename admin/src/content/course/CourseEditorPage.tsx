@@ -213,12 +213,12 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
     }
   }
   // The courses this one may come after; a failed list leaves only the saved choice
-  const [otherCourses, setOtherCourses] = useState<CourseChoice[]>([])
+  const [otherCourses, setOtherCourses] = useState<CourseChoice[] | 'loading' | 'failed'>('loading')
   useEffect(() => {
     let cancelled = false
     listContent(client, { kind: 'course' }).then(
       (rows) => !cancelled && setOtherCourses(rows.map((r) => ({ slug: r.slug, title: contentTitle('course', r.draft), requires: parseCourseContent(r.draft)?.requires }))),
-      () => {},
+      () => !cancelled && setOtherCourses('failed'),
     )
     return () => {
       cancelled = true
@@ -481,12 +481,22 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
         </label>
         <select id={`${id}-requires`} value={content.requires ?? ''} onChange={(event) => setRequires(event.target.value)} aria-describedby={`${id}-requires-hint`} className={inputClasses}>
           <option value="">{text.course.requiresNone}</option>
-          {requiresOptions(row.slug, content.requires, otherCourses).map((o) => (
+          {requiresOptions(row.slug, content.requires, typeof otherCourses === 'string' ? [] : otherCourses).map((o) => (
             <option key={o.slug} value={o.slug}>
               {o.title}
             </option>
           ))}
         </select>
+        {otherCourses === 'loading' && (
+          <p role="status" className="text-sm text-ink-muted">
+            {text.course.requiresLoading}
+          </p>
+        )}
+        {otherCourses === 'failed' && (
+          <p role="alert" className="text-sm text-danger">
+            {text.course.requiresLoadError}
+          </p>
+        )}
         <p id={`${id}-requires-hint`} className="text-sm text-ink-muted">
           {text.course.requiresHint}
         </p>

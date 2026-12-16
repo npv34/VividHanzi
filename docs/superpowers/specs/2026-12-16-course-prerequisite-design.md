@@ -20,6 +20,18 @@ Ngày: 2026-12-16 · Trạng thái: chủ dự án đã duyệt (16/12)
 
 **Học viên thấy:** khoá bị khoá vẫn nằm trong danh sách, có ổ khoá, tên khoá cần học và nút tới khoá đó. Mở bằng đường dẫn trực tiếp (trang khoá, bài, xếp lớp, kiểm tra vượt bài) cũng ra màn này. Trang chủ và nút sau khoá nhập môn không gợi ý khoá đang bị khoá.
 
+**Khi app chưa biết chắc** (khoá chỉ dẫn đường, không phải bảo mật, nên thà mở nhầm còn hơn khoá nhầm; khoá không có khoá trước thì không bao giờ phải chờ):
+- Đang tải tài khoản, danh sách lớp, hoặc lần đồng bộ đầu tiên trên máy mới: hiện "đang tải", chưa hiện khoá. Quá 10 giây thì mở.
+- Đồng bộ lần đầu bị lỗi, hoặc mất phiên đăng nhập mà máy vẫn giữ dữ liệu của tài khoản (mất mạng, phiên hết hạn; chỉ đăng xuất mới xoá): không khoá gì.
+- Danh sách lớp tải một lần, dùng chung cho cả app; quá 10 giây không có trả lời thì tính là lỗi. Tải lại khi học viên quay lại app, có mạng lại, mở thẻ Lớp học, vào hoặc rời lớp. Tải lại bị lỗi thì giữ danh sách cũ.
+- Trong lúc chờ, các gợi ý (Trang chủ, thẻ lớn ở trang Khoá học, nút sau khoá nhập môn) bỏ qua khoá có thể sẽ bị khoá.
+
+**Đang ở trong khoá thì không bị khoá ngang:** đã vào được thì trang vẫn mở tới khi học viên rời trang hoặc sang khoá khác, kể cả khi làm trượt phần đầu tiên hay khoá vừa được thêm khoá trước. Rời ra rồi vào lại thì có thể bị khoá; chấp nhận điều này.
+
+**Khoá bị khoá mà mới chỉ bấm bắt đầu** (chưa học phần nào): Trang chủ coi như chưa học, vẫn hiện nút cho người mới. Nhận xét hằng tuần cũng không chỉ tới bài của khoá đang bị khoá.
+
+**Trang soạn khoá:** khi danh sách khoá đang tải hoặc tải lỗi, dưới ô chọn khoá trước có một dòng báo.
+
 **Các cách khác đã cân nhắc:** bài kiểm tra để vượt cả khoá (cần bài kiểm tra mới, xếp lớp hiện chỉ hỏi khoảng 15 câu); không có ngoại lệ nào (người đã có trình độ bị giữ lại).
 
 **Không làm:** nhiều khoá trước, chặn ở máy chủ (đây là lộ trình học, không phải bảo mật), nút sang khoá kế tiếp khi học xong.

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountContext, type AccountContextValue } from '../../account/accountContext.ts'
 import * as api from '../classesApi.ts'
+import { MyClassesProvider } from '../MyClassesProvider.tsx'
 import { ClassesCard } from './ClassesCard.tsx'
 
 vi.mock('../../account/supabase.ts', () => ({
@@ -31,7 +32,9 @@ function renderCard(signedIn = true) {
   }
   render(
     <AccountContext value={value}>
-      <ClassesCard />
+      <MyClassesProvider>
+        <ClassesCard />
+      </MyClassesProvider>
     </AccountContext>,
   )
 }

@@ -28,7 +28,7 @@ function LessonPartPage() {
   const { meaningLanguage } = useSettings().settings
   const { progress } = useCourseProgress()
   const fromClasses = useClassCourses()
-  const { lockOf } = useCourseLocks()
+  const { isOpen } = useCourseLocks()
   const course = courses.find((c) => c.slug === courseSlug)?.course
   const lesson = course && courseLessons(course).find((l) => l.id === lessonId)
   if (!lesson) {
@@ -45,7 +45,7 @@ function LessonPartPage() {
   const after = nextPart(course, withLegacyParts(course, progress[courseSlug]), lesson.id)
   const nextId = after && ('part' in after ? after.part.id : after.group.id)
   // Nothing left in the intro (progress as it is once this part is done): the button leads on to the next course
-  const afterIntro = course.intro && nextId === undefined && !continueLesson(course, withLegacyParts(course, progress[courseSlug])) ? pickCourseAfterIntro(progress, courses.filter((c) => !lockOf(c.slug)), fromClasses) : null
+  const afterIntro = course.intro && nextId === undefined && !continueLesson(course, withLegacyParts(course, progress[courseSlug])) ? pickCourseAfterIntro(progress, courses.filter((c) => isOpen(c.slug)), fromClasses) : null
   const lessonPage = `/courses/${courseSlug}/lessons/${lessonIdOf(lesson.id)}`
   const title = pickLocalized(lesson.title, meaningLanguage)
   const player = (

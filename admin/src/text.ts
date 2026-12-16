@@ -207,6 +207,8 @@ export const text = {
     requires: 'Phải học xong khoá nào trước?',
     requiresNone: 'Không cần',
     requiresSlug: (slug: string) => `Phải học xong trước: ${slug}`,
+    requiresLoading: 'Đang tải danh sách khoá…',
+    requiresLoadError: 'Không tải được danh sách khoá. Tải lại trang để chọn khoá khác.',
     requiresHint: 'Chỉ có hiệu lực khi khoá trước đã xuất bản. Học viên đang học khoá này, hoặc có khoá này trong lớp, vẫn vào được.',
     lecturePreview: {
       open: 'Đọc bài giảng',
