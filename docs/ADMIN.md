@@ -259,22 +259,29 @@ A lesson can start with a lecture ("Bài giảng" tab in the lesson editor): up 
 30 blocks, one phone screen each.
 
 - **Lời giảng**: a short talk (Vietnamese required, at most 600 characters)
-  with up to 4 examples. Pinyin is filled in from the hanzi; check it. "Đọc
+  with up to 4 examples. Pinyin is filled in from the hanzi; check it. Each
+  example can have its own "lời giảng" (Vietnamese and English, at most 400
+  characters each): what it means, how to say it, how to remember it. "Đọc
   theo" lets the learner record the first example, "cách viết" shows its
   strokes (it must be a single hanzi).
 - **Câu đố**: a question with its options, optionally hanzi the device reads
   aloud, and an explanation shown after the answer. A wrong one is asked again
   at the end.
 
-Keep hanzi and pinyin in the examples, not in the talk: the talk is read by the
-device's Vietnamese voice, which misreads them. To show a sound, use a hanzi
+The AI teacher reads the talk, then for each example the hanzi, its "lời giảng"
+(its meaning when there is none) and the hanzi again slowly. Only Vietnamese
+and hanzi are read: a learner who sees the texts in English hears the samples.
+Hanzi inside a talk are read by the Chinese voice. Keep pinyin in the examples'
+pinyin field: the Vietnamese voice misreads it. To show a sound, use a hanzi
 that has it (知 for zh), since a voice cannot read a lone consonant.
 
 "AI soạn bài giảng" drafts the blocks from "Bài này cần giảng gì?". It costs
-one AI call and can take up to a minute; the dialog can be closed meanwhile,
+one AI call and can take up to two minutes (at most 16000 output tokens, so the
+provider's model must allow that many); the dialog can be closed meanwhile,
 but stay in the course. An existing lecture is replaced only after you agree.
 The draft is not saved by itself: read it, fix it, then save. The reviewer
-reads the whole lecture on the review page ("Đọc bài giảng").
+reads the whole lecture on the review page ("Đọc bài giảng"). The AI writes a
+"lời giảng" for every example once `ai-fill` is deployed with this version.
 
 A lesson needs new words or a lecture. Where a lesson has both, the lecture is
 optional for learners and suggested first, so adding one to a published lesson
@@ -401,7 +408,8 @@ Merging (pushing) to `main` deploys the learner app by itself
 the repo builds the admin app too. So do steps 1 to 3 from the branch
 **before merging**, and merge for step 4. Everyone must reload any open admin
 tab before writing or reviewing a lecture: old admin code silently drops
-lectures when it saves, and shows no change when reviewing.
+lectures, or the examples' "lời giảng", when it saves, and shows no change when
+reviewing.
 
 In this order:
 
