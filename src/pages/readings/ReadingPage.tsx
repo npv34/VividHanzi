@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router'
+import { Loading } from '../../components/ui/Loading.tsx'
 import { ReadingView } from '../../features/readings/components/ReadingView.tsx'
 import { sentenceText } from '../../features/readings/reading.ts'
 import { usePublishedReadings } from '../../features/readings/usePublishedReadings.ts'
@@ -13,11 +14,7 @@ export function ReadingPage() {
 
   if (!found && status !== 'ready') {
     // The reading may be published content that has not arrived yet
-    return (
-      <p role="status" className="text-ink-muted">
-        {t('readings.loading')}
-      </p>
-    )
+    return <Loading label={t('readings.loading')} shape="reading" />
   }
   if (!found) return <NotFoundPage />
 

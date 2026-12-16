@@ -14,6 +14,8 @@ type SessionFrameProps = {
   progressText: string
   value: number
   max: number
+  /** Still loading: the progress text is only for screen readers. */
+  loading?: boolean
   /** The ✕ button: leaves the session (answers are already saved). */
   onExit: () => void
   /** Undoes the last answer; without it (nothing answered yet) there is no Undo button. */
@@ -46,7 +48,7 @@ function UndoButton({ onUndo }: { onUndo: () => void }) {
  * `ActionBar` fills. A look-up opens the dictionary panel on top of the session:
  * the content stays mounted underneath, with its state, and on close all is as it was.
  */
-export function SessionFrame({ progressText, value, max, onExit, onUndo, notice, children }: SessionFrameProps) {
+export function SessionFrame({ progressText, value, max, loading = false, onExit, onUndo, notice, children }: SessionFrameProps) {
   // `opener`: the look-up button that opened the panel gets focus back on close
   const [dictionaryOpen, setDictionaryOpen] = useState<{ item: StudyItem; opener: HTMLElement | null }>()
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null)
@@ -95,7 +97,7 @@ export function SessionFrame({ progressText, value, max, onExit, onUndo, notice,
                   <span aria-hidden="true">✕</span>
                   {t('session.exit')}
                 </Button>
-                <p className="text-sm text-ink-muted" aria-live="polite">
+                <p className={loading ? 'sr-only' : 'text-sm text-ink-muted'} aria-live="polite">
                   {progressText}
                 </p>
               </div>

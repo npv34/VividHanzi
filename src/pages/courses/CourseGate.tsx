@@ -1,19 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
+import { Loading } from '../../components/ui/Loading.tsx'
 import type { CourseContent } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { LockedCourse } from '../../features/courses/components/LockedCourse.tsx'
 import { useCourseLocks } from '../../features/courses/courseLock.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { useSettings } from '../../features/settings/settingsContext.ts'
-import { t, type MessageKey } from '../../i18n/index.ts'
+import { t } from '../../i18n/index.ts'
 import { NotFoundPage } from '../NotFoundPage.tsx'
 
 /** How long to wait for what the learner has done or was given, before opening anyway. */
 const WAIT_MS = 10_000
 
 /** Renders `children` for the course in the URL; locked, loading or not found otherwise. Once shown they stay: a lock never interrupts a lesson. */
-export function CourseGate({ children, loadingKey = 'lesson.loading' }: { children: (slug: string, course: CourseContent) => ReactNode; loadingKey?: MessageKey }) {
+export function CourseGate({ children, loading = <Loading label={t('lesson.loading')} shape="lesson" /> }: { children: (slug: string, course: CourseContent) => ReactNode; loading?: ReactNode }) {
   const { courseSlug = '' } = useParams()
   const { courses, status } = usePublishedCourses()
   const { lockOf, isLoading } = useCourseLocks()
@@ -41,11 +42,7 @@ export function CourseGate({ children, loadingKey = 'lesson.loading' }: { childr
     )
   }
   if (status !== 'ready' || waiting) {
-    return (
-      <p role="status" className="text-ink-muted">
-        {t(loadingKey)}
-      </p>
-    )
+    return loading
   }
   return <NotFoundPage />
 }

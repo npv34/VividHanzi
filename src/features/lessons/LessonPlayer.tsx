@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../../components/ui/Button.tsx'
+import { Loading } from '../../components/ui/Loading.tsx'
 import { seededRandom } from '../../lib/random.ts'
 import { t, type MessageKey } from '../../i18n/index.ts'
 import type { LessonContent } from '../content/course.ts'
@@ -55,7 +56,7 @@ export function LessonPlayer(props: LessonPlayerProps) {
   const meanings = useLessonMeanings(lesson)
   const [attempt, setAttempt] = useState(0)
   return (
-    <LoadEntries itemIds={lesson.words}>
+    <LoadEntries itemIds={lesson.words} fallback={<FrameLoading label={t('lesson.loading')} onExit={props.onExit} />}>
       <WaitForVoices onExit={props.onExit}>
         <LessonSession key={attempt} {...props} meanings={meanings} onRetry={() => setAttempt((n) => n + 1)} />
       </WaitForVoices>
@@ -74,6 +75,15 @@ function LessonSession(props: LessonPlayerProps & { meanings: MeaningResolver; o
 }
 
 const voicesSettled = () => canSpeak() || !('speechSynthesis' in globalThis)
+
+/** The full-screen frame with the outline of a step, so a lesson opens in the frame it plays in. */
+export function FrameLoading({ label, onExit }: { label: string; onExit: () => void }) {
+  return (
+    <SessionFrame progressText={label} value={0} max={1} loading onExit={onExit}>
+      {() => <Loading label={label} shape="step" />}
+    </SessionFrame>
+  )
+}
 
 /** Steps depend on whether the device can speak, so wait (briefly) until that is known. */
 export function WaitForVoices({ children, loading = t('lesson.loading'), onExit }: { children: ReactNode; loading?: string; onExit: () => void }) {
@@ -98,15 +108,7 @@ export function WaitForVoices({ children, loading = t('lesson.loading'), onExit 
     }
   }, [ready])
   if (!ready) {
-    return (
-      <SessionFrame progressText={loading} value={0} max={1} onExit={onExit}>
-        {() => (
-          <p role="status" className="text-ink-muted">
-            {loading}
-          </p>
-        )}
-      </SessionFrame>
-    )
+    return <FrameLoading label={loading} onExit={onExit} />
   }
   return children
 }

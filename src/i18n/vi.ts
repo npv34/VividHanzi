@@ -671,6 +671,7 @@ export const vi: Record<MessageKey, string> = {
   'readings.bookSetDescription': 'Các từ trong bài đọc mà bạn đã đánh dấu để học.',
   'readings.learnWord': '+ Học: thêm vào {name}',
   'readings.inBookSet': '✓ Trong {name} (xoá)',
+  'loading.slow': 'Mạng hơi chậm, bạn đợi thêm một chút nhé…',
   'courses.loading': 'Đang tải khoá học…',
   'nav.courses': 'Khoá học',
   'courses.description': 'Học theo từng bài của một khoá.',

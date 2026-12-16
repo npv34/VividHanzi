@@ -110,6 +110,16 @@ html[data-theme='dark'] {
   --mobile-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
 }
 
+/* The outline shown while data loads: hidden at first, so a fast answer shows no flash */
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
+.loading-in {
+  animation: loading-in 200ms ease-out 150ms backwards;
+}
+
 @layer base {
   html {
     @apply bg-paper font-sans text-ink antialiased;

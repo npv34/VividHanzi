@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
+import { Loading } from '../../components/ui/Loading.tsx'
 import { Card } from '../../components/ui/Card.tsx'
 import { PageHeader } from '../../components/ui/PageHeader.tsx'
 import { useClassCourses } from '../../features/classes/useClassCourses.ts'
@@ -35,11 +36,7 @@ export function CoursesPage() {
     <>
       <PageHeader title={t('nav.courses')} description={t('courses.description')} />
       <div className="flex flex-col gap-4 sm:gap-6">
-        {courses.length === 0 && (
-          <p role={status === 'ready' ? undefined : 'status'} className="text-ink-muted">
-            {status === 'ready' ? t('courses.empty') : t('courses.loading')}
-          </p>
-        )}
+        {courses.length === 0 && (status === 'ready' ? <p className="text-ink-muted">{t('courses.empty')}</p> : <Loading label={t('courses.loading')} shape="courses" />)}
         {active && <ActiveCourseCard slug={active.slug} course={active.course} classNames={classNamesOf(active.slug)} />}
         {classOthers.length > 0 && (
           <>

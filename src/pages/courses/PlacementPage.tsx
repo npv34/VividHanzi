@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { groupParts, requiredParts } from '../../features/courses/coursePath.ts'
 import { continueLesson, withLegacyParts, PLACEMENT_MAX_WRONG, placementChunks, placementPassedChapters } from '../../features/courses/path.ts'
+import { FrameLoading } from '../../features/lessons/LessonPlayer.tsx'
 import { PASS_SCORE } from '../../features/lessons/LessonSummary.tsx'
 import { QuizPlayer } from '../../features/lessons/QuizPlayer.tsx'
 import { useSettings } from '../../features/settings/settingsContext.ts'
@@ -12,8 +13,10 @@ import { t } from '../../i18n/index.ts'
 import { CourseGate } from './CourseGate.tsx'
 
 export function PlacementPage() {
+  const { courseSlug = '' } = useParams()
+  const navigate = useNavigate()
   return (
-    <CourseGate>
+    <CourseGate loading={<FrameLoading label={t('quiz.loading')} onExit={() => navigate(`/courses/${courseSlug}`)} />}>
       {(slug, course) => (
         <>
           <title>{`${t('courses.placement')} · ${t('app.name')}`}</title>

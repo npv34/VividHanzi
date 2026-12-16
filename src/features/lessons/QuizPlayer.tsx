@@ -13,7 +13,7 @@ import { MeaningResolverContext } from '../meanings/meaningContext.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
 import { canSpeak } from '../speech/speech.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
-import { WaitForVoices } from './LessonPlayer.tsx'
+import { FrameLoading, WaitForVoices } from './LessonPlayer.tsx'
 import { MIN_QUIZ_QUESTIONS, quizSteps, type LessonStep } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
 
@@ -62,7 +62,7 @@ function QuizLoader(props: QuizPlayerProps) {
   }))
   const meanings = useLessonMeanings(merged)
   return (
-    <LoadEntries itemIds={merged.words}>
+    <LoadEntries itemIds={merged.words} fallback={<FrameLoading label={t('quiz.loading')} onExit={props.onExit} />}>
       <WaitForVoices loading={t('quiz.loading')} onExit={props.onExit}>
         <QuizSession {...props} meanings={meanings} />
       </WaitForVoices>
