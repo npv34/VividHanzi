@@ -42,7 +42,7 @@ Nguồn nào thiếu thì suất còn lại chia cho từ đến lịch, rồi c
 
 ## Trang chủ
 
-Dòng tập trung nêu tối đa hai điểm yếu. Trước hết là nhóm có từ 2 câu trở lên trong sổ, nhiều nhất trước: **Nghe**, **Ngữ pháp** (kèm chữ hay sai nhất, ví dụ "Ngữ pháp 了"), **Xếp câu**, **Đọc hiểu**. Còn chỗ thì thêm kỹ năng của `focusSkill` như hiện nay. Không có gì thì không hiện.
+Dòng tập trung nêu tối đa hai điểm yếu. Trước hết là nhóm có từ 2 câu cần ôn trở lên (trong sổ, hôm nay chưa trả lời đúng, máy này hỏi được), nhiều nhất trước: **Nghe**, **Ngữ pháp** (kèm chữ hay sai nhất, ví dụ "Ngữ pháp 了"), **Xếp câu**, **Đọc hiểu**. Còn chỗ thì thêm kỹ năng của `focusSkill` như hiện nay. Không có gì thì không hiện.
 
 ## Không làm
 

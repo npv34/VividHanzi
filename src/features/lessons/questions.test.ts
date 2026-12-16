@@ -38,6 +38,7 @@ const course = (...lessons: LessonContent[]): CourseContent => ({ title: { vi: '
 const published = (...lessons: LessonContent[]) => [{ slug: 'k', course: splitCourse(course(...lessons)) }]
 const item = (id: StudyItemId) => getStudyItem(hskDictionary, id)
 const deps = (courses = published(lesson()), canSpeak = true) => ({ courses, canSpeak, items: item, pool: hskStudyItems, learned: [], random: seededRandom(1) })
+const at = (courses: ReturnType<typeof published> = [], canSpeak = true) => ({ courses, canSpeak, mayHaveEntry: () => true })
 const stepsOf = (content: LessonContent) =>
   courseLessons(splitCourse(course(content))).flatMap((part) =>
     buildLessonSteps(part, { items: item, grammar: () => undefined, pool: hskStudyItems, canSpeak: true, random: seededRandom(2), meanings: createMeaningResolver({ language: 'vi', setId: null }, buildMeaningIndex([])) }).map((step) => ({ step, lessonId: part.id })),
@@ -116,18 +117,37 @@ describe('rebuildQuestion', () => {
     for (const key of keys.filter((k) => parseQuestionKey(k)!.course)) {
       expect(rebuildQuestion(key, deps(edited))).toBeNull()
       expect(rebuildQuestion(key, deps([]))).toBeNull()
-      expect(isQuestionAvailable(key, [], true)).toBe(false)
-      expect(isQuestionAvailable(key, published(lesson()), true)).toBe(true)
+      expect(isQuestionAvailable(key, at())).toBe(false)
+      expect(isQuestionAvailable(key, at(published(lesson())))).toBe(true)
     }
     for (const key of keys.filter((k) => /listen/.test(parseQuestionKey(k)!.kind))) {
       expect(rebuildQuestion(key, deps(undefined, false))).toBeNull()
-      expect(isQuestionAvailable(key, published(lesson()), false)).toBe(false)
+      expect(isQuestionAvailable(key, at(published(lesson()), false))).toBe(false)
     }
     for (const bad of ['?', '["new-kind","x"]', '["new-kind","x","k","l1"]', '["listen-choice","word:không có"]']) expect(rebuildQuestion(bad, deps())).toBeNull()
   })
 })
 
+describe('isQuestionAvailable', () => {
+  it('agrees with the review on a blank with too few words to choose from', () => {
+    const few = published(lesson({ words: ['word:朋友', 'word:水'] }))
+    const key = questionKey({ kind: 'fill-blank', text: '他喝水＿。\n了', course: 'k', lesson: 'l1' })
+    expect(isQuestionAvailable(key, at(published(lesson())))).toBe(true)
+    expect(rebuildQuestion(key, deps(few))).toBeNull()
+    expect(isQuestionAvailable(key, at(few))).toBe(false)
+  })
+
+  it('says no to a word known to have no entry, or no picture', () => {
+    const key = (kind: string, text: string) => questionKey({ kind, text })
+    expect(isQuestionAvailable(key('listen-choice', 'word:水'), at())).toBe(true)
+    expect(isQuestionAvailable(key('listen-choice', 'word:没'), { ...at(), mayHaveEntry: () => false })).toBe(false)
+    expect(isQuestionAvailable(key('picture-choice', 'word:苹果'), at())).toBe(true)
+    expect(isQuestionAvailable(key('picture-choice', 'word:谢谢'), at())).toBe(false)
+  })
+})
+
 describe('weakPoints', () => {
+  const now = new Date(2026, 11, 16, 10)
   const book = (...entries: [string, string, number?][]): Mistakes =>
     Object.fromEntries(entries.map(([kind, text, wrong = 1]) => [questionKey({ kind, text, course: 'k', lesson: 'l1' }), { wrong, wrongAt: '', changedAt: '' }]))
 
@@ -138,13 +158,20 @@ describe('weakPoints', () => {
       ['comprehension', 'c'],
       ['lecture-ask', 'd'], ['lecture-ask', 'e'], ['picture-choice', 'f'], ['picture-choice', 'g'],
     )
-    expect(weakPoints(mistakes)).toEqual([{ group: 'grammar', word: '的' }, { group: 'listening' }])
+    expect(weakPoints(mistakes, now)).toEqual([{ group: 'grammar', word: '的' }, { group: 'listening' }])
   })
 
   it('skips questions that left the book', () => {
     const mistakes = book(['sentence-order', 'a'], ['sentence-order', 'b'])
-    expect(weakPoints(mistakes)).toEqual([{ group: 'order' }])
+    expect(weakPoints(mistakes, now)).toEqual([{ group: 'order' }])
     Object.values(mistakes)[0]!.left = true
-    expect(weakPoints(mistakes)).toEqual([])
+    expect(weakPoints(mistakes, now)).toEqual([])
+  })
+
+  it('skips questions right today, which the review will not ask', () => {
+    const mistakes = book(['sentence-order', 'a'], ['sentence-order', 'b'])
+    Object.values(mistakes)[0]!.rightOn = '2026-12-16'
+    expect(weakPoints(mistakes, now)).toEqual([])
+    expect(weakPoints(mistakes, new Date(2026, 11, 17))).toEqual([{ group: 'order' }])
   })
 })

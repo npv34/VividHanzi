@@ -3,6 +3,7 @@
  * question a step asks, and the step built again later from the courses
  * published now. Pure functions.
  */
+import { WORD_IMAGES } from '../../data/wordImages.ts'
 import type { RandomFn } from '../../lib/random.ts'
 import { hasDuplicateOptions, type CourseContent, type LessonQuestion, type LessonSentence } from '../content/course.ts'
 import type { AskBlock } from '../content/lecture.ts'
@@ -12,7 +13,7 @@ import { lessonIdOf } from '../courses/lessonParts.ts'
 import { courseLessons } from '../courses/path.ts'
 import { getStudyItemId, type StudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
 import { hanziOfId } from '../practice/writing.ts'
-import { isInBook, parseQuestionKey, questionKey, type QuestionRef } from '../progress/mistakes.ts'
+import { getMistakesToReview, parseQuestionKey, questionKey, type QuestionRef } from '../progress/mistakes.ts'
 import type { Mistakes } from '../progress/types.ts'
 import { buildFillBlank, buildListenChoice, buildPictureChoice, buildSentenceOrder } from './exercises.ts'
 import { reorderQuestion } from './session.ts'
@@ -120,13 +121,6 @@ function lessonWordsWith(id: StudyItemId, courses: Courses): StudyItemId[] {
   return []
 }
 
-/** Can it still be asked on this device? A cheap answer for Home, without the word's entry. */
-export function isQuestionAvailable(key: string, courses: Courses, canSpeak: boolean): boolean {
-  const ref = parseQuestionKey(key)
-  if (!ref || (LISTENING.has(ref.kind) && !canSpeak)) return false
-  return isAboutWord(ref.kind) || findSource(ref, courses) !== undefined
-}
-
 export interface RebuildDeps {
   courses: Courses
   items: (id: StudyItemId) => StudyItem | undefined
@@ -168,6 +162,21 @@ export function rebuildQuestion(key: string, { courses, items, pool, learned, ca
   }
 }
 
+interface Availability {
+  courses: Courses
+  canSpeak: boolean
+  /** Is the word's entry here, or could it still be downloaded? */
+  mayHaveEntry: (id: StudyItemId) => boolean
+}
+
+/** Will rebuildQuestion give a step? For Home, which loads no entries: one not here yet counts as there. */
+export function isQuestionAvailable(key: string, { courses, canSpeak, mayHaveEntry }: Availability): boolean {
+  const word = wordOfQuestion(key)
+  if (word === undefined) return rebuildQuestion(key, { courses, canSpeak, items: () => undefined, pool: [], learned: [], random: () => 0 }) !== null
+  // The general pool always has enough other options
+  return mayHaveEntry(word) && (isListeningQuestion(key) ? canSpeak : WORD_IMAGES[hanziOfId(word)] !== undefined)
+}
+
 export type WeakGroup = 'listening' | 'grammar' | 'order' | 'reading'
 
 /** Picture questions and lecture quizzes to read are about no skill of their own. */
@@ -179,13 +188,13 @@ const GROUPS: readonly { group: WeakGroup; kinds: ReadonlySet<string> }[] = [
 ]
 const MIN_WEAK_QUESTIONS = 2
 
-/** What the questions in the book have in common, the largest group first; grammar with the word missed most. */
-export function weakPoints(mistakes: Mistakes): { group: WeakGroup; word?: string }[] {
-  const inBook = Object.entries(mistakes).flatMap(([key, mistake]) => {
+/** What the questions to ask again have in common, the largest group first; grammar with the word missed most. */
+export function weakPoints(mistakes: Mistakes, now: Date): { group: WeakGroup; word?: string }[] {
+  const toReview = getMistakesToReview(mistakes, now).flatMap((key) => {
     const ref = parseQuestionKey(key)
-    return ref && isInBook(mistake) ? [{ ...ref, wrong: mistake.wrong }] : []
+    return ref ? [{ ...ref, wrong: mistakes[key]!.wrong }] : []
   })
-  return GROUPS.map(({ group, kinds }) => ({ group, questions: inBook.filter(({ kind }) => kinds.has(kind)) }))
+  return GROUPS.map(({ group, kinds }) => ({ group, questions: toReview.filter(({ kind }) => kinds.has(kind)) }))
     .filter(({ questions }) => questions.length >= MIN_WEAK_QUESTIONS)
     .toSorted((a, b) => b.questions.length - a.questions.length)
     .map(({ group, questions }) => {

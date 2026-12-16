@@ -641,7 +641,11 @@ and writing stay in `items` and `writing`.
   questions, 3 difficult words, 2 due words, then whatever there is.
   `ReviewSession` plays both kinds with the lesson session and `LessonStepView`.
   A question's answer counts for the day and touches no word's schedule.
-- **Home** names up to two weak points (`weakPoints`, then `focusSkill`).
+  Only the entries of the first words of each source are loaded
+  (`reviewCandidates`), for at most `CONTENT_WAIT_MS`.
+- **Home** names up to two weak points (`weakPoints` over the questions the
+  review can ask, then `focusSkill`). Its button gives no number: Home can't
+  know yet which entries, courses and voices the session will find.
 
 ### Lectures
 

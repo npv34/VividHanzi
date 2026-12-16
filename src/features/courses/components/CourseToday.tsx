@@ -5,7 +5,9 @@ import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { Loading } from '../../../components/ui/Loading.tsx'
 import { t } from '../../../i18n/index.ts'
 import { focusSkill } from '../../practice/adaptive.ts'
-import { getWritingMistakeIds } from '../../practice/writing.ts'
+import { getWritingMistakeIds, hanziOfId } from '../../practice/writing.ts'
+import { useDictionary, useDictionaryStore } from '../../dictionary/dictionaryContext.ts'
+import { getStudyItem, type StudyItemId } from '../../dictionary/studyItem.ts'
 import { isQuestionAvailable, weakPoints } from '../../lessons/questions.ts'
 import { getMistakesToReview } from '../../progress/mistakes.ts'
 import { useProgress } from '../../progress/progressContext.ts'
@@ -40,18 +42,24 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
   const { progress: learned } = useProgress()
   const wrong = getWritingMistakeIds(learned).length
   const speaks = useCanSpeak()
+  const dictionary = useDictionary()
+  const { hasText } = useDictionaryStore()
+  const now = new Date()
   // Not the questions that were edited or removed since, or can't be heard here
   const mistakes = useMemo(
-    () => Object.fromEntries(Object.entries(learned.mistakes).filter(([key]) => isQuestionAvailable(key, published, speaks))),
-    [learned.mistakes, published, speaks],
+    () => {
+      const mayHaveEntry = (id: StudyItemId) => getStudyItem(dictionary, id) !== undefined || !hasText(hanziOfId(id))
+      return Object.fromEntries(Object.entries(learned.mistakes).filter(([key]) => isQuestionAvailable(key, { courses: published, canSpeak: speaks, mayHaveEntry })))
+    },
+    [learned.mistakes, published, speaks, dictionary, hasText],
   )
   // Sessions already lean towards this skill (see skillFactors): the line says so
   const skill = focusSkill(learned, settings.exerciseTypes)
   const focus = [
-    ...weakPoints(mistakes).map(({ group, word }) => t(`today.weak.${group}`) + (word ? ` ${word}` : '')),
+    ...weakPoints(mistakes, now).map(({ group, word }) => t(`today.weak.${group}`) + (word ? ` ${word}` : '')),
     ...(skill ? [t('today.focusSkill', { skill: t(`skills.${skill.skill}`), percent: Math.round(skill.accuracy * 100) })] : []),
   ].slice(0, MAX_FOCUS)
-  const reviewable = dueCount > 0 || canReview || getMistakesToReview(mistakes, new Date()).length > 0
+  const reviewable = dueCount > 0 || canReview || getMistakesToReview(mistakes, now).length > 0
   const navigate = useNavigate()
   const fromClasses = useClassCourses()
   const learnable = (c: (typeof courses)[number]) => !c.retired && c.course.chapters.some((ch) => ch.lessons.length > 0)
