@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router'
 import { Button } from '../../../components/ui/Button.tsx'
 import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
+import { Loading } from '../../../components/ui/Loading.tsx'
 import { t } from '../../../i18n/index.ts'
 import { focusSkill } from '../../practice/adaptive.ts'
 import { getWritingMistakeIds } from '../../practice/writing.ts'
@@ -25,7 +26,8 @@ const GOAL_MINUTES = [
 /** The course part of Home "Today": day-one choices, or the lesson to continue, plus today's review. */
 export function CourseToday({ dueCount, canReview }: { dueCount: number; canReview: boolean }) {
   const { isOpen } = useCourseLocks()
-  const courses = usePublishedCourses().courses.filter((c) => isOpen(c.slug))
+  const { courses: published, status } = usePublishedCourses()
+  const courses = published.filter((c) => isOpen(c.slug))
   const { progress, startCourse } = useCourseProgress()
   const { settings, updateSettings } = useSettings()
   const { progress: learned } = useProgress()
@@ -58,6 +60,14 @@ export function CourseToday({ dueCount, canReview }: { dueCount: number; canRevi
       )}
     </>
   )
+  if (published.length === 0 && status !== 'ready') {
+    return (
+      <div className="mt-4 flex flex-col gap-4 border-t border-line pt-4">
+        <Loading label={t('courses.loading')} shape="today" />
+        {review}
+      </div>
+    )
+  }
   // No course to learn: the due review is still Home's only way into practice
   if (courses.length === 0 || !start) return review && <div className="mt-4 border-t border-line pt-4">{review}</div>
   const dayOne = courses.every((c) => progress[c.slug] === undefined)

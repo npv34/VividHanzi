@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../components/ui/Button.tsx'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
+import { Loading } from '../components/ui/Loading.tsx'
 import { Card } from '../components/ui/Card.tsx'
 import { PageHeader } from '../components/ui/PageHeader.tsx'
 import { CustomNotesView } from '../features/customSets/components/CustomNotesView.tsx'
@@ -64,11 +65,7 @@ function WaitForContent({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [released])
   if (!released) {
-    return (
-      <p role="status" className="text-ink-muted">
-        {t('dictionary.loadingEntries')}
-      </p>
-    )
+    return <Loading label={t('dictionary.loadingEntries')} shape="step" />
   }
   return children
 }
@@ -134,11 +131,7 @@ export function PracticePage() {
   const mode = searchParams.get('mode') ?? 'study'
   if (!set && contentStatus !== 'ready') {
     // The set may be published content that has not arrived yet
-    return (
-      <p role="status" className="text-ink-muted">
-        {t('dictionary.loadingEntries')}
-      </p>
-    )
+    return <Loading label={t('dictionary.loadingEntries')} shape="step" />
   }
   if (!set || (mode !== 'learn' && mode !== 'study')) return <NotFoundPage />
   const reviewAll = searchParams.get('scope') === 'all'
@@ -398,7 +391,7 @@ function LessonWriting({ slug, lessonId }: { slug: string; lessonId: string }) {
   const course = courses.find((candidate) => candidate.slug === slug)
   const group = course && findGroup(course.course, lessonId)
   if (!group) {
-    if (status !== 'ready') return <p role="status" className="text-ink-muted">{t('dictionary.loadingEntries')}</p>
+    if (status !== 'ready') return <Loading label={t('dictionary.loadingEntries')} shape="step" />
     return <NotFoundPage />
   }
   return <WritingPractice source={{ kind: 'lesson', title: pickLocalized(group.title, language), itemIds: lessonWritingIds(group) }} />

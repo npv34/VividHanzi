@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Card } from '../../components/ui/Card.tsx'
+import { Loading } from '../../components/ui/Loading.tsx'
 import { HanziText } from '../../components/ui/HanziText.tsx'
 import { PageHeader } from '../../components/ui/PageHeader.tsx'
 import { sentenceText } from '../../features/readings/reading.ts'
@@ -22,9 +23,7 @@ export function ReadingsPage() {
     <>
       <PageHeader title={t('readings.title')} description={t('readings.description')} />
       <div className="flex flex-col gap-4 sm:gap-6">
-        {listed.length === 0 && (
-          <p className="text-ink-muted">{status === 'ready' ? t('readings.empty') : t('readings.loading')}</p>
-        )}
+        {listed.length === 0 && (status === 'ready' ? <p className="text-ink-muted">{t('readings.empty')}</p> : <Loading label={t('readings.loading')} shape="list" />)}
         {tags.length > 0 && (
           <div role="group" aria-label={t('readings.tagFilter')} className="flex flex-wrap gap-2">
             {[null, ...tags].map((value) => (

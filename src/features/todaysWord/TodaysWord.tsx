@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { Card } from '../../components/ui/Card.tsx'
+import { Loading } from '../../components/ui/Loading.tsx'
 import { allWords } from '../../data/index.ts'
 import { t } from '../../i18n/index.ts'
 import { toDateKey } from '../../lib/dates.ts'
@@ -46,7 +47,9 @@ export function TodaysWord({ now }: { now: Date }) {
           <span className="min-w-0 truncate text-ink-muted">{getMeanings(daily.word.meanings, language)[0]}</span>
         </Link>
       ) : (
-        <p className="mt-1 min-h-11 text-ink-muted">{t('todaysWord.loading')}</p>
+        <div className="mt-1 flex min-h-11 items-center">
+          <Loading label={t('todaysWord.loading')} shape="line" />
+        </div>
       )}
     </Card>
   )

@@ -61,9 +61,78 @@
         document.documentElement.dataset.theme = 'light'
       }
     </script>
+    <!--
+      The opening screen, painted before the app's own files arrive; app/useSplash.ts takes it away
+      once there is something to show. Colours as in src/index.css, which is not loaded yet.
+    -->
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        background: #fbf8f3;
+        color: #1f1d1a;
+        font: 600 1.5rem system-ui, sans-serif;
+        transition: opacity 200ms ease-out;
+      }
+      html[data-theme='dark'] #splash {
+        background: #161412;
+        color: #ede7dd;
+      }
+      #splash.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      /* After a beat: a visit served from the cache shows no flash of the logo */
+      #splash > * {
+        animation: splash-in 250ms ease-out 150ms backwards;
+      }
+      #splash img {
+        animation:
+          splash-in 250ms ease-out 150ms backwards,
+          splash-breathe 1.6s ease-in-out 400ms infinite;
+      }
+      /* Only when the app never starts */
+      #splash a {
+        visibility: hidden;
+        color: inherit;
+        font-size: 1rem;
+        animation: splash-late 0s 12s forwards;
+      }
+      @keyframes splash-in {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes splash-breathe {
+        50% {
+          transform: scale(1.06);
+        }
+      }
+      @keyframes splash-late {
+        to {
+          visibility: visible;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash img {
+          animation: splash-in 250ms ease-out 150ms backwards;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="splash">
+      <img src="/favicon.svg" width="112" height="112" alt="" />
+      <span>VividHanzi</span>
+      <a href="">Tải lại · Reload</a>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

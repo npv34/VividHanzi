@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
+import { Loading } from '../../components/ui/Loading.tsx'
 import { ProgressBar } from '../../components/ui/ProgressBar.tsx'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { courseProgress, groupParts, isGroupDone, partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
@@ -15,7 +16,7 @@ import { t } from '../../i18n/index.ts'
 import { CourseGate } from './CourseGate.tsx'
 
 export function CoursePage() {
-  return <CourseGate loadingKey="courses.loading">{(slug, course) => <CourseView slug={slug} course={course} />}</CourseGate>
+  return <CourseGate loading={<Loading label={t('courses.loading')} shape="course" />}>{(slug, course) => <CourseView slug={slug} course={course} />}</CourseGate>
 }
 
 const icon = { 'aria-hidden': true, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' } as const

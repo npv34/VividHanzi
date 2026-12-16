@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Button } from '../../components/ui/Button.tsx'
 import { Card } from '../../components/ui/Card.tsx'
+import { Loading } from '../../components/ui/Loading.tsx'
 import { PageHeader } from '../../components/ui/PageHeader.tsx'
 import { StatCard } from '../../components/ui/StatCard.tsx'
 import { EntryLabel } from '../../features/dictionary/components/EntryLabel.tsx'
@@ -46,11 +47,7 @@ export function SetDetailPage() {
   const set = getStudySet(studySets, setId)
   if (!set && contentStatus !== 'ready') {
     // The set may be published content that has not arrived yet
-    return (
-      <p role="status" className="text-ink-muted">
-        {t('dictionary.loadingEntries')}
-      </p>
-    )
+    return <Loading label={t('dictionary.loadingEntries')} shape="course" />
   }
   if (!set) return <NotFoundPage />
 

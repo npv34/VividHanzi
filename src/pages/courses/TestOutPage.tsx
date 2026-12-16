@@ -6,6 +6,7 @@ import { requiredParts, testOutPart, type LessonGroup } from '../../features/cou
 import { lessonIdOf } from '../../features/courses/lessonParts.ts'
 import { findGroup } from '../../features/courses/path.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
+import { FrameLoading } from '../../features/lessons/LessonPlayer.tsx'
 import { PASS_SCORE } from '../../features/lessons/LessonSummary.tsx'
 import { QuizPlayer } from '../../features/lessons/QuizPlayer.tsx'
 import { TEST_OUT_QUESTIONS } from '../../features/lessons/steps.ts'
@@ -15,9 +16,10 @@ import { CourseGate } from './CourseGate.tsx'
 
 /** A quiz of one lesson's questions; passing marks it done (no SRS writes). */
 export function TestOutPage() {
-  const { lessonId = '' } = useParams()
+  const { courseSlug = '', lessonId = '' } = useParams()
+  const navigate = useNavigate()
   return (
-    <CourseGate>
+    <CourseGate loading={<FrameLoading label={t('quiz.loading')} onExit={() => navigate(`/courses/${courseSlug}`)} />}>
       {(slug, course) => {
         const group = findGroup(course, lessonIdOf(lessonId))
         const lesson = group && testOutPart(group)

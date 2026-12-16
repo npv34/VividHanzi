@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { useClassCourses } from '../../features/classes/useClassCourses.ts'
@@ -8,7 +9,7 @@ import { pickCourseAfterIntro } from '../../features/courses/useActiveCourse.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { lessonIdOf, partKind } from '../../features/courses/lessonParts.ts'
 import { LectureAskProvider } from '../../features/lectureAsk/LectureAskProvider.tsx'
-import { LessonPlayer } from '../../features/lessons/LessonPlayer.tsx'
+import { FrameLoading, LessonPlayer } from '../../features/lessons/LessonPlayer.tsx'
 import { useSettings } from '../../features/settings/settingsContext.ts'
 import { t } from '../../i18n/index.ts'
 import { NotFoundPage } from '../NotFoundPage.tsx'
@@ -17,11 +18,14 @@ import { LessonOverviewPage } from './LessonOverviewPage.tsx'
 
 /** A lesson (its parts) or one part of a published course (retired courses still open). */
 export function LessonPage() {
-  const { lessonId = '' } = useParams()
-  return lessonId.includes('~') ? <CourseGate>{() => <LessonPartPage />}</CourseGate> : <LessonOverviewPage lessonId={lessonId} />
+  const { courseSlug = '', lessonId = '' } = useParams()
+  const navigate = useNavigate()
+  if (!lessonId.includes('~')) return <LessonOverviewPage lessonId={lessonId} />
+  const loading = <FrameLoading label={t('lesson.loading')} onExit={() => navigate(`/courses/${courseSlug}/lessons/${lessonIdOf(lessonId)}`)} />
+  return <CourseGate loading={loading}>{() => <LessonPartPage loading={loading} />}</CourseGate>
 }
 
-function LessonPartPage() {
+function LessonPartPage({ loading }: { loading: ReactNode }) {
   const { courseSlug = '', lessonId = '' } = useParams()
   const navigate = useNavigate()
   const { courses, status } = usePublishedCourses()
@@ -32,13 +36,7 @@ function LessonPartPage() {
   const course = courses.find((c) => c.slug === courseSlug)?.course
   const lesson = course && courseLessons(course).find((l) => l.id === lessonId)
   if (!lesson) {
-    if (status !== 'ready') {
-      return (
-        <p role="status" className="text-ink-muted">
-          {t('lesson.loading')}
-        </p>
-      )
-    }
+    if (status !== 'ready') return loading
     // An old numbered part (l1~2) still opens its lesson
     return course && findGroup(course, lessonIdOf(lessonId)) ? <LessonOverviewPage lessonId={lessonIdOf(lessonId)} /> : <NotFoundPage />
   }
