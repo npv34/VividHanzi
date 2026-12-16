@@ -47,7 +47,8 @@ export function SessionSummary({ summary, missedItems, onRestart, onHome }: Sess
           </ul>
         </section>
       ) : (
-        <p className="text-center text-success">{t('practice.summary.allKnown')}</p>
+        // A missed lesson question is about no word to list
+        summary.wrong === 0 && <p className="text-center text-success">{t('practice.summary.allKnown')}</p>
       )}
 
       <ActionBar>

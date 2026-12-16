@@ -6,6 +6,7 @@ import { topicDefinitions } from '../data/topics.ts'
 import { createMemoryCache } from '../features/dictionary/runtime/dictionaryCache.ts'
 import { loadMyStudies } from '../features/myStudies/storage.ts'
 import { createEmptyProgress, getItemStatus, introduceItem, isDue, isExcluded, recordAnswer } from '../features/progress/progress.ts'
+import { questionKey } from '../features/progress/mistakes.ts'
 import { loadProgress, saveProgress } from '../features/progress/storage.ts'
 import type { ProgressData } from '../features/progress/types.ts'
 import { usePublishedContent } from '../features/content/contentContext.ts'
@@ -166,6 +167,99 @@ describe('PracticePage: quick review', () => {
     expect(screen.getByText('Nothing to review yet. Learn a lesson first.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Courses' })).toHaveAttribute('href', '/courses')
     expect(screen.queryByRole('button', { name: 'Start review' })).not.toBeInTheDocument()
+  })
+})
+
+describe('PracticePage: quick review with the book of mistakes', () => {
+  const config = { url: 'https://x.supabase.co', publishableKey: 'k' }
+  const question = (prompt: string) => ({ prompt: { vi: prompt }, options: [{ vi: 'Đúng' }, { vi: 'Sai' }], answer: 0 })
+  const course = {
+    title: { vi: 'K' }, description: { vi: '' }, level: 1,
+    chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [{ id: 'l1', title: { vi: 'B' }, words: [], grammar: [], sentences: [], dialogue: null, questions: [], lecture: [{ type: 'ask', question: question('Hỏi 1') }, { type: 'ask', question: question('Hỏi 2') }] }] }],
+  }
+  const { fetch: fetchFn } = createFakeFetch([
+    [/select=content_id,kind/, jsonResponse([{ content_id: 'b', kind: 'course', slug: 'hsk1', version: 1 }])],
+    [/select=content_id,data/, jsonResponse([{ content_id: 'b', data: course }])],
+  ])
+  const key = (prompt: string) => questionKey({ kind: 'lecture-ask', text: `${prompt}\n\nĐúng`, course: 'hsk1', lesson: 'l1' })
+  const old = '2026-01-01T00:00:00.000Z'
+  const wrong = (n = 1) => ({ wrong: n, wrongAt: old, changedAt: old })
+  const open = (progress: ProgressData) => {
+    const storage = memoryStorage()
+    saveSettings({ ...DEFAULT_SETTINGS, exerciseTypes: ['flashcard'] }, storage)
+    saveProgress(progress, storage)
+    renderWithProviders(<PracticePage />, { storage, contentConfig: config, fetchFn, path: '/study/practice?focus=review' })
+    return { storage, user: userEvent.setup() }
+  }
+  const choose = async (user: ReturnType<typeof userEvent.setup>, option: string) => {
+    await user.click(screen.getByRole('button', { name: option }))
+    await user.click(screen.getByRole('button', { name: 'Check' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+  }
+  const today = (storage: ReturnType<typeof memoryStorage>) => Object.values(loadProgress(storage).activity)
+
+  it('asks a question again until it is right, counts every answer for the day and no word schedule', async () => {
+    const { storage, user } = open({ ...createEmptyProgress(), mistakes: { [key('Hỏi 1')]: wrong(), [key('Đã gỡ')]: wrong(9) } })
+    await startSession(user)
+    expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Hỏi 1' })).toBeInTheDocument()
+    await choose(user, 'Sai')
+    expect(screen.getByText('Once more: you missed this one earlier.')).toBeInTheDocument()
+    await choose(user, 'Đúng')
+
+    expect(screen.getByRole('heading', { name: 'Session complete' })).toBeInTheDocument()
+    expect(screen.getByText('You knew 0 of 1.')).toBeInTheDocument()
+    expect(screen.queryByText('You knew all of them. Great job!')).not.toBeInTheDocument()
+    expect(today(storage)).toEqual([{ answers: 2, correct: 1 }])
+    const progress = loadProgress(storage)
+    expect(progress.items).toEqual({})
+    expect(progress.mistakes[key('Hỏi 1')]).toMatchObject({ wrong: 2 })
+    expect(progress.mistakes[key('Hỏi 1')]).not.toHaveProperty('rightOn')
+    expect(progress.mistakes[key('Đã gỡ')]).toEqual(wrong(9))
+  })
+
+  it('mixes in learned words, which keep their spaced repetition, and "again" picks a fresh session', async () => {
+    const { storage, user } = open({ ...introduceItem(createEmptyProgress(), 'word:老师', new Date()), mistakes: { [key('Hỏi 1')]: wrong() } })
+    await startSession(user)
+    expect(screen.getByText('Card 1 of 2')).toBeInTheDocument()
+    for (let i = 0; i < 2; i++) {
+      if (screen.queryByRole('button', { name: 'Show answer' })) await answerCurrentExercise(user)
+      else await choose(user, 'Đúng')
+    }
+    expect(loadProgress(storage).items['word:老师']).toMatchObject({ timesCorrect: 1, masteryLevel: 1 })
+    expect(loadProgress(storage).mistakes[key('Hỏi 1')]?.rightOn).toBeDefined()
+    expect(today(storage)).toEqual([{ answers: 2, correct: 2 }])
+
+    // The question was right today: only the word is left
+    await user.click(screen.getByRole('button', { name: 'Practice again' }))
+    expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
+    expect(screen.getByText('老师')).toBeInTheDocument()
+  })
+
+  it('Undo takes back the last answer, of a question or a word', async () => {
+    const { storage, user } = open({ ...introduceItem(createEmptyProgress(), 'word:老师', new Date()), mistakes: { [key('Hỏi 1')]: wrong() } })
+    const before = loadProgress(storage)
+    await startSession(user)
+    for (let i = 0; i < 2; i++) {
+      if (screen.queryByRole('button', { name: 'Show answer' })) await answerCurrentExercise(user)
+      else await choose(user, 'Sai')
+    }
+    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    expect(screen.getByText('Card 1 of 2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Undo/ })).not.toBeInTheDocument()
+    const after = loadProgress(storage)
+    expect({ ...after, mistakes: {} }).toEqual({ ...before, mistakes: {} })
+    expect(after.mistakes[key('Hỏi 1')]).toMatchObject({ wrong: 1, wrongAt: old })
+    // It can be answered again
+    if (screen.queryByRole('button', { name: 'Show answer' })) await answerCurrentExercise(user)
+    else await choose(user, 'Đúng')
+    expect(screen.getByText('Card 2 of 2')).toBeInTheDocument()
+  })
+
+  it('with only questions that were removed, there is nothing to review', async () => {
+    open({ ...createEmptyProgress(), mistakes: { [key('Đã gỡ')]: wrong() } })
+    expect(await screen.findByText('Nothing to review yet. Learn a lesson first.')).toBeInTheDocument()
   })
 })
 

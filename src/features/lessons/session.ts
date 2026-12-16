@@ -53,7 +53,7 @@ function reorder<T>(list: readonly T[], random: RandomFn): T[] {
   return [...list]
 }
 
-function reorderQuestion(question: LessonQuestion, random: RandomFn): LessonQuestion {
+export function reorderQuestion(question: LessonQuestion, random: RandomFn): LessonQuestion {
   const order = reorder(question.options.map((_, i) => i), random)
   return { ...question, options: order.map((i) => question.options[i]!), answer: order.indexOf(question.answer) }
 }
@@ -92,7 +92,7 @@ function retryOf(step: QueuedStep, random: RandomFn): QueuedStep {
   }
 }
 
-export function answerStep(state: LessonSessionState, correct: boolean, random: RandomFn = Math.random): LessonSessionState {
+export function answerStep(state: LessonSessionState, correct: boolean, random: RandomFn = Math.random, maxRetries = MAX_RETRIES): LessonSessionState {
   const step = state.queue[state.index]
   if (!step || !isGraded(step)) return continueStep(state)
   const retries = state.attempts[step.origin] ?? 0
@@ -103,7 +103,7 @@ export function answerStep(state: LessonSessionState, correct: boolean, random: 
   if (correct) return next
   const item = stepItem(step)
   if (item && !state.missed.some((m) => m.entry.id === item.entry.id)) next.missed = [...state.missed, item]
-  if (retries < MAX_RETRIES) {
+  if (retries < maxRetries) {
     next.queue = [...state.queue, retryOf(step, random)]
     next.attempts = { ...state.attempts, [step.origin]: retries + 1 }
   }

@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest'
+import { seededRandom } from '../../lib/random.ts'
+import type { CourseContent, LessonContent, LessonSentence } from '../content/course.ts'
+import { splitCourse } from '../courses/lessonParts.ts'
+import { courseLessons } from '../courses/path.ts'
+import { hskDictionary, hskStudyItems } from '../dictionary/hskDictionary.ts'
+import { getStudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
+import { createMeaningResolver, buildMeaningIndex } from '../meanings/resolveMeaning.ts'
+import { parseQuestionKey, questionKey } from '../progress/mistakes.ts'
+import type { Mistakes } from '../progress/types.ts'
+import { isSentenceOrderCorrect } from './exercises.ts'
+import { isQuestionAvailable, keyOfStep, rebuildQuestion, weakPoints } from './questions.ts'
+import { buildLessonSteps, type LessonStep } from './steps.ts'
+
+const sentence = (text: string, blank?: number): LessonSentence => ({
+  words: [...text.split(' ').map((w) => ({ text: w })), { text: '。' }],
+  translation: { vi: `nghĩa ${text}` },
+  ...(blank !== undefined && { blank }),
+})
+const question = (prompt: string, right = 'Đúng') => ({ prompt: { vi: prompt }, options: [{ vi: right }, { vi: 'Sai' }, { vi: 'Khác' }], answer: 0 })
+const dialogue = { title: { words: [], translation: { vi: '' } }, level: null, tags: [], paragraphs: [{ sentences: [sentence('你 好')] }], questions: [], vocabulary: [] }
+const lesson = (patch: Partial<LessonContent> = {}): LessonContent => ({
+  id: 'l1',
+  title: { vi: 'Bài 1' },
+  words: ['word:朋友', 'word:老师', 'word:学生', 'word:谢谢', 'word:水'],
+  grammar: ['le'],
+  sentences: [sentence('我 是 学生'), sentence('他 喝 水 了', 3)],
+  dialogue,
+  questions: [question('Ai nói?')],
+  lecture: [
+    { type: 'ask', question: question('Nghe và chọn', 'mā'), listen: '妈' },
+    { type: 'ask', question: question('Nghe và chọn', 'mǎ'), listen: '马' },
+    { type: 'ask', question: question('Có mấy thanh?', '4') },
+  ],
+  ...patch,
+})
+const course = (...lessons: LessonContent[]): CourseContent => ({ title: { vi: 'K' }, description: { vi: '' }, level: 1, chapters: [{ id: 'c', title: { vi: 'C' }, lessons }] })
+const published = (...lessons: LessonContent[]) => [{ slug: 'k', course: splitCourse(course(...lessons)) }]
+const item = (id: StudyItemId) => getStudyItem(hskDictionary, id)
+const deps = (courses = published(lesson()), canSpeak = true) => ({ courses, canSpeak, items: item, pool: hskStudyItems, random: seededRandom(1) })
+const stepsOf = (content: LessonContent) =>
+  courseLessons(splitCourse(course(content))).flatMap((part) =>
+    buildLessonSteps(part, { items: item, grammar: () => undefined, pool: hskStudyItems, canSpeak: true, random: seededRandom(2), meanings: createMeaningResolver({ language: 'vi', setId: null }, buildMeaningIndex([])) }).map((step) => ({ step, lessonId: part.id })),
+  )
+const keysOf = (content: LessonContent) => new Set(stepsOf(content).flatMap(({ step, lessonId }) => keyOfStep(step, 'k', lessonId) ?? []))
+
+describe('keyOfStep', () => {
+  it('names each graded question of the lesson, and no word exercise, talk or writing', () => {
+    const kinds = new Set([...keysOf(lesson())].map((key) => parseQuestionKey(key)!.kind))
+    expect([...kinds].toSorted()).toEqual(['comprehension', 'fill-blank', 'lecture-ask', 'lecture-listen', 'listen-choice', 'listen-order', 'picture-choice', 'sentence-order'])
+    for (const { step, lessonId } of stepsOf(lesson())) {
+      if (step.kind !== 'lesson' && step.kind !== 'lecture-ask') expect(keyOfStep(step, 'k', lessonId)).toBeUndefined()
+    }
+  })
+
+  it('is the same after sentences are reordered and the lesson is split another way', () => {
+    const before = keysOf(lesson())
+    const after = keysOf(lesson({ sentences: lesson().sentences.toReversed() }))
+    const aboutContent = (keys: Set<string>) => [...keys].filter((key) => parseQuestionKey(key)!.course).toSorted()
+    expect(aboutContent(after)).toEqual(aboutContent(before))
+    expect(aboutContent(before).every((key) => parseQuestionKey(key)!.lesson === 'l1')).toBe(true)
+  })
+
+  it('tells apart two lecture questions with the same prompt', () => {
+    expect([...keysOf(lesson())].filter((key) => parseQuestionKey(key)!.kind === 'lecture-listen')).toHaveLength(2)
+  })
+
+  it('names a question about a word by the word alone', () => {
+    const step = { kind: 'lesson', section: 'vocab', exercise: { type: 'listen-choice', item: item('word:水')!, options: [] } } satisfies LessonStep
+    expect(keyOfStep(step, 'k', 'l1~v1')).toBe(keyOfStep(step, 'other', 'l9~v2'))
+  })
+})
+
+describe('rebuildQuestion', () => {
+  it('rebuilds every question of a lesson as the same question', () => {
+    for (const key of keysOf(lesson())) {
+      const step = rebuildQuestion(key, deps())
+      expect(step, key).not.toBeNull()
+      expect(keyOfStep(step!, 'k', 'l1')).toBe(key)
+    }
+  })
+
+  it('a reading question brings the dialogue, with its options in another order', () => {
+    const key = [...keysOf(lesson())].find((k) => parseQuestionKey(k)!.kind === 'comprehension')!
+    const step = rebuildQuestion(key, deps())!
+    if (step.kind !== 'lesson' || step.exercise.type !== 'comprehension') throw new Error('not the question')
+    expect(step.exercise.dialogue).toEqual(dialogue)
+    expect(step.exercise.question.answer).not.toBe(0)
+    expect(step.exercise.question.options[step.exercise.question.answer]).toEqual({ vi: 'Đúng' })
+  })
+
+  it('a sentence to order can be ordered right', () => {
+    const step = rebuildQuestion(questionKey({ kind: 'listen-order', text: '我是学生。', course: 'k', lesson: 'l1' }), deps())!
+    if (step.kind !== 'lesson' || step.exercise.type !== 'sentence-order') throw new Error('not the question')
+    expect(step.exercise.listen).toBe(true)
+    expect(isSentenceOrderCorrect(step.exercise, ['我', '是', '学生'])).toBe(true)
+    expect(step.exercise.tiles.toSorted()).toEqual(['我', '是', '学生'].toSorted())
+  })
+
+  it('leaves out what was edited, removed, is unknown here, or needs a missing voice', () => {
+    const keys = [...keysOf(lesson())]
+    const edited = published(lesson({ sentences: [], questions: [question('Ai nói?', 'Câu khác')], lecture: undefined }))
+    for (const key of keys.filter((k) => parseQuestionKey(k)!.course)) {
+      expect(rebuildQuestion(key, deps(edited))).toBeNull()
+      expect(rebuildQuestion(key, deps([]))).toBeNull()
+      expect(isQuestionAvailable(key, [], true)).toBe(false)
+      expect(isQuestionAvailable(key, published(lesson()), true)).toBe(true)
+    }
+    for (const key of keys.filter((k) => /listen/.test(parseQuestionKey(k)!.kind))) {
+      expect(rebuildQuestion(key, deps(undefined, false))).toBeNull()
+      expect(isQuestionAvailable(key, published(lesson()), false)).toBe(false)
+    }
+    for (const bad of ['?', '["new-kind","x"]', '["new-kind","x","k","l1"]', '["listen-choice","word:không có"]']) expect(rebuildQuestion(bad, deps())).toBeNull()
+  })
+})
+
+describe('weakPoints', () => {
+  const book = (...entries: [string, string, number?][]): Mistakes =>
+    Object.fromEntries(entries.map(([kind, text, wrong = 1]) => [questionKey({ kind, text, course: 'k', lesson: 'l1' }), { wrong, wrongAt: '', changedAt: '' }]))
+
+  it('names groups of two or more questions, the largest first, with the grammar word missed most', () => {
+    const mistakes = book(
+      ['fill-blank', '他＿\n了', 1], ['fill-blank', '我＿书\n的', 3], ['fill-blank', '水＿\n了', 1],
+      ['listen-order', 'a'], ['lecture-listen', 'b'],
+      ['comprehension', 'c'],
+      ['lecture-ask', 'd'], ['lecture-ask', 'e'], ['picture-choice', 'f'], ['picture-choice', 'g'],
+    )
+    expect(weakPoints(mistakes)).toEqual([{ group: 'grammar', word: '的' }, { group: 'listening' }])
+  })
+
+  it('skips questions that left the book', () => {
+    const mistakes = book(['sentence-order', 'a'], ['sentence-order', 'b'])
+    expect(weakPoints(mistakes)).toEqual([{ group: 'order' }])
+    Object.values(mistakes)[0]!.left = true
+    expect(weakPoints(mistakes)).toEqual([])
+  })
+})

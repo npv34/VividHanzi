@@ -6,7 +6,9 @@ import { renderWithProviders } from '../../test/renderWithProviders.tsx'
 import type { LessonContent } from '../content/course.ts'
 import type { LectureBlock } from '../content/lecture.ts'
 import { loadCourseProgress } from '../courses/progress.ts'
-import { loadProgress } from '../progress/storage.ts'
+import { questionKey } from '../progress/mistakes.ts'
+import { createEmptyProgress } from '../progress/progress.ts'
+import { loadProgress, saveProgress } from '../progress/storage.ts'
 import { LessonPlayer } from './LessonPlayer.tsx'
 
 const say = (vi: string): LectureBlock => ({ type: 'say', text: { vi }, examples: [] })
@@ -147,6 +149,44 @@ describe('LessonPlayer, a lecture part', () => {
     cancel.mockClear()
     view.unmount()
     expect(cancel).toHaveBeenCalled()
+  })
+})
+
+describe('LessonPlayer, the book of mistakes', () => {
+  const key = questionKey({ kind: 'lecture-ask', text: 'Hỏi 1\n\nĐúng', course: 'c', lesson: 'l1' })
+
+  it('a question answered wrong enters it once; right in the redo part does not count', async () => {
+    configure({ reactStrictMode: true })
+    try {
+      const user = userEvent.setup()
+      const { storage } = play(part('l1~b', [ask('Hỏi 1'), ask('Hỏi 2')]))
+      await answer(user, 'Sai')
+      await answer(user, 'Đúng')
+      await answer(user, 'Đúng')
+      await screen.findByText('50%')
+      const { mistakes } = loadProgress(storage)
+      expect(Object.keys(mistakes)).toEqual([key])
+      expect(mistakes[key]).toMatchObject({ wrong: 1 })
+      expect(mistakes[key]).not.toHaveProperty('rightOn')
+    } finally {
+      configure({ reactStrictMode: false })
+    }
+  })
+
+  it('redoing the lesson and being right counts as a right day', async () => {
+    const user = userEvent.setup()
+    const storage = memoryStorage()
+    saveProgress({ ...createEmptyProgress(), mistakes: { [key]: { wrong: 1, wrongAt: '2026-01-01T00:00:00.000Z', changedAt: '2026-01-01T00:00:00.000Z' } } }, storage)
+    play(part('l1~b', [ask('Hỏi 1')]), storage)
+    await answer(user, 'Đúng')
+    expect(loadProgress(storage).mistakes[key]?.rightOn).toBeDefined()
+  })
+
+  it('a preview writes nothing in it', async () => {
+    const user = userEvent.setup()
+    const { storage } = play(part('l1~b', [ask('Hỏi 1')]), undefined, false)
+    await answer(user, 'Sai')
+    expect(loadProgress(storage).mistakes).toEqual({})
   })
 })
 

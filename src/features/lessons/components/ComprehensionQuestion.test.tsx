@@ -43,4 +43,15 @@ describe('ComprehensionQuestion', () => {
     expect(screen.getByRole('list', { name: 'Options' })).toHaveClass('grid-cols-1')
     expect(screen.getByRole('list', { name: 'Options' })).not.toHaveClass('grid-cols-2')
   })
+
+  it('with a dialogue, opens it folded, every line shown', async () => {
+    const user = userEvent.setup()
+    const line = (text: string) => ({ words: [{ text }], translation: { vi: text } })
+    const dialogue = { title: line('对话'), level: null, tags: [], paragraphs: [{ sentences: [line('你好'), line('再见')] }], questions: [], vocabulary: [] }
+    renderWithProviders(<ComprehensionQuestion exercise={{ ...exercise, dialogue }} onAnswer={() => {}} />)
+    expect(screen.queryByText('你好')).not.toBeInTheDocument()
+    await user.click(screen.getByText('Read the dialogue again'))
+    expect(await screen.findByText('你好')).toBeInTheDocument()
+    expect(screen.getByText('再见')).toBeInTheDocument()
+  })
 })

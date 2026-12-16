@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyProgress, introduceItem, recordAnswer, setItemExcluded } from '../progress/progress.ts'
 import type { ProgressData } from '../progress/types.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
-import { selectQuickReview } from './quickReview.ts'
+import { recordQuestionAnswer } from '../progress/mistakes.ts'
+import { selectQuickReview as select } from './quickReview.ts'
 
 const now = new Date('2026-12-11T10:00:00.000Z')
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000)
@@ -17,12 +18,15 @@ function learned(...ids: StudyItemId[]): ProgressData {
   return ids.reduce((p, id) => introduceItem(p, id, daysAgo(30)), createEmptyProgress())
 }
 
-describe('selectQuickReview', () => {
+const anything = { questionWord: () => undefined, canAsk: () => true, hasEntry: () => true }
+const selectQuickReview = (progress: ProgressData, at: Date) => select(progress, at, anything).words
+
+describe('selectQuickReview, words only', () => {
   it('takes only learned items, never new ones', () => {
     expect(selectQuickReview(createEmptyProgress(), now)).toEqual([])
   })
 
-  it('puts due items first, earliest first', () => {
+  it('two due items, earliest first, come before the soonest upcoming', () => {
     let progress = learned('word:一', 'word:二', 'word:三')
     progress = withReview(progress, 'word:一', daysAgo(1))
     progress = withReview(progress, 'word:二', daysAgo(3))
@@ -70,5 +74,55 @@ describe('selectQuickReview', () => {
     progress = withReview(progress, 'word:九', daysAgo(-30))
 
     expect(selectQuickReview(progress, now)).toEqual(['word:九', 'word:八'])
+  })
+})
+
+describe('selectQuickReview with the book of mistakes', () => {
+  const ids = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `word:${prefix}${i}` as StudyItemId)
+  /** `count` questions answered wrong, the first one most often. */
+  const withQuestions = (progress: ProgressData, count: number) => {
+    let { mistakes } = progress
+    for (let i = 0; i < count; i++) for (let times = 0; times < count - i; times++) mistakes = recordQuestionAnswer(mistakes, `q${i}`, false, daysAgo(3))
+    return { ...progress, mistakes }
+  }
+  const withDue = (progress: ProgressData, words: StudyItemId[]) =>
+    words.reduce((p, id, i) => withReview(introduceItem(p, id, daysAgo(30)), id, daysAgo(words.length - i)), progress)
+  /** Missed often; due in `daysAway` days. */
+  const withHard = (progress: ProgressData, words: StudyItemId[], daysAway = 3) =>
+    words.reduce((p, id) => {
+      for (let i = 0; i < 4; i++) p = recordAnswer(p, id, false, daysAgo(5))
+      return withReview(p, id, daysAgo(-daysAway))
+    }, progress)
+  const full = withHard(withDue(withQuestions(createEmptyProgress(), 8), ids('due', 8)), ids('hard', 8))
+
+  it('5 questions most wrong first, 3 hard words, 2 due words waiting longest', () => {
+    expect(select(full, now, anything)).toEqual({ questions: ['q0', 'q1', 'q2', 'q3', 'q4'], words: ['word:hard0', 'word:hard1', 'word:hard2', 'word:due0', 'word:due1'] })
+  })
+
+  it('seats left over go to due words, then questions, then hard words, then the soonest upcoming', () => {
+    const fewDue = withHard(withDue(withQuestions(createEmptyProgress(), 8), ids('due', 1)), ids('hard', 1))
+    expect(select(fewDue, now, anything)).toEqual({ questions: ids('q', 8).map((id) => id.slice(5)), words: ['word:hard0', 'word:due0'] })
+    expect(select({ ...full, mistakes: {} }, now, anything).words).toEqual([...ids('hard', 3), ...ids('due', 7)])
+    const onlyHard = select(withHard(createEmptyProgress(), ids('hard', 12)), now, anything)
+    expect(onlyHard.words).toEqual(ids('hard', 10))
+  })
+
+  it('leaves out questions and hard words already right today', () => {
+    let progress = withHard(withDue(withQuestions(createEmptyProgress(), 2), ids('due', 9)), ids('hard', 2))
+    progress = { ...progress, mistakes: recordQuestionAnswer(progress.mistakes, 'q0', true, now) }
+    progress = recordAnswer(progress, 'word:hard0', true, now)
+    expect(select(progress, now, anything)).toEqual({ questions: ['q1'], words: ['word:hard1', ...ids('due', 8)] })
+  })
+
+  it('asks each word once, a question about it included', () => {
+    const progress = withHard(withDue(withQuestions(createEmptyProgress(), 3), ids('due', 2)), ['word:due0'], -1)
+    const questionWord = (key: string) => (key === 'q2' ? 'word:due1' : 'word:due0') as StudyItemId
+    expect(select(progress, now, { ...anything, questionWord })).toEqual({ questions: ['q0', 'q2'], words: [] })
+  })
+
+  it('goes on without a question that cannot be asked or a word without its entry', () => {
+    const picked = select(full, now, { ...anything, canAsk: (key) => key !== 'q0', hasEntry: (id) => id !== 'word:hard0' })
+    expect(picked.questions).toEqual(['q1', 'q2', 'q3', 'q4', 'q5'])
+    expect(picked.words).toEqual(['word:hard1', 'word:hard2', 'word:hard3', 'word:due0', 'word:due1'])
   })
 })

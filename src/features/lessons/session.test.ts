@@ -33,6 +33,14 @@ describe('lesson session', () => {
     expect(s.missed.map((m) => m.entry.id)).toEqual(['b'])
   })
 
+  it('asks again without end when no limit is set', () => {
+    let s = startLessonSession([drill('b')])
+    for (let i = 0; i < 5; i++) s = answerStep(s, false, Math.random, Infinity)
+    expect(s.queue).toHaveLength(6)
+    expect(s.firstTry).toEqual({ correct: 0, graded: 1 })
+    expect(isFinished(answerStep(s, true, Math.random, Infinity))).toBe(true)
+  })
+
   it('a retried question shows its options in another order', () => {
     const choice: LessonStep = { kind: 'lesson', exercise: { type: 'listen-choice', item: item('b'), options: ['b', 'c', 'd', 'e'].map(item) }, section: 'vocab' }
     const s = answerStep(startLessonSession([choice]), false)
