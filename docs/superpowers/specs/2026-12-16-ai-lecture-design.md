@@ -142,6 +142,8 @@ Bài giảng · 4/14                              ✕
 
 ## Hỏi giảng viên
 
+> **Sửa 16/12 theo yêu cầu chủ dự án:** khung hỏi đáp là cửa sổ chat **toàn màn hình**, không còn nằm dưới khối bài giảng. Thanh trên có số lượt còn lại và nút Đóng; đầu cuộc trò chuyện nhắc lại phần đang hỏi; ô nhập cố định ở đáy, nằm trên bàn phím điện thoại. Đóng rồi mở lại trong cùng khối thì cuộc trò chuyện vẫn còn. Các quy tắc khác bên dưới giữ nguyên.
+
 Nút "Hỏi giảng viên" có ở mọi khối `say`, và ở khối `ask` **sau khi** đã trả lời. Bấm thì mở khung hỏi đáp ngay dưới khối.
 
 ```

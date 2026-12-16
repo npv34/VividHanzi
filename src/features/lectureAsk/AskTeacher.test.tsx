@@ -93,11 +93,10 @@ describe('AskTeacher: where the reply lands', () => {
       setup()
       await open(user)
       await ask(user, 'Một')
-      await screen.findByText('Một')
-      expect(scrolled).toEqual([expect.stringContaining('Một')])
+      await screen.findByText('Thanh 3 thấp và dài. (nǐ)')
+      expect(scrolled.at(-1)).toMatch(/Một.*Thanh 3 thấp/)
       await ask(user, 'Hai')
-      await screen.findByText('Hai')
-      expect(scrolled).toEqual([expect.stringContaining('Một'), expect.stringContaining('Hai')])
+      await waitFor(() => expect(scrolled.at(-1)).toMatch(/Hai.*Thanh 3 thấp/))
     } finally {
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
     }
@@ -280,12 +279,14 @@ describe('AskTeacher: fix round 1', () => {
     ['a reply', reply('ok', 6)],
     ['a failure', failure(502, 'provider_error')],
     ['a daily limit', failure(429, 'daily_limit')],
-  ])('keeps focus on Tiếp tục when %s arrives after the learner moved there', async (_name, result) => {
+  ])('keeps focus on Tiếp tục when %s arrives after the learner closed the chat', async (_name, result) => {
     const user = userEvent.setup()
     let resolve!: (v: unknown) => void
     await checkedQuiz(user, vi.fn())
     invoke.mockReturnValueOnce(new Promise((r) => (resolve = r)))
     await ask(user, 'x')
+    await user.click(screen.getByRole('button', { name: 'Đóng' }))
+    expect(screen.getByRole('button', { name: 'Hỏi giảng viên' })).toHaveFocus()
     const next = screen.getByRole('button', { name: 'Tiếp tục' })
     act(() => next.focus())
     await act(async () => resolve(result))
@@ -311,9 +312,11 @@ describe('AskTeacher: fix round 1', () => {
     await ask(user, 'x')
     const box = screen.getByRole('textbox', { name: 'Câu hỏi của bạn' })
     expect(box).toHaveAttribute('readonly')
-    expect(within(screen.getByText('Giảng viên đang trả lời…').closest('[role="status"]') as HTMLElement).getByText('Giảng viên đang trả lời…')).toBeInTheDocument()
+    const log = within(screen.getByRole('log'))
+    expect(log.getByText('Giảng viên đang trả lời…')).toBeInTheDocument()
+    expect(log.getByText('x')).toBeInTheDocument()
     await user.type(box, 'zzz')
-    expect(box).toHaveValue('x')
+    expect(box).toHaveValue('')
     await act(async () => resolve(reply('ok', 6)))
     expect(await screen.findByText('ok')).toBeInTheDocument()
     expect(screen.queryByText('Giảng viên đang trả lời…')).not.toBeInTheDocument()
@@ -489,9 +492,11 @@ describe('AskTeacher: asking', () => {
     await user.keyboard('{Enter}')
     await screen.findByText('Thanh 3 thấp và dài. (nǐ)')
     expect(asks()).toHaveLength(1)
-    // Space on the panel's own button
-    screen.getByRole('button', { name: 'Hỏi giảng viên' }).focus()
-    await user.keyboard(' ')
+    // Keys never reach the lesson, wherever the focus is; Escape closes the chat only
+    act(() => (document.activeElement as HTMLElement).blur())
+    await user.keyboard('{Enter} 1')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(onAnswer).not.toHaveBeenCalled()
   })
 
@@ -510,5 +515,23 @@ describe('AskTeacher: asking', () => {
     await ask(user, 'Vì sao?')
     await screen.findByText('Thanh 3 thấp và dài. (nǐ)')
     expect(asks()[0]![1].body.block).toContain('Explanation: Xuống rồi lên.')
+  })
+})
+
+describe('AskTeacher: the full-screen chat', () => {
+  it('covers the page, which is inert until it closes, and keeps the conversation', async () => {
+    const user = userEvent.setup()
+    const { container } = setup()
+    await open(user)
+    expect(screen.getByRole('dialog', { name: 'Hỏi giảng viên' })).toHaveAttribute('aria-modal', 'true')
+    expect(container).toHaveAttribute('inert')
+    expect(screen.getByText('Thanh 3 xuống rồi lên.')).toBeInTheDocument()
+    await ask(user, 'Vì sao?')
+    await screen.findByText('Thanh 3 thấp và dài. (nǐ)')
+    await user.click(screen.getByRole('button', { name: 'Đóng' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(container).not.toHaveAttribute('inert')
+    await open(user)
+    expect(screen.getByText('Vì sao?')).toBeInTheDocument()
   })
 })
