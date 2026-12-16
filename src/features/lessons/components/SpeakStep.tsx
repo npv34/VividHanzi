@@ -7,7 +7,7 @@ import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
-import { speakLines, stopSpeaking } from '../../speech/speech.ts'
+import { canSpeak as canSpeakNow, speak, speakLines, stopSpeaking } from '../../speech/speech.ts'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { PlayIcon } from '../../speech/icons.tsx'
 import { useVoiceRecording } from '../../speech/useVoiceRecording.ts'
@@ -23,7 +23,7 @@ import { SpeakButtons } from './SpeakButtons.tsx'
  * recording can be checked tone by tone on the device (PronunciationPractice); it is not graded.
  */
 export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; onContinue: () => void }) {
-  const { meaningLanguage } = useSettings().settings
+  const { meaningLanguage, autoSpeak } = useSettings().settings
   const canSpeak = useCanSpeak()
   const playback = useRef<HTMLAudioElement>(undefined)
   // The last playback must not end up in the recording
@@ -42,6 +42,10 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
     },
     [],
   )
+  // The sentence to copy is heard first, like a new word
+  useEffect(() => {
+    if (autoSpeak && canSpeakNow()) speak(text)
+  }, [autoSpeak, text])
   const audioUrl = useMemo(() => blob && URL.createObjectURL(blob), [blob])
   useEffect(
     () => () => {

@@ -2,6 +2,8 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LessonSentence } from '../../content/course.ts'
+import { memoryStorage } from '../../../test/memoryStorage.ts'
+import { DEFAULT_SETTINGS, saveSettings } from '../../settings/settings.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { SpeakStep } from './SpeakStep.tsx'
 
@@ -9,11 +11,13 @@ const recorder = vi.hoisted(() => ({
   startRecording: vi.fn(),
 }))
 vi.mock('../../speech/recorder.ts', () => ({ ...recorder, canRecord: () => true }))
-const voice = vi.hoisted(() => ({ speakLines: vi.fn(), canSpeak: true }))
+const voice = vi.hoisted(() => ({ speakLines: vi.fn(), speak: vi.fn(), canSpeak: true }))
 vi.mock('../../speech/useCanSpeak.ts', () => ({ useCanSpeak: () => voice.canSpeak }))
 vi.mock('../../speech/speech.ts', async (original) => ({
   ...(await original<typeof import('../../speech/speech.ts')>()),
   speakLines: voice.speakLines,
+  speak: voice.speak,
+  canSpeak: () => voice.canSpeak,
 }))
 
 /** A fake <audio>: records each play() and whether it was muted then. */
@@ -36,6 +40,7 @@ const sentence: LessonSentence = {
 beforeEach(() => {
   FakeAudio.plays = []
   voice.speakLines.mockReset()
+  voice.speak.mockReset()
   vi.stubGlobal('Audio', FakeAudio)
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
   recorder.startRecording.mockResolvedValue({ stop: async () => new Blob(['a']) })
@@ -53,6 +58,17 @@ describe('SpeakStep', () => {
     expect(screen.getByText('我喜欢喝茶。')).toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Continue' }))
     expect(onContinue).toHaveBeenCalledOnce()
+  })
+
+  it('reads the sentence once when it opens, unless reading aloud is off', () => {
+    const { unmount } = renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
+    expect(voice.speak).toHaveBeenCalledExactlyOnceWith('我喜欢喝茶。')
+    unmount()
+    voice.speak.mockReset()
+    const storage = memoryStorage()
+    saveSettings({ ...DEFAULT_SETTINGS, autoSpeak: false }, storage)
+    renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />, { storage })
+    expect(voice.speak).not.toHaveBeenCalled()
   })
 
   it('records, then offers to play the learner back', async () => {

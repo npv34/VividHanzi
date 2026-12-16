@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Card } from '../../../components/ui/Card.tsx'
 import type { AskBlock } from '../../content/lecture.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { AskTeacher } from '../../lectureAsk/AskTeacher.tsx'
 import { optionColumns } from '../../practice/choiceState.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
+import { canSpeak, speak } from '../../speech/speech.ts'
 import { AnswerOptions } from './AnswerOptions.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
@@ -14,6 +15,10 @@ export function LectureQuestion({ block, onAnswer }: { block: AskBlock; onAnswer
   const [selected, setSelected] = useState<number>()
   const { meaningLanguage } = useSettings().settings
   const { question, listen, explain } = block
+  // What there is to hear is the question itself, so it does not depend on the voice button
+  useEffect(() => {
+    if (listen && canSpeak()) speak(listen)
+  }, [listen])
   const correct = selected === question.answer
   const options = question.options.map((option) => pickLocalized(option, meaningLanguage))
 
