@@ -18,8 +18,8 @@ export interface LectureSegment {
 const HAN = /\p{Script=Han}/u
 // With the mark that ends it: the voice needs a ？ to ask
 const CHINESE_RUN = /\p{Script=Han}+(?:[\s，。、！？；：,.!?;:…]+\p{Script=Han}+)*[，。、！？；：,.!?;:…]*/gu
-const LEADING_MARKS = /^[\p{P}\p{Extended_Pictographic}\u{FE0F}\u{200D}\s]+/u
-const TRAILING_OPENERS = /[\p{Ps}\p{Pi}\p{Extended_Pictographic}\u{FE0F}\u{200D}"'\s]+$/u
+const LEADING_MARKS = /^(?:[\p{P}\p{Extended_Pictographic}\s]|️|‍)+/u
+const TRAILING_OPENERS = /(?:[\p{Ps}\p{Pi}\p{Extended_Pictographic}"'\s]|️|‍)+$/u
 
 type Piece = Pick<LectureSegment, 'lang' | 'text' | 'at'>
 

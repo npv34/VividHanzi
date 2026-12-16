@@ -24,6 +24,10 @@ export function useNarration(segments: readonly LectureSegment[], auto: boolean)
   /** The block the learner took the sound in: a voice that arrives late must not talk over that. */
   const held = useRef<readonly LectureSegment[]>(undefined)
 
+  const hold = (on = true) => {
+    held.current = on ? segments : undefined
+  }
+
   /** `asked`: by a tap, so it shows as playing before it is heard. */
   const play = (from: number, asked = false) => {
     const mine = ++generation.current
@@ -61,9 +65,6 @@ export function useNarration(segments: readonly LectureSegment[], auto: boolean)
     [segments],
   )
 
-  const hold = (on = true) => {
-    held.current = on ? segments : undefined
-  }
   return {
     ...now,
     playing: now.phase === 'playing',
