@@ -192,7 +192,7 @@ export function AiProvidersPage() {
       <DailyLimit client={client} />
       <AiSwitch client={client} get={getLearnerInsights} set={setLearnerInsights} label={text.ai.insightsLabel} hint={text.ai.insightsHint} error={text.ai.insightsError} loadError={text.ai.insightsLoadError} />
       <AiSwitch client={client} get={getLectureAsk} set={setLectureAsk} label={text.ai.lectureAskLabel} hint={text.ai.lectureAskHint} error={text.ai.insightsError} loadError={text.ai.lectureAskLoadError} />
-      <div className="rounded-xl border border-line bg-surface p-4">
+      <div className="mt-6 rounded-xl border border-line bg-surface p-4">
         <p className="text-sm text-ink-muted">
           {text.ai.secretsNote} <code>{text.ai.secretsCommand}</code>
         </p>
