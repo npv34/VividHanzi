@@ -41,7 +41,7 @@ describe('LessonPlayer, a lecture part', () => {
     await next(user)
     await answer(user, 'Sai')
     await answer(user, 'Đúng')
-    expect(screen.queryByText(/Try again/)).not.toBeInTheDocument()
+    expect(screen.getAllByText('Try again · Step 4 of 4').length).toBeGreaterThan(0)
     await answer(user, 'Đúng') // the missed one again
 
     expect(await screen.findByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
@@ -91,6 +91,33 @@ describe('LessonPlayer, a lecture part', () => {
     expect(await screen.findByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
     expect(done(storage, 'l1~b')?.score).toBe(1)
     expect(today(storage)).toEqual([{ answers: 1, correct: 1 }])
+  })
+
+  it('with nothing to play on this device, is done but counts nothing, however often it is opened', async () => {
+    const lesson = part('l1~b', [ask('Nghe', '马')])
+    const { storage, view } = play(lesson)
+    expect(await screen.findByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
+    expect(done(storage, 'l1~b')?.score).toBe(1)
+    view.unmount()
+    play(lesson, storage)
+    await screen.findByRole('heading', { name: 'Lesson complete' })
+    expect(today(storage)).toEqual([])
+  })
+
+  it('replayed without a question, it counts once per play-through, not on opening', async () => {
+    const user = userEvent.setup()
+    const lesson = part('l1~b', [say('Một')])
+    const { storage, view } = play(lesson)
+    await next(user)
+    await screen.findByRole('heading', { name: 'Lesson complete' })
+    expect(today(storage)).toEqual([{ answers: 1, correct: 1 }])
+    view.unmount()
+    play(lesson, storage)
+    await screen.findByText('Một')
+    expect(today(storage)).toEqual([{ answers: 1, correct: 1 }])
+    await next(user)
+    await screen.findByRole('heading', { name: 'Lesson complete' })
+    expect(today(storage)).toEqual([{ answers: 2, correct: 2 }])
   })
 
   it('a preview counts nothing', async () => {

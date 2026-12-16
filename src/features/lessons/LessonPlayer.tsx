@@ -184,8 +184,8 @@ function LessonSessionBody({
   const finalScore = setup.steps.length === 0 ? 1 : lessonScore(state)
   // Reaching the end of a lecture is enough
   const passed = isLecture || finalScore >= PASS_SCORE
-  // Its questions count for the day as they are answered; without any, the end does
-  const countsAtEnd = persist && isLecture && !setup.steps.some((step) => step.kind === 'lecture-ask')
+  // Its questions count for the day as they are answered; a talk without any counts at the end, nothing to play does not
+  const countsAtEnd = persist && isLecture && setup.steps.length > 0 && !setup.steps.some((step) => step.kind === 'lecture-ask')
   const finishedOnce = useRef(false)
   useEffect(() => {
     if (!finished || finishedOnce.current) return
@@ -247,7 +247,7 @@ function LessonSessionBody({
     })
   // Past the lesson's own steps come the redone questions
   const retry = state.index >= originalCount
-  const section = retry && !isLecture ? t('lesson.section.retry') : t(SECTION_LABELS[step.section])
+  const section = retry ? t('lesson.section.retry') : t(SECTION_LABELS[step.section])
   const progressText = `${section} · ${t('lesson.progress', { current: state.index + setup.startAt + 1, total })}`
 
   return (
