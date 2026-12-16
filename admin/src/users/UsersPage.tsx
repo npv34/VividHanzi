@@ -5,6 +5,8 @@ import { Button } from '../../../src/components/ui/Button.tsx'
 import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { isRole, type Role } from '../auth/roles.ts'
+import { Pagination } from '../components/Pagination.tsx'
+import { usePages } from '../components/pagination.ts'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
 import { isBanned, listUsers, setUserBanned, setUserRole, type AdminUser } from './usersApi.ts'
@@ -100,11 +102,13 @@ export function UsersPage() {
     [client, toast],
   )
 
-  if (auth.status !== 'ready') return null
   const now = new Date()
   const shown =
     users &&
     users.filter((u) => (filter === 'all' ? true : filter === 'banned' ? isBanned(u, now) : u.role === filter))
+  const paged = usePages(shown ?? [])
+
+  if (auth.status !== 'ready') return null
 
   return (
     <>
@@ -117,14 +121,17 @@ export function UsersPage() {
         <input
           type="search"
           value={input}
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => {
+            setInput(event.target.value)
+            paged.restart()
+          }}
           placeholder={text.users.searchPlaceholder}
           aria-label={text.users.searchPlaceholder}
           className="min-h-11 w-full max-w-sm flex-1 rounded-xl border border-line bg-surface px-3 py-2"
         />
         <div role="group" aria-label={text.users.filterLabel} className="flex flex-wrap gap-2">
           {FILTERS.map((f) => (
-            <Button key={f} variant="secondary" className={filter === f ? 'border-accent! bg-accent-soft!' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+            <Button key={f} variant="secondary" className={filter === f ? 'border-accent! bg-accent-soft!' : ''} aria-pressed={filter === f} onClick={() => { setFilter(f); paged.restart() }}>
               {text.users.filters[f]}
             </Button>
           ))}
@@ -151,7 +158,7 @@ export function UsersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {shown.map((user) => {
+              {paged.shown.map((user) => {
                 const banned = isBanned(user, now)
                 const mine = user.id === auth.userId
                 return (
@@ -217,6 +224,7 @@ export function UsersPage() {
           </table>
         </div>
       )}
+      <Pagination {...paged.pager} />
       <p className="mt-4 text-sm text-ink-muted">{text.users.banNote}</p>
     </>
   )

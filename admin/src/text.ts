@@ -755,6 +755,13 @@ export const text = {
       chapters: 'tên chương và tên bài',
     },
   },
+  pages: {
+    label: 'Phân trang',
+    range: (from: number, to: number, total: number) => `${from}–${to} trong ${total}`,
+    page: (n: number) => `Trang ${n}`,
+    previous: 'Trước',
+    next: 'Sau',
+  },
   bulk: {
     selectAll: 'Chọn mọi bản nháp',
     clear: 'Bỏ chọn',

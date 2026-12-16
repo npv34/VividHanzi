@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { emptyGrammar } from '../../../src/features/content/grammar.ts'
 import { primaryButtons } from '../test/primaryButtons.ts'
 import { createFakeSupabase, type FakeSupabaseOptions } from '../test/fakeSupabase.ts'
 import { renderAdmin } from '../test/renderAdmin.tsx'
@@ -242,5 +243,20 @@ describe('ContentListPage', () => {
     delete tableErrors.content
     await userEvent.click(screen.getByRole('button', { name: text.retry }))
     expect(await screen.findByRole('link', { name: 'Đồ ăn' })).toBeInTheDocument()
+  })
+
+  it('pages a long list: searching looks in every page, and selecting every draft counts those not shown', async () => {
+    const user = userEvent.setup()
+    const many = Array.from({ length: 45 }, (_, i) => ({ ...base, kind: 'grammar', id: `g${i}`, slug: `note-${i}`, draft: { ...emptyGrammar(), title: { vi: `Ghi chú ${i}` } }, status: 'draft', author_id: 'me', updated_at: `2026-12-05T10:00:${String(59 - i).padStart(2, '0')}.5+00:00` }))
+    setup('teacher', { tables: { content: many } }, '/grammar?page=3')
+    expect(await screen.findByText('41–45 trong 45')).toBeInTheDocument()
+    expect(screen.getAllByRole('row')).toHaveLength(6)
+    await user.click(screen.getByRole('button', { name: text.bulk.selectAll }))
+    expect(screen.getByRole('button', { name: text.bulk.submitButton(45) })).toBeInTheDocument()
+    await user.type(screen.getByRole('searchbox'), 'note-7')
+    expect(screen.getByRole('link', { name: 'Ghi chú 7' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: text.pages.label })).not.toBeInTheDocument()
+    await user.clear(screen.getByRole('searchbox'))
+    expect(screen.getByText('1–20 trong 45')).toBeInTheDocument()
   })
 })
