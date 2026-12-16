@@ -88,8 +88,8 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
         )}
         {block.repeat && first && canRecord() && <Repeat example={first} own={own} />}
         {block.strokes && first && <Strokes zh={first.zh} />}
+        <AskTeacher block={block} />
       </div>
-      <AskTeacher block={block} />
       <ActionBar>
         <Button className="min-h-11 w-full" onClick={onContinue}>
           {t('practice.continue')}

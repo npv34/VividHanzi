@@ -133,6 +133,7 @@ export const en = {
   'lesson.ask.dailyLimit': "You've asked your 10 questions for today",
   'lesson.ask.appLimit': 'The AI teacher is out of answers for today, ask again tomorrow',
   'lesson.ask.noneLeft': 'No questions left today, ask again tomorrow',
+  'lesson.ask.waiting': 'The teacher is answering…',
   'lesson.speak.title': 'Say this sentence',
   'lesson.speak.record': 'Record',
   'lesson.speak.tapToStart': 'Tap to start',

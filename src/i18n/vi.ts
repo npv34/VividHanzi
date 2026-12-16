@@ -132,6 +132,7 @@ export const vi: Record<MessageKey, string> = {
   'lesson.ask.dailyLimit': 'Hôm nay bạn đã hỏi đủ 10 câu',
   'lesson.ask.appLimit': 'Giảng viên AI hôm nay đã hết lượt, mai bạn hỏi lại nhé',
   'lesson.ask.noneLeft': 'Hôm nay đã hết lượt hỏi, mai bạn hỏi lại nhé',
+  'lesson.ask.waiting': 'Giảng viên đang trả lời…',
   'lesson.speak.title': 'Nói câu này',
   'lesson.speak.record': 'Ghi âm',
   'lesson.speak.tapToStart': 'Chạm để bắt đầu',

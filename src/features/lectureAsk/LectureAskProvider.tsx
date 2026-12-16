@@ -16,7 +16,7 @@ const isOnline = () => navigator.onLine
 
 /** Asks the function once whether asking is on and how many questions are left; its blocks share the answer. */
 export function LectureAskProvider({ lesson, children }: { lesson: string; children: ReactNode }) {
-  const { enabled, user } = useAccount()
+  const { enabled, loading, user } = useAccount()
   const userId = user?.id ?? ''
   const online = useSyncExternalStore(subscribeOnline, isOnline)
   const [peek, setPeek] = useState<{ on: boolean; remaining?: number } | null>(null)
@@ -24,7 +24,7 @@ export function LectureAskProvider({ lesson, children }: { lesson: string; child
   const config = enabled ? getSupabaseConfig() : null
 
   useEffect(() => {
-    if (!config || !online || peeked.current === userId) return
+    if (!config || loading || !online || peeked.current === userId) return
     peeked.current = userId // once per lecture (and per user), also under StrictMode
     void (async () => {
       try {
@@ -35,9 +35,9 @@ export function LectureAskProvider({ lesson, children }: { lesson: string; child
         else peeked.current = undefined
       }
     })()
-  }, [config, online, userId])
+  }, [config, loading, online, userId])
 
-  const status = !config || peek?.on === false ? 'off' : peek === null && online ? 'loading' : 'on'
+  const status = !config || peek?.on === false ? 'off' : loading || (peek === null && online) ? 'loading' : 'on'
   const value = {
     status,
     online,

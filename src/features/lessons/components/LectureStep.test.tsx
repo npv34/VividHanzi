@@ -4,9 +4,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStorage } from '../../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import type { SayBlock } from '../../content/lecture.ts'
+import { AccountContext } from '../../account/accountContext.ts'
+import { LectureAskProvider } from '../../lectureAsk/LectureAskProvider.tsx'
 import { loadSettings } from '../../settings/settings.ts'
 import { LectureStep } from './LectureStep.tsx'
 
+vi.mock('../../account/supabase.ts', async (original) => ({
+  ...(await original<typeof import('../../account/supabase.ts')>()),
+  getSupabaseConfig: () => ({ url: 'u', publishableKey: 'k' }),
+  loadSupabaseClient: () => Promise.resolve({ functions: { invoke: async () => ({ data: { enabled: true, remaining: 5 }, error: null }) } }),
+}))
 const recorder = vi.hoisted(() => ({ startRecording: vi.fn(async () => ({ stop: async () => new Blob(['a']) })) }))
 vi.mock('../../speech/recorder.ts', () => ({ ...recorder, canRecord: () => true }))
 
@@ -143,6 +150,21 @@ describe('LectureStep', () => {
     arrive([{ lang: 'zh-CN' }, { lang: 'vi-VN' }])
     expect(toggle()).toBeInTheDocument()
     expect(texts()).toEqual(['马'])
+  })
+
+  it('a voice that arrives late does not talk over the open ask panel', async () => {
+    voices = [{ lang: 'zh-CN' }]
+    const noop = () => Promise.resolve()
+    renderWithProviders(
+      <AccountContext value={{ enabled: true, loading: false, user: { id: 'u', email: null }, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
+        <LectureAskProvider lesson="L">
+          <LectureStep block={block} onContinue={() => {}} />
+        </LectureAskProvider>
+      </AccountContext>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask the teacher' }))
+    arrive([{ lang: 'zh-CN' }, { lang: 'vi-VN' }])
+    expect(texts()).toEqual([])
   })
 
   it('recording stops the voice, and turning it on while recording reads nothing', async () => {

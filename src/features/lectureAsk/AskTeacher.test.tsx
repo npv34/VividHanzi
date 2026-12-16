@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUiLocale } from '../../i18n/index.ts'
@@ -151,6 +151,134 @@ describe('AskTeacher: whether there is a button', () => {
     await user.click(screen.getByRole('button', { name: 'Thanh 3' }))
     await user.click(screen.getByRole('button', { name: 'Kiểm tra' }))
     expect(await screen.findByRole('button', { name: 'Hỏi giảng viên' })).toBeInTheDocument()
+  })
+})
+
+const quizView = (onAnswer: () => void, acct = account(true)) => (
+  <AccountContext value={acct}>
+    <LectureAskProvider lesson="L">
+      <LectureQuestion block={quiz} onAnswer={onAnswer} />
+    </LectureAskProvider>
+  </AccountContext>
+)
+const checkedQuiz = async (user: ReturnType<typeof userEvent.setup>, onAnswer: () => void) => {
+  renderWithProviders(quizView(onAnswer))
+  await user.click(screen.getByRole('button', { name: 'Thanh 3' }))
+  await user.click(screen.getByRole('button', { name: 'Kiểm tra' }))
+  await open(user)
+}
+
+describe('AskTeacher: fix round 1', () => {
+  it('going offline and back keeps the typed question; sending waits for the network', async () => {
+    const user = userEvent.setup()
+    setup()
+    await open(user)
+    await user.type(screen.getByRole('textbox', { name: 'Câu hỏi của bạn' }), 'abc')
+    online = false
+    act(() => window.dispatchEvent(new Event('offline')))
+    expect(screen.getByRole('textbox', { name: 'Câu hỏi của bạn' })).toHaveValue('abc')
+    expect(screen.getByRole('button', { name: 'Gửi' })).toBeDisabled()
+    expect(screen.getByText('Cần có mạng để hỏi')).toBeInTheDocument()
+    online = true
+    act(() => window.dispatchEvent(new Event('online')))
+    expect(screen.getByRole('textbox', { name: 'Câu hỏi của bạn' })).toHaveValue('abc')
+    expect(screen.getByRole('button', { name: 'Gửi' })).toBeEnabled()
+  })
+
+  it('a closed panel offline is a disabled button', async () => {
+    setup()
+    await screen.findByRole('button', { name: 'Hỏi giảng viên' })
+    online = false
+    act(() => window.dispatchEvent(new Event('offline')))
+    expect(screen.getByRole('button', { name: /Cần có mạng để hỏi/ })).toBeDisabled()
+  })
+
+  it('an offline guest is not invited to sign in', async () => {
+    online = false
+    setup(first, { signedIn: false })
+    expect(await screen.findByRole('button', { name: /Cần có mạng để hỏi/ })).toBeDisabled()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('while the account loads, nothing peeks and no sign-in link shows; then one peek', async () => {
+    let setAcct!: (a: ReturnType<typeof account>) => void
+    function Harness() {
+      const [a, setA] = useState({ ...account(false), loading: true })
+      useEffect(() => {
+        setAcct = setA
+      }, [])
+      return (
+        <AccountContext value={a}>
+          <LectureAskProvider lesson="L">
+            <AskTeacher block={first} />
+          </LectureAskProvider>
+        </AccountContext>
+      )
+    }
+    renderWithProviders(<Harness />)
+    await act(async () => {})
+    expect(invoke).not.toHaveBeenCalled()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    act(() => setAcct(account(true)))
+    expect(await screen.findByRole('button', { name: 'Hỏi giảng viên' })).toBeInTheDocument()
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('keeps focus in the panel after sending, so Enter does not leave the quiz', async () => {
+    const user = userEvent.setup()
+    const onAnswer = vi.fn()
+    await checkedQuiz(user, onAnswer)
+    await user.type(screen.getByRole('textbox', { name: 'Câu hỏi của bạn' }), 'x')
+    await user.click(screen.getByRole('button', { name: 'Gửi' }))
+    expect(screen.getByRole('textbox', { name: 'Câu hỏi của bạn' })).toHaveFocus()
+    await screen.findByText('Thanh 3 thấp và dài. (nǐ)')
+    await user.keyboard('{Enter}')
+    expect(onAnswer).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['app_limit', 429],
+    ['daily_limit', 429],
+    ['unauthorized', 401],
+    ['provider_error', 502],
+  ])('Enter and Space after a %s do not leave the quiz', async (code, status) => {
+    const user = userEvent.setup()
+    const onAnswer = vi.fn()
+    await checkedQuiz(user, onAnswer)
+    invoke.mockResolvedValueOnce(failure(status, code))
+    await ask(user, 'x')
+    await act(async () => {})
+    await user.keyboard('{Enter}')
+    await user.keyboard(' ')
+    expect(onAnswer).not.toHaveBeenCalled()
+  })
+
+  it('stops the lecture voice when the panel opens or a question is asked, and the voice that arrives late', async () => {
+    const user = userEvent.setup()
+    setup()
+    await open(user)
+    speech.stopSpeaking.mockClear()
+    await ask(user, 'x')
+    await screen.findByText('Thanh 3 thấp và dài. (nǐ)')
+    expect(speech.stopSpeaking).toHaveBeenCalled()
+  })
+
+  it('shows a waiting text, announced politely, and does not take typing away: the box is read-only while waiting', async () => {
+    const user = userEvent.setup()
+    let resolve!: (v: unknown) => void
+    setup()
+    await open(user)
+    invoke.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    await ask(user, 'x')
+    const box = screen.getByRole('textbox', { name: 'Câu hỏi của bạn' })
+    expect(box).toHaveAttribute('readonly')
+    expect(within(screen.getByText('Giảng viên đang trả lời…').closest('[role="status"]') as HTMLElement).getByText('Giảng viên đang trả lời…')).toBeInTheDocument()
+    await user.type(box, 'zzz')
+    expect(box).toHaveValue('x')
+    await act(async () => resolve(reply('ok', 6)))
+    expect(await screen.findByText('ok')).toBeInTheDocument()
+    expect(screen.queryByText('Giảng viên đang trả lời…')).not.toBeInTheDocument()
   })
 })
 

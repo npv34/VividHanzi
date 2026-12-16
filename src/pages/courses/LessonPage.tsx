@@ -60,7 +60,7 @@ function LessonPartPage() {
   return (
     <>
       <title>{`${title} · ${t('app.name')}`}</title>
-      {partKind(lesson.id) === 'lecture' ? <LectureAskProvider lesson={title}>{player}</LectureAskProvider> : player}
+      {partKind(lesson.id) === 'lecture' ? <LectureAskProvider key={`${courseSlug}/${lesson.id}`} lesson={title}>{player}</LectureAskProvider> : player}
     </>
   )
 }
