@@ -33,6 +33,7 @@ import { CourseChecks } from './CourseChecks.tsx'
 import { CourseOverview } from './CourseOverview.tsx'
 import { aiNotes, courseSummary, lessonStatuses, pendingGrammar } from './courseStatus.ts'
 import { useImportReviews } from './pdfImport/useImportReviews.ts'
+import { requiresOptions, type CourseChoice } from './requiresOptions.ts'
 import { useCourseAi } from './useCourseAi.ts'
 import { CourseOutline, type CourseSelection } from './CourseOutline.tsx'
 import { publishedLessonIds, renameChapter, updateLesson } from './courseEdits.ts'
@@ -211,6 +212,18 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
       throw error
     }
   }
+  // The courses this one may come after; a failed list leaves only the saved choice
+  const [otherCourses, setOtherCourses] = useState<CourseChoice[] | 'loading' | 'failed'>('loading')
+  useEffect(() => {
+    let cancelled = false
+    listContent(client, { kind: 'course' }).then(
+      (rows) => !cancelled && setOtherCourses(rows.map((r) => ({ slug: r.slug, title: contentTitle('course', r.draft), requires: parseCourseContent(r.draft)?.requires }))),
+      () => !cancelled && setOtherCourses('failed'),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [client])
   // Grammar notes to attach from the checks: the built-in ones and the ones teachers wrote. Refetched when the
   // window gets the focus back, so a note just created in another tab shows up
   const [grammarNotes, setGrammarNotes] = useState(() => grammarPoints.map((g) => ({ slug: g.id, title: g.title })))
@@ -297,6 +310,11 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
   const setIntro = (on: boolean) => {
     const { intro: _, ...rest } = content
     setContent(on ? { ...rest, intro: true } : rest)
+  }
+
+  const setRequires = (slug: string) => {
+    const { requires: _, ...rest } = content
+    setContent(slug ? { ...rest, requires: slug } : rest)
   }
 
   const field = (key: string, label: string, value: string, onValue: (value: string) => void) => (
@@ -457,6 +475,32 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
         <input type="checkbox" checked={content.intro === true} onChange={(event) => setIntro(event.target.checked)} className="size-5 shrink-0 accent-accent" />
         {text.course.intro}
       </label>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={`${id}-requires`} className="font-medium">
+          {text.course.requires}
+        </label>
+        <select id={`${id}-requires`} value={content.requires ?? ''} onChange={(event) => setRequires(event.target.value)} aria-describedby={`${id}-requires-hint`} className={inputClasses}>
+          <option value="">{text.course.requiresNone}</option>
+          {requiresOptions(row.slug, content.requires, typeof otherCourses === 'string' ? [] : otherCourses).map((o) => (
+            <option key={o.slug} value={o.slug}>
+              {o.title}
+            </option>
+          ))}
+        </select>
+        {otherCourses === 'loading' && (
+          <p role="status" className="text-sm text-ink-muted">
+            {text.course.requiresLoading}
+          </p>
+        )}
+        {otherCourses === 'failed' && (
+          <p role="alert" className="text-sm text-danger">
+            {text.course.requiresLoadError}
+          </p>
+        )}
+        <p id={`${id}-requires-hint`} className="text-sm text-ink-muted">
+          {text.course.requiresHint}
+        </p>
+      </div>
     </div>
   )
 

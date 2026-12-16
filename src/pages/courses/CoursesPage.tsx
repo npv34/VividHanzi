@@ -7,6 +7,8 @@ import type { CourseContent } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { CourseProgressLine } from '../../features/courses/components/CourseProgressLine.tsx'
 import { LessonRow } from '../../features/courses/components/LessonRow.tsx'
+import { LockedCourse } from '../../features/courses/components/LockedCourse.tsx'
+import { useCourseLocks } from '../../features/courses/courseLock.ts'
 import { courseProgress, partName } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { lessonIdOf } from '../../features/courses/lessonParts.ts'
@@ -24,7 +26,8 @@ export function CoursesPage() {
   const { courses: all, status } = usePublishedCourses()
   const courses = all.filter((c) => !c.retired)
   const fromClasses = useClassCourses()
-  const active = useActiveCourse(courses, { fallbackToFirst: true })
+  const { lockOf, isOpen } = useCourseLocks()
+  const active = useActiveCourse(courses.filter((c) => isOpen(c.slug)), { fallbackToFirst: true })
   const classNamesOf = (slug: string) => fromClasses.find((c) => c.slug === slug)?.classNames
   const classOthers = fromClasses.filter((c) => c.slug !== active?.slug)
   const others = courses.filter((c) => c.slug !== active?.slug && !fromClasses.some((k) => k.slug === c.slug))
@@ -50,7 +53,7 @@ export function CoursesPage() {
         {/* Below the big card the other courses need their own heading, so they don't read as part of it */}
         {classOthers.length === 0 && active && others.length > 0 && <h2 className="text-xl font-semibold">{t('courses.allCourses')}</h2>}
         {others.map(({ slug, course }) => (
-          <CourseCard key={slug} slug={slug} course={course} />
+          <CourseCard key={slug} slug={slug} course={course} lockedBy={lockOf(slug)} />
         ))}
       </div>
     </>
@@ -124,7 +127,7 @@ function ActiveCourseCard({ slug, course, classNames }: { slug: string; course: 
 }
 
 /** A compact course: meta, title (stretched over the card), progress. */
-function CourseCard({ slug, course, classNames }: { slug: string; course: CourseContent; classNames?: string[] }) {
+function CourseCard({ slug, course, classNames, lockedBy }: { slug: string; course: CourseContent; classNames?: string[]; lockedBy?: { slug: string; course: CourseContent } | null }) {
   const { progress } = useCourseProgress()
   const language = useSettings().settings.meaningLanguage
   const { done, total } = courseProgress(course, withLegacyParts(course, progress[slug]))
@@ -141,7 +144,7 @@ function CourseCard({ slug, course, classNames }: { slug: string; course: Course
         </span>
       </h3>
       <Description course={course} language={language} />
-      <CourseProgressLine done={done} total={total} unit="lessons" />
+      {lockedBy ? <LockedCourse first={lockedBy} /> : <CourseProgressLine done={done} total={total} unit="lessons" />}
     </Card>
   )
 }

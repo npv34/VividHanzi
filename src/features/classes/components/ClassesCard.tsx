@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { t, type MessageKey } from '../../../i18n/index.ts'
@@ -26,13 +26,18 @@ const GROUPS: { status: MyClassStatus; title: MessageKey }[] = [
 /** Join a class by code, answer invitations, leave. Hidden when no Supabase project is configured. */
 export function ClassesCard() {
   const { enabled, loading, user } = useAccount()
-  const { classes, error: loadError, reload } = useMyClasses()
+  const { classes, error: loadError, loading: loadingClasses, reload } = useMyClasses()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<MessageKey | null>(null)
   const [error, setError] = useState<MessageKey | null>(null)
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   const codeId = useId()
+  // The shared list may be old: opening this card shows a teacher's latest answer
+  const [wasLoaded] = useState(!loading && !loadingClasses)
+  useEffect(() => {
+    if (wasLoaded) void reload()
+  }, [wasLoaded, reload])
 
   if (!enabled || loading) return null
 
