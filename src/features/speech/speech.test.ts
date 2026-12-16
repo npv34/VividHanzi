@@ -85,6 +85,7 @@ describe('speakLines', () => {
     spoken[2]!.onend!();
     spoken[0]!.onerror!({ error: 'synthesis-failed' });
     expect(onEnd).toHaveBeenCalledTimes(1);
+    (spoken[1] as unknown as { onstart: (e: unknown) => void }).onstart({}); // the browser goes on after an error
     stopSpeaking();
     expect(fake.cancel).toHaveBeenCalled();
   });
@@ -185,7 +186,7 @@ describe('canSpeak / speak', () => {
     const { fake } = install([voice('zh-CN')]);
     speak('你好');
     expect(fake.speak).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(1300);
+    vi.advanceTimersByTime(2100);
     expect(fake.cancel).toHaveBeenCalledTimes(1);
     expect(fake.speak).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(5000);
@@ -329,7 +330,7 @@ describe('Chrome goes silent for good when an utterance is cancelled before it s
     const { fake } = install([voice('zh-CN')]);
     speak('一');
     speak('二');
-    vi.advanceTimersByTime(1300);
+    vi.advanceTimersByTime(2100);
     expect(texts(fake)).toEqual(['一', '二']);
   });
 
@@ -341,13 +342,65 @@ describe('Chrome goes silent for good when an utterance is cancelled before it s
     expect(fake.cancel).not.toHaveBeenCalled();
   });
 
+  it('recovers when a later line never starts', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN')]);
+    speakLines([{ text: '一', speaker: '' }, { text: '二', speaker: '' }], () => {});
+    const one = fake.speak.mock.calls[0]![0] as { onstart: (e: unknown) => void; onend: (e: unknown) => void };
+    one.onstart({});
+    one.onend({});
+    speak('三');
+    vi.advanceTimersByTime(2200);
+    expect(texts(fake)).toEqual(['一', '二', '三']);
+  });
+
+  it('lets a slow voice start on the second try: no further cancel', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN')]);
+    speak('你好');
+    vi.advanceTimersByTime(5000);
+    expect(fake.cancel).toHaveBeenCalledTimes(1);
+    expect(isSpeechStuck()).toBe(true);
+    started(fake);
+    expect(isSpeechStuck()).toBe(false);
+  });
+
+  it('after an error in the middle, the line that follows is stopped, but only once it started', () => {
+    const { fake } = install([voice('zh-CN')]);
+    const onEnd = vi.fn();
+    speakLines([{ text: '一', speaker: '' }, { text: '二', speaker: '' }], onEnd);
+    const [one, two] = fake.speak.mock.calls.map(([u]) => u as { onstart: (e: unknown) => void; onerror: (e: { error: string }) => void });
+    one!.onstart({});
+    one!.onerror({ error: 'synthesis-failed' });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
+    expect(fake.cancel).not.toHaveBeenCalled();
+    two!.onstart({});
+    expect(fake.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells speakLines when nothing could be read: never started, or replaced before its turn', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN')]);
+    const never = vi.fn();
+    speakLines([{ text: '一', speaker: '' }], never);
+    vi.advanceTimersByTime(5000);
+    expect(never).toHaveBeenCalledExactlyOnceWith(false);
+    started(fake);
+    speak('二');
+    const replaced = vi.fn();
+    speakLines([{ text: '三', speaker: '' }], replaced);
+    expect(replaced).not.toHaveBeenCalled();
+    speak('四');
+    expect(replaced).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it('says the browser is stuck when nothing starts after the second try, until something is heard', () => {
     vi.useFakeTimers();
     const { fake } = install([voice('zh-CN')]);
     speak('你好');
-    vi.advanceTimersByTime(1300);
+    vi.advanceTimersByTime(2100);
     expect(isSpeechStuck()).toBe(false);
-    vi.advanceTimersByTime(1300);
+    vi.advanceTimersByTime(2100);
     expect(isSpeechStuck()).toBe(true);
     speak('再见');
     started(fake);
@@ -372,6 +425,18 @@ describe('a page that may not speak before the first tap', () => {
     expect(fake.speak.mock.calls[1]?.[0]).toMatchObject({ text: 'Xin chào', lang: 'vi-VN' });
     tap();
     expect(fake.speak).toHaveBeenCalledTimes(2);
+  });
+
+  it('but not when the tap is on a button or a link: it leads somewhere else', () => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('vi-VN')]);
+    speakVietnamese('Xin chào');
+    refused(fake);
+    const button = document.body.appendChild(document.createElement('button'));
+    button.click();
+    button.remove();
+    tap();
+    expect(fake.speak).toHaveBeenCalledTimes(1);
   });
 
   it('but not when that tap asked for something else, or stopped', () => {

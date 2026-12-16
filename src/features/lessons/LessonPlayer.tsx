@@ -16,7 +16,7 @@ import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
 import { useProgress } from '../progress/progressContext.ts'
 import { useCheckIn } from '../progress/useCheckIn.tsx'
 import { canRecord } from '../speech/recorder.ts'
-import { canSpeak } from '../speech/speech.ts'
+import { canSpeak, stopSpeaking } from '../speech/speech.ts'
 import { useSpeechStuck } from '../speech/useCanSpeak.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { LessonSummary, PASS_SCORE } from './LessonSummary.tsx'
@@ -204,6 +204,8 @@ function LessonSessionBody({
     }
     onFinished?.(finalScore)
   }, [finished, finalScore, passed, countsAtEnd, course, lesson, teaches, markLessonDone, clearCurrent, introduceItem, recordStudy, onFinished])
+
+  useEffect(() => stopSpeaking, [])
 
   // The last screens fill the progress bar
   const total = state.queue.length + setup.startAt

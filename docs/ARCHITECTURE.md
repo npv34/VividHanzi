@@ -705,7 +705,8 @@ is enough. So `speech.ts` never does that: a stop, or a newer text, waits for th
 start and cuts then. Always go through it; never call `speechSynthesis.cancel()`
 elsewhere. When nothing starts even after a second try, `useSpeechStuck()` is true
 and the lesson says to restart the browser. A page opened or reloaded may not
-speak before the first tap; what was refused is read at that tap.
+speak before the first tap; what was refused is read at that tap, unless it is on
+a button or a link.
 
 ### Internationalization
 
