@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom'
 import { Button } from '../../components/ui/Button.tsx'
 import { t } from '../../i18n/index.ts'
 
+/** Within this many pixels of the end, the learner is reading the newest message. */
+const NEAR_END = 40
+
 type AskDialogProps = {
   /** Gets the focus back on close. */
   opener: RefObject<HTMLElement | null>
@@ -16,6 +19,7 @@ type AskDialogProps = {
 /** A full-screen chat over the lesson: top bar, scrolling messages, and a bottom bar that stays above the phone's keyboard. */
 export function AskDialog({ opener, subtitle, onClose, children, footer }: AskDialogProps) {
   const root = useRef<HTMLDivElement>(null)
+  const messages = useRef<HTMLDivElement>(null)
   const close = useRef(onClose)
   useEffect(() => {
     close.current = onClose
@@ -42,15 +46,23 @@ export function AskDialog({ opener, subtitle, onClose, children, footer }: AskDi
     }
   }, [opener])
 
+  useEffect(() => {
+    if (messages.current) messages.current.scrollTop = messages.current.scrollHeight
+  }, [])
+
   // A phone's keyboard covers the page without resizing it: follow the part that is still visible
   useEffect(() => {
     const view = window.visualViewport
     if (!view) return
     const fit = () => {
-      if (!root.current) return
+      const list = messages.current
+      if (!root.current || !list) return
+      const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_END
       // Zooming shrinks the view too: times scale, only the keyboard counts. Zoomed in, the learner pans freely
       root.current.style.height = `${view.height * view.scale}px`
       if (view.scale < 1.01) root.current.style.top = `${view.offsetTop}px`
+      // The keyboard takes its room from the bottom: the newest message would end up behind it
+      if (atEnd) list.scrollTop = list.scrollHeight
     }
     fit()
     view.addEventListener('resize', fit)
@@ -83,7 +95,7 @@ export function AskDialog({ opener, subtitle, onClose, children, footer }: AskDi
           </Button>
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+      <div ref={messages} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
         <div className="mx-auto flex max-w-2xl flex-col gap-4">{children}</div>
       </div>
       <footer className="shrink-0 border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
