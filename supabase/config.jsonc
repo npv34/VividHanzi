@@ -462,6 +462,10 @@
     },
     "learner-insight": {
       "verify_jwt": true
+    },
+    // A guest's peek must get through; asking verifies the user itself with auth.getUser()
+    "lecture-ask": {
+      "verify_jwt": false
     }
   },
 
