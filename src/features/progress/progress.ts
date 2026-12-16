@@ -213,8 +213,8 @@ export function setItemExcluded(progress: ProgressData, itemId: StudyItemId, exc
  * Undoes a session step (an answer, or a choice in Learn): puts back, from
  * `before` (the progress taken when the step's exercise was shown), the
  * records of the items it touched and of the lesson question it asked
- * (`question`, its key), plus the activity days and taught characters that changed since. Nothing else changed in between, so that
- * is everything the step did; other items keep their current state.
+ * (`question`, its key), plus the activity days and taught characters that
+ * changed since. Other items and questions keep their current state.
  *
  * An exclusion that didn't exist before is kept as `excluded: false` instead
  * of deleted, for the same reason as in setItemExcluded: a sync must know

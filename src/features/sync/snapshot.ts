@@ -97,21 +97,21 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot, joining = fals
 }
 
 /**
- * A downloaded copy, with this device's book of mistakes merged in: an app
- * from before the book, on another device, saves copies without it.
- * `ahead`: the cloud lacks part of the result.
+ * A copy with the book of mistakes of another one merged in: an app from
+ * before the book, on another device or in another tab, saves copies without
+ * it. A deletion in `copy` empties the other book too. `added`: `copy` lacked
+ * part of the result.
  */
-export function pullSnapshot(local: Snapshot, remote: Snapshot): { snapshot: Snapshot; ahead: boolean } {
-  const snapshot = normalizeSnapshot(remote)
-  if (!(PROGRESS_STORAGE_KEY in remote)) return { snapshot, ahead: false }
+export function withBookOf(other: Snapshot, copy: Snapshot): { snapshot: Snapshot; added: boolean } {
+  const snapshot = normalizeSnapshot(copy)
+  if (!(PROGRESS_STORAGE_KEY in copy)) return { snapshot, added: false }
   const data = toStorage(snapshot)
-  const own = loadProgress(toStorage(local))
-  const theirs = loadProgress(data)
-  // Only the book is this device's; a deletion made on the other device empties it too
+  const theirs = loadProgress(toStorage(other))
+  const own = loadProgress(data)
   const sameReset = own.resetAt === theirs.resetAt
-  const merged = mergeProgress({ ...createEmptyProgress(), mistakes: own.mistakes, ...(sameReset && own.resetAt !== undefined && { resetAt: own.resetAt }) }, theirs)
+  const merged = mergeProgress({ ...createEmptyProgress(), mistakes: theirs.mistakes, ...(sameReset && own.resetAt !== undefined && { resetAt: own.resetAt }) }, own)
   saveProgress(merged, data)
-  return { snapshot: readSnapshot(data), ahead: Object.entries(merged.mistakes).some(([key, mistake]) => theirs.mistakes[key] !== mistake) }
+  return { snapshot: readSnapshot(data), added: Object.entries(merged.mistakes).some(([key, mistake]) => own.mistakes[key] !== mistake) }
 }
 
 /**

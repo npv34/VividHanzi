@@ -194,6 +194,30 @@ describe('syncUserData', () => {
       expect(loadSyncState((await pull(same, withMistake(same, tuesday))).storage)?.dirty).toBe(false)
     })
 
+    async function push(mine: object, theirs: ProgressData) {
+      const storage = memoryStorage({ [PROGRESS_STORAGE_KEY]: JSON.stringify({ version: 1, ...mine }) })
+      saveSyncState({ userId: 'user-1', syncedAt: 'T1', dirty: true }, storage)
+      const data = memoryStorage()
+      saveProgress(theirs, data)
+      const cloud = fakeCloud({ data: readSnapshot(data), updatedAt: 'T1' })
+      const localChanged = await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+      return { localChanged, local: loadProgress(storage), uploaded: cloud.copy?.data[PROGRESS_STORAGE_KEY] as ProgressData }
+    }
+
+    it('an upload of what an old tab saved here keeps the cloud book and stores it here, without reloading the app', async () => {
+      const { localChanged, local, uploaded } = await push(oldApp, withMistake(createEmptyProgress(), monday))
+      expect(uploaded.mistakes[key]).toMatchObject({ wrong: 1 })
+      expect(Object.keys(uploaded.items)).toEqual(['char:好'])
+      expect(local.mistakes).toEqual(uploaded.mistakes)
+      expect(localChanged).toBe(false)
+    })
+
+    it('an upload after a deletion here empties the cloud book', async () => {
+      const { localChanged, uploaded } = await push(resetProgress(tuesday), withMistake(createEmptyProgress(), monday))
+      expect(uploaded.mistakes).toEqual({})
+      expect(localChanged).toBe(false)
+    })
+
     it('is gone when the progress was deleted on the other device', async () => {
       const { storage, progress } = await pull(withMistake(createEmptyProgress(), monday), resetProgress(tuesday))
       expect(progress.mistakes).toEqual({})
