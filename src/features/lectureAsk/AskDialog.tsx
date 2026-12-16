@@ -29,13 +29,16 @@ export function AskDialog({ opener, subtitle, onClose, children, footer }: AskDi
     // The lesson listens on document for 1-4, Enter and Space: no key gets there while this is open
     const onKeyDown = (event: KeyboardEvent) => {
       event.stopPropagation()
-      if (event.key === 'Escape' && !event.isComposing) close.current()
+      // 229: Safari's key that ends an input method composition
+      if (event.key === 'Escape' && !event.isComposing && event.keyCode !== 229) close.current()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => {
       window.removeEventListener('keydown', onKeyDown, true)
       others.forEach((el) => el.removeAttribute('inert'))
       back?.focus()
+      // The opener may be gone (asking was switched off): stay in the lesson under the chat
+      if (document.activeElement !== back) document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]')?.focus()
     }
   }, [opener])
 
@@ -45,8 +48,9 @@ export function AskDialog({ opener, subtitle, onClose, children, footer }: AskDi
     if (!view) return
     const fit = () => {
       if (!root.current) return
-      root.current.style.height = `${view.height}px`
-      root.current.style.top = `${view.offsetTop}px`
+      // Zooming shrinks the view too: times scale, only the keyboard counts. Zoomed in, the learner pans freely
+      root.current.style.height = `${view.height * view.scale}px`
+      if (view.scale < 1.01) root.current.style.top = `${view.offsetTop}px`
     }
     fit()
     view.addEventListener('resize', fit)
@@ -56,6 +60,11 @@ export function AskDialog({ opener, subtitle, onClose, children, footer }: AskDi
       view.removeEventListener('scroll', fit)
     }
   }, [])
+
+  // The focused control can go away (the form, at a limit)
+  useEffect(() => {
+    if (document.activeElement === document.body) root.current?.focus()
+  })
 
   return createPortal(
     <div ref={root} role="dialog" aria-modal="true" aria-label={t('lesson.ask.button')} tabIndex={-1} className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-paper outline-none">

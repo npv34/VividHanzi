@@ -534,4 +534,55 @@ describe('AskTeacher: the full-screen chat', () => {
     await open(user)
     expect(screen.getByText('Vì sao?')).toBeInTheDocument()
   })
+
+  it('follows the keyboard, and zooming in does not squeeze it', async () => {
+    const view = Object.assign(new EventTarget(), { height: 667, offsetTop: 0, scale: 1 })
+    vi.stubGlobal('visualViewport', view)
+    try {
+      const user = userEvent.setup()
+      setup()
+      await open(user)
+      const chat = screen.getByRole('dialog')
+      const change = (to: Partial<typeof view>) => act(() => void Object.assign(view, to).dispatchEvent(new Event('resize')))
+      change({ height: 400, offsetTop: 30 })
+      expect(chat).toHaveStyle({ height: '400px', top: '30px' })
+      change({ height: 200, offsetTop: 90, scale: 2 })
+      expect(chat).toHaveStyle({ height: '400px', top: '30px' })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps the focus inside when the form goes away', async () => {
+    const user = userEvent.setup()
+    setup()
+    await open(user)
+    invoke.mockResolvedValueOnce(failure(429, 'app_limit'))
+    await ask(user, 'x')
+    await screen.findByText('Giảng viên AI hôm nay đã hết lượt, mai bạn hỏi lại nhé')
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
+  })
+
+  it('offline, a conversation can still be opened and read', async () => {
+    const user = userEvent.setup()
+    setup()
+    await open(user)
+    await ask(user, 'Vì sao?')
+    await screen.findByText('Thanh 3 thấp và dài. (nǐ)')
+    online = false
+    act(() => window.dispatchEvent(new Event('offline')))
+    await user.click(screen.getByRole('button', { name: 'Đóng' }))
+    expect(screen.getByRole('button', { name: 'Hỏi giảng viên' })).toHaveFocus()
+    await open(user)
+    expect(screen.getByText('Vì sao?')).toBeInTheDocument()
+    expect(screen.getByText('Cần có mạng để hỏi')).toBeInTheDocument()
+  })
+
+  it('an Escape that ends an input method composition does not close it', async () => {
+    const user = userEvent.setup()
+    setup()
+    await open(user)
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 229, bubbles: true })))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
 })

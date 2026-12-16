@@ -93,10 +93,12 @@ function Panel({ block }: { block: LectureBlock }) {
   }
 
   const offline = !ask.online
+  // A conversation stays readable without a network
+  const unavailable = offline && items.length === 0 && question === ''
   return (
     <>
-      <Button ref={toggler} variant="secondary" className="min-h-11 w-full" aria-haspopup="dialog" disabled={offline && !open} onClick={show}>
-        {offline && !open ? t('lesson.ask.offline') : (
+      <Button ref={toggler} variant="secondary" className="min-h-11 w-full" aria-haspopup="dialog" disabled={unavailable && !open} onClick={show}>
+        {unavailable && !open ? t('lesson.ask.offline') : (
           <>
             <span aria-hidden="true">💬 </span>
             {t('lesson.ask.button')}
@@ -159,22 +161,24 @@ function Panel({ block }: { block: LectureBlock }) {
             <p className="line-clamp-3">{pickLocalized(block.type === 'say' ? block.text : block.question.prompt, language)}</p>
           </section>
           <Bubble who="teacher">{t('lesson.ask.hello')}</Bubble>
-          <ol role="log" aria-label={t('lesson.ask.messages')} className="flex flex-col gap-4">
-            {items.map((item, i) => (
-              <li key={i} ref={!pending && i === items.length - 1 ? newest : undefined} className="flex scroll-mb-4 flex-col gap-4">
-                <Bubble who="learner">{item.question}</Bubble>
-                <Bubble who="teacher">{item.answer}</Bubble>
-              </li>
-            ))}
-            {pending && (
-              <li ref={newest} className="flex scroll-mb-4 flex-col gap-4">
-                <Bubble who="learner">{question.trim()}</Bubble>
-                <Bubble who="teacher" muted>
-                  {t('lesson.ask.waiting')}
-                </Bubble>
-              </li>
-            )}
-          </ol>
+          <div role="log" aria-label={t('lesson.ask.messages')}>
+            <ol className="flex flex-col gap-4">
+              {items.map((item, i) => (
+                <li key={i} ref={!pending && i === items.length - 1 ? newest : undefined} className="flex scroll-mb-4 flex-col gap-4">
+                  <Bubble who="learner">{item.question}</Bubble>
+                  <Bubble who="teacher">{item.answer}</Bubble>
+                </li>
+              ))}
+              {pending && (
+                <li ref={newest} className="flex scroll-mb-4 flex-col gap-4">
+                  <Bubble who="learner">{question.trim()}</Bubble>
+                  <Bubble who="teacher" muted>
+                    {t('lesson.ask.waiting')}
+                  </Bubble>
+                </li>
+              )}
+            </ol>
+          </div>
         </AskDialog>
       )}
     </>
