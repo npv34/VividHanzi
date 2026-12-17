@@ -176,10 +176,18 @@ Files played once are kept in the `tts-1` cache for offline use.
   out itself; a changed text or voice is another file, never a stale one. Each
   clip is `tts-audio/<name>.mp3` with `<name>.json` beside it (ElevenLabs'
   character timings, in ms).
+- **Nghe lại và sửa cách đọc** lists the clips of the chosen scope (words with a
+  polyphonic character first) to listen to. A wrong one gets a reading to say
+  instead (a pinyin such as "zhǎng", or another word), tried with Nghe thử and
+  saved in `tts_overrides`. It is made again at once. The fix holds for that
+  text everywhere; it is part of the file name only when there is one, so the
+  files made before stay valid. The learner app loads the fixes with the
+  settings.
 - **Speakers** of a lesson dialogue get a female or male voice in the dialogue
   editor (`dialogue.speakers`); unset ones alternate, female first.
 - **Deploy:** `npx supabase db push --remote` (`20261222000001_tts_audio_list.sql`
-  lets admins list the bucket), then `npx supabase functions deploy tts`.
+  lets admins list the bucket, `20261223000001_tts_overrides.sql` keeps the
+  fixed readings), then `npx supabase functions deploy tts`.
 
 - **Keys:** entered on the page, kept encrypted in Supabase Vault
   (`tts_azure_key`, `tts_elevenlabs_key`). They are write-only: the page shows

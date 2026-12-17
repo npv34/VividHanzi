@@ -115,6 +115,18 @@ describe('clip player', () => {
     await vi.waitFor(() => expect(FakeAudio.last.played).toHaveLength(1))
   })
 
+  it('plays the file made with a fixed reading', async () => {
+    await startClips({
+      config,
+      fetchFn: async (url) => new Response(JSON.stringify(String(url).includes('tts_overrides') ? [{ lang: 'zh', text: '长', say: 'zhǎng' }] : [settings])),
+      storage: memoryStorage(),
+    })
+    const fixed = (await clipKey(settings as never, { lang: 'zh', text: '长', role: 'zh', slow: false, say: 'zhǎng' }))!
+    files[fileUrl(fixed, 'mp3')] = 'mp3'
+    playLines([{ clip: { lang: 'zh', text: '长', role: 'zh' }, slow: false }], () => {}, {}, () => {})
+    await vi.waitFor(() => expect(FakeAudio.last.played).toHaveLength(1))
+  })
+
   it('reads timings only when they match the text', () => {
     expect(charStarts('你好', { v: 1, chars: ['你', '好'], startMs: [0, 420] })).toEqual([{ at: 0, ms: 0 }, { at: 1, ms: 420 }])
     expect(charStarts('你好', { v: 1, chars: ['您', '好'], startMs: [0, 420] })).toEqual([])

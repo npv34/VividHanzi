@@ -25,6 +25,7 @@ describe('generating a clip', () => {
     expect(request.url).toBe('https://api.elevenlabs.io/v1/text-to-speech/v1/with-timestamps?output_format=mp3_44100_64')
     expect(request.init.headers.Accept).toBe('application/json')
     expect(JSON.parse(request.init.body!)).toEqual({ text: '你好', model_id: 'eleven_multilingual_v2', voice_settings: { speed: 0.7 } })
+    expect(JSON.parse(generateRequest(eleven, 'K', 'v1', { ...clip, say: 'nǐ hǎo' }, 1).init.body!).text).toBe('nǐ hǎo')
     expect(generateRequest(azure, 'K', 'zh-CN-XiaoxiaoNeural', clip, 0.7).url).toBe('https://southeastasia.tts.speech.microsoft.com/cognitiveservices/v1')
   })
 

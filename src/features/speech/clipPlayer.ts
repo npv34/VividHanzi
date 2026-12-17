@@ -3,7 +3,7 @@
  * one shared <audio>, the file named from the public settings and the text, kept in a cache for
  * offline use. A line without a file is handed back to the device voice by the caller.
  */
-import { clipKey, type Clip, type ClipTimings, type VoiceSettings } from '../../../supabase/functions/tts/clipKey.ts'
+import { clipKey, overrideId, withOverride, type Clip, type ClipTimings, type VoiceSettings } from '../../../supabase/functions/tts/clipKey.ts'
 import type { SupabaseConfig } from '../account/supabase.ts'
 import { readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
 
@@ -11,11 +11,14 @@ import { readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
 export type ClipSettings = VoiceSettings & { enabled: boolean; version: number }
 
 const SETTINGS_KEY = 'hanzivocab.ttsPublic'
+const OVERRIDES_KEY = 'hanzivocab.ttsOverrides'
 /** Not 'vividhanzi-…': the service worker deletes those on every update (see isOldAppCache). */
 export const CLIPS_CACHE = 'tts-1'
 
 let base: string | null = null
 let settings: ClipSettings | null = null
+/** Readings fixed by a teacher (tts_overrides): part of the file name. */
+let overrides = new Map<string, string>()
 const listeners = new Set<() => void>()
 
 function apply(next: ClipSettings | null): void {
@@ -28,6 +31,15 @@ export function subscribeClips(fn: () => void): () => void {
   return () => listeners.delete(fn)
 }
 
+function toOverrides(rows: unknown[]): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const row of rows) {
+    const { lang, text, say } = (row ?? {}) as Record<string, unknown>
+    if ((lang === 'zh' || lang === 'vi') && typeof text === 'string' && typeof say === 'string') map.set(overrideId(lang, text), say)
+  }
+  return map
+}
+
 const isSettings = (value: unknown): value is ClipSettings =>
   typeof value === 'object' && value !== null && typeof (value as ClipSettings).enabled === 'boolean' && typeof (value as ClipSettings).provider === 'string'
 
@@ -36,11 +48,23 @@ export async function startClips(deps: { config: SupabaseConfig; fetchFn: typeof
   const { config, fetchFn, storage } = deps
   base = `${config.url}/storage/v1/object/public/tts-audio/`
   const saved = readJson(SETTINGS_KEY, storage)
+  const savedOverrides = readJson(OVERRIDES_KEY, storage)
+  if (Array.isArray(savedOverrides)) overrides = toOverrides(savedOverrides)
   if (isSettings(saved)) apply(saved)
+  const headers = { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}` }
+  // The fixed readings first: the settings are what turns the files on
   try {
-    const response = await fetchFn(`${config.url}/rest/v1/tts_public?select=*`, {
-      headers: { apikey: config.publishableKey, Authorization: `Bearer ${config.publishableKey}` },
-    })
+    const response = await fetchFn(`${config.url}/rest/v1/tts_overrides?select=lang,text,say`, { headers })
+    const rows: unknown = response.ok ? await response.json() : null
+    if (Array.isArray(rows)) {
+      writeJson(OVERRIDES_KEY, rows, storage)
+      overrides = toOverrides(rows)
+    }
+  } catch {
+    // Offline: the saved ones stay
+  }
+  try {
+    const response = await fetchFn(`${config.url}/rest/v1/tts_public?select=*`, { headers })
     if (!response.ok) return
     const rows: unknown = await response.json()
     const row = Array.isArray(rows) ? rows[0] : undefined
@@ -164,7 +188,7 @@ async function playOne(line: ClipLine, index: number, events: Events, live: () =
   const element = player()
   if (!current || !base || !element) return 'missing'
   // One file per text: slow is the same file played slower (pitch kept)
-  const key = await clipKey(current, { ...line.clip, slow: false })
+  const key = await clipKey(current, withOverride({ ...line.clip, slow: false }, overrides))
   if (!key) return 'missing'
   const [file, timingsFile] = await Promise.all([fetchFile(`${base}${key}.mp3`), fetchFile(`${base}${key}.json`)])
   if (!live()) return 'cut'
