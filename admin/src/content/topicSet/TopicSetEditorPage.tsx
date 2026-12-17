@@ -12,11 +12,11 @@ import {
   type TopicSetContent,
 } from '../../../../src/features/content/topicSet.ts'
 import { useDictionary, useLoadItems } from '../../../../src/features/dictionary/dictionaryContext.ts'
-import { formatPinyin } from '../../../../src/features/dictionary/dictionary.ts'
-import { getStudyItem } from '../../../../src/features/dictionary/studyItem.ts'
+import { formatPinyin, getMeanings } from '../../../../src/features/dictionary/dictionary.ts'
+import { getStudyItem, type StudyItemId } from '../../../../src/features/dictionary/studyItem.ts'
 import { useAdminAuth } from '../../auth/adminAuthContext.ts'
 import { AiFillButton } from '../../ai/AiFillButton.tsx'
-import { applyTopicSetFill, topicSetBlanks } from '../../ai/aiFill.ts'
+import { applyTopicSetFill, fillTopicSetEnglish, topicSetBlanks, topicSetEnglishBlanks } from '../../ai/aiFill.ts'
 import { AdminApiError } from '../../lib/apiError.ts'
 import { text } from '../../text.ts'
 import { LIST_PATHS } from '../listPaths.ts'
@@ -208,6 +208,16 @@ function TopicSetEditor({ client, initialRow, canReview, canDelete, canEdit, onR
     setDraft((current) => applyTopicSetFill(current, results).content)
     return filled
   }
+  const englishOf = (itemId: StudyItemId) => {
+    const item = getStudyItem(dictionary, itemId)
+    return item && getMeanings(item.entry.meanings, 'en')[0]
+  }
+  const english = topicSetEnglishBlanks(draft, englishOf)
+  const fillEnglish = () => {
+    const { filled } = fillTopicSetEnglish(latest.current, englishOf)
+    setDraft((current) => fillTopicSetEnglish(current, englishOf).content)
+    return filled
+  }
   const blanks = topicSetBlanks(draft, (itemId) => {
     const item = getStudyItem(dictionary, itemId)
     return item && { zh: item.entry.hanzi, pinyin: formatPinyin(item.entry) }
@@ -322,7 +332,7 @@ function TopicSetEditor({ client, initialRow, canReview, canDelete, canEdit, onR
           {text.topicSet.entriesUnavailable}
         </p>
       )}
-      <AiFillButton kind="topic_set" blanks={blanks} onResults={applyAiFill} />
+      <AiFillButton kind="topic_set" blanks={blanks} onResults={applyAiFill} local={{ count: english.length, fill: fillEnglish }} />
       <SourceFields source={source} confirmed={sourceConfirmed} onSourceChange={setSource} onConfirmedChange={setSourceConfirmed} />
     </>
   )

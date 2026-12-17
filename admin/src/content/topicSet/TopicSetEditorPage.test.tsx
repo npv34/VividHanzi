@@ -173,7 +173,7 @@ describe('TopicSetEditorPage', () => {
     expect((rpcCalls(fake.calls, 'save_content')[1]!.args as Record<string, unknown>).p_expected_updated_at).toBe(SAVED_AT)
   })
 
-  it('fills a blank meaning with AI and keeps a typed one', async () => {
+  it('fills a blank meaning with AI, the English ones from the dictionary, and keeps a typed one', async () => {
     const user = userEvent.setup()
     const { fake } = setup('/content/c1', {
       functions: {
@@ -184,11 +184,12 @@ describe('TopicSetEditorPage', () => {
     await addWord(user, '谢谢')
     await user.type(within(itemList()).getByLabelText('Nghĩa tiếng Việt: 谢谢'), 'cảm ơn')
     await user.click(screen.getByRole('button', { name: 'AI hoàn thiện nội dung' }))
-    expect(await screen.findByText('Đã điền 1/1 ô')).toBeInTheDocument()
+    // One Vietnamese meaning from the AI, both English ones from the dictionary
+    expect(await screen.findByText('Đã điền 3/3 ô')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Lưu nháp' }))
     await waitFor(() => expect(rpcCalls(fake.calls, 'save_content')).toHaveLength(1))
     expect((rpcCalls(fake.calls, 'save_content')[0]!.args as { p_draft: unknown }).p_draft).toMatchObject({
-      meanings: { 'word:爸爸': { vi: 'AI dịch' }, 'word:谢谢': { vi: 'cảm ơn' } },
+      meanings: { 'word:爸爸': { vi: 'AI dịch', en: expect.any(String) }, 'word:谢谢': { vi: 'cảm ơn', en: expect.any(String) } },
     })
   })
 

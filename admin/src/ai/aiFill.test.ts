@@ -4,7 +4,7 @@ import { emptyTopicSet } from '../../../src/features/content/topicSet.ts'
 import { LIMITS } from '../../../supabase/functions/ai-fill/request.ts'
 import { emptyGrammar, type GrammarContent, type GrammarContentExample } from '../../../src/features/content/grammar.ts'
 import type { CourseContent } from '../../../src/features/content/course.ts'
-import { applyCourseFill, courseBlanks, applyGrammarFill, applyReadingFill, applyTopicSetFill, chunkItems, grammarBlanks, readingBlanks, topicSetBlanks } from './aiFill.ts'
+import { applyCourseFill, courseBlanks, applyGrammarFill, applyReadingFill, applyTopicSetFill, chunkItems, fillTopicSetEnglish, topicSetEnglishBlanks, grammarBlanks, readingBlanks, topicSetBlanks } from './aiFill.ts'
 
 const reading = (): ReadingContent => ({
   ...emptyReading(),
@@ -70,6 +70,24 @@ describe('topic sets', () => {
 
   it('collects items without a Vietnamese meaning', () => {
     expect(topicSetBlanks(content, describe_)).toEqual([{ id: 'item:word:a', zh: 'a', pinyin: 'p' }])
+  })
+
+  it('asks for the Vietnamese name and description from their English, and applies them only when still blank', () => {
+    const named = { ...content, icon: '色', name: { vi: '', en: 'Colors' }, description: { vi: 'Có rồi', en: 'Basic color words.' } }
+    expect(topicSetBlanks(named, describe_).slice(0, 1)).toEqual([{ id: 'name', zh: '色', en: 'Colors' }])
+    const { content: next, filled } = applyTopicSetFill(named, [{ id: 'name', vi: 'Màu sắc' }, { id: 'description', vi: 'ghi đè' }])
+    expect(filled).toBe(1)
+    expect(next.name).toEqual({ vi: 'Màu sắc', en: 'Colors' })
+    expect(next.description.vi).toBe('Có rồi')
+  })
+
+  it('fills blank English meanings from the dictionary, keeping the Vietnamese', () => {
+    const englishOf = (id: string) => ({ 'word:a': 'one', 'word:b': 'two' })[id]
+    const withEnglish = { ...content, meanings: { 'word:b': { vi: 'đã có' }, 'word:c': { vi: 'ba', en: 'three' } } as never }
+    expect(topicSetEnglishBlanks(withEnglish, englishOf)).toEqual(['word:a', 'word:b'])
+    const { content: next, filled } = fillTopicSetEnglish(withEnglish, englishOf)
+    expect(filled).toBe(2)
+    expect(next.meanings).toEqual({ 'word:a': { vi: '', en: 'one' }, 'word:b': { vi: 'đã có', en: 'two' }, 'word:c': { vi: 'ba', en: 'three' } })
   })
 
   it('applies only to blank listed items', () => {
