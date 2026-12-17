@@ -318,6 +318,7 @@ export const vi: Record<MessageKey, string> = {
   'study.hskTitle': 'Các cấp HSK',
   'study.hskIntro': 'Từ vựng của từng cấp HSK 2.0, cùng những chữ Hán mới ở cấp đó.',
   'study.topicsTitle': 'Chủ đề',
+  'study.topicsIntro': 'Từ vựng HSK 1-4 được chọn lọc theo từng chủ đề.',
   'sets.hsk.name': 'HSK {level}',
   'sets.hsk.description1': 'Từ vựng sơ cấp cho những điều cơ bản hằng ngày.',
   'sets.hsk.description2': 'Từ vựng cơ bản cho các cuộc hội thoại đơn giản.',

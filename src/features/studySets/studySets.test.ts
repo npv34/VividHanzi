@@ -19,10 +19,12 @@ import {
 import type { StudySet } from './types.ts'
 
 describe('app sets', () => {
-  it('describe the HSK levels in the interface language, though they are made before it is known', () => {
+  it('are in the interface language, though they are made before it is known', () => {
     setUiLocale('vi')
     try {
       expect(getStudySet(appStudySets, 'hsk-1')!.description).toBe('Từ vựng sơ cấp cho những điều cơ bản hằng ngày.')
+      expect(getStudySet(appStudySets, 'topic-food')).toMatchObject({ name: 'Ăn uống', description: 'Bữa ăn, món ăn, trái cây, đồ uống và mùi vị.' })
+      expect(validateStudySets(appStudySets, hskDictionary)).toEqual([])
     } finally {
       setUiLocale('en')
     }

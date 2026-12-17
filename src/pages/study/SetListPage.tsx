@@ -1,5 +1,4 @@
 import { PageHeader } from '../../components/ui/PageHeader.tsx'
-import { TOPIC_CURATION_NOTE } from '../../data/topics.ts'
 import { useStudySets } from '../../features/studySets/useStudySets.ts'
 import { SetCard } from '../../features/studySets/components/SetCard.tsx'
 import { listSetsOfType } from '../../features/studySets/studySets.ts'
@@ -11,7 +10,7 @@ export function SetListPage({ type }: { type: Exclude<StudySetType, 'custom'> })
   const sets = listSetsOfType(useStudySets(), type).filter((set) => !set.retired)
   return (
     <>
-      <PageHeader title={t(type === 'hsk' ? 'study.hskTitle' : 'study.topicsTitle')} description={type === 'hsk' ? t('study.hskIntro') : TOPIC_CURATION_NOTE} />
+      <PageHeader title={t(type === 'hsk' ? 'study.hskTitle' : 'study.topicsTitle')} description={t(type === 'hsk' ? 'study.hskIntro' : 'study.topicsIntro')} />
       <ul className="grid gap-3 sm:gap-4 md:grid-cols-2">
         {sets.map((set) => (
           <li key={set.id} className="flex">
