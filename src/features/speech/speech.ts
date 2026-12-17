@@ -232,9 +232,33 @@ function utterance(text: string, voice: SpeechSynthesisVoice | undefined, rate =
   return u;
 }
 
+// Many phone voices never say which word they read: it is then guessed from the time, one unit per syllable
+const GUESS_AFTER_MS = 250;
+const UNIT_MS = 230;
+/** ms per unit of each language and rate, learned from the lines read without word events. */
+const pace = new Map<string, number>();
+
+/** Where each word (or hanzi) starts, and how many units are read before it; a mark is a pause. */
+function wordStarts(text: string): { words: { at: number; before: number }[]; units: number } {
+  const words: { at: number; before: number }[] = [];
+  let units = 0;
+  let end = 0;
+  for (const { 0: token, index } of text.matchAll(/\p{Script=Han}|[^\s\p{Script=Han}]+/gu)) {
+    const first = token.search(/[\p{L}\p{N}]/u);
+    if (first >= 0) {
+      words.push({ at: index + first, before: units });
+      units += Math.max(1, token.match(/\p{N}/gu)?.length ?? 0);
+      end = units;
+    }
+    if (/[.!?…。！？]/.test(token)) units += 2;
+    else if (/[,;:，、；：–]/.test(token)) units += 1;
+  }
+  return { words, units: end };
+}
+
 type ReadingEvents = {
   onLine?: (index: number) => void;
-  /** `charLength`: the length of the word, where the browser gives it. */
+  /** `charLength`: the length of the word, where the browser gives it. Guessed for a voice that does not tell. */
   onBoundary?: (index: number, charIndex: number, charLength?: number) => void;
 };
 type Line = { text: string; voice: SpeechSynthesisVoice | undefined; rate?: number | undefined; lang?: string };
@@ -255,21 +279,47 @@ function readLines(s: SpeechSynthesis, lines: readonly Line[], onEnd: (completed
     const u = utterance(line.text, line.voice, line.rate, line.lang);
     const live = () => playing === utterances;
     const last = i === lines.length - 1;
+    const { words, units } = wordStarts(line.text);
+    const paceKey = `${u.lang} ${u.rate}`;
+    let startedAt = 0;
+    let told = false;
+    let guess: ReturnType<typeof setTimeout> | undefined;
+    const follow = () => {
+      if (!live() || told) return;
+      const unitMs = pace.get(paceKey) ?? UNIT_MS / u.rate;
+      const elapsed = Date.now() - startedAt;
+      const word = words.findLast(({ before }) => before * unitMs <= elapsed);
+      if (!word) return;
+      events.onBoundary?.(i, word.at);
+      const next = words[words.indexOf(word) + 1];
+      if (next) guess = setTimeout(follow, Math.ceil(next.before * unitMs - elapsed));
+    };
     // Set before queue(): it wraps the first line's onstart to notice a stalled start
     u.onstart = () => {
       if (!live()) return;
       heard = true;
       ended = false; // a slow voice that was given up is heard after all
       events.onLine?.(i);
+      startedAt = Date.now();
+      clearTimeout(guess);
+      if (events.onBoundary) guess = setTimeout(follow, GUESS_AFTER_MS);
     };
     u.onboundary = (event) => {
       if (!live() || event.name === 'sentence') return;
+      if (words.length > 1 && event.charIndex <= words[0]!.at && event.charIndex + event.charLength > words.at(-1)!.at) return; // all of it at once: no word
+      told = true;
       if (event.charLength) events.onBoundary?.(i, event.charIndex, event.charLength);
       else events.onBoundary?.(i, event.charIndex);
     };
-    if (last) u.onend = () => end(true);
+    u.onend = () => {
+      clearTimeout(guess);
+      // Short lines are mostly the silence around them
+      if (startedAt && !told && units >= 4) pace.set(paceKey, Math.min(800, Math.max(80, (Date.now() - startedAt) / units)));
+      if (last) end(true);
+    };
     // A cancel to unstick Chrome interrupts the lines too, but they are queued again
     u.onerror = (event) => {
+      clearTimeout(guess);
       if ((event.error === 'interrupted' || event.error === 'canceled') && live()) return;
       if (passOver && live() && event.error !== 'not-allowed') {
         if (!last) return;

@@ -741,9 +741,12 @@ once when something else takes the sound, and late events are dropped.
 it is, to resume from the start of the segment that was cut.
 
 The word being read comes from `boundary` events: with `charLength` in Chrome,
-else the word at `charIndex` (`Intl.Segmenter`). Google's online voices send
-none: the whole segment is green then, after 0.3 s, so that it does not flash
-before the first word of a voice that does.
+else the word at `charIndex` (`Intl.Segmenter`). Google's online voices and many
+phone voices send none, or one for the whole text: `speech.ts` then guesses the
+word from the time, one unit per syllable plus pauses at the marks, at a pace
+learned from the lines already read. A real event ends the guess. Until the
+first word is known the whole segment turns green, but only after 0.3 s, so
+that it does not flash.
 
 Chrome's speech can go silent in every tab, until the browser is restarted, when
 an utterance is cancelled before it has started: a quick "Continue" in a lecture
