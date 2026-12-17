@@ -4,29 +4,41 @@ import { parseCourseContent } from '../../../src/features/content/course.ts'
 import { parseGrammarContent } from '../../../src/features/content/grammar.ts'
 import { parseTopicSetContent } from '../../../src/features/content/topicSet.ts'
 import { courseClips, grammarClips, topicSetClips, uniqueClips } from '../../../src/features/tts/clips.ts'
+import { contentTitle } from '../content/contentApi.ts'
 import { toAdminApiError } from '../lib/apiError.ts'
 import { TtsError, type TtsErrorCode } from './ttsApi.ts'
 
-/** Every clip the app reads in the published content, each once. */
-export async function publishedClips(client: SupabaseClient): Promise<Clip[]> {
-  const { data, error } = await client.from('content_published').select('kind, data')
+/** A piece of published content and the clips the app reads in it, each once. */
+export type ContentClips = { id: string; kind: 'course' | 'grammar' | 'topic_set'; title: string; clips: Clip[] }
+
+/** The published courses, grammar notes and topics that have something to read, by kind then title. */
+export async function publishedClips(client: SupabaseClient): Promise<ContentClips[]> {
+  const { data, error } = await client.from('content_published').select('content_id, kind, data')
   if (error) throw toAdminApiError(error)
-  const clips = ((data ?? []) as { kind: string; data: unknown }[]).flatMap(({ kind, data: content }) => {
-    if (kind === 'course') {
-      const course = parseCourseContent(content)
-      return course ? courseClips(course) : []
-    }
-    if (kind === 'grammar') {
-      const grammar = parseGrammarContent(content)
-      return grammar ? grammarClips(grammar) : []
-    }
-    if (kind === 'topic_set') {
-      const topic = parseTopicSetContent(content)
-      return topic ? topicSetClips(topic) : []
-    }
-    return []
-  })
-  return uniqueClips(clips)
+  const order = { course: 0, topic_set: 1, grammar: 2 } as const
+  return ((data ?? []) as { content_id: string; kind: string; data: unknown }[])
+    .flatMap(({ content_id: id, kind, data: content }): ContentClips[] => {
+      if (kind !== 'course' && kind !== 'grammar' && kind !== 'topic_set') return []
+      const clips = uniqueClips(clipsOf(kind, content))
+      return clips.length > 0 ? [{ id, kind, title: contentTitle(kind, content), clips }] : []
+    })
+    .toSorted((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title, 'vi'))
+}
+
+/** All of them, each clip once. */
+export const allClips = (contents: readonly ContentClips[]): Clip[] => uniqueClips(contents.flatMap((c) => c.clips))
+
+function clipsOf(kind: string, content: unknown): Clip[] {
+  if (kind === 'course') {
+    const course = parseCourseContent(content)
+    return course ? courseClips(course) : []
+  }
+  if (kind === 'grammar') {
+    const grammar = parseGrammarContent(content)
+    return grammar ? grammarClips(grammar) : []
+  }
+  const topic = parseTopicSetContent(content)
+  return topic ? topicSetClips(topic) : []
 }
 
 const PAGE = 1000

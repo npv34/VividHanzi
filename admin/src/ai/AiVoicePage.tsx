@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from '../../../src/components/ui/Button.tsx'
 import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
-import { audioStatus, existingClipNames, generateClips, publishedClips } from './ttsAudio.ts'
+import { allClips, audioStatus, existingClipNames, generateClips, publishedClips, type ContentClips } from './ttsAudio.ts'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
 import {
@@ -164,6 +164,10 @@ type ProviderRowProps = {
 
 /** How many of the clips read in the published content have a file with the saved voices, and the button that makes the rest. */
 function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClient; saved: TtsSettings; unsaved: boolean; hasKey: boolean }) {
+  const [contents, setContents] = useState<ContentClips[] | null>(null)
+  const [existing, setExisting] = useState<ReadonlySet<string> | null>(null)
+  /** '' = all the published content; else a content id. */
+  const [scope, setScope] = useState('')
   const [status, setStatus] = useState<Awaited<ReturnType<typeof audioStatus>> | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -174,16 +178,28 @@ function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClien
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([publishedClips(client), existingClipNames(client)])
-      .then(([clips, existing]) => audioStatus(saved, clips, existing))
-      .then(
-        (next) => !cancelled && setStatus(next),
-        () => !cancelled && setLoadFailed(true),
-      )
+    Promise.all([publishedClips(client), existingClipNames(client)]).then(
+      ([list, names]) => {
+        if (cancelled) return
+        setContents(list)
+        setExisting(names)
+      },
+      () => !cancelled && setLoadFailed(true),
+    )
     return () => {
       cancelled = true
     }
-  }, [client, saved, reload])
+  }, [client, reload])
+  // The chosen part, counted with the saved voices
+  useEffect(() => {
+    if (!contents || !existing) return
+    let cancelled = false
+    const clips = scope === '' ? allClips(contents) : (contents.find((c) => c.id === scope)?.clips ?? [])
+    void audioStatus(saved, clips, existing).then((next) => !cancelled && setStatus(next))
+    return () => {
+      cancelled = true
+    }
+  }, [contents, existing, scope, saved])
 
   const run = async () => {
     if (!status) return
@@ -213,7 +229,16 @@ function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClien
         <p className="text-ink-muted">{t.audioLoading}</p>
       ) : (
         <>
+          {contents && (
+            <Select
+              label={t.audioScope}
+              value={scope}
+              options={[['', t.audioScopeAll], ...contents.map((c): [string, string] => [c.id, `${t.audioKinds[c.kind]}: ${c.title}`])]}
+              onChange={setScope}
+            />
+          )}
           <p>{t.audioStatus(status.done, status.total)}</p>
+          {status.missing.length > 0 && <p className="text-sm text-ink-muted">{t.audioCost(status.missing.reduce((n, clip) => n + [...clip.text].length, 0))}</p>}
           {progress ? (
             <div className="flex flex-wrap items-center gap-3">
               <p role="status">{t.audioWorking(progress.done, progress.total)}</p>
