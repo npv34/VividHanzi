@@ -9,8 +9,7 @@ import { PinyinText } from '../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../dictionary/components/ToneHanzi.tsx'
 import { getMeanings } from '../dictionary/dictionary.ts'
 import { useMeaningLanguage } from '../settings/settingsContext.ts'
-import { speak } from '../speech/speech.ts'
-import { SpeakerIcon } from '../speech/SpeakerIcon.tsx'
+import { SpeakButton } from '../speech/SpeakButton.tsx'
 import { useCanSpeak } from '../speech/useCanSpeak.ts'
 import { createDailyWordPool, getTodaysWord, type DailyWord } from './todaysWord.ts'
 
@@ -52,14 +51,7 @@ export function TodaysWord({ now }: { now: Date }) {
             <span className="min-w-0 truncate text-ink-muted">{getMeanings(daily.word.meanings, language)[0]}</span>
           </Link>
           {canSpeak && (
-            <button
-              type="button"
-              aria-label={t('lesson.listen')}
-              onClick={() => speak(daily.word.hanzi)}
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-xl hover:bg-accent-soft"
-            >
-              <SpeakerIcon />
-            </button>
+            <SpeakButton text={daily.word.hanzi} label={t('lesson.listen')} className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-xl hover:bg-accent-soft" />
           )}
         </div>
       ) : (

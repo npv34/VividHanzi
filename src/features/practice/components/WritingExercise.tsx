@@ -13,8 +13,7 @@ import { useMeaning } from '../../meanings/meaningContext.ts'
 import { PenChoice } from '../../settings/components/PenChoice.tsx'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
 import { dictionaryLanguage, meaningText } from '../choiceExercises.ts'
-import { speak } from '../../speech/speech.ts'
-import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
+import { SpeakButton } from '../../speech/SpeakButton.tsx'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { useSessionShortcuts } from '../shortcuts.ts'
 import type { WritingExercise as WritingExerciseType } from '../types.ts'
@@ -159,14 +158,7 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
         <div className="flex items-center gap-2">
           <PinyinText pinyin={formatPinyin(item.entry)} className="text-lg text-accent-strong" />
           {canSpeak && (
-            <button
-              type="button"
-              aria-label={t('lesson.listen')}
-              onClick={() => speak(item.entry.hanzi)}
-              className="flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-xl hover:bg-accent-soft"
-            >
-              <SpeakerIcon />
-            </button>
+            <SpeakButton text={item.entry.hanzi} label={t('lesson.listen')} className="flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-xl hover:bg-accent-soft" />
           )}
         </div>
         {/* What was wrong takes the place of the instruction, so the pad does not move */}

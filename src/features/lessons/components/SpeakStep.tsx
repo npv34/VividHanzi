@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
@@ -9,7 +9,7 @@ import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { canSpeak as canSpeakNow, speak, speakLines, stopSpeaking } from '../../speech/speech.ts'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
-import { PlayIcon } from '../../speech/icons.tsx'
+import { PlayIcon, StopIcon } from '../../speech/icons.tsx'
 import { useVoiceRecording } from '../../speech/useVoiceRecording.ts'
 import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
 import { PronunciationPractice } from './PronunciationPractice.tsx'
@@ -61,7 +61,15 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
     playback.current = audio
     return audio
   }
-  const playMine = () => void prepare().play().catch(() => {})
+  const [playingMine, setPlayingMine] = useState(false)
+  const playMine = () => {
+    const audio = prepare()
+    const done = () => setPlayingMine(false)
+    audio.addEventListener('ended', done)
+    audio.addEventListener('pause', done)
+    setPlayingMine(true)
+    void audio.play().catch(done)
+  }
   const compare = () => {
     const audio = prepare()
     // Unlock it now, silently, so it may play after the model voice ends
@@ -100,8 +108,14 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
         ownVoice={
           audioUrl && (
             <>
-              <button type="button" className={`${ROUND} size-12 border border-line bg-surface`} aria-label={t('lesson.speak.playMine')} title={t('lesson.speak.playMine')} onClick={playMine}>
-                <PlayIcon />
+              <button
+                type="button"
+                className={`${ROUND} size-12 border ${playingMine ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface'}`}
+                aria-label={t(playingMine ? 'lesson.stopListening' : 'lesson.speak.playMine')}
+                title={t(playingMine ? 'lesson.stopListening' : 'lesson.speak.playMine')}
+                onClick={playingMine ? () => playback.current?.pause() : playMine}
+              >
+                {playingMine ? <StopIcon /> : <PlayIcon />}
               </button>
               {canSpeak && (
                 <button type="button" className={`${ROUND} h-12 border border-line bg-surface px-3`} aria-label={t('lesson.speak.compare')} title={t('lesson.speak.compare')} onClick={compare}>
