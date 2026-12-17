@@ -166,7 +166,8 @@ export function synthesizeRequest(settings: ProviderSettings, key: string, voice
  * (`with-timestamps`, JSON with the audio in base64); Azure's plain call has none.
  */
 export function generateRequest(settings: ProviderSettings, key: string, voice: string, clip: Clip, rate: number): HttpRequest {
-  const plain = synthesizeRequest(settings, key, voice, clip.lang, clip.text, rate)
+  // A fixed reading is what is read; the file keeps the text's name
+  const plain = synthesizeRequest(settings, key, voice, clip.lang, clip.say ?? clip.text, rate)
   if (settings.provider !== 'elevenlabs') return plain
   const path = `/text-to-speech/${encodeURIComponent(voice)}`
   return { url: plain.url.replace(`${path}?`, `${path}/with-timestamps?`), init: { ...plain.init, headers: { ...plain.init.headers, Accept: 'application/json' } } }

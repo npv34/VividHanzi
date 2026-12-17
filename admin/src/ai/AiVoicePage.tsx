@@ -1,13 +1,15 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from '../../../src/components/ui/Button.tsx'
 import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
-import { allClips, audioStatus, existingClipNames, generateClips, publishedClips, type ContentClips } from './ttsAudio.ts'
+import { pinyin as toPinyin } from 'pinyin-pro'
+import { clipKey, overrideId, voiceFor, withOverride, type Clip } from '../../../supabase/functions/tts/clipKey.ts'
+import { allClips, audioStatus, clipFileUrl, existingClipNames, generateClips, hasPolyphone, publishedClips, type ContentClips } from './ttsAudio.ts'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
 import {
-  checkElevenLabs, getKeyStatus, getMonthUsage, getTtsSettings, listModels, listVoices, previewVoice, saveTtsSettings, setTtsKey, TtsError,
+  checkElevenLabs, deleteOverride, getKeyStatus, listOverrides, saveOverride, getMonthUsage, getTtsSettings, listModels, listVoices, previewVoice, saveTtsSettings, setTtsKey, TtsError,
   type KeyStatus, type Model, type ProviderId, type TtsSettings, type Voice,
 } from './ttsApi.ts'
 
@@ -166,6 +168,7 @@ type ProviderRowProps = {
 function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClient; saved: TtsSettings; unsaved: boolean; hasKey: boolean }) {
   const [contents, setContents] = useState<ContentClips[] | null>(null)
   const [existing, setExisting] = useState<ReadonlySet<string> | null>(null)
+  const [overrides, setOverrides] = useState<Map<string, string>>(new Map())
   /** '' = all the published content; else a content id. */
   const [scope, setScope] = useState('')
   const [status, setStatus] = useState<Awaited<ReturnType<typeof audioStatus>> | null>(null)
@@ -178,11 +181,12 @@ function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClien
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([publishedClips(client), existingClipNames(client)]).then(
-      ([list, names]) => {
+    Promise.all([publishedClips(client), existingClipNames(client), listOverrides(client)]).then(
+      ([list, names, fixed]) => {
         if (cancelled) return
         setContents(list)
         setExisting(names)
+        setOverrides(new Map(fixed.map((o) => [overrideId(o.lang, o.text), o.say])))
       },
       () => !cancelled && setLoadFailed(true),
     )
@@ -190,16 +194,16 @@ function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClien
       cancelled = true
     }
   }, [client, reload])
+  const scopeClips = useMemo(() => (!contents ? [] : scope === '' ? allClips(contents) : (contents.find((c) => c.id === scope)?.clips ?? [])), [contents, scope])
   // The chosen part, counted with the saved voices
   useEffect(() => {
     if (!contents || !existing) return
     let cancelled = false
-    const clips = scope === '' ? allClips(contents) : (contents.find((c) => c.id === scope)?.clips ?? [])
-    void audioStatus(saved, clips, existing).then((next) => !cancelled && setStatus(next))
+    void audioStatus(saved, scopeClips, existing, overrides).then((next) => !cancelled && setStatus(next))
     return () => {
       cancelled = true
     }
-  }, [contents, existing, scope, saved])
+  }, [contents, existing, scopeClips, saved, overrides])
 
   const run = async () => {
     if (!status) return
@@ -260,9 +264,147 @@ function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClien
             </p>
           )}
           <p className="text-sm text-ink-muted">{t.audioHint}</p>
+          {existing && !blocked && (
+            <ReviewClips client={client} saved={saved} clips={scopeClips} existing={existing} overrides={overrides} onChanged={() => setReload((n) => n + 1)} />
+          )}
         </>
       )}
     </section>
+  )
+}
+
+const REVIEW_PAGE = 30
+
+/**
+ * Listening to the clips again and fixing how one is read: what the provider reads instead (a
+ * pinyin, another word). Words holding a polyphonic character come first: ElevenLabs can't be told which reading.
+ */
+function ReviewClips({ client, saved, clips, existing, overrides, onChanged }: { client: SupabaseClient; saved: TtsSettings; clips: readonly Clip[]; existing: ReadonlySet<string>; overrides: ReadonlyMap<string, string>; onChanged: () => void }) {
+  const [onlyPolyphones, setOnlyPolyphones] = useState(true)
+  const [search, setSearch] = useState('')
+  const [shown, setShown] = useState(REVIEW_PAGE)
+  const list = clips.filter((clip) => (!onlyPolyphones || hasPolyphone(clip) || overrides.has(overrideId(clip.lang, clip.text))) && (search.trim() === '' || clip.text.includes(search.trim())))
+  return (
+    <details className="mt-2 rounded-xl border border-line p-3">
+      <summary className="cursor-pointer font-medium">{t.reviewTitle}</summary>
+      <div className="mt-3 flex flex-col gap-3">
+        <p className="text-sm text-ink-muted">{t.reviewHint}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={onlyPolyphones} onChange={(event) => setOnlyPolyphones(event.target.checked)} />
+            {t.reviewPolyphones}
+          </label>
+          <input type="search" aria-label={t.reviewSearch} placeholder={t.reviewSearch} value={search} onChange={(event) => setSearch(event.target.value)} className={`${inputClasses} max-w-56`} />
+        </div>
+        <p className="text-sm text-ink-muted">{t.reviewCount(list.length)}</p>
+        <ul className="flex flex-col divide-y divide-line">
+          {list.slice(0, shown).map((clip) => (
+            <ReviewRow key={`${clip.lang}|${clip.role}|${clip.text}`} client={client} saved={saved} clip={clip} existing={existing} say={overrides.get(overrideId(clip.lang, clip.text))} onChanged={onChanged} />
+          ))}
+        </ul>
+        {list.length > shown && (
+          <Button variant="secondary" className="self-start" onClick={() => setShown((n) => n + REVIEW_PAGE)}>
+            {t.reviewMore}
+          </Button>
+        )}
+      </div>
+    </details>
+  )
+}
+
+let reviewAudio: HTMLAudioElement | undefined
+
+function ReviewRow({ client, saved, clip, existing, say, onChanged }: { client: SupabaseClient; saved: TtsSettings; clip: Clip; existing: ReadonlySet<string>; say: string | undefined; onChanged: () => void }) {
+  const toast = useToast()
+  const [key, setKey] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(say ?? '')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    void clipKey(saved, withOverride(clip, say ? new Map([[overrideId(clip.lang, clip.text), say]]) : new Map())).then((k) => !cancelled && setKey(k))
+    return () => {
+      cancelled = true
+    }
+  }, [saved, clip, say])
+  const hasFile = key !== null && existing.has(key)
+  const play = (url: string) => {
+    reviewAudio?.pause()
+    reviewAudio = new Audio(url)
+    void reviewAudio.play().catch(() => {})
+  }
+  const tryIt = async () => {
+    const voice = voiceFor(saved, clip.role)
+    if (!voice || value.trim() === '') return
+    setBusy(true)
+    try {
+      play(await previewVoice(client, { provider: saved.provider, voice, lang: clip.lang, text: value.trim() }))
+    } catch (error) {
+      toast.error(errorText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const change = async (next: string | null) => {
+    setBusy(true)
+    try {
+      if (next === null) await deleteOverride(client, clip.lang, clip.text)
+      else await saveOverride(client, { lang: clip.lang, text: clip.text, say: next })
+      // Made at once with the new reading; the old file stays for nobody
+      await generateClips(client, [next === null ? clip : { ...clip, say: next }], () => {}, () => false)
+      toast.success(next === null ? t.reviewRemoved : t.reviewSaved)
+      setEditing(false)
+      onChanged()
+    } catch (error) {
+      toast.error(errorText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const role = { zh: t.roleZh, female: t.voiceFemaleShort, male: t.voiceMaleShort, vi: t.roleVi }[clip.role]
+  return (
+    <li className="flex flex-col gap-2 py-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <span lang={clip.lang === 'zh' ? 'zh-Hans' : 'vi'} className={clip.lang === 'zh' ? 'font-hanzi text-xl' : ''}>
+          {clip.text}
+        </span>
+        {clip.lang === 'zh' && <span className="text-accent-strong">{toPinyin(clip.text)}</span>}
+        <span className="text-sm text-ink-muted">{role}</span>
+        {say && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-sm">{t.reviewSaysAs(say)}</span>}
+        <span className="ml-auto flex gap-2">
+          <Button variant="secondary" disabled={!hasFile || key === null} aria-label={t.reviewListen(clip.text)} onClick={() => key && play(clipFileUrl(client, key))}>
+            {hasFile ? `▶ ${t.reviewPlay}` : t.reviewNoFile}
+          </Button>
+          {!editing && (
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              {t.reviewFix}
+            </Button>
+          )}
+        </span>
+      </div>
+      {editing && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-medium">
+            {t.reviewSay}
+            <input value={value} onChange={(event) => setValue(event.target.value)} placeholder={t.reviewSayPlaceholder} className={inputClasses} />
+          </label>
+          <Button variant="secondary" disabled={busy || value.trim() === ''} onClick={() => void tryIt()}>
+            ▶ {t.preview}
+          </Button>
+          <Button variant="secondary" disabled={busy || value.trim() === '' || value.trim() === say} onClick={() => void change(value.trim())}>
+            {t.reviewSave}
+          </Button>
+          {say && (
+            <Button variant="danger-quiet" disabled={busy} onClick={() => void change(null)}>
+              {t.reviewRemove}
+            </Button>
+          )}
+          <Button variant="secondary" disabled={busy} onClick={() => (setEditing(false), setValue(say ?? ''))}>
+            {t.cancel}
+          </Button>
+        </div>
+      )}
+    </li>
   )
 }
 

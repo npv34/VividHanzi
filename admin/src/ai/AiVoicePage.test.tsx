@@ -18,22 +18,32 @@ const voices = [
 const successToast = () => within(screen.getByRole('status', { name: text.toast.successRegion }))
 const errorToast = () => within(screen.getByRole('alert', { name: text.toast.errorRegion }))
 
-function setup({ published = [] as unknown[], files = [] as string[], savedSettings = settings as Record<string, unknown>, keys = [{ provider: 'azure', last4: 'WXYZ', updated_at: '2026-12-17T08:00:00Z' }] as unknown[], tts = (() => ({ data: { voices } })) as (b: unknown) => { data?: unknown; error?: { code: string; message: string } } } = {}) {
+function setup({ overrides = [] as unknown[], published = [] as unknown[], files = [] as string[], savedSettings = settings as Record<string, unknown>, keys = [{ provider: 'azure', last4: 'WXYZ', updated_at: '2026-12-17T08:00:00Z' }] as unknown[], tts = (() => ({ data: { voices } })) as (b: unknown) => { data?: unknown; error?: { code: string; message: string } } } = {}) {
   const updates: unknown[] = []
   const keyCalls: unknown[] = []
   const fake = createFakeSupabase({
     session: { userId: 'me', email: 'me@example.com' },
     role: 'admin',
-    tables: { tts_settings: [savedSettings], tts_usage: [], content_published: published },
+    tables: { tts_settings: [savedSettings], tts_usage: [], content_published: published, tts_overrides: overrides },
     rpc: { tts_key_status: () => ({ data: keys }), set_tts_key: (args) => (keyCalls.push(args), { data: null }) },
     functions: { tts: tts },
   })
   const from = fake.from.bind(fake)
+  const fixes: unknown[] = []
   fake.from = ((table: string) =>
-    table === 'tts_settings' ? Object.assign(from(table) as object, { update: (v: unknown) => ({ eq: async () => (updates.push(v), { error: null }) }) }) : from(table)) as unknown as typeof fake.from
-  ;(fake as unknown as { storage: unknown }).storage = { from: () => ({ list: async (_: string, { offset }: { offset: number }) => ({ data: offset === 0 ? files.map((name) => ({ name })) : [], error: null }) }) }
+    table === 'tts_settings'
+      ? Object.assign(from(table) as object, { update: (v: unknown) => ({ eq: async () => (updates.push(v), { error: null }) }) })
+      : table === 'tts_overrides'
+        ? Object.assign(from(table) as object, { upsert: async (v: unknown) => (fixes.push(v), { error: null }) })
+        : from(table)) as unknown as typeof fake.from
+  ;(fake as unknown as { storage: unknown }).storage = {
+    from: () => ({
+      list: async (_: string, { offset }: { offset: number }) => ({ data: offset === 0 ? files.map((name) => ({ name })) : [], error: null }),
+      getPublicUrl: (path: string) => ({ data: { publicUrl: `https://files/${path}` } }),
+    }),
+  }
   renderAdmin('/ai/voice', fake)
-  return { fake, updates, keyCalls }
+  return { fake, updates, keyCalls, fixes }
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -72,6 +82,27 @@ describe('lesson audio', () => {
     expect(await screen.findByText('Đã tạo 1 đoạn.')).toBeInTheDocument()
     const sent = fake.calls.filter((c) => c.type === 'invoke' && (c.args as { action: string }).action === 'generate')
     expect(sent.flatMap((c) => (c.args as { clips: { text: string }[] }).clips.map((clip) => clip.text))).toEqual(['把书给我。'])
+  })
+
+  it('lists words with a polyphonic character to listen to, and fixes how one is read', async () => {
+    const user = userEvent.setup()
+    const play = vi.fn(async () => {})
+    vi.stubGlobal('Audio', class { play = play; pause() {}; addEventListener() {} })
+    const words = { content_id: 't2', kind: 'topic_set', data: { name: { vi: 'Chữ' }, description: { vi: 'x' }, icon: '字', itemIds: ['word:长', 'word:茶'], meanings: {} } }
+    const { clipKey } = await import('../../../supabase/functions/tts/clipKey.ts')
+    const made = await clipKey(voiced as never, { lang: 'zh', text: '长', role: 'zh', slow: false })
+    const { fake, fixes } = setup({ savedSettings: voiced, keys: elevenKey, published: [words], files: [`${made}.mp3`], tts: (body) => ({ data: (body as { action: string }).action === 'generate' ? { made: 1 } : { voices: [], models: [] } }) })
+    await user.click(await screen.findByText('Nghe lại và sửa cách đọc'))
+    expect(screen.getByText('1 đoạn')).toBeInTheDocument() // 茶 has one reading
+    expect(screen.getByText('cháng')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Nghe 长' }))
+    expect(play).toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Sửa cách đọc' }))
+    await user.type(screen.getByLabelText('Đọc thành'), 'zhǎng')
+    await user.click(screen.getByRole('button', { name: 'Lưu và tạo lại' }))
+    expect(await successToast().findByText('Đã lưu cách đọc và tạo lại đoạn này.')).toBeInTheDocument()
+    expect(fixes).toEqual([expect.objectContaining({ lang: 'zh', text: '长', say: 'zhǎng' })])
+    expect(fake.calls).toContainEqual({ type: 'invoke', name: 'tts', args: { action: 'generate', clips: [{ lang: 'zh', text: '长', role: 'zh', slow: false, say: 'zhǎng' }] } })
   })
 
   it('waits for every voice the content needs, saved', async () => {

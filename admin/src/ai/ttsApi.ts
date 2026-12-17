@@ -92,6 +92,24 @@ export async function checkElevenLabs(client: SupabaseClient): Promise<{ results
   return { results: Array.isArray(data?.results) ? (data.results as CheckResult[]) : [], plan: (data?.plan as Plan | null) ?? null }
 }
 
+export type Override = { lang: 'zh' | 'vi'; text: string; say: string }
+
+export async function listOverrides(client: SupabaseClient): Promise<Override[]> {
+  const { data, error } = await client.from('tts_overrides').select('lang, text, say')
+  if (error) throw toAdminApiError(error)
+  return (data as Override[] | null) ?? []
+}
+
+export async function saveOverride(client: SupabaseClient, override: Override): Promise<void> {
+  const { error } = await client.from('tts_overrides').upsert({ ...override, updated_at: new Date().toISOString() })
+  if (error) throw toAdminApiError(error)
+}
+
+export async function deleteOverride(client: SupabaseClient, lang: 'zh' | 'vi', text: string): Promise<void> {
+  const { error } = await client.from('tts_overrides').delete().eq('lang', lang).eq('text', text)
+  if (error) throw toAdminApiError(error)
+}
+
 /** ElevenLabs' text-to-speech models, those reading Chinese and Vietnamese first. */
 export async function listModels(client: SupabaseClient): Promise<Model[]> {
   const data = await invokeTts(client, { action: 'models', provider: 'elevenlabs' })

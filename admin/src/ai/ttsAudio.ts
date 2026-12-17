@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { CLIPS_PER_CALL, clipKey, type Clip, type VoiceSettings } from '../../../supabase/functions/tts/clipKey.ts'
+import { CLIPS_PER_CALL, clipKey, withOverride, type Clip, type Overrides, type VoiceSettings } from '../../../supabase/functions/tts/clipKey.ts'
 import { parseCourseContent } from '../../../src/features/content/course.ts'
 import { parseGrammarContent } from '../../../src/features/content/grammar.ts'
 import { parseTopicSetContent } from '../../../src/features/content/topicSet.ts'
@@ -41,6 +41,12 @@ function clipsOf(kind: string, content: unknown): Clip[] {
   return topic ? topicSetClips(topic) : []
 }
 
+/** Characters read more than one way: words holding one are worth listening to again (ElevenLabs can't be told which reading). */
+const POLYPHONES = new Set('好了长还行重得都乐差为地着觉便调种发数只少教空难当相会传降应转假曾背藏朝处冲供恶分干更观和横华几济间将角结卷看累量露落没模难宁片仆铺强切曲任散色扇参省胜盛识似属宿说调挑通吐尾鲜相校兴血压咽要叶应晕载择扎占涨正中种转')
+
+/** Short words (four characters at most) holding a polyphonic character. */
+export const hasPolyphone = (clip: Clip): boolean => clip.lang === 'zh' && [...clip.text].length <= 4 && [...clip.text].some((c) => POLYPHONES.has(c))
+
 const PAGE = 1000
 
 /** The clips that have a file, by name. */
@@ -54,12 +60,16 @@ export async function existingClipNames(client: SupabaseClient): Promise<Set<str
   }
 }
 
-/** What has a file with the saved voices, and what is still to make. `noVoice`: clips whose role has no voice chosen. */
-export async function audioStatus(settings: VoiceSettings, clips: readonly Clip[], existing: ReadonlySet<string>): Promise<{ total: number; done: number; missing: Clip[]; noVoice: number }> {
+/**
+ * What has a file with the saved voices and fixed readings, and what is still to make (with its
+ * fixed reading). `noVoice`: clips whose role has no voice chosen.
+ */
+export async function audioStatus(settings: VoiceSettings, clips: readonly Clip[], existing: ReadonlySet<string>, overrides: Overrides = new Map()): Promise<{ total: number; done: number; missing: Clip[]; noVoice: number }> {
   let done = 0
   let noVoice = 0
   const missing: Clip[] = []
-  for (const clip of clips) {
+  for (const plain of clips) {
+    const clip = withOverride(plain, overrides)
     const key = await clipKey(settings, clip)
     if (key === null) noVoice++
     else if (existing.has(key)) done++
@@ -96,4 +106,9 @@ export async function generateClips(client: SupabaseClient, clips: readonly Clip
     onProgress(done)
   }
   return done
+}
+
+/** The public address of a clip's file, to listen to it. */
+export function clipFileUrl(client: SupabaseClient, key: string): string {
+  return client.storage.from('tts-audio').getPublicUrl(`${key}.mp3`).data.publicUrl
 }

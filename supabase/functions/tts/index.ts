@@ -58,7 +58,7 @@ async function generate(admin: Admin, url: string, settings: Settings, clips: Cl
       continue
     }
     const counted = countsAgainstLimit(settings.provider)
-    const chars = billedChars(settings.provider, clip.text)
+    const chars = billedChars(settings.provider, clip.say ?? clip.text)
     if (counted) {
       const { data: used, error: reserveError } = await admin.rpc('reserve_tts_chars', { p_chars: chars })
       if (reserveError) return respond(500, { error: 'server_error', made, skipped })

@@ -1,6 +1,6 @@
 # Giọng đọc tạo sẵn bằng Azure hoặc ElevenLabs
 
-Ngày: 2026-12-17 · Trạng thái: bước 1, 2 và 3 đã làm (ElevenLabs); bước 4 còn lại
+Ngày: 2026-12-17 · Trạng thái: bước 1 đến 4 đã làm (ElevenLabs)
 
 ## Vì sao
 
@@ -232,3 +232,10 @@ Việc sửa cách đọc ở bước 4 sẽ đi qua quy trình nháp → duyệ
 - **Một file cho mỗi đoạn.** Với `eleven_v4`, file "chậm" giống hệt file thường (cùng kích thước, cùng mốc thời gian): model bỏ qua tham số tốc độ. Vì vậy nút nghe chậm phát file thường ở `slow_rate`, giữ nguyên cao độ, và việc tạo không làm bản chậm nữa. Tiết kiệm khoảng 12.800 ký tự.
 - **Có giọng tạo sẵn thì máy không có giọng tiếng Trung vẫn học được:** `canSpeak()` đúng khi tính năng bật. Đoạn nào chưa có file thì đọc bằng giọng máy; máy không có giọng thì đoạn đó im.
 - **Chưa tải sẵn cả bài khi mở bài:** file được giữ trên máy sau lần nghe đầu. Tải sẵn để học khi mất mạng làm sau.
+
+## Khi làm bước 4 (17/12)
+
+- **"Đọc thành" thay cho pinyin ép:** ElevenLabs không nhận `<phoneme>`, nên giáo viên ghi chữ cần đọc thay (một pinyin, một từ cùng âm), nghe thử rồi lưu.
+- **Áp dụng theo đoạn chữ, cho mọi nơi:** chữ đọc sai thì sai ở mọi bài, nên cách đọc đã sửa nằm trong bảng `tts_overrides` (ngôn ngữ, chữ, cách đọc), không gắn vào nội dung bài. Vì vậy không đi qua quy trình nháp, duyệt, đăng như dự kiến ban đầu. Admin sửa, app đọc bảng này cùng lúc với cấu hình.
+- **Mã file chỉ có thêm cách đọc khi có chỗ sửa:** các file đã tạo trước vẫn dùng được.
+- **Danh sách nghe lại:** mặc định chỉ hiện từ ngắn có chữ nhiều âm và các đoạn đã sửa, kèm pinyin gợi ý (pinyin-pro).
