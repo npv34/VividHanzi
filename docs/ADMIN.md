@@ -175,7 +175,11 @@ the settings page only: nothing is generated or played to learners yet.
   `tts_usage` first and gives them back when it fails, so two tabs cannot pass
   it. The page shows it only with Azure chosen. ElevenLabs is capped by the
   plan bought there: past it, the page says the quota is used up.
-- **ElevenLabs models** are read from its API once there is a key.
+- **ElevenLabs models** are read from its API once there is a key. A key
+  without the Models permission gets the usual models listed instead.
+- **Kiểm tra quyền** (ElevenLabs) tries each permission the app needs on its
+  own: Voices, Models, Text to Speech (one character) and User (the plan, with
+  the characters used). The key needs Text to Speech, Voices and Models.
 - **Deploy:** `npx supabase db push --remote` for the
   `20261221000001_tts.sql` migration, then `npx supabase functions deploy tts`.
 

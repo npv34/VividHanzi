@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { billedChars, countsAgainstLimit, failureOf, modelsRequest, parseModels, parseTtsRequest, parseVoices, providerHost, synthesizeRequest, voicesRequest } from './providers.ts'
+import { billedChars, countsAgainstLimit, ELEVENLABS_CHECKS, elevenLabsCheckRequest, failureOf, parsePlan, modelsRequest, parseModels, parseTtsRequest, parseVoices, providerHost, synthesizeRequest, voicesRequest } from './providers.ts'
 
 const azure = { provider: 'azure', azure_region: 'southeastasia', elevenlabs_model: 'eleven_multilingual_v2' } as const
 const eleven = { ...azure, provider: 'elevenlabs' } as const
@@ -13,6 +13,20 @@ describe('parseTtsRequest', () => {
     for (const bad of [null, { action: 'voices', provider: 'google' }, { action: 'generate', provider: 'azure' }, { action: 'preview', provider: 'azure', voice: 'a b', lang: 'zh', text: 'x' }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'en', text: 'x' }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'zh', text: 'x'.repeat(201) }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'zh', text: 'x', rate: 2 }]) {
       expect(parseTtsRequest(bad)).toBeNull()
     }
+  })
+})
+
+describe('ElevenLabs key check', () => {
+  it('tries each permission on its own, reading a single character, and reads the plan', () => {
+    expect(ELEVENLABS_CHECKS.map((c) => elevenLabsCheckRequest(c, 'K', 'eleven_multilingual_v2').url)).toEqual([
+      'https://api.elevenlabs.io/v1/voices',
+      'https://api.elevenlabs.io/v1/models',
+      'https://api.elevenlabs.io/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM?output_format=mp3_22050_32',
+      'https://api.elevenlabs.io/v1/user/subscription',
+    ])
+    expect(JSON.parse(elevenLabsCheckRequest('speech', 'K', 'm').init.body!)).toEqual({ text: '好', model_id: 'm' })
+    expect(parsePlan({ tier: 'free', character_count: 120, character_limit: 10000, extra: 1 })).toEqual({ tier: 'free', used: 120, limit: 10000 })
+    expect(parsePlan({ tier: 'free' })).toBeNull()
   })
 })
 

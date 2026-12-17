@@ -6,7 +6,7 @@ import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
 import {
-  getKeyStatus, getMonthUsage, getTtsSettings, listModels, listVoices, previewVoice, saveTtsSettings, setTtsKey, TtsError,
+  checkElevenLabs, getKeyStatus, getMonthUsage, getTtsSettings, listModels, listVoices, previewVoice, saveTtsSettings, setTtsKey, TtsError,
   type KeyStatus, type Model, type ProviderId, type TtsSettings, type Voice,
 } from './ttsApi.ts'
 
@@ -167,6 +167,19 @@ function ProviderRow({ client, provider, chosen, onChoose, keyStatus, onKeyChang
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [check, setCheck] = useState<string | null>(null)
+  const [permissions, setPermissions] = useState<Awaited<ReturnType<typeof checkElevenLabs>> | null>(null)
+  const checkPermissions = async () => {
+    setBusy(true)
+    setPermissions(null)
+    setCheck(null)
+    try {
+      setPermissions(await checkElevenLabs(client))
+    } catch (error) {
+      setCheck(errorText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
   const run = async (action: () => Promise<void>, done: string) => {
     setBusy(true)
     try {
@@ -212,6 +225,11 @@ function ProviderRow({ client, provider, chosen, onChoose, keyStatus, onKeyChang
             <Button variant="secondary" disabled={busy} onClick={() => void test()}>
               {t.keyTest}
             </Button>
+            {provider === 'elevenlabs' && (
+              <Button variant="secondary" disabled={busy} onClick={() => void checkPermissions()}>
+                {t.permissionsCheck}
+              </Button>
+            )}
             <Button variant="danger-quiet" disabled={busy} onClick={() => void run(() => setTtsKey(client, provider, null), t.keyRemoved)}>
               {t.keyRemove}
             </Button>
@@ -242,6 +260,21 @@ function ProviderRow({ client, provider, chosen, onChoose, keyStatus, onKeyChang
         <p role="status" className="text-sm">
           {check}
         </p>
+      )}
+      {permissions && (
+        <div role="status" aria-label={t.permissionsTitle} className="flex flex-col gap-1 text-sm">
+          <ul className="flex flex-col gap-1">
+            {permissions.results.map(({ check: name, ok, failure }) => (
+              <li key={name}>
+                <span aria-hidden="true" className={ok ? 'text-success' : 'text-danger'}>
+                  {ok ? '✓ ' : '✗ '}
+                </span>
+                {t.permissionNames[name]}: {ok ? t.permissionOk : t.errors[failure ?? 'provider_error']}
+              </li>
+            ))}
+          </ul>
+          {permissions.plan && <p>{t.plan(permissions.plan.tier, permissions.plan.used, permissions.plan.limit)}</p>}
+        </div>
       )}
     </div>
   )
@@ -319,16 +352,32 @@ function Voices({ client, form, setForm, hasKey }: { client: SupabaseClient; for
   )
 }
 
+/** Used when the key may not list models (no Models permission): ElevenLabs' usual ones, all reading Chinese and Vietnamese. */
+const KNOWN_MODELS: Model[] = [
+  { id: 'eleven_multilingual_v2', name: 'Eleven Multilingual v2', zh: true, vi: true },
+  { id: 'eleven_v3', name: 'Eleven v3', zh: true, vi: true },
+  { id: 'eleven_turbo_v2_5', name: 'Eleven Turbo v2.5', zh: true, vi: true },
+  { id: 'eleven_flash_v2_5', name: 'Eleven Flash v2.5', zh: true, vi: true },
+]
+
 /** ElevenLabs' models, read from its API once there is a key; the saved one stays listed. */
 function ModelSelect({ client, hasKey, value, onChange }: { client: SupabaseClient; hasKey: boolean; value: string; onChange: (value: string) => void }) {
   const [models, setModels] = useState<Model[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [fallback, setFallback] = useState(false)
   useEffect(() => {
     if (!hasKey) return
     let cancelled = false
     listModels(client).then(
       (list) => !cancelled && setModels(list),
-      (e) => !cancelled && setError(errorText(e)),
+      (e) => {
+        if (cancelled) return
+        // Not a reason to block the choice: the usual models are listed instead
+        if (e instanceof TtsError && e.code === 'missing_permission') {
+          setFallback(true)
+          setModels(KNOWN_MODELS)
+        } else setError(errorText(e))
+      },
     )
     return () => {
       cancelled = true
@@ -346,6 +395,8 @@ function ModelSelect({ client, hasKey, value, onChange }: { client: SupabaseClie
         <p role="alert" className="text-sm text-danger">
           {error}
         </p>
+      ) : fallback ? (
+        <p className="text-sm text-ink-muted">{t.modelsFallback}</p>
       ) : (
         !models && <p className="text-sm text-ink-muted">{t.modelsLoading}</p>
       )}

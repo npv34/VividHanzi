@@ -108,6 +108,16 @@ describe('AiVoicePage', () => {
     expect(fake.calls).toContainEqual({ type: 'invoke', name: 'tts', args: { action: 'models', provider: 'elevenlabs' } })
   })
 
+  it('without the Models permission, lists the usual models instead of an error', async () => {
+    const keys = [{ provider: 'elevenlabs', last4: 'abcd', updated_at: '2026-12-17T08:00:00Z' }]
+    const refused = { error: Object.assign(new Error('x'), { context: new Response(JSON.stringify({ error: 'missing_permission' }), { status: 502 }) }) as never }
+    setup({ keys, tts: (body) => ((body as { action: string }).action === 'models' ? refused : { data: { voices } }) })
+    const select = await screen.findByLabelText('Mẫu giọng (model)')
+    await waitFor(() => expect(within(select).getAllByRole('option')).toHaveLength(4))
+    expect(screen.getByText(text.tts.modelsFallback)).toBeInTheDocument()
+    expect(screen.queryByText(/Khoá thiếu quyền/)).not.toBeInTheDocument()
+  })
+
   it('without an ElevenLabs key, keeps the saved model and asks for a key', async () => {
     setup()
     const select = await screen.findByLabelText('Mẫu giọng (model)')
@@ -124,6 +134,31 @@ describe('AiVoicePage', () => {
     expect(screen.queryByRole('heading', { name: 'Giới hạn ký tự Azure' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Giới hạn ký tự mỗi tháng')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Tốc độ đọc chậm')).toBeInTheDocument()
+  })
+
+  it('checks each permission of the ElevenLabs key and shows the plan', async () => {
+    const user = userEvent.setup()
+    const keys = [{ provider: 'elevenlabs', last4: 'abcd', updated_at: '2026-12-17T08:00:00Z' }]
+    const check = {
+      results: [
+        { check: 'voices', ok: false, failure: 'missing_permission' },
+        { check: 'models', ok: true },
+        { check: 'speech', ok: false, failure: 'free_tier_blocked' },
+        { check: 'plan', ok: true },
+      ],
+      plan: { tier: 'free', used: 120, limit: 10000 },
+    }
+    setup({ keys, tts: (body) => ({ check: { data: check }, models: { data: { models: [] } } })[(body as { action: string }).action as 'check'] ?? { data: { voices } } })
+    const eleven = (await screen.findByRole('radio', { name: 'ElevenLabs' })).closest('div')!
+    await user.click(within(eleven).getByRole('button', { name: 'Kiểm tra quyền' }))
+    const report = await within(eleven).findByRole('status', { name: 'Quyền của khoá ElevenLabs' })
+    expect(within(report).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '✗ Đọc danh sách giọng (Voices): ' + text.tts.errors.missing_permission,
+      '✓ Đọc danh sách model (Models): có quyền',
+      '✗ Đọc văn bản (Text to Speech, tốn 1 ký tự): ' + text.tts.errors.free_tier_blocked,
+      '✓ Xem gói tài khoản (User): có quyền',
+    ])
+    expect(report).toHaveTextContent('Gói ElevenLabs: free. Đã dùng 120 / 10.000 ký tự trong kỳ. Gói miễn phí thường bị chặn')
   })
 
   it('without a key for the chosen provider, asks for one', async () => {

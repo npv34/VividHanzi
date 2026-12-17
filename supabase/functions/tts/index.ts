@@ -2,7 +2,7 @@
 // (also the key check) and a short preview. Generation comes in the next step.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { readJsonBody } from '../_shared/readBody.ts'
-import { billedChars, countsAgainstLimit, failureOf, modelsRequest, parseModels, type Failure, parseTtsRequest, parseVoices, synthesizeRequest, voicesRequest, type HttpRequest } from './providers.ts'
+import { billedChars, countsAgainstLimit, ELEVENLABS_CHECKS, elevenLabsCheckRequest, failureOf, modelsRequest, parseModels, parsePlan, type CheckResult, type Failure, type Plan, parseTtsRequest, parseVoices, synthesizeRequest, voicesRequest, type HttpRequest } from './providers.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -57,6 +57,22 @@ Deno.serve(async (request: Request) => {
   if (typeof key !== 'string' || key === '') return respond(409, { error: 'no_key' })
   // The provider asked about, with the saved region and model
   const target = { ...settings, provider: parsed.provider }
+
+  if (parsed.action === 'check') {
+    const results: CheckResult[] = []
+    let plan: Plan | null = null
+    for (const check of ELEVENLABS_CHECKS) {
+      const res = await call(elevenLabsCheckRequest(check, key, settings.elevenlabs_model), `check ${check}`)
+      if (!(res instanceof Response)) {
+        results.push({ check, ok: false, failure: res.failure })
+        continue
+      }
+      if (check === 'plan') plan = parsePlan(await res.json().catch(() => null))
+      else await res.body?.cancel()
+      results.push({ check, ok: true })
+    }
+    return respond(200, { results, plan })
+  }
 
   if (parsed.action === 'models') {
     const res = await call(modelsRequest(key), 'models')
