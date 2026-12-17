@@ -208,7 +208,11 @@ async function playOne(line: ClipLine, index: number, events: Events, live: () =
       let frame = 0
       const follow = () => {
         const ms = element.currentTime * 1000
-        while (next < starts.length && starts[next]!.ms <= ms) events.onBoundary?.(index, starts[next++]!.at)
+        while (next < starts.length && starts[next]!.ms <= ms) {
+          // Moved on outside the call: `onBoundary?.(…)` skips its arguments when there is none, and the loop would never end
+          const { at } = starts[next++]!
+          events.onBoundary?.(index, at)
+        }
         if (next < starts.length && !element.paused) frame = requestAnimationFrame(follow)
       }
       const settle = (outcome: 'played' | 'missing' | 'cut') => {
