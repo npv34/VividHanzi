@@ -80,6 +80,17 @@ describe('clip player', () => {
     await vi.waitFor(() => expect(onEnd).toHaveBeenCalledWith(true))
   })
 
+  it('plays a file with timings when nobody follows the words (a listen button), and ends', async () => {
+    const key = (await keyOf('你'))!
+    files[fileUrl(key, 'mp3')] = 'mp3'
+    files[fileUrl(key, 'json')] = JSON.stringify({ v: 1, chars: ['你'], startMs: [0] })
+    const onEnd = vi.fn()
+    playLines([{ clip: { lang: 'zh', text: '你', role: 'zh' }, slow: false }], onEnd, {}, () => {})
+    await vi.waitFor(() => expect(FakeAudio.last.played).toHaveLength(1))
+    FakeAudio.last.end()
+    await vi.waitFor(() => expect(onEnd).toHaveBeenCalledWith(true))
+  })
+
   it('hands a line without a file to the device voice, and goes on', async () => {
     const key = (await keyOf('再见', 'male'))!
     files[fileUrl(key, 'mp3')] = 'mp3'
