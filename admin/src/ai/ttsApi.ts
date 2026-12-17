@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Model, ProviderId, Voice } from '../../../supabase/functions/tts/providers.ts'
+import type { CheckResult, Model, Plan, ProviderId, Voice } from '../../../supabase/functions/tts/providers.ts'
 import { toAdminApiError } from '../lib/apiError.ts'
 
-export type { Model, ProviderId, Voice }
+export type { CheckResult, Model, Plan, ProviderId, Voice }
 
 /** The tts_settings row the admin edits. */
 export type TtsSettings = {
@@ -84,6 +84,12 @@ export async function listVoices(client: SupabaseClient, provider: ProviderId): 
   const data = await invokeTts(client, { action: 'voices', provider })
   const voices = (data as { voices?: unknown } | null)?.voices
   return Array.isArray(voices) ? (voices as Voice[]) : []
+}
+
+/** Each permission the app needs from an ElevenLabs key, tried on its own, and the account's plan. */
+export async function checkElevenLabs(client: SupabaseClient): Promise<{ results: CheckResult[]; plan: Plan | null }> {
+  const data = (await invokeTts(client, { action: 'check', provider: 'elevenlabs' })) as { results?: unknown; plan?: unknown } | null
+  return { results: Array.isArray(data?.results) ? (data.results as CheckResult[]) : [], plan: (data?.plan as Plan | null) ?? null }
 }
 
 /** ElevenLabs' text-to-speech models, those reading Chinese and Vietnamese first. */

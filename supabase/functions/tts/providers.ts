@@ -14,6 +14,7 @@ export type Model = { id: string; name: string; zh: boolean; vi: boolean }
 export type TtsRequest =
   | { action: 'voices'; provider: ProviderId }
   | { action: 'models'; provider: 'elevenlabs' }
+  | { action: 'check'; provider: 'elevenlabs' }
   | { action: 'preview'; provider: ProviderId; voice: string; lang: 'zh' | 'vi'; text: string; rate: number }
 
 export const PREVIEW_MAX = 200
@@ -25,7 +26,7 @@ export function parseTtsRequest(body: unknown): TtsRequest | null {
   const { action, provider, voice, lang, text, rate } = body as Record<string, unknown>
   if (!PROVIDERS.includes(provider as ProviderId)) return null
   if (action === 'voices') return { action, provider: provider as ProviderId }
-  if (action === 'models') return provider === 'elevenlabs' ? { action, provider } : null
+  if (action === 'models' || action === 'check') return provider === 'elevenlabs' ? { action, provider } : null
   if (action !== 'preview') return null
   if (typeof voice !== 'string' || !VOICE_ID.test(voice) || (lang !== 'zh' && lang !== 'vi')) return null
   if (typeof text !== 'string' || text.trim() === '' || text.length > PREVIEW_MAX) return null
@@ -57,6 +58,33 @@ export function voicesRequest(settings: ProviderSettings, key: string): HttpRequ
   return settings.provider === 'azure'
     ? { url: `https://${host}/cognitiveservices/voices/list`, init: { method: 'GET', headers: { 'Ocp-Apim-Subscription-Key': key } } }
     : { url: `https://${host}/v1/voices`, init: { method: 'GET', headers: { 'xi-api-key': key } } }
+}
+
+/**
+ * What the app needs an ElevenLabs key to do, each tried on its own: listing voices and models,
+ * reading (one character, the cheapest call that needs that permission) and the account's plan.
+ */
+export const ELEVENLABS_CHECKS = ['voices', 'models', 'speech', 'plan'] as const
+export type ElevenLabsCheck = (typeof ELEVENLABS_CHECKS)[number]
+export type CheckResult = { check: ElevenLabsCheck; ok: boolean; failure?: Failure }
+export type Plan = { tier: string; used: number; limit: number }
+
+export function elevenLabsCheckRequest(check: ElevenLabsCheck, key: string, model: string): HttpRequest {
+  const get = (path: string) => ({ url: `https://api.elevenlabs.io${path}`, init: { method: 'GET', headers: { 'xi-api-key': key } } })
+  if (check === 'voices') return get('/v1/voices')
+  if (check === 'models') return get('/v1/models')
+  if (check === 'plan') return get('/v1/user/subscription')
+  // A premade voice every account has (Rachel): only the permission is tested, not a voice choice
+  return {
+    url: 'https://api.elevenlabs.io/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM?output_format=mp3_22050_32',
+    init: { method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, body: JSON.stringify({ text: '好', model_id: model }) },
+  }
+}
+
+export function parsePlan(reply: unknown): Plan | null {
+  const r = reply as { tier?: unknown; character_count?: unknown; character_limit?: unknown } | null
+  if (typeof r?.tier !== 'string' || typeof r.character_count !== 'number' || typeof r.character_limit !== 'number') return null
+  return { tier: r.tier, used: r.character_count, limit: r.character_limit }
 }
 
 export function modelsRequest(key: string): HttpRequest {
