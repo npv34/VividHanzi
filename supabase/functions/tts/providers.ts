@@ -40,6 +40,9 @@ export function billedChars(provider: ProviderId, text: string): number {
   return [...text].reduce((n, c) => n + (/\p{Script=Han}/u.test(c) ? 2 : 1), 0)
 }
 
+/** Only Azure readings count against the monthly limit set here: ElevenLabs is capped by the plan bought there. */
+export const countsAgainstLimit = (provider: ProviderId): boolean => provider === 'azure'
+
 /** The only host the key is sent to, for each provider. */
 export function providerHost(settings: ProviderSettings): string {
   if (settings.provider === 'elevenlabs') return 'api.elevenlabs.io'

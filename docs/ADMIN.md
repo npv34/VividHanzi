@@ -170,9 +170,12 @@ the settings page only: nothing is generated or played to learners yet.
   service role may call. There is no `supabase secrets set` step.
 - **Kiểm tra khoá** lists the provider's Chinese and Vietnamese voices: a wrong
   key or region says so.
-- **Nghe thử** reads a short sample in the chosen voice. It counts against the
-  monthly limit (`tts_usage`), which is reserved before each call and given
-  back when the call fails, so two tabs cannot pass it.
+- **Nghe thử** reads a short sample in the chosen voice.
+- **Monthly limit, Azure only:** each Azure call reserves its characters in
+  `tts_usage` first and gives them back when it fails, so two tabs cannot pass
+  it. The page shows it only with Azure chosen. ElevenLabs is capped by the
+  plan bought there: past it, the page says the quota is used up.
+- **ElevenLabs models** are read from its API once there is a key.
 - **Deploy:** `npx supabase db push --remote` for the
   `20261221000001_tts.sql` migration, then `npx supabase functions deploy tts`.
 

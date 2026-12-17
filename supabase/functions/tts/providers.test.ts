@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { billedChars, failureOf, modelsRequest, parseModels, parseTtsRequest, parseVoices, providerHost, synthesizeRequest, voicesRequest } from './providers.ts'
+import { billedChars, countsAgainstLimit, failureOf, modelsRequest, parseModels, parseTtsRequest, parseVoices, providerHost, synthesizeRequest, voicesRequest } from './providers.ts'
 
 const azure = { provider: 'azure', azure_region: 'southeastasia', elevenlabs_model: 'eleven_multilingual_v2' } as const
 const eleven = { ...azure, provider: 'elevenlabs' } as const
@@ -64,6 +64,11 @@ describe('providers', () => {
     const vi = synthesizeRequest(eleven, 'K', 'v1', 'vi', 'Xin chào', 1)
     expect(vi.url).toBe('https://api.elevenlabs.io/v1/text-to-speech/v1?output_format=mp3_44100_64')
     expect(JSON.parse(vi.init.body!)).toEqual({ text: 'Xin chào', model_id: 'eleven_multilingual_v2' })
+  })
+
+  it('apply the monthly limit to Azure only', () => {
+    expect(countsAgainstLimit('azure')).toBe(true)
+    expect(countsAgainstLimit('elevenlabs')).toBe(false)
   })
 
   it('count characters as they are billed, and say what a failure means', () => {

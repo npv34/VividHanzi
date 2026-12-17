@@ -115,6 +115,17 @@ describe('AiVoicePage', () => {
     expect(screen.getByText('Nhập khoá ElevenLabs để lấy danh sách model.')).toBeInTheDocument()
   })
 
+  it('shows the monthly limit for Azure only', async () => {
+    const user = userEvent.setup()
+    setup()
+    expect(await screen.findByRole('heading', { name: 'Giới hạn ký tự Azure' })).toBeInTheDocument()
+    expect(screen.getByText('Tháng này: 0 / 450.000 ký tự')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'ElevenLabs' }))
+    expect(screen.queryByRole('heading', { name: 'Giới hạn ký tự Azure' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Giới hạn ký tự mỗi tháng')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Tốc độ đọc chậm')).toBeInTheDocument()
+  })
+
   it('without a key for the chosen provider, asks for one', async () => {
     setup({ keys: [] })
     expect(await screen.findByText('Nhập khoá của nhà cung cấp đang chọn để xem danh sách giọng.')).toBeInTheDocument()

@@ -132,14 +132,18 @@ function VoiceSettings({ client }: { client: SupabaseClient }) {
         <Voices key={`${form.provider}:${keyOf(form.provider)?.updated_at ?? ''}`} client={client} form={form} setForm={setForm} hasKey={keyOf(form.provider) !== undefined} />
 
         <section className={box}>
-          <h2 className="font-semibold">{t.usageTitle}</h2>
-          <p>{usage === null ? '…' : t.usage(usage, saved.monthly_char_limit)}</p>
-          <div className="flex flex-wrap gap-4">
-            <NumberField label={t.limit} value={form.monthly_char_limit} step={1000} onChange={(monthly_char_limit) => setForm({ ...form, monthly_char_limit })} invalid={!limitValid} />
-            <NumberField label={t.slowRate} value={form.slow_rate} step={0.05} onChange={(slow_rate) => setForm({ ...form, slow_rate })} invalid={!rateValid} />
-          </div>
-          <p className="text-sm text-ink-muted">{t.limitHint}</p>
+          <NumberField label={t.slowRate} value={form.slow_rate} step={0.05} onChange={(slow_rate) => setForm({ ...form, slow_rate })} invalid={!rateValid} />
         </section>
+
+        {/* ElevenLabs is capped by the plan bought there: the limit is Azure's only */}
+        {form.provider === 'azure' && (
+          <section className={box}>
+            <h2 className="font-semibold">{t.usageTitle}</h2>
+            <p>{usage === null ? '…' : t.usage(usage, saved.monthly_char_limit)}</p>
+            <NumberField label={t.limit} value={form.monthly_char_limit} step={1000} onChange={(monthly_char_limit) => setForm({ ...form, monthly_char_limit })} invalid={!limitValid} />
+            <p className="text-sm text-ink-muted">{t.limitHint}</p>
+          </section>
+        )}
       </div>
     </>
   )

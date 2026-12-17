@@ -2,7 +2,7 @@
 // (also the key check) and a short preview. Generation comes in the next step.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { readJsonBody } from '../_shared/readBody.ts'
-import { billedChars, failureOf, modelsRequest, parseModels, type Failure, parseTtsRequest, parseVoices, synthesizeRequest, voicesRequest, type HttpRequest } from './providers.ts'
+import { billedChars, countsAgainstLimit, failureOf, modelsRequest, parseModels, type Failure, parseTtsRequest, parseVoices, synthesizeRequest, voicesRequest, type HttpRequest } from './providers.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -70,14 +70,18 @@ Deno.serve(async (request: Request) => {
     return respond(200, { voices: parseVoices(parsed.provider, await res.json().catch(() => null)) })
   }
 
-  // Preview: counted against the month like any reading, given back if it fails
+  // Preview: on Azure, counted against the month like any reading, given back if it fails.
+  // ElevenLabs is capped by the plan bought there (quota_exceeded), so it has no limit here.
+  const counted = countsAgainstLimit(parsed.provider)
   const chars = billedChars(parsed.provider, parsed.text)
-  const { data: used, error: reserveError } = await admin.rpc('reserve_tts_chars', { p_chars: chars })
-  if (reserveError) return respond(500, { error: 'server_error' })
-  if (used === null) return respond(429, { error: 'monthly_limit' })
+  if (counted) {
+    const { data: used, error: reserveError } = await admin.rpc('reserve_tts_chars', { p_chars: chars })
+    if (reserveError) return respond(500, { error: 'server_error' })
+    if (used === null) return respond(429, { error: 'monthly_limit' })
+  }
   const res = await call(synthesizeRequest(target, key, parsed.voice, parsed.lang, parsed.text, parsed.rate), 'preview')
   if (!(res instanceof Response)) {
-    await admin.rpc('release_tts_chars', { p_chars: chars })
+    if (counted) await admin.rpc('release_tts_chars', { p_chars: chars })
     return respond(502, { error: res.failure })
   }
   return respond(200, { audio: toBase64(new Uint8Array(await res.arrayBuffer())), type: 'audio/mpeg' })
