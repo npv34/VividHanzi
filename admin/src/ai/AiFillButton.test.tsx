@@ -112,6 +112,6 @@ describe('AiFillButton', () => {
     const user = userEvent.setup()
     renderButton(3, [failWith('no_provider')])
     await user.click(screen.getByRole('button', { name: 'AI hoàn thiện nội dung' }))
-    expect(await errorToast().findByText('Chưa cấu hình AI (admin vào trang AI).')).toBeInTheDocument()
+    expect(await errorToast().findByText('Chưa cấu hình AI (admin vào Cấu hình AI › Nhà cung cấp AI).')).toBeInTheDocument()
   })
 })

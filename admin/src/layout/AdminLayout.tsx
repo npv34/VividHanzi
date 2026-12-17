@@ -92,9 +92,21 @@ export function AdminLayout() {
               <NavLink to="/users" className={linkClasses}>
                 {text.navUsers}
               </NavLink>
-              <NavLink to="/ai" className={linkClasses}>
-                {text.navAi}
-              </NavLink>
+              <p className="mt-1 px-3 py-2 font-medium text-ink">{text.navAi}</p>
+              {/* The parts of Cấu hình AI, set in under it */}
+              <div className="ml-3 flex flex-col gap-1 border-l border-line pl-2">
+                {(
+                  [
+                    ['/ai/providers', text.navAiProviders],
+                    ['/ai/usage', text.navAiUsage],
+                    ['/ai/learners', text.navAiLearners],
+                  ] as const
+                ).map(([to, label]) => (
+                  <NavLink key={to} to={to} className={linkClasses}>
+                    {label}
+                  </NavLink>
+                ))}
+              </div>
               <NavLink to="/sounds" className={linkClasses}>
                 {text.navSounds}
               </NavLink>
