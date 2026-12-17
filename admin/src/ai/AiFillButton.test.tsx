@@ -28,7 +28,7 @@ describe('AiFillButton', () => {
   it('is disabled with a hint when nothing is blank', () => {
     renderButton(0, [])
     expect(screen.getByRole('button', { name: 'AI hoàn thiện nội dung' })).toBeDisabled()
-    expect(screen.getByText('Không còn ô tiếng Việt nào trống')).toBeInTheDocument()
+    expect(screen.getByText('Không còn ô nào trống')).toBeInTheDocument()
   })
 
   it('keeps what earlier batches filled when a later one hits the daily limit', async () => {

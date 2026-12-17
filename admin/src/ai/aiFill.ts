@@ -89,6 +89,11 @@ export function topicSetBlanks(
   describe: (id: StudyItemId) => { zh: string; pinyin?: string } | undefined,
 ): AiFillItem[] {
   const items: AiFillItem[] = []
+  // The name and description are translated from their English, like a grammar title
+  for (const field of ['name', 'description'] as const) {
+    const en = content[field].en?.trim()
+    if (isBlank(content[field].vi) && en && en.length <= LIMITS.en) items.push({ id: field, zh: content.icon.trim() || '主题', en })
+  }
   for (const id of new Set(content.itemIds)) {
     if (!isBlank(content.meanings[id]?.vi)) continue
     const info = describe(id)
@@ -100,14 +105,33 @@ export function topicSetBlanks(
 
 export function applyTopicSetFill(content: TopicSetContent, results: AiFillResult[]): { content: TopicSetContent; filled: number } {
   const meanings = { ...content.meanings }
+  const fields = { name: content.name, description: content.description }
   const filled = applyEach(results, (id, vi) => {
+    if (id === 'name' || id === 'description') {
+      if (!isBlank(fields[id].vi)) return false
+      fields[id] = { ...fields[id], vi }
+      return true
+    }
     if (!id.startsWith('item:')) return false
     const itemId = id.slice(5) as StudyItemId
     if (!content.itemIds.includes(itemId) || !isBlank(meanings[itemId]?.vi)) return false
     meanings[itemId] = { ...meanings[itemId], vi }
     return true
   })
-  return { content: filled === 0 ? content : { ...content, meanings }, filled }
+  return { content: filled === 0 ? content : { ...content, ...fields, meanings }, filled }
+}
+
+/** Blank English meanings, taken from the dictionary (no AI needed): what the editor shows beside each word. */
+export function topicSetEnglishBlanks(content: TopicSetContent, englishOf: (id: StudyItemId) => string | undefined): StudyItemId[] {
+  return [...new Set(content.itemIds)].filter((id) => isBlank(content.meanings[id]?.en) && !isBlank(englishOf(id)))
+}
+
+export function fillTopicSetEnglish(content: TopicSetContent, englishOf: (id: StudyItemId) => string | undefined): { content: TopicSetContent; filled: number } {
+  const ids = topicSetEnglishBlanks(content, englishOf)
+  if (ids.length === 0) return { content, filled: 0 }
+  const meanings = { ...content.meanings }
+  for (const id of ids) meanings[id] = { vi: meanings[id]?.vi ?? '', en: englishOf(id)!.trim() }
+  return { content: { ...content, meanings }, filled: ids.length }
 }
 
 const sizeOf = (item: AiFillItem) => item.zh.length + (item.pinyin?.length ?? 0) + (item.context?.length ?? 0)

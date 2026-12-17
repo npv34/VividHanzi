@@ -823,7 +823,7 @@ export const text = {
     fillButton: 'AI hoàn thiện nội dung',
     filling: 'AI đang hoàn thiện nội dung…',
     working: (done: number, total: number) => `AI đang hoàn thiện nội dung… ${done}/${total} ô`,
-    nothingToFill: 'Không còn ô tiếng Việt nào trống',
+    nothingToFill: 'Không còn ô nào trống',
     progress: (done: number, total: number) => `Đã điền ${done}/${total} ô`,
     errors: {
       daily_limit: 'Đã hết lượt AI hôm nay.',

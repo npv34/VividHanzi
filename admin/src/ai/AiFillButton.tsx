@@ -17,9 +17,12 @@ type Props = {
   /** Another AI run is going on the same page */
   disabled?: boolean
   onRunningChange?: (running: boolean) => void
+  /** Blanks filled without the AI (from the dictionary), first: how many, and how. */
+  local?: { count: number; fill: () => number }
 }
 
-export function AiFillButton({ kind, blanks, onResults, disabled = false, onRunningChange }: Props) {
+export function AiFillButton({ kind, blanks, onResults, disabled = false, onRunningChange, local }: Props) {
+  const total = blanks.length + (local?.count ?? 0)
   const auth = useAdminAuth()
   const toast = useToast()
   const [running, setRunning] = useState(false)
@@ -43,10 +46,9 @@ export function AiFillButton({ kind, blanks, onResults, disabled = false, onRunn
   const client = auth.client
 
   const run = async () => {
-    const total = blanks.length
-    let filled = 0
+    let filled = local?.fill() ?? 0
     setRunning(true)
-    setProgress(text.ai.working(0, total))
+    setProgress(text.ai.working(filled, total))
     try {
       for (const batch of chunkItems(blanks)) {
         if (!mounted.current) return
@@ -72,10 +74,10 @@ export function AiFillButton({ kind, blanks, onResults, disabled = false, onRunn
 
   return (
     <>
-      <Button variant="secondary" disabled={running || disabled || blanks.length === 0} aria-busy={running} onClick={() => void run()}>
+      <Button variant="secondary" disabled={running || disabled || total === 0} aria-busy={running} onClick={() => void run()}>
         {running ? text.ai.filling : text.ai.fillButton}
       </Button>
-      {blanks.length === 0 && !progress && <span className="text-sm text-ink-muted">{text.ai.nothingToFill}</span>}
+      {total === 0 && !progress && <span className="text-sm text-ink-muted">{text.ai.nothingToFill}</span>}
       {progress && (
         <p role="status" className="text-ink-muted">
           {progress}
