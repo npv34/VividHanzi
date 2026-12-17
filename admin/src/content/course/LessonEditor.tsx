@@ -12,6 +12,7 @@ import { text } from '../../text.ts'
 import { contentTitle, listContent } from '../contentApi.ts'
 import { useAnnotate } from '../reading/pinyinEngine.ts'
 import { ReadingParagraphs } from '../reading/ReadingParagraphs.tsx'
+import { SpeakerVoices } from './SpeakerVoices.tsx'
 import { ReadingTextInput } from '../reading/ReadingTextInput.tsx'
 import { TopicSetItems } from '../topicSet/TopicSetItems.tsx'
 import { Tabs } from '../../components/Tabs.tsx'
@@ -222,6 +223,18 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
             annotate={annotate}
             onAddToVocabulary={addToVocabulary}
             isInVocabulary={(word) => dialogue.vocabulary.some((v) => sameWord(v, word))}
+          />
+        )}
+        {dialogue && (
+          <SpeakerVoices
+            dialogue={dialogue}
+            onChange={(speakers) =>
+              patch((current) => {
+                if (!current.dialogue) return {}
+                const { speakers: _old, ...rest } = current.dialogue
+                return { dialogue: speakers ? { ...rest, speakers } : rest }
+              })
+            }
           />
         )}
         {showInput && (

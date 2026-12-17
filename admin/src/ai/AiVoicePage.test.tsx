@@ -18,24 +18,66 @@ const voices = [
 const successToast = () => within(screen.getByRole('status', { name: text.toast.successRegion }))
 const errorToast = () => within(screen.getByRole('alert', { name: text.toast.errorRegion }))
 
-function setup({ keys = [{ provider: 'azure', last4: 'WXYZ', updated_at: '2026-12-17T08:00:00Z' }] as unknown[], tts = (() => ({ data: { voices } })) as (b: unknown) => { data?: unknown; error?: { code: string; message: string } } } = {}) {
+function setup({ published = [] as unknown[], files = [] as string[], savedSettings = settings as Record<string, unknown>, keys = [{ provider: 'azure', last4: 'WXYZ', updated_at: '2026-12-17T08:00:00Z' }] as unknown[], tts = (() => ({ data: { voices } })) as (b: unknown) => { data?: unknown; error?: { code: string; message: string } } } = {}) {
   const updates: unknown[] = []
   const keyCalls: unknown[] = []
   const fake = createFakeSupabase({
     session: { userId: 'me', email: 'me@example.com' },
     role: 'admin',
-    tables: { tts_settings: [settings], tts_usage: [] },
+    tables: { tts_settings: [savedSettings], tts_usage: [], content_published: published },
     rpc: { tts_key_status: () => ({ data: keys }), set_tts_key: (args) => (keyCalls.push(args), { data: null }) },
     functions: { tts: tts },
   })
   const from = fake.from.bind(fake)
   fake.from = ((table: string) =>
     table === 'tts_settings' ? Object.assign(from(table) as object, { update: (v: unknown) => ({ eq: async () => (updates.push(v), { error: null }) }) }) : from(table)) as unknown as typeof fake.from
+  ;(fake as unknown as { storage: unknown }).storage = { from: () => ({ list: async (_: string, { offset }: { offset: number }) => ({ data: offset === 0 ? files.map((name) => ({ name })) : [], error: null }) }) }
   renderAdmin('/ai/voice', fake)
   return { fake, updates, keyCalls }
 }
 
 afterEach(() => vi.unstubAllGlobals())
+
+const voiced = { ...settings, provider: 'elevenlabs', voice_zh: 'zh1', voice_dialogue_female: 'f1', voice_dialogue_male: 'm1', voice_vi: 'vi1' }
+const elevenKey = [{ provider: 'elevenlabs', last4: 'abcd', updated_at: '2026-12-17T08:00:00Z' }]
+const topic = { kind: 'topic_set', data: { name: { vi: 'Ăn' }, description: { vi: 'x' }, icon: '食', itemIds: ['word:茶', 'word:水'], meanings: {} } }
+
+describe('lesson audio', () => {
+  it('counts the clips with a file and makes the rest, a few per call', async () => {
+    const user = userEvent.setup()
+    const { clipKey } = await import('../../../supabase/functions/tts/clipKey.ts')
+    const done = await clipKey({ ...voiced, provider: 'elevenlabs' } as never, { lang: 'zh', text: '茶', role: 'zh', slow: false })
+    const { fake } = setup({
+      savedSettings: voiced, keys: elevenKey, published: [topic], files: [`${done}.mp3`, `${done}.json`],
+      tts: (body) => ((body as { action: string }).action === 'generate' ? { data: { made: 3, skipped: 0 } } : { data: { voices: [], models: [] } }),
+    })
+    expect(await screen.findByText('Nội dung đã đăng: 1 / 4 đoạn có âm thanh với giọng đang lưu.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tạo âm thanh còn thiếu (3 đoạn)' }))
+    expect(await screen.findByText('Đã tạo 3 đoạn.')).toBeInTheDocument()
+    const sent = fake.calls.filter((c) => c.type === 'invoke' && (c.args as { action: string }).action === 'generate')
+    expect(sent.map((c) => (c.args as { clips: { text: string; slow: boolean }[] }).clips.map((clip) => `${clip.text}${clip.slow ? ' chậm' : ''}`))).toEqual([['茶 chậm', '水', '水 chậm']])
+  })
+
+  it('waits for every voice the content needs, saved', async () => {
+    setup({ savedSettings: { ...voiced, voice_zh: null }, keys: elevenKey, published: [topic] })
+    expect(await screen.findByText('Chọn đủ bốn giọng rồi lưu trước.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tạo âm thanh còn thiếu/ })).not.toBeInTheDocument()
+  })
+
+  it('waits for a key', async () => {
+    setup({ savedSettings: voiced, keys: [], published: [topic] })
+    expect(await screen.findByText('Nhập khoá của nhà cung cấp đang lưu trước.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tạo âm thanh còn thiếu (4 đoạn)' })).toBeDisabled()
+  })
+
+  it('reports a failure with how many were made', async () => {
+    const user = userEvent.setup()
+    const refused = { error: Object.assign(new Error('x'), { context: new Response(JSON.stringify({ error: 'quota_exceeded', made: 1 }), { status: 502 }) }) as never }
+    setup({ savedSettings: voiced, keys: elevenKey, published: [topic], tts: (body) => ((body as { action: string }).action === 'generate' ? refused : { data: { voices: [], models: [] } }) })
+    await user.click(await screen.findByRole('button', { name: 'Tạo âm thanh còn thiếu (4 đoạn)' }))
+    expect(await screen.findByText(/^Đã tạo 1 đoạn\. Tài khoản của nhà cung cấp đã hết hạn mức ký tự\.$/)).toBeInTheDocument()
+  })
+})
 
 describe('AiVoicePage', () => {
   it('is in Cấu hình AI, with one main button, and saves the voices picked by gender', async () => {
