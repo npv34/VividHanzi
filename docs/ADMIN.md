@@ -157,6 +157,25 @@ button; a signed-out learner sees a link to sign in only while it is on.
   earlier exchanges about that block, never a name, email or user id. Questions
   and answers are not stored or logged; only the number asked per day is kept.
 
+## Speech voices (Cấu hình AI › Giọng đọc)
+
+Pre-generated speech for lessons, from Azure or ElevenLabs
+(`docs/superpowers/specs/2026-12-17-tts-audio-design.md`). This first part is
+the settings page only: nothing is generated or played to learners yet.
+
+- **Keys:** entered on the page, kept encrypted in Supabase Vault
+  (`tts_azure_key`, `tts_elevenlabs_key`). They are write-only: the page shows
+  the last 4 characters and the date, and no admin can read a key back. Only
+  the `tts` Edge Function reads them, through `tts_key()`, which only the
+  service role may call. There is no `supabase secrets set` step.
+- **Kiểm tra khoá** lists the provider's Chinese and Vietnamese voices: a wrong
+  key or region says so.
+- **Nghe thử** reads a short sample in the chosen voice. It counts against the
+  monthly limit (`tts_usage`), which is reserved before each call and given
+  back when the call fails, so two tabs cannot pass it.
+- **Deploy:** `npx supabase db push --remote` for the
+  `20261221000001_tts.sql` migration, then `npx supabase functions deploy tts`.
+
 ## Import a PDF textbook
 
 In a course, click "Nhập từ PDF", pick the file, review the outline the AI

@@ -3,6 +3,7 @@ import { useAdminAuth } from './auth/adminAuthContext.ts'
 import { RequireAdmin } from './auth/RequireAdmin.tsx'
 import { ClassDetailPage } from './classes/ClassDetailPage.tsx'
 import { ClassesPage } from './classes/ClassesPage.tsx'
+import { AiVoicePage } from './ai/AiVoicePage.tsx'
 import { AiLearnersPage, AiProvidersPage, AiUsagePage } from './ai/AiProvidersPage.tsx'
 import { SoundsPage } from './sounds/SoundsPage.tsx'
 import { ContentEditorRoute } from './content/ContentEditorRoute.tsx'
@@ -88,6 +89,7 @@ export function AdminRoutes() {
               <Route path="ai/providers" element={<RequireAdmin><AiProvidersPage /></RequireAdmin>} />
               <Route path="ai/usage" element={<RequireAdmin><AiUsagePage /></RequireAdmin>} />
               <Route path="ai/learners" element={<RequireAdmin><AiLearnersPage /></RequireAdmin>} />
+              <Route path="ai/voice" element={<RequireAdmin><AiVoicePage /></RequireAdmin>} />
               <Route
                 path="sounds"
                 element={

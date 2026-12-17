@@ -1,0 +1,76 @@
+// Supabase Edge Function (Deno). The admin's speech settings page: the provider's voices
+// (also the key check) and a short preview. Generation comes in the next step.
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { readJsonBody } from '../_shared/readBody.ts'
+import { billedChars, failureOf, parseTtsRequest, parseVoices, synthesizeRequest, voicesRequest, type HttpRequest } from './providers.ts'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const respond = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+
+/** A redirect must not carry the key to another host. Status only in the logs: the body may echo the text. */
+async function call(request: HttpRequest, label: string): Promise<Response | { status: number }> {
+  try {
+    const res = await fetch(request.url, { ...request.init, redirect: 'error', signal: AbortSignal.timeout(30_000) })
+    if (!res.ok) console.error('tts provider error', label, res.status)
+    return res.ok ? res : { status: res.status }
+  } catch (e) {
+    console.error('tts provider fetch failed', label, (e as Error)?.name)
+    return { status: 0 }
+  }
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (request.method !== 'POST') return respond(405, { error: 'method_not_allowed' })
+
+  const url = Deno.env.get('SUPABASE_URL') ?? ''
+  const caller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
+    global: { headers: { Authorization: request.headers.get('Authorization') ?? '' } },
+    auth: { persistSession: false },
+  })
+  const { data: isAdmin, error: adminError } = await caller.rpc('is_admin')
+  if (adminError || isAdmin !== true) return respond(403, { error: 'forbidden' })
+
+  const read = await readJsonBody(request)
+  if ('tooLarge' in read) return respond(413, { error: 'too_large' })
+  const parsed = parseTtsRequest(read.body)
+  if (!parsed) return respond(400, { error: 'bad_request' })
+
+  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } })
+  const { data: settings, error: settingsError } = await admin.from('tts_settings').select('provider, azure_region, elevenlabs_model').maybeSingle()
+  if (settingsError || !settings) return respond(500, { error: 'server_error' })
+  const { data: key, error: keyError } = await admin.rpc('tts_key', { p_provider: parsed.provider })
+  if (keyError) return respond(500, { error: 'server_error' })
+  if (typeof key !== 'string' || key === '') return respond(409, { error: 'no_key' })
+  // The provider asked about, with the saved region and model
+  const target = { ...settings, provider: parsed.provider }
+
+  if (parsed.action === 'voices') {
+    const res = await call(voicesRequest(target, key), 'voices')
+    if (!(res instanceof Response)) return respond(502, { error: res.status ? failureOf(res.status) : 'provider_error' })
+    return respond(200, { voices: parseVoices(parsed.provider, await res.json().catch(() => null)) })
+  }
+
+  // Preview: counted against the month like any reading, given back if it fails
+  const chars = billedChars(parsed.provider, parsed.text)
+  const { data: used, error: reserveError } = await admin.rpc('reserve_tts_chars', { p_chars: chars })
+  if (reserveError) return respond(500, { error: 'server_error' })
+  if (used === null) return respond(429, { error: 'monthly_limit' })
+  const res = await call(synthesizeRequest(target, key, parsed.voice, parsed.lang, parsed.text, parsed.rate), 'preview')
+  if (!(res instanceof Response)) {
+    await admin.rpc('release_tts_chars', { p_chars: chars })
+    return respond(502, { error: res.status ? failureOf(res.status) : 'provider_error' })
+  }
+  return respond(200, { audio: toBase64(new Uint8Array(await res.arrayBuffer())), type: 'audio/mpeg' })
+})
