@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { AccountContext } from '../features/account/accountContext.ts'
 import * as classesApi from '../features/classes/classesApi.ts'
@@ -8,6 +9,7 @@ import { saveCourseProgress } from '../features/courses/progress.ts'
 import { createFakeFetch, jsonResponse } from '../test/fakeFetch.ts'
 import { createEmptyProgress, recordAnswer } from '../features/progress/progress.ts'
 import { saveProgress } from '../features/progress/storage.ts'
+import { loadSettings } from '../features/settings/settings.ts'
 import type { ProgressData } from '../features/progress/types.ts'
 import { memoryStorage } from '../test/memoryStorage.ts'
 import { renderWithProviders } from '../test/renderWithProviders.tsx'
@@ -87,10 +89,11 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('link', { name: /invited you/ })).not.toBeInTheDocument()
   })
 
-  it("shows only Today and Today's Word to a new user with no course", async () => {
+  it("asks a new user with no course how long to study, and shows Today's Word", async () => {
     renderDashboard()
 
-    expect(screen.getByRole('progressbar', { name: 'Daily goal: 0 of 20 answers' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'How long do you want to study each day?' })).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: "Today's Word" })).toBeInTheDocument()
     expect(screen.queryByText(/^\d+ days?$/)).not.toBeInTheDocument()
     // Moved off Home: Study tab, Profile and Statistics have them
@@ -101,7 +104,6 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('progressbar', { name: /^Words:/ })).not.toBeInTheDocument()
   })
 
-  // The review button comes from CourseToday, which needs a published course: not tested here
   it('shows the streak beside the title', () => {
     const now = new Date()
     let progress = recordAnswer(createEmptyProgress(), 'word:朋友', false, now)
@@ -120,20 +122,20 @@ describe('DashboardPage', () => {
   it('offers the due review even with no published course', () => {
     renderDashboard(recordAnswer(createEmptyProgress(), 'word:朋友', false, new Date())) // due today
 
-    expect(screen.getByRole('link', { name: 'Review today' })).toHaveAttribute('href', '/study/practice?focus=review')
+    expect(screen.getByText('Words due: 1')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start review' })).toHaveAttribute('href', '/study/practice?focus=review')
   })
 
   it('offers a quick review when words are learned but none is due', () => {
     renderDashboard(recordAnswer(createEmptyProgress(), 'word:朋友', true, new Date()))
 
-    expect(screen.getByRole('link', { name: 'Quick review' })).toHaveAttribute('href', '/study/practice?focus=review')
+    expect(screen.getByRole('link', { name: 'Review more' })).toHaveAttribute('href', '/study/practice?focus=review')
   })
 
   it('offers no review before anything is learned', () => {
     renderDashboard()
 
-    expect(screen.queryByRole('link', { name: 'Quick review' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Review today' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: "Today's review" })).not.toBeInTheDocument()
   })
 
   it("shows how far today's answers are from the daily goal", () => {
@@ -145,6 +147,29 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/15 more to reach it/)).toBeInTheDocument()
   })
 
+  it('the choice of minutes sets the daily goal', async () => {
+    const storage = memoryStorage()
+    renderWithProviders(<DashboardPage />, { storage })
+    expect(screen.getByRole('radio', { name: '10 min' })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: '15 min' }))
+    expect(loadSettings(storage).dailyGoal).toBe(30)
+  })
+
+  it('shows the week: goal reached, studied, and nothing', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 16, 12) }) // a Wednesday
+    try {
+      const day = (answers: number) => ({ answers, correct: answers })
+      renderDashboard({ ...createEmptyProgress(), activity: { '2026-12-13': day(50), '2026-12-14': day(20), '2026-12-16': day(5) } })
+      const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('listitem')
+      expect(days.map((item) => item.textContent)).toEqual(['MonGoal reached', 'Tue', 'WedStudied, under the goal', 'Thu', 'Fri', 'Sat', 'Sun'])
+      expect(days[2]).toHaveAttribute('aria-current', 'date')
+      // The streak beside the title is the only day count
+      expect(screen.queryByText(/in a row/)).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("shows today's word and opens it in the dictionary", async () => {
     renderDashboard()
 
@@ -154,15 +179,15 @@ describe('DashboardPage', () => {
     expect(within(card).getByText(/^HSK [345]$/)).toBeInTheDocument()
   })
 
-  it('on day one with a course offers beginner and placement', async () => {
+  it('on day one with a course offers its first lesson and the placement test', async () => {
     renderWithProviders(<DashboardPage />, {
       storage: memoryStorage(), // no saved course progress = day one
       contentConfig,
       fetchFn: oneCourseFetch(),
     })
 
-    expect(await screen.findByRole('button', { name: "I'm a beginner" })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Placement test' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Start the first lesson' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /placement test/ })).toBeInTheDocument()
   })
 
   it('with a course in progress leads with Continue and hides the onboarding', async () => {
@@ -171,7 +196,7 @@ describe('DashboardPage', () => {
     renderWithProviders(<DashboardPage />, { storage, contentConfig, fetchFn: oneCourseFetch() })
 
     expect(await screen.findByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2')
-    expect(screen.queryByRole('button', { name: "I'm a beginner" })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start the first lesson' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /placement test/ })).not.toBeInTheDocument()
   })
 })

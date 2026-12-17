@@ -101,6 +101,13 @@ describe('ContinueCard with classes', () => {
     expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/school/lessons/l1')
   })
 
+  it('is then the only course card on Home', async () => {
+    classes([member('Lớp A', ['k2'])])
+    renderWithProviders(<><ContinueCard /><CourseToday /></>, { contentConfig: config, fetchFn })
+    expect(await screen.findByRole('link', { name: 'Continue' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start the first lesson' })).not.toBeInTheDocument()
+  })
+
   it('keeps the course being studied', async () => {
     classes([member('Lớp A', ['k2'])])
     const storage = memoryStorage()
@@ -170,8 +177,8 @@ describe('a course that needs another one first', () => {
       [/select=content_id,kind/, jsonResponse([{ content_id: 'k1', kind: 'course', slug: 'nhap-mon', version: 1 }, { content_id: 'k2', kind: 'course', slug: 'school', version: 1 }])],
       [/select=content_id,data/, jsonResponse([{ content_id: 'k1', data: { ...course('Nhập môn', 1), intro: true } }, { content_id: 'k2', data: { ...course('Khoá Trường', 2), requires: 'nhap-mon' } }])],
     ]).fetch
-    renderWithProviders(<CourseToday dueCount={0} canReview={false} />, { contentConfig: config, fetchFn: introFirst })
-    expect(await screen.findByRole('button', { name: /new|beginner/i })).toBeInTheDocument()
+    renderWithProviders(<CourseToday />, { contentConfig: config, fetchFn: introFirst })
+    expect(await screen.findByRole('button', { name: 'Start the first lesson' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /placement/i })).not.toBeInTheDocument()
   })
 
@@ -276,8 +283,8 @@ describe('a course that needs another one first', () => {
 
     it.each([false, true])('Home offers the beginner start (classes loading: %s)', async (loading) => {
       classes([], null, loading)
-      renderWithProviders(<><ContinueCard /><CourseToday dueCount={0} canReview={false} /></>, started())
-      expect(await screen.findByRole('button', { name: /new|beginner/i })).toBeInTheDocument()
+      renderWithProviders(<><ContinueCard /><CourseToday /></>, started())
+      expect(await screen.findByRole('button', { name: 'Start the first lesson' })).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Continue' })).not.toBeInTheDocument()
     })
 
@@ -300,7 +307,7 @@ describe('a course that needs another one first', () => {
     ]).fetch
     const storage = memoryStorage()
     saveCourseProgress({ intro: done('l1~d', 'l2~d') }, storage)
-    const home = renderWithProviders(<CourseToday dueCount={0} canReview={false} />, { storage, contentConfig: config, fetchFn: three })
+    const home = renderWithProviders(<CourseToday />, { storage, contentConfig: config, fetchFn: three })
     expect(await screen.findByRole('link', { name: /Khoá/ })).toHaveAttribute('href', '/courses/free')
     home.unmount()
     markCheckInShown(new Date())

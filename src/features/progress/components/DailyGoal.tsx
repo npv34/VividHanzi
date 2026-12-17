@@ -5,8 +5,8 @@ import { useSettings } from '../../settings/settingsContext.ts'
 import { useProgress } from '../progressContext.ts'
 import { getGoalStreak } from '../stats.ts'
 
-/** Today's answers against the daily goal (set in Settings), and the days in a row it was met. */
-export function DailyGoal({ now }: { now: Date }) {
+/** Today's answers against the daily goal (set in Settings), and the days in a row it was met (not where the study streak is shown: two day counts confuse). */
+export function DailyGoal({ now, withStreak = true }: { now: Date; withStreak?: boolean }) {
   const { progress } = useProgress()
   const { dailyGoal } = useSettings().settings
   const answers = progress.activity[toDateKey(now)]?.answers ?? 0
@@ -22,7 +22,7 @@ export function DailyGoal({ now }: { now: Date }) {
       <ProgressBar value={Math.min(answers, dailyGoal)} max={dailyGoal} label={`${t('goal.title')}: ${text}`} />
       <p className="text-sm text-ink-muted">
         {answers >= dailyGoal ? t('goal.met') : t('goal.remaining', { count: dailyGoal - answers })}
-        {streak > 0 && <> · {tCount(streak, 'goal.streakOne', 'goal.streak')}</>}
+        {withStreak && streak > 0 && <> · {tCount(streak, 'goal.streakOne', 'goal.streak')}</>}
       </p>
     </div>
   )

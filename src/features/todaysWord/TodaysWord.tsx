@@ -9,6 +9,9 @@ import { PinyinText } from '../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../dictionary/components/ToneHanzi.tsx'
 import { getMeanings } from '../dictionary/dictionary.ts'
 import { useMeaningLanguage } from '../settings/settingsContext.ts'
+import { speak } from '../speech/speech.ts'
+import { SpeakerIcon } from '../speech/SpeakerIcon.tsx'
+import { useCanSpeak } from '../speech/useCanSpeak.ts'
 import { createDailyWordPool, getTodaysWord, type DailyWord } from './todaysWord.ts'
 
 /**
@@ -20,6 +23,7 @@ export function TodaysWord({ now }: { now: Date }) {
   const today = toDateKey(now)
   const language = useMeaningLanguage()
   const titleId = useId()
+  const canSpeak = useCanSpeak()
 
   useEffect(() => {
     let active = true
@@ -41,11 +45,23 @@ export function TodaysWord({ now }: { now: Date }) {
       </div>
       {daily ? (
         // One line: the entry page has every meaning
-        <Link to={daily.path} className="-mx-2 mt-1 flex min-h-11 items-center gap-3 rounded-xl px-2 hover:bg-paper">
-          <ToneHanzi entry={daily.word} className="shrink-0 text-2xl" />
-          <PinyinText pinyin={daily.word.pinyin} className="shrink-0" />
-          <span className="min-w-0 truncate text-ink-muted">{getMeanings(daily.word.meanings, language)[0]}</span>
-        </Link>
+        <div className="mt-1 flex items-center gap-2">
+          <Link to={daily.path} className="-ml-2 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-2 hover:bg-paper">
+            <ToneHanzi entry={daily.word} className="shrink-0 text-2xl" />
+            <PinyinText pinyin={daily.word.pinyin} className="shrink-0" />
+            <span className="min-w-0 truncate text-ink-muted">{getMeanings(daily.word.meanings, language)[0]}</span>
+          </Link>
+          {canSpeak && (
+            <button
+              type="button"
+              aria-label={t('lesson.listen')}
+              onClick={() => speak(daily.word.hanzi)}
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-xl hover:bg-accent-soft"
+            >
+              <SpeakerIcon />
+            </button>
+          )}
+        </div>
       ) : (
         <div className="mt-1 flex min-h-11 items-center">
           <Loading label={t('todaysWord.loading')} shape="line" />

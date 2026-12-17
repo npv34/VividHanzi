@@ -1,15 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
-import { Card } from '../../components/ui/Card.tsx'
 import { Chevron, LinkRow, LinkRows } from '../../components/ui/LinkRow.tsx'
 import { PageHeader } from '../../components/ui/PageHeader.tsx'
+import { ReviewCard } from '../../features/courses/components/ReviewCard.tsx'
 import { useReviewToday } from '../../features/courses/useReviewToday.ts'
 import { useMyStudies } from '../../features/myStudies/myStudiesContext.ts'
-import { isDue, isExcluded } from '../../features/progress/progress.ts'
 import { useProgress } from '../../features/progress/progressContext.ts'
 import { getDifficultItems } from '../../features/progress/stats.ts'
-import type { StudyItemId } from '../../features/dictionary/studyItem.ts'
 import { SetProgressBar } from '../../features/studySets/components/SetProgressBar.tsx'
 import { getSetPath } from '../../features/studySets/setPaths.ts'
 import { getSetProgress } from '../../features/studySets/setProgress.ts'
@@ -20,38 +18,24 @@ import { t } from '../../i18n/index.ts'
 /** Study: today's review first, then one thing to practise, then the sets and what else to learn. */
 export function StudyPage() {
   const { progress } = useProgress()
-  const { questions, writingMistakes, focus } = useReviewToday()
+  const { hasLearned, writingMistakes } = useReviewToday()
   const now = new Date()
-  const learned = (Object.keys(progress.items) as StudyItemId[]).filter((id) => !isExcluded(progress, id))
-  const due = learned.filter((id) => isDue(progress.items[id], now)).length
-  const hasLearned = learned.length > 0
 
   return (
     <>
       <PageHeader title={t('nav.study')} />
       <div className="flex flex-col gap-6">
-        <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{t('dashboard.today')}</h2>
-          {!hasLearned && questions === 0 ? (
+        <ReviewCard
+          title={t('dashboard.today')}
+          empty={
             <>
               <p className="text-ink-muted">{t('study.nothingLearned')}</p>
               <ButtonLink to="/courses" className="w-full sm:w-auto sm:self-start">
                 {t('study.goToCourses')}
               </ButtonLink>
             </>
-          ) : (
-            <>
-              <p>
-                {[due > 0 && t('study.dueWords', { n: due }), questions > 0 && t('study.missedQuestions', { n: questions })].filter(Boolean).join(' · ') ||
-                  t('study.nothingDue')}
-              </p>
-              {focus.length > 0 && <p className="text-sm text-ink-muted">{t('today.focus', { points: focus.join(' · ') })}</p>}
-              <ButtonLink to="/study/practice?focus=review" className="w-full sm:w-auto sm:self-start">
-                {t(due > 0 || questions > 0 ? 'study.startReview' : 'study.reviewMore')}
-              </ButtonLink>
-            </>
-          )}
-        </Card>
+          }
+        />
 
         {hasLearned && (
           <Section title={t('study.practiseOne')}>

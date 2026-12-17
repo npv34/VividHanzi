@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { Card } from '../../components/ui/Card.tsx'
 import { Loading } from '../../components/ui/Loading.tsx'
@@ -44,7 +45,7 @@ export function InsightCard() {
   return (
     <Card>
       <h2 className="text-lg font-semibold">{t('insight.title')}</h2>
-      <p className="mt-2 whitespace-pre-line">{insight.text}</p>
+      <Clamped text={insight.text} />
       {links.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {links.map(({ code, to }) => (
@@ -56,5 +57,28 @@ export function InsightCard() {
       )}
       <p className="mt-3 text-sm text-ink-muted">{t(inClass ? 'insight.disclaimerClass' : 'insight.disclaimer')}</p>
     </Card>
+  )
+}
+
+/** Three lines of a longer text, and a button for the rest. */
+function Clamped({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  const [open, setOpen] = useState(false)
+  const [isLong, setIsLong] = useState(false)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (element && !open) setIsLong(element.scrollHeight > element.clientHeight + 1)
+  }, [text, open])
+  return (
+    <>
+      <p ref={ref} className={`mt-2 whitespace-pre-line ${open ? '' : 'line-clamp-3'}`}>
+        {text}
+      </p>
+      {isLong && (
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex min-h-11 items-center font-medium text-accent-strong hover:underline">
+          {t(open ? 'insight.less' : 'insight.more')}
+        </button>
+      )}
+    </>
   )
 }
