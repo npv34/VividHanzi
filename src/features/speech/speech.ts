@@ -1,3 +1,5 @@
+import { isIos } from '../install/install.ts';
+
 export const SLOW_RATE = 0.6;
 
 const LANG = 'zh-CN';
@@ -171,6 +173,11 @@ function queue(s: SpeechSynthesis, utterances: SpeechSynthesisUtterance[], onDro
     });
     s.resume();
     utterances.forEach((u) => s.speak(u));
+    // iOS drops, without any event, what is said outside a tap before the first time; what it takes is
+    // `speaking` at once. Reported like Chrome's refusal, or the next taps would wait for it in vain
+    if (isIos(navigator) && !s.speaking) {
+      utterances.forEach((u) => u.onerror?.({ error: 'not-allowed' } as SpeechSynthesisErrorEvent));
+    }
   };
   if (starting || s.speaking || s.pending) cut(s, start);
   else if (Date.now() - stoppedAt < AFTER_CANCEL_MS) setTimeout(start, AFTER_CANCEL_MS);
@@ -194,6 +201,27 @@ function afterTap(read: () => void): void {
     document.addEventListener('keydown', tapped);
   }
   refused = read;
+}
+
+/** iOS: the first tap, whatever it is on, lets the app speak by itself from then on. Returns how to stop listening. */
+export function unlockSpeechOnTap(): () => void {
+  const stop = () => document.removeEventListener('click', unlock);
+  const unlock = () => {
+    const s = current();
+    if (!s) return;
+    if (!s.speaking) {
+      const silent = new SpeechSynthesisUtterance(' ');
+      silent.volume = 0;
+      s.speak(silent);
+      if (!s.speaking) return; // not accepted: the next tap tries again
+      stoppedAt = Date.now();
+      s.cancel();
+    }
+    stop();
+  };
+  // Only iOS: elsewhere it is not needed, and a cancel before the start silences Chrome
+  if (isIos(navigator)) document.addEventListener('click', unlock);
+  return stop;
 }
 
 function utterance(text: string, voice: SpeechSynthesisVoice | undefined, rate = 1, lang = LANG): SpeechSynthesisUtterance {

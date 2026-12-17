@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SLOW_RATE, canSpeak, isSpeechStuck, canSpeakVietnamese, pickChineseVoice, speak, speakLines, speakMixed, speakVietnamese, stopSpeaking } from './speech';
+import { SLOW_RATE, canSpeak, isSpeechStuck, canSpeakVietnamese, pickChineseVoice, speak, speakLines, speakMixed, speakVietnamese, stopSpeaking, unlockSpeechOnTap } from './speech';
 
 const voice = (lang: string, name = lang) => ({ lang, name }) as SpeechSynthesisVoice;
 
@@ -591,5 +591,85 @@ describe('a page that may not speak before the first tap', () => {
     stopSpeaking();
     tap();
     expect(fake.speak).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('iOS drops what is said outside a tap, without any event', () => {
+  let inTap = false;
+  let unlocked = false;
+  /** As WebKit does: the first speak() must be inside a tap; `speaking` is set at once, cancel() empties the queue. */
+  function installIos() {
+    inTap = unlocked = false;
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)', maxTouchPoints: 5 });
+    const { fake } = install([voice('zh-CN'), voice('vi-VN')]);
+    const heard: string[] = [];
+    fake.speak.mockImplementation((u: FakeUtterance) => {
+      if (inTap) unlocked = true;
+      if (!unlocked) return;
+      fake.speaking = true;
+      heard.push(u.text);
+    });
+    fake.cancel.mockImplementation(() => {
+      fake.speaking = false;
+    });
+    return { fake, heard: () => heard.filter((text) => text.trim()) };
+  }
+  const tap = (onClick?: () => void) => {
+    const target = document.body.appendChild(document.createElement(onClick ? 'button' : 'p'));
+    if (onClick) target.addEventListener('click', onClick);
+    inTap = true;
+    target.click();
+    inTap = false;
+    target.remove();
+    vi.advanceTimersByTime(100);
+  };
+  let stopListening = () => {};
+  afterEach(() => {
+    stopListening();
+    stopSpeaking();
+    vi.unstubAllGlobals();
+  });
+
+  it('a button tapped right after a dropped reading is heard', () => {
+    const { heard } = installIos();
+    const onEnd = vi.fn();
+    speakMixed([{ lang: 'vi', text: 'Một' }, { lang: 'zh', text: '一' }], onEnd);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(false);
+    tap(() => speakLines([{ text: '你好', speaker: 'A' }, { text: '再见', speaker: 'B' }], () => {}));
+    expect(heard()).toEqual(['你好', '再见']);
+  });
+
+  it('a tap anywhere reads what was dropped', () => {
+    const { heard } = installIos();
+    stopListening = unlockSpeechOnTap();
+    speakMixed([{ lang: 'vi', text: 'Một' }, { lang: 'zh', text: '一' }], () => {});
+    tap();
+    expect(heard()).toEqual(['Một', '一']);
+  });
+
+  it('a tap that says nothing lets a lesson opened later read by itself', () => {
+    const { fake, heard } = installIos();
+    stopListening = unlockSpeechOnTap();
+    tap(() => {});
+    expect(fake.speaking).toBe(false);
+    speakVietnamese('Xin chào');
+    vi.advanceTimersByTime(100);
+    expect(heard()).toEqual(['Xin chào']);
+  });
+
+  it('unlocking never cuts what the tap itself asked for', () => {
+    const { fake, heard } = installIos();
+    stopListening = unlockSpeechOnTap();
+    tap(() => speak('你好'));
+    expect(heard()).toEqual(['你好']);
+    expect(fake.cancel).not.toHaveBeenCalled();
+  });
+
+  it('does nothing on other browsers: a cancel there can silence Chrome', () => {
+    const { fake } = install([voice('zh-CN')]);
+    stopListening = unlockSpeechOnTap();
+    document.body.click();
+    expect(fake.speak).not.toHaveBeenCalled();
   });
 });
