@@ -1,5 +1,5 @@
 import type { TopicDefinition } from '../../data/topics.ts'
-import { t, type MessageKey } from '../../i18n/index.ts'
+import { getUiLocale, t, type MessageKey } from '../../i18n/index.ts'
 import { listWords, type Dictionary } from '../dictionary/dictionary.ts'
 import { getStudyItem, type StudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
 import type { HskLevel } from '../dictionary/types.ts'
@@ -27,7 +27,10 @@ export function createHskSet(dictionary: Dictionary, level: HskLevel): StudySet 
     type: 'hsk',
     level,
     name: t('sets.hsk.name', { level }),
-    description: t(HSK_DESCRIPTIONS[level]),
+    // Read when shown: the app's sets are made before the interface language is known
+    get description() {
+      return t(HSK_DESCRIPTIONS[level])
+    },
     icon: HSK_ICONS[level],
     itemIds: listWords(dictionary, level).map((word): StudyItemId => `word:${word.id}`),
   }
@@ -38,8 +41,13 @@ export function createTopicSet(topic: TopicDefinition): StudySet {
   return {
     id: `topic-${topic.id}`,
     type: 'topic',
-    name: topic.name,
-    description: topic.description,
+    // Read when shown, as in createHskSet
+    get name() {
+      return getUiLocale() === 'vi' ? topic.vi.name : topic.name
+    },
+    get description() {
+      return getUiLocale() === 'vi' ? topic.vi.description : topic.description
+    },
     icon: topic.icon,
     itemIds: topic.words.map((wordId): StudyItemId => `word:${wordId}`),
   }

@@ -62,6 +62,13 @@ describe('publishedTopicSets', () => {
     expect(publishedTopicSets([item('topic_set', 'food', good, true)], 'vi')[0]?.retired).toBe(true)
   })
 
+  it("uses the app's Vietnamese for a seeded topic without any, but not over a teacher's text", () => {
+    const seeded = { ...good, name: { vi: '', en: 'Food & drink' }, description: { vi: '', en: 'Meals at our centre.' } }
+    expect(publishedTopicSets([item('topic_set', 'food', seeded)], 'vi')[0]).toMatchObject({ name: 'Ăn uống', description: 'Meals at our centre.' })
+    expect(publishedTopicSets([item('topic_set', 'food', seeded)], 'en')[0]?.name).toBe('Food & drink')
+    expect(publishedTopicSets([item('topic_set', 'food', good)], 'vi')[0]?.name).toBe('Món')
+  })
+
   it('names the set in the chosen language and carries its meanings', () => {
     const data = { ...good, name: { vi: 'Món', en: 'Dish' }, meanings: { 'word:吃': { vi: 'ăn', en: 'eat' } } }
     const [set] = publishedTopicSets([item('topic_set', 'food', data)], 'en')

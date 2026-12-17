@@ -319,6 +319,7 @@ export const en = {
   'study.hskTitle': 'HSK levels',
   'study.hskIntro': 'The vocabulary of each HSK 2.0 level, with the characters that are new in that level.',
   'study.topicsTitle': 'Topics',
+  'study.topicsIntro': 'Words from HSK 1-4, picked by hand for each topic.',
   'sets.hsk.name': 'HSK {level}',
   'sets.hsk.description1': 'Beginner vocabulary for everyday basics.',
   'sets.hsk.description2': 'Elementary vocabulary for simple conversations.',

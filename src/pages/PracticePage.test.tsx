@@ -150,14 +150,13 @@ describe('PracticePage: choosing exercise types before a session', () => {
 
 describe('PracticePage: quick review', () => {
   it('?focus=review only asks about learned words', async () => {
-    const user = userEvent.setup()
     const storage = memoryStorage()
     saveSettings({ ...DEFAULT_SETTINGS, exerciseTypes: ['flashcard'] }, storage)
     saveProgress(introduceItem(createEmptyProgress(), 'word:老师', new Date()), storage)
     renderWithProviders(<PracticePage />, { storage, path: '/study/practice?focus=review' })
 
     expect(screen.getByRole('heading', { level: 1, name: 'Quick review' })).toBeInTheDocument()
-    await startSession(user)
+    // Straight to the first question, without the start screen
     expect(screen.getByText('老师')).toBeInTheDocument()
   })
 
@@ -200,8 +199,7 @@ describe('PracticePage: quick review with the book of mistakes', () => {
 
   it('asks a question again until it is right, counts every answer for the day and no word schedule', async () => {
     const { storage, user } = open({ ...createEmptyProgress(), mistakes: { [key('Hỏi 1')]: wrong(), [key('Đã gỡ')]: wrong(9) } })
-    await startSession(user)
-    expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
+    expect(await screen.findByText('Card 1 of 1')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Hỏi 1' })).toBeInTheDocument()
     await choose(user, 'Sai')
     expect(screen.getByText('Once more: you missed this one earlier.')).toBeInTheDocument()
@@ -220,8 +218,7 @@ describe('PracticePage: quick review with the book of mistakes', () => {
 
   it('mixes in learned words, which keep their spaced repetition, and "again" picks a fresh session', async () => {
     const { storage, user } = open({ ...introduceItem(createEmptyProgress(), 'word:老师', new Date()), mistakes: { [key('Hỏi 1')]: wrong() } })
-    await startSession(user)
-    expect(screen.getByText('Card 1 of 2')).toBeInTheDocument()
+    expect(await screen.findByText('Card 1 of 2')).toBeInTheDocument()
     for (let i = 0; i < 2; i++) {
       if (screen.queryByRole('button', { name: 'Show answer' })) await answerCurrentExercise(user)
       else await choose(user, 'Đúng')
@@ -238,8 +235,8 @@ describe('PracticePage: quick review with the book of mistakes', () => {
 
   it('Undo takes back the last answer, of a question or a word', async () => {
     const { storage, user } = open({ ...introduceItem(createEmptyProgress(), 'word:老师', new Date()), mistakes: { [key('Hỏi 1')]: wrong() } })
+    await screen.findByText(/^Card 1 of /)
     const before = loadProgress(storage)
-    await startSession(user)
     for (let i = 0; i < 2; i++) {
       if (screen.queryByRole('button', { name: 'Show answer' })) await answerCurrentExercise(user)
       else await choose(user, 'Sai')
@@ -267,11 +264,10 @@ describe('PracticePage: quick review with the book of mistakes', () => {
       const loadChunk = vi.fn(() => new Promise<never>(() => {}))
       renderWithProviders(<PracticePage />, { storage, loadChunk, path: '/study/practice?focus=review' })
       expect(loadChunk).toHaveBeenCalled()
-      expect(screen.queryByRole('button', { name: 'Start review' })).not.toBeInTheDocument()
+      expect(screen.queryByText('Card 1 of 1')).not.toBeInTheDocument()
       await act(async () => {
         await vi.advanceTimersByTimeAsync(CONTENT_WAIT_MS)
       })
-      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: 'Start review' }))
       expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
@@ -332,7 +328,7 @@ describe('PracticePage: difficult items', () => {
     renderWithProviders(<PracticePage />, { storage, path: '/study/practice?focus=difficult' })
 
     expect(screen.getByRole('heading', { name: 'Difficult items' })).toBeInTheDocument()
-    await startSession(user)
+    // Straight to the first question, without the start screen
     expect(screen.getByText(/^Card 1 of 2$/)).toBeInTheDocument()
     await finishSession(user)
 

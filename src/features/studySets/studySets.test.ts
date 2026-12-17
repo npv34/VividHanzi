@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { allCharacters, allWords } from '../../data/index.ts'
 import { topicDefinitions } from '../../data/topics.ts'
+import { setUiLocale } from '../../i18n/index.ts'
 import { createDictionary } from '../dictionary/dictionary.ts'
 import { hskDictionary } from '../dictionary/hskDictionary.ts'
 import { testCharacters, testWords } from '../dictionary/testData.ts'
@@ -18,6 +19,17 @@ import {
 import type { StudySet } from './types.ts'
 
 describe('app sets', () => {
+  it('are in the interface language, though they are made before it is known', () => {
+    setUiLocale('vi')
+    try {
+      expect(getStudySet(appStudySets, 'hsk-1')!.description).toBe('Từ vựng sơ cấp cho những điều cơ bản hằng ngày.')
+      expect(getStudySet(appStudySets, 'topic-food')).toMatchObject({ name: 'Ăn uống', description: 'Bữa ăn, món ăn, trái cây, đồ uống và mùi vị.' })
+      expect(validateStudySets(appStudySets, hskDictionary)).toEqual([])
+    } finally {
+      setUiLocale('en')
+    }
+  })
+
   it('are consistent: unique ids and all their items exist in the dataset', () => {
     expect(validateStudySets(appStudySets, hskDictionary)).toEqual([])
   })

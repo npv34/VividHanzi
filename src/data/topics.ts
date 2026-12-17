@@ -22,20 +22,20 @@ export interface TopicDefinition {
   id: string
   name: string
   description: string
+  /** The same for the Vietnamese interface. */
+  vi: { name: string; description: string }
   /** A decorative character for the set's card. */
   icon: string
   /** Dataset word ids (Word.id). */
   words: readonly string[]
 }
 
-export const TOPIC_CURATION_NOTE =
-  'Topics are curated by hand from the HSK 1-4 word list. Words, pinyin and meanings come from the dataset.'
-
 export const topicDefinitions: readonly TopicDefinition[] = [
   {
     id: 'food',
     name: 'Food & drink',
     description: 'Meals, dishes, fruit, drinks and flavors.',
+    vi: { name: 'Ăn uống', description: 'Bữa ăn, món ăn, trái cây, đồ uống và mùi vị.' },
     icon: '食',
     words: [
       '菜', '茶', '吃', '喝', '饭馆', '米饭', '苹果', '水果', '水', '杯子', '好吃', '鸡蛋', '咖啡', '牛奶',
@@ -48,6 +48,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'family',
     name: 'Family',
     description: 'Parents, siblings, relatives and married life.',
+    vi: { name: 'Gia đình', description: 'Cha mẹ, anh chị em, họ hàng và hôn nhân.' },
     icon: '家',
     words: [
       '爸爸', '妈妈', '儿子', '女儿', '家', '弟弟', '哥哥', '姐姐', '妹妹', '孩子', '妻子', '丈夫', '阿姨',
@@ -58,6 +59,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'travel',
     name: 'Travel',
     description: 'Trips, places, documents and sightseeing.',
+    vi: { name: 'Du lịch', description: 'Chuyến đi, địa điểm, giấy tờ và tham quan.' },
     icon: '旅',
     words: [
       '北京', '中国', '飞机', '火车站', '旅游', '机场', '票', '宾馆', '护照', '地图', '行李箱', '城市', '国家',
@@ -69,6 +71,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'school',
     name: 'School & university',
     description: 'Classes, exams, homework and studying.',
+    vi: { name: 'Trường học', description: 'Lớp học, kỳ thi, bài tập và việc học.' },
     icon: '学',
     words: [
       '老师', '同学', '学生', '学习', '学校', '书', '读', '写', '字', '汉语', '教室', '考试', '课', '回答',
@@ -81,6 +84,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'time',
     name: 'Time & dates',
     description: 'Days, weeks, seasons and talking about when.',
+    vi: { name: 'Thời gian', description: 'Ngày, tuần, mùa và cách nói về thời điểm.' },
     icon: '时',
     words: [
       '今天', '明天', '昨天', '年', '月', '日', '星期', '上午', '中午', '下午', '晚上', '早上', '现在', '时候',
@@ -92,6 +96,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'numbers',
     name: 'Numbers',
     description: 'Counting, quantities and ordinal numbers.',
+    vi: { name: 'Số đếm', description: 'Đếm, số lượng và số thứ tự.' },
     icon: '数',
     words: [
       '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '零', '两', '百', '千', '万', '亿', '几',
@@ -102,6 +107,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'weather',
     name: 'Weather',
     description: 'Temperature, rain, sun and the climate.',
+    vi: { name: 'Thời tiết', description: 'Nhiệt độ, mưa, nắng và khí hậu.' },
     icon: '天',
     words: [
       '天气', '冷', '热', '下雨', '晴', '阴', '雪', '云', '刮', '太阳', '伞', '气候', '温度', '凉快', '暖和', '干燥',
@@ -112,6 +118,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'daily-life',
     name: 'Daily life',
     description: 'Home, routines, clothes and household things.',
+    vi: { name: 'Đời sống hằng ngày', description: 'Nhà cửa, sinh hoạt, quần áo và đồ dùng trong nhà.' },
     icon: '日',
     words: [
       '家', '房间', '睡觉', '起床', '洗', '洗澡', '洗手间', '打扫', '休息', '衣服', '穿', '桌子', '椅子',
@@ -123,6 +130,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'emotions',
     name: 'Emotions',
     description: 'Feelings, moods and how people react.',
+    vi: { name: 'Cảm xúc', description: 'Cảm xúc, tâm trạng và cách con người phản ứng.' },
     icon: '心',
     words: [
       '爱', '喜欢', '高兴', '快乐', '笑', '哭', '担心', '害怕', '生气', '难过', '满意', '着急', '放心', '关心',
@@ -134,6 +142,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'body',
     name: 'Body & health',
     description: 'Parts of the body, illness and the doctor.',
+    vi: { name: 'Cơ thể & sức khoẻ', description: 'Bộ phận cơ thể, bệnh tật và đi khám bác sĩ.' },
     icon: '身',
     words: [
       '身体', '眼睛', '鼻子', '耳朵', '脸', '头发', '脚', '腿', '肚子', '皮肤', '嘴', '血', '汗', '生病', '医生',
@@ -145,6 +154,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'shopping',
     name: 'Shopping & money',
     description: 'Buying, prices, paying and stores.',
+    vi: { name: 'Mua sắm & tiền bạc', description: 'Mua hàng, giá cả, thanh toán và cửa hàng.' },
     icon: '买',
     words: [
       '买', '卖', '钱', '块', '元', '商店', '贵', '便宜', '超市', '银行', '打折', '购物', '顾客', '价格', '免费',
@@ -155,6 +165,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'transportation',
     name: 'Transportation',
     description: 'Vehicles, stations, roads and traffic.',
+    vi: { name: 'Giao thông', description: 'Xe cộ, nhà ga, đường sá và đi lại.' },
     icon: '车',
     words: [
       '出租车', '飞机', '火车站', '公共汽车', '自行车', '船', '地铁', '机场', '司机', '辆', '骑', '路', '街道',
@@ -165,6 +176,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'nature',
     name: 'Nature',
     description: 'Plants, water, the sky and the natural world.',
+    vi: { name: 'Thiên nhiên', description: 'Cây cối, nước, bầu trời và thế giới tự nhiên.' },
     icon: '山',
     words: [
       '花', '草', '树', '河', '太阳', '月亮', '云', '动物', '地球', '海洋', '森林', '植物', '叶子', '自然',
@@ -175,6 +187,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'technology',
     name: 'Technology',
     description: 'Computers, phones, the internet and devices.',
+    vi: { name: 'Công nghệ', description: 'Máy tính, điện thoại, internet và thiết bị.' },
     icon: '电',
     words: ['电脑', '电视', '手机', '上网', '电子', '照相机', '网站', '密码', '传真', '复印', '打印', '技术', '科学', '广播'],
   },
@@ -182,6 +195,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'work',
     name: 'Work',
     description: 'Jobs, offices, colleagues and professions.',
+    vi: { name: 'Công việc', description: 'Việc làm, văn phòng, đồng nghiệp và nghề nghiệp.' },
     icon: '工',
     words: [
       '工作', '上班', '公司', '办公室', '经理', '同事', '会议', '出差', '加班', '工资', '奖金', '招聘', '职业',
@@ -193,6 +207,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'animals',
     name: 'Animals',
     description: 'Pets, farm animals and wild animals.',
+    vi: { name: 'Động vật', description: 'Thú cưng, vật nuôi và động vật hoang dã.' },
     icon: '鸟',
     words: ['动物', '狗', '猫', '鱼', '马', '鸟', '熊猫', '老虎', '猴子', '狮子', '猪'],
   },
@@ -200,6 +215,7 @@ export const topicDefinitions: readonly TopicDefinition[] = [
     id: 'colors',
     name: 'Colors',
     description: 'Basic color words.',
+    vi: { name: 'Màu sắc', description: 'Những từ chỉ màu cơ bản.' },
     icon: '色',
     words: ['颜色', '白', '黑', '红', '蓝', '绿', '黄'],
   },
