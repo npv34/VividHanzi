@@ -78,7 +78,8 @@ describe('LectureDraftDialog', () => {
     page.calls[0]!.answer(success)
     expect(await screen.findByText(/^AI đã soạn 2 khối bài giảng cho bài “Một”/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(leaveIsStopped()).toBe(false)
+    // The listener goes just after the message shows
+    await waitFor(() => expect(leaveIsStopped()).toBe(false))
     expect((await savedLessons(page))[0]!.lecture).toStrictEqual(drafted)
   })
 
