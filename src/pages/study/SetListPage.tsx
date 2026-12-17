@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/ui/PageHeader.tsx'
 import { TOPIC_CURATION_NOTE } from '../../data/topics.ts'
 import { useStudySets } from '../../features/studySets/useStudySets.ts'
 import { SetCard } from '../../features/studySets/components/SetCard.tsx'
@@ -9,13 +10,8 @@ import { t } from '../../i18n/index.ts'
 export function SetListPage({ type }: { type: Exclude<StudySetType, 'custom'> }) {
   const sets = listSetsOfType(useStudySets(), type).filter((set) => !set.retired)
   return (
-    <section aria-labelledby="set-list-title" className="flex flex-col gap-4">
-      <div>
-        <h2 id="set-list-title" className="text-xl font-semibold">
-          {t(type === 'hsk' ? 'study.hskTitle' : 'study.topicsTitle')}
-        </h2>
-        <p className="text-ink-muted">{type === 'hsk' ? t('study.hskIntro') : TOPIC_CURATION_NOTE}</p>
-      </div>
+    <>
+      <PageHeader title={t(type === 'hsk' ? 'study.hskTitle' : 'study.topicsTitle')} description={type === 'hsk' ? t('study.hskIntro') : TOPIC_CURATION_NOTE} />
       <ul className="grid gap-3 sm:gap-4 md:grid-cols-2">
         {sets.map((set) => (
           <li key={set.id} className="flex">
@@ -25,6 +21,6 @@ export function SetListPage({ type }: { type: Exclude<StudySetType, 'custom'> })
           </li>
         ))}
       </ul>
-    </section>
+    </>
   )
 }

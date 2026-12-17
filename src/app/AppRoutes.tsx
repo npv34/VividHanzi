@@ -20,10 +20,10 @@ import { LessonPage } from '../pages/courses/LessonPage.tsx'
 import { CreateCustomSetPage } from '../pages/study/CreateCustomSetPage.tsx'
 import { CustomSetListPage } from '../pages/study/CustomSetListPage.tsx'
 import { ImportCustomSetPage } from '../pages/study/ImportCustomSetPage.tsx'
-import { MyStudiesPage } from '../pages/study/MyStudiesPage.tsx'
 import { SetDetailPage } from '../pages/study/SetDetailPage.tsx'
 import { SetListPage } from '../pages/study/SetListPage.tsx'
 import { StudyLayout } from '../pages/study/StudyLayout.tsx'
+import { StudyPage } from '../pages/study/StudyPage.tsx'
 import { AppLayout } from './layout/AppLayout.tsx'
 
 /**
@@ -35,11 +35,12 @@ export function AppRoutes() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
-        <Route path="study" element={<StudyLayout />}>
-          <Route index element={<MyStudiesPage />} />
-          <Route path="hsk" element={<SetListPage type="hsk" />} />
-          <Route path="topics" element={<SetListPage type="topic" />} />
-          <Route path="custom" element={<CustomSetListPage />} />
+        <Route path="study" element={<StudyPage />} />
+        <Route element={<StudyLayout />}>
+          <Route path="study/hsk" element={<SetListPage type="hsk" />} />
+          <Route path="study/topics" element={<SetListPage type="topic" />} />
+          <Route path="study/custom" element={<CustomSetListPage />} />
+          <Route path="readings" element={<ReadingsPage />} />
         </Route>
         <Route path="study/custom/new" element={<CreateCustomSetPage />} />
         <Route path="study/custom/import" element={<ImportCustomSetPage />} />
@@ -60,7 +61,6 @@ export function AppRoutes() {
         <Route path="streak" element={<StreakPage />} />
         <Route path="settings" element={<SettingsListPage />} />
         <Route path="settings/:section" element={<SettingsSectionPage />} />
-        <Route path="readings" element={<ReadingsPage />} />
         <Route path="readings/:readingId" element={<ReadingPage />} />
         {/* Old URLs: they still work */}
         <Route path="practice" element={<Navigate to="/study/practice" replace />} />

@@ -6,7 +6,7 @@ import { AppProviders } from '../../app/AppProviders.tsx'
 import { AppRoutes } from '../../app/AppRoutes.tsx'
 import { topicDefinitions } from '../../data/topics.ts'
 import { loadMyStudies } from '../../features/myStudies/storage.ts'
-import { createEmptyProgress, introduceItem, recordAnswer } from '../../features/progress/progress.ts'
+import { createEmptyProgress, introduceItem, recordAnswer, recordWritingAnswer } from '../../features/progress/progress.ts'
 import { saveProgress } from '../../features/progress/storage.ts'
 import { DEFAULT_SETTINGS, saveSettings } from '../../features/settings/settings.ts'
 import type { KeyValueStorage } from '../../lib/storage.ts'
@@ -26,12 +26,51 @@ function renderAt(path: string, storage: KeyValueStorage = memoryStorage()) {
   )
 }
 
-function getStudyTabs() {
-  return screen.getByRole('navigation', { name: 'Study sections' })
-}
+describe('Study', () => {
+  const region = (name: string) => screen.queryByRole('region', { name })
+  const past = new Date('2026-01-01T10:00:00Z')
+
+  it('leads someone who has learned nothing to the courses, and links what else there is', () => {
+    renderAt('/study')
+    expect(screen.getByRole('link', { name: 'Go to Courses' })).toHaveAttribute('href', '/courses')
+    expect(screen.queryByRole('link', { name: 'Start review' })).not.toBeInTheDocument()
+    expect(region('Practise one thing')).not.toBeInTheDocument()
+    expect(region('My Studies')).not.toBeInTheDocument()
+    expect(within(region('Learn more')!).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/study/hsk', '/study/topics', '/study/custom', '/readings'])
+  })
+
+  it('with due words it says how many and starts the review; difficult and miswritten ones have their count', () => {
+    const storage = memoryStorage()
+    let progress = recordAnswer(createEmptyProgress(), 'word:学习', true, past)
+    for (let i = 0; i < 3; i++) progress = recordAnswer(progress, 'word:再见', false, past)
+    progress = recordWritingAnswer(progress, 'word:学习', false, past)
+    saveProgress(progress, storage)
+    renderAt('/study', storage)
+    expect(screen.getByText('Words due: 2')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start review' })).toHaveAttribute('href', '/study/practice?focus=review')
+    const tiles = within(region('Practise one thing')!)
+    expect(tiles.getByRole('link', { name: 'Difficult words (1)' })).toHaveAttribute('href', '/study/practice?focus=difficult')
+    expect(tiles.getByRole('link', { name: 'Written wrong (1)' })).toHaveAttribute('href', '/study/practice?focus=writing-mistakes')
+    expect(tiles.getAllByRole('link')).toHaveLength(5)
+  })
+
+  it('with nothing due it says so and offers more', () => {
+    const storage = memoryStorage()
+    saveProgress(recordAnswer(createEmptyProgress(), 'word:学习', true, new Date()), storage)
+    renderAt('/study', storage)
+    expect(screen.getByText('Nothing left to review today.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Review more' })).toBeInTheDocument()
+    expect(within(region('Practise one thing')!).getAllByRole('link')).toHaveLength(4)
+  })
+
+  it.each(['/study/hsk', '/study/topics', '/study/custom', '/readings'])('%s has a way back', (path) => {
+    renderAt(path)
+    expect(screen.getByRole('link', { name: '← Study' })).toHaveAttribute('href', '/study')
+  })
+})
 
 describe('Study: HSK and topic sets', () => {
-  it('the HSK tab lists levels 1-4 with their size', () => {
+  it('the HSK page lists levels 1-4 with their size', () => {
     renderAt('/study/hsk')
 
     for (const [level, words] of [
@@ -45,7 +84,7 @@ describe('Study: HSK and topic sets', () => {
     }
   })
 
-  it('the Topics tab lists all defined topics', () => {
+  it('the Topics page lists all defined topics', () => {
     renderAt('/study/topics')
 
     expect(screen.getAllByRole('article')).toHaveLength(topicDefinitions.length)
@@ -61,15 +100,16 @@ describe('Study: HSK and topic sets', () => {
     expect(screen.getByRole('button', { name: 'Remove HSK 2 from My Studies' })).toBeInTheDocument()
     expect(loadMyStudies(storage).sets.map((set) => set.setId)).toEqual(['hsk-2'])
 
-    await user.click(within(getStudyTabs()).getByRole('link', { name: 'My Studies' }))
-    expect(screen.getByRole('link', { name: 'HSK 2' })).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: '← Study' }))
+    await user.click(within(screen.getByRole('region', { name: 'My Studies' })).getByRole('link', { name: 'HSK 2' }))
     // With nothing learned you can only learn: Study does not appear
     expect(screen.getByRole('link', { name: 'Learn HSK 2' })).toHaveAttribute('href', '/study/practice?set=hsk-2&mode=learn')
     expect(screen.queryByRole('link', { name: 'Study HSK 2' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Remove HSK 2 from My Studies' }))
-    expect(screen.getByRole('heading', { name: 'No sets yet' })).toBeInTheDocument()
     expect(loadMyStudies(storage).sets).toEqual([])
+    await user.click(screen.getByRole('link', { name: 'Back to Study' }))
+    expect(screen.queryByRole('region', { name: 'My Studies' })).not.toBeInTheDocument()
   })
 
   it('the same item counts in every set that contains it', () => {
@@ -172,7 +212,7 @@ describe('Published topic sets', () => {
     ]).fetch
   }
 
-  it('the Topics tab shows the Vietnamese name of a published set', async () => {
+  it('the Topics page shows the Vietnamese name of a published set', async () => {
     renderWithProviders(<AppRoutes />, {
       path: '/study/topics',
       contentConfig: config,

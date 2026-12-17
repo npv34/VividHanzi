@@ -1,28 +1,27 @@
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
+import { PageHeader } from '../../components/ui/PageHeader.tsx'
 import { SetCard } from '../../features/studySets/components/SetCard.tsx'
 import { listSetsOfType } from '../../features/studySets/studySets.ts'
 import { useStudySets } from '../../features/studySets/useStudySets.ts'
 import { t } from '../../i18n/index.ts'
 
-/** "My sets" tab: the sets the user has created. */
+/** My sets: the sets the user has created. */
 export function CustomSetListPage() {
   const sets = listSetsOfType(useStudySets(), 'custom')
   return (
-    <section aria-labelledby="custom-list-title" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="custom-list-title" className="text-xl font-semibold">
-            {t('custom.title')}
-          </h2>
-          <p className="text-ink-muted">{t('custom.intro')}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink to="/study/custom/import" variant="secondary">
-            {t('custom.import')}
-          </ButtonLink>
-          <ButtonLink to="/study/custom/new">{t('custom.create')}</ButtonLink>
-        </div>
-      </div>
+    <>
+      <PageHeader
+        title={t('custom.title')}
+        description={t('custom.intro')}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink to="/study/custom/import" variant="secondary">
+              {t('custom.import')}
+            </ButtonLink>
+            <ButtonLink to="/study/custom/new">{t('custom.create')}</ButtonLink>
+          </div>
+        }
+      />
       {sets.length === 0 ? (
         <p className="text-ink-muted">{t('custom.empty')}</p>
       ) : (
@@ -36,6 +35,6 @@ export function CustomSetListPage() {
           ))}
         </ul>
       )}
-    </section>
+    </>
   )
 }
