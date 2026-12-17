@@ -1,124 +1,85 @@
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Button } from '../../../components/ui/Button.tsx'
 import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
+import { Card } from '../../../components/ui/Card.tsx'
 import { Loading } from '../../../components/ui/Loading.tsx'
 import { t } from '../../../i18n/index.ts'
-import { useSettings } from '../../settings/settingsContext.ts'
 import { useClassCourses } from '../../classes/useClassCourses.ts'
 import { pickLocalized } from '../../content/localized.ts'
+import { useSettings } from '../../settings/settingsContext.ts'
+import { groupParts } from '../coursePath.ts'
 import { useCourseLocks } from '../courseLock.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
 import { lessonIdOf } from '../lessonParts.ts'
-import { activeCourseSlug, continueLesson, placementChunks, withLegacyParts } from '../path.ts'
-import { pickCourseAfterIntro } from '../useActiveCourse.ts'
-import { useReviewToday } from '../useReviewToday.ts'
+import { continueLesson, placementChunks, withLegacyParts } from '../path.ts'
+import { pickCourseAfterIntro, useActiveCourse } from '../useActiveCourse.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
 
-/** Minutes offered on day one and the daily goal (answers, ~30 s each) each stands for. */
-const GOAL_MINUTES = [
-  { minutes: 5, dailyGoal: 10 },
-  { minutes: 10, dailyGoal: 20 },
-  { minutes: 15, dailyGoal: 30 },
-] as const
-
-/** The course part of Home "Today": day-one choices, or the lesson to continue, plus today's review. */
-export function CourseToday({ dueCount, canReview }: { dueCount: number; canReview: boolean }) {
+/** Home's course card when there is no lesson to continue (that one is ContinueCard's): the first lesson on day one, or where to go once finished. */
+export function CourseToday() {
   const { isOpen } = useCourseLocks()
   const { courses: published, status } = usePublishedCourses()
   const courses = published.filter((c) => isOpen(c.slug))
   const { progress, startCourse } = useCourseProgress()
-  const { settings, updateSettings } = useSettings()
-  const { questions, writingMistakes: wrong, focus } = useReviewToday()
-  const reviewable = dueCount > 0 || canReview || questions > 0
+  const language = useSettings().settings.meaningLanguage
   const navigate = useNavigate()
   const fromClasses = useClassCourses()
+  const active = useActiveCourse(courses, { fallbackToFirst: false })
+
+  if (published.length === 0 && status !== 'ready') {
+    return (
+      <Card>
+        <Loading label={t('courses.loading')} shape="today" />
+      </Card>
+    )
+  }
   const learnable = (c: (typeof courses)[number]) => !c.retired && c.course.chapters.some((ch) => ch.lessons.length > 0)
   const lowest = courses.find((c) => learnable(c) && !c.course.intro)
   // A beginner starts with the intro when there is one; placement stays with the lowest ordinary course
   const start = courses.find((c) => learnable(c) && c.course.intro) ?? lowest
-  // No count: what the session will hold depends on the entries, courses and voices there when it opens
-  const review = (reviewable || wrong > 0) && (
-    <>
-      {reviewable && focus.length > 0 && <p className="basis-full text-sm text-ink-muted">{t('today.focus', { points: focus.join(' · ') })}</p>}
-      {reviewable && (
-        <ButtonLink variant="secondary" to="/study/practice?focus=review">
-          {dueCount > 0 ? t('today.review') : t('today.quickReview')}
-        </ButtonLink>
-      )}
-      {wrong > 0 && (
-        <ButtonLink variant="secondary" to="/study/practice?focus=writing-mistakes">
-          {t('today.writingMistakes', { n: wrong })}
-        </ButtonLink>
-      )}
-    </>
-  )
-  if (published.length === 0 && status !== 'ready') {
-    return (
-      <div className="mt-4 flex flex-col gap-4 border-t border-line pt-4">
-        <Loading label={t('courses.loading')} shape="today" />
-        {review}
-      </div>
-    )
-  }
-  // No course to learn: the due review is still Home's only way into practice
-  if (courses.length === 0 || !start) return review && <div className="mt-4 border-t border-line pt-4">{review}</div>
-  const dayOne = courses.every((c) => progress[c.slug] === undefined)
-  if (dayOne) {
+  if (!start) return null
+  const next = active && continueLesson(active.course, withLegacyParts(active.course, progress[active.slug]))
+  if (next) return null
+
+  if (!active) {
     const first = continueLesson(start.course, undefined)
+    const lesson = first && start.course.chapters.flatMap(groupParts).find((group) => group.parts.some((part) => part.id === first.id))
     return (
-      <div className="mt-4 flex flex-col items-start gap-3 border-t border-line pt-4">
-        <h3 className="font-medium">{t('today.start')}</h3>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            onClick={() => {
-              startCourse(start.slug)
-              if (first) navigate(`/courses/${start.slug}/lessons/${lessonIdOf(first.id)}`)
-            }}
-          >
-            {t('today.beginner')}
-          </Button>
-          {lowest && placementChunks(lowest.course).length > 0 && (
-            <ButtonLink variant="secondary" to={`/courses/${lowest.slug}/placement`}>
-              {t('courses.placement')}
-            </ButtonLink>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {GOAL_MINUTES.map(({ minutes, dailyGoal }) => (
-            <Button
-              key={minutes}
-              variant={settings.dailyGoal === dailyGoal ? 'primary' : 'secondary'}
-              aria-pressed={settings.dailyGoal === dailyGoal}
-              onClick={() => updateSettings({ dailyGoal })}
-            >
-              {t('today.goalMinutes', { minutes })}
-            </Button>
-          ))}
-        </div>
-        {review && <div className="flex flex-wrap items-center gap-3">{review}</div>}
-      </div>
+      <section className="rounded-2xl bg-accent p-4 text-on-accent shadow-sm sm:p-6">
+        <h2 className="text-2xl font-semibold">{t('today.start')}</h2>
+        {lesson && <p className="mt-1 opacity-80">{t('today.firstLesson', { lesson: pickLocalized(lesson.title, language) })}</p>}
+        <Button
+          variant="secondary"
+          className="mt-4 w-full"
+          onClick={() => {
+            startCourse(start.slug)
+            if (first) navigate(`/courses/${start.slug}/lessons/${lessonIdOf(first.id)}`)
+          }}
+        >
+          {t('today.beginner')}
+        </Button>
+        {lowest && placementChunks(lowest.course).length > 0 && (
+          <Link to={`/courses/${lowest.slug}/placement`} className="mt-2 flex min-h-11 items-center justify-center text-center underline underline-offset-2">
+            {t('today.placement')}
+          </Link>
+        )}
+      </section>
     )
   }
 
-  const slug = activeCourseSlug(progress, courses.map((c) => c.slug))
-  const active = courses.find((c) => c.slug === slug)
-  const next = active && continueLesson(active.course, withLegacyParts(active.course, progress[active.slug]))
-  // the lesson to continue is ContinueCard's job; only the finished state and the review live here
-  if (active && next && !review) return null
-  const afterIntro = active?.course.intro && !next ? pickCourseAfterIntro(progress, courses, fromClasses) : null
+  const afterIntro = active.course.intro ? pickCourseAfterIntro(progress, courses, fromClasses) : null
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-      {active && next ? null : afterIntro ? (
-        <ButtonLink to={`/courses/${afterIntro.slug}`}>{t('today.enterCourse', { name: pickLocalized(afterIntro.course.title, settings.meaningLanguage) })}</ButtonLink>
+    <Card className="flex flex-col items-start gap-3">
+      {!afterIntro && <p>{t('courses.finished')}</p>}
+      {afterIntro ? (
+        <ButtonLink to={`/courses/${afterIntro.slug}`} className="w-full sm:w-auto">
+          {t('today.enterCourse', { name: pickLocalized(afterIntro.course.title, language) })}
+        </ButtonLink>
       ) : (
-        <>
-          <p>{t('courses.finished')}</p>
-          <ButtonLink variant="secondary" to="/courses">
-            {t('nav.courses')}
-          </ButtonLink>
-        </>
+        <ButtonLink variant="secondary" to="/courses" className="w-full sm:w-auto">
+          {t('nav.courses')}
+        </ButtonLink>
       )}
-      {review}
-    </div>
+    </Card>
   )
 }

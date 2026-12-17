@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { act, cleanup, configure, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountContext } from '../account/accountContext.ts'
 import * as classesApi from '../classes/classesApi.ts'
@@ -138,6 +139,20 @@ describe('InsightCard', () => {
     // Not signed in before here: nothing to wait for
     renderCard(false, 10, true)
     expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+  })
+
+  it('cuts a long note, and shows the rest on demand', async () => {
+    const tall = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(200)
+    try {
+      renderCard()
+      const note = await screen.findByText('Fresh note')
+      expect(note).toHaveClass('line-clamp-3')
+      await userEvent.click(screen.getByRole('button', { name: 'Show more' }))
+      expect(note).not.toHaveClass('line-clamp-3')
+      expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+    } finally {
+      tall.mockRestore()
+    }
   })
 
   it('tells a class member the teacher can see it', async () => {

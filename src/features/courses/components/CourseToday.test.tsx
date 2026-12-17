@@ -9,12 +9,13 @@ import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { createEmptyProgress, recordAnswer, recordWritingAnswer } from '../../progress/progress.ts'
 import { toDateKey } from '../../../lib/dates.ts'
 import { questionKey } from '../../progress/mistakes.ts'
-import { saveProgress } from '../../progress/storage.ts'
+import { loadProgress, saveProgress } from '../../progress/storage.ts'
 import type { Mistake } from '../../progress/types.ts'
 import { loadSettings, saveSettings } from '../../settings/settings.ts'
 import { loadCourseProgress, saveCourseProgress } from '../progress.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
 import { CourseToday } from './CourseToday.tsx'
+import { ReviewCard } from './ReviewCard.tsx'
 
 const config = { url: 'https://x.supabase.co', publishableKey: 'k' }
 const lesson = (id: string) => ({
@@ -61,22 +62,26 @@ const introFetch = (withHsk = true) =>
     [/select=content_id,kind/, jsonResponse([{ content_id: 'i', kind: 'course', slug: 'intro', version: 1 }, ...(withHsk ? [{ content_id: 'a', kind: 'course', slug: 'hsk2', version: 1 }, { content_id: 'b', kind: 'course', slug: 'hsk1', version: 1 }] : [])])],
     [/select=content_id,data/, jsonResponse([{ content_id: 'i', data: introData }, ...(withHsk ? [{ content_id: 'a', data: course('Khoá 2', 2, ['m1']) }, { content_id: 'b', data: course('Khoá 1', 1, ['l1', 'l2']) }] : [])])],
   ]).fetch
-const open = (storage = memoryStorage(), dueCount = 0, fetch = fetchFn) =>
-  renderWithProviders(
+/** `hasDue`: with a word due, besides what `storage` has. */
+const open = (storage = memoryStorage(), hasDue = false, fetch = fetchFn) => {
+  if (hasDue) saveProgress(recordAnswer(loadProgress(storage), 'word:老师', true, new Date('2026-01-01')), storage)
+  return renderWithProviders(
     <>
-      <CourseToday dueCount={dueCount} canReview={dueCount > 0} />
+      <CourseToday />
+      <ReviewCard title="Today's review" withWritingMistakes />
       <CoursesLoaded />
       <AppRoutes />
     </>,
     { path: '/nowhere', storage, contentConfig: config, fetchFn: fetch },
   )
+}
 const done = (...ids: string[]) => ({
   lessons: Object.fromEntries(ids.map((id) => [id, { status: 'done' as const, score: 1, at: '2026-01-01T00:00:00.000Z' }])),
 })
 
 describe('CourseToday', () => {
   it('renders nothing while there are no courses', () => {
-    renderWithProviders(<CourseToday dueCount={0} canReview={false} />)
+    renderWithProviders(<CourseToday />)
     expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   })
 
@@ -84,7 +89,7 @@ describe('CourseToday', () => {
     const storage = memoryStorage()
     open(storage)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: "I'm a beginner" }))
+    await user.click(await screen.findByRole('button', { name: 'Start the first lesson' }))
     await waitFor(() => expect(loadCourseProgress(storage).hsk1).toBeDefined())
     // landed on lesson 1's list of parts, not inside a part
     expect(await screen.findByRole('link', { name: /^Continue:/ })).toHaveAttribute('href', expect.stringMatching(/^\/courses\/hsk1\/lessons\/l1~/))
@@ -93,15 +98,15 @@ describe('CourseToday', () => {
 
   it('day one: links to the placement test of the lowest-level course', async () => {
     open()
-    expect(await screen.findByRole('link', { name: 'Placement test' })).toHaveAttribute('href', '/courses/hsk1/placement')
+    expect(await screen.findByRole('link', { name: /placement test/ })).toHaveAttribute('href', '/courses/hsk1/placement')
   })
 
   describe('with an intro course', () => {
     it('day one: beginner opens the intro, placement goes to the lowest other course', async () => {
       const storage = memoryStorage()
-      open(storage, 0, introFetch())
-      expect(await screen.findByRole('link', { name: 'Placement test' })).toHaveAttribute('href', '/courses/hsk1/placement')
-      await userEvent.setup().click(screen.getByRole('button', { name: "I'm a beginner" }))
+      open(storage, false, introFetch())
+      expect(await screen.findByRole('link', { name: /placement test/ })).toHaveAttribute('href', '/courses/hsk1/placement')
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Start the first lesson' }))
       await waitFor(() => expect(loadCourseProgress(storage).intro).toBeDefined())
       expect(await screen.findByRole('link', { name: /^Continue:/ })).toHaveAttribute('href', expect.stringMatching(/^\/courses\/intro\/lessons\/i1~/))
       expect(loadCourseProgress(storage).hsk1).toBeUndefined()
@@ -112,43 +117,32 @@ describe('CourseToday', () => {
         [/select=content_id,kind/, jsonResponse([{ content_id: 'l', kind: 'course', slug: 'talk', version: 1 }])],
         [/select=content_id,data/, jsonResponse([{ content_id: 'l', data: { ...introData, intro: false } }])],
       ]).fetch
-      open(memoryStorage(), 0, only)
-      expect(await screen.findByRole('button', { name: "I'm a beginner" })).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
+      open(memoryStorage(), false, only)
+      expect(await screen.findByRole('button', { name: 'Start the first lesson' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /placement test/ })).not.toBeInTheDocument()
     })
 
     it('day one with only the intro: no placement button', async () => {
-      open(memoryStorage(), 0, introFetch(false))
-      expect(await screen.findByRole('button', { name: "I'm a beginner" })).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'Placement test' })).not.toBeInTheDocument()
+      open(memoryStorage(), false, introFetch(false))
+      expect(await screen.findByRole('button', { name: 'Start the first lesson' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /placement test/ })).not.toBeInTheDocument()
     })
 
     it('finished: goes on to the course, also beside the review button', async () => {
       const storage = memoryStorage()
       saveCourseProgress({ intro: done('i1~b', 'i2~b') }, storage)
-      open(storage, 3, introFetch())
+      open(storage, true, introFetch())
       expect(await screen.findByRole('link', { name: 'Go to Khoá 1' })).toHaveAttribute('href', '/courses/hsk1')
-      expect(screen.getByRole('link', { name: 'Review today' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Start review' })).toBeInTheDocument()
       expect(screen.queryByText("You've finished this course.")).not.toBeInTheDocument()
     })
 
     it('finished with nothing to go on to: as for any finished course', async () => {
       const storage = memoryStorage()
       saveCourseProgress({ intro: done('i1~b', 'i2~b') }, storage)
-      open(storage, 0, introFetch(false))
+      open(storage, false, introFetch(false))
       expect(await screen.findByText("You've finished this course.")).toBeInTheDocument()
     })
-  })
-
-  it('day one: the goal chooser sets the daily goal', async () => {
-    const storage = memoryStorage()
-    open(storage)
-    const button = await screen.findByRole('button', { name: '10 min' })
-    expect(screen.getByRole('button', { name: '10 min' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.setup().click(screen.getByRole('button', { name: '15 min' }))
-    expect(screen.getByRole('button', { name: '15 min' })).toHaveAttribute('aria-pressed', 'true')
-    expect(button).toHaveAttribute('aria-pressed', 'false')
-    expect(loadSettings(storage).dailyGoal).toBe(30)
   })
 
   it('says finished once every lesson is done', async () => {
@@ -163,15 +157,15 @@ describe('CourseToday', () => {
   it.each([['l1~d'], ['l1']])('leaves the lesson to continue to ContinueCard (done: %s)', async (id) => {
     const storage = memoryStorage()
     saveCourseProgress({ hsk1: done(id) }, storage)
-    open(storage, 3)
+    open(storage, true)
     // The review shows while courses load too, then is drawn again once they are in
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Review today' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Start review' })).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: /^Continue/ })).not.toBeInTheDocument()
   })
 
   it('links to the review when words are due', async () => {
-    open(memoryStorage(), 3)
-    expect(await screen.findByRole('link', { name: 'Review today' })).toHaveAttribute('href', '/study/practice?focus=review')
+    open(memoryStorage(), true)
+    expect(await screen.findByRole('link', { name: 'Start review' })).toHaveAttribute('href', '/study/practice?focus=review')
   })
 
   describe('the book of mistakes', () => {
@@ -185,7 +179,7 @@ describe('CourseToday', () => {
 
     it('offers the review for a question to ask again, with no word learned', async () => {
       open(withBook(['Hỏi']))
-      expect(await screen.findByRole('link', { name: 'Quick review' })).toHaveAttribute('href', '/study/practice?focus=review')
+      expect(await screen.findByRole('link', { name: 'Start review' })).toHaveAttribute('href', '/study/practice?focus=review')
       expect(screen.queryByText(/^Today's focus/)).not.toBeInTheDocument()
     })
 
@@ -196,7 +190,7 @@ describe('CourseToday', () => {
     ])('offers nothing when the question %s', async (_, storage) => {
       open(storage)
       await screen.findByText('courses loaded')
-      expect(screen.queryByRole('link', { name: 'Quick review' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Start review' })).not.toBeInTheDocument()
       expect(screen.queryByText(/^Today's focus/)).not.toBeInTheDocument()
     })
 
@@ -204,7 +198,7 @@ describe('CourseToday', () => {
       let progress = createEmptyProgress()
       for (let i = 0; i < 20; i++) progress = recordAnswer(progress, 'word:你好', i < 10, new Date(), { tones: i < 10 })
       const storage = withBook(['Hỏi', 'Hỏi 2'], progress)
-      open(storage, 1)
+      open(storage, true)
       await screen.findByText('courses loaded')
       expect(screen.getByText("Today's focus: Reading · Tones (50% right)")).toBeInTheDocument()
     })
@@ -218,25 +212,25 @@ describe('CourseToday', () => {
       saveProgress(progress, storage)
       return storage
     }
-    const name = 'Review words written wrong (2)'
+    const name = 'Written wrong (2)'
 
     it('links to them with the count', async () => {
-      open(wrongStorage(2), 3)
+      open(wrongStorage(2), true)
       await screen.findByText('courses loaded')
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/study/practice?focus=writing-mistakes')
     })
 
     it('has no link when there are none', async () => {
-      open(memoryStorage(), 3)
+      open(memoryStorage(), true)
       await screen.findByText('courses loaded')
-      expect(screen.getByRole('link', { name: 'Review today' })).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: /written wrong/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Start review' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Written wrong/ })).not.toBeInTheDocument()
     })
 
     it('day one: shows it next to the start choices', async () => {
       open(wrongStorage(2))
       await screen.findByText('courses loaded')
-      expect(screen.getByRole('button', { name: "I'm a beginner" })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Start the first lesson' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name })).toBeInTheDocument()
     })
 
@@ -263,7 +257,7 @@ describe('CourseToday', () => {
       saveCourseProgress({ hsk1: done('l1~d') }, storage)
       open(storage)
       await screen.findByText('courses loaded')
-      expect(screen.queryByRole('link', { name: /written wrong/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Written wrong/ })).not.toBeInTheDocument()
     })
   })
 
@@ -278,7 +272,7 @@ describe('CourseToday', () => {
     it('names the weakest skill above the review button', async () => {
       const storage = memoryStorage()
       saveProgress(weakTones(), storage)
-      open(storage, 3)
+      open(storage, true)
       await screen.findByText('courses loaded')
       expect(screen.getByText("Today's focus: Tones (55% right)")).toBeInTheDocument()
     })
@@ -287,7 +281,7 @@ describe('CourseToday', () => {
       let progress = createEmptyProgress()
       for (let i = 0; i < 20; i++) progress = recordAnswer(progress, 'word:你好', i < 18, new Date(), { tones: i < 18 })
       saveProgress(progress, storage)
-      open(storage, 3)
+      open(storage, true)
       await screen.findByText('courses loaded')
       expect(screen.queryByText(/Today's focus/)).not.toBeInTheDocument()
     })
@@ -296,7 +290,7 @@ describe('CourseToday', () => {
       saveProgress(weakTones(), storage)
       const settings = loadSettings(storage)
       saveSettings({ ...settings, exerciseTypes: settings.exerciseTypes.filter((type) => type !== 'tone-choice') }, storage)
-      open(storage, 3)
+      open(storage, true)
       await screen.findByText('courses loaded')
       expect(screen.queryByText(/Today's focus/)).not.toBeInTheDocument()
     })

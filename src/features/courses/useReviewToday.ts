@@ -6,6 +6,7 @@ import { isQuestionAvailable, weakPoints } from '../lessons/questions.ts'
 import { focusSkill } from '../practice/adaptive.ts'
 import { getWritingMistakeIds, hanziOfId } from '../practice/writing.ts'
 import { getMistakesToReview } from '../progress/mistakes.ts'
+import { isDue, isExcluded } from '../progress/progress.ts'
 import { useProgress } from '../progress/progressContext.ts'
 import { useSettings } from '../settings/settingsContext.ts'
 import { useCanSpeak } from '../speech/useCanSpeak.ts'
@@ -14,7 +15,7 @@ import { usePublishedCourses } from './usePublishedCourses.ts'
 /** Weak points named on one line. */
 const MAX_FOCUS = 2
 
-/** What there is to review today, besides due words. The same on Home and in Study. */
+/** What there is to review today. The same on Home and in Study. */
 export function useReviewToday() {
   const { courses } = usePublishedCourses()
   const { settings } = useSettings()
@@ -33,7 +34,11 @@ export function useReviewToday() {
   )
   // Sessions already lean towards this skill (see skillFactors): the line says so
   const skill = focusSkill(progress, settings.exerciseTypes)
+  const learned = (Object.keys(progress.items) as StudyItemId[]).filter((id) => !isExcluded(progress, id))
   return {
+    hasLearned: learned.length > 0,
+    /** Every learned word that is due, as the review picks from. */
+    due: learned.filter((id) => isDue(progress.items[id], now)).length,
     /** Lesson questions to ask again. */
     questions: getMistakesToReview(mistakes, now).length,
     /** Characters written wrong. */
