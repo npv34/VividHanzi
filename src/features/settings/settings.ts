@@ -18,6 +18,22 @@ export const DAILY_GOAL_OPTIONS = [10, 20, 30, 50] as const
 
 export type DailyGoal = (typeof DAILY_GOAL_OPTIONS)[number]
 
+/** The pen of the writing pad. The width is in the units of a character, whose box is 900 wide: it keeps its look on any pad. */
+export const PEN_SIZES = ['thin', 'medium', 'bold'] as const
+export type PenSize = (typeof PEN_SIZES)[number]
+export const PEN_WIDTHS: Record<PenSize, number> = { thin: 4, medium: 24, bold: 48 }
+
+/** No red: the accent shows the next stroke. */
+export const PEN_COLORS = ['ink', 'blue', 'green', 'orange', 'purple'] as const
+export type PenColor = (typeof PEN_COLORS)[number]
+export const PEN_COLOR_VARS: Record<PenColor, string> = {
+  ink: 'var(--color-ink)',
+  blue: 'var(--color-tone-4)',
+  green: 'var(--color-tone-3)',
+  orange: 'var(--color-pen-orange)',
+  purple: 'var(--color-hsk-5)',
+}
+
 /** Language of the meanings shown in flashcards, quizzes and word lists. */
 export type MeaningLanguage = ContentLanguage
 
@@ -41,6 +57,8 @@ export interface Settings {
    * due; on its own, the session is writing only (see isWritingOnly).
    */
   exerciseTypes: readonly ExerciseType[]
+  penSize: PenSize
+  penColor: PenColor
   /** Color theme: system, light or dark. */
   theme: ThemePreference
   /** HSK level the user says they have (see applyHskLevel), or `null` if they haven't given one. */
@@ -59,6 +77,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSpeak: true,
   soundEffects: true,
   exerciseTypes: EXERCISE_TYPES,
+  penSize: 'thin',
+  penColor: 'ink',
   theme: 'system',
   hskLevel: null,
   meaningLanguage: 'en',
@@ -91,6 +111,8 @@ export function loadSettings(storage?: KeyValueStorage, languages: readonly stri
     ...(typeof saved.lectureVoice === 'boolean' && { lectureVoice: saved.lectureVoice }),
     soundEffects: typeof saved.soundEffects === 'boolean' ? saved.soundEffects : DEFAULT_SETTINGS.soundEffects,
     exerciseTypes: loadExerciseTypes(saved),
+    penSize: PEN_SIZES.find((size) => size === saved.penSize) ?? DEFAULT_SETTINGS.penSize,
+    penColor: PEN_COLORS.find((color) => color === saved.penColor) ?? DEFAULT_SETTINGS.penColor,
     theme: isThemePreference(saved.theme) ? saved.theme : DEFAULT_SETTINGS.theme,
     hskLevel: HSK_LEVELS.find((level) => level === saved.hskLevel) ?? DEFAULT_SETTINGS.hskLevel,
     meaningLanguage: saved.meaningLanguage === 'vi' || saved.meaningLanguage === 'en' ? saved.meaningLanguage : meaningLanguage,

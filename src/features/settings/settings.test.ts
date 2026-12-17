@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, defaultMeaningLanguage, isSessionSize, loadSettings, 
 describe('saveSettings / loadSettings', () => {
   it('saves and loads settings', () => {
     const storage = memoryStorage()
-    const settings = { sessionSize: 20, dailyGoal: 50, toneColors: false, toneNumbers: true, autoSpeak: false, soundEffects: false, exerciseTypes: ['pinyin-choice', 'writing'], theme: 'dark', hskLevel: 3, meaningLanguage: 'vi', uiLanguage: 'vi' } as const
+    const settings = { sessionSize: 20, dailyGoal: 50, toneColors: false, toneNumbers: true, autoSpeak: false, soundEffects: false, exerciseTypes: ['pinyin-choice', 'writing'], penSize: 'bold', penColor: 'blue', theme: 'dark', hskLevel: 3, meaningLanguage: 'vi', uiLanguage: 'vi' } as const
     saveSettings(settings, storage)
 
     expect(loadSettings(storage)).toEqual(settings)
@@ -18,11 +18,11 @@ describe('saveSettings / loadSettings', () => {
 
   it('settings saved before tones existed take the default values', () => {
     const storage = memoryStorage({ 'hanzivocab.settings': JSON.stringify({ version: 1, sessionSize: 5 }) })
-    expect(loadSettings(storage)).toEqual({ sessionSize: 5, dailyGoal: 20, toneColors: true, toneNumbers: false, autoSpeak: true, soundEffects: true, exerciseTypes: EXERCISE_TYPES, theme: 'system', hskLevel: null, meaningLanguage: 'en', uiLanguage: 'en' })
+    expect(loadSettings(storage)).toEqual({ sessionSize: 5, dailyGoal: 20, toneColors: true, toneNumbers: false, autoSpeak: true, soundEffects: true, exerciseTypes: EXERCISE_TYPES, penSize: 'thin', penColor: 'ink', theme: 'system', hskLevel: null, meaningLanguage: 'en', uiLanguage: 'en' })
   })
 
   it('ignores invalid values', () => {
-    const storage = memoryStorage({ 'hanzivocab.settings': JSON.stringify({ version: 1, sessionSize: 7, theme: 'sepia', hskLevel: 6 }) })
+    const storage = memoryStorage({ 'hanzivocab.settings': JSON.stringify({ version: 1, sessionSize: 7, penSize: 9, penColor: 'red', theme: 'sepia', hskLevel: 6 }) })
     expect(loadSettings(storage)).toEqual(DEFAULT_SETTINGS)
   })
 })

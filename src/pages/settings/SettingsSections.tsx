@@ -7,6 +7,7 @@ import { ToneLegend } from '../../features/dictionary/components/ToneLegend.tsx'
 import { useProgress } from '../../features/progress/progressContext.ts'
 import { DAILY_GOAL_OPTIONS, SESSION_SIZE_OPTIONS } from '../../features/settings/settings.ts'
 import { ExerciseTypesChoice } from '../../features/settings/components/ExerciseTypesChoice.tsx'
+import { PenChoice } from '../../features/settings/components/PenChoice.tsx'
 import { useSettings } from '../../features/settings/settingsContext.ts'
 import { THEME_OPTIONS } from '../../features/settings/theme.ts'
 import { t } from '../../i18n/index.ts'
@@ -80,6 +81,10 @@ export function StudySettings() {
       <SessionSizeSetting />
       <DailyGoalSetting />
       <ExerciseTypesSetting />
+      <section className="border-t border-line pt-4">
+        <h2 className="mb-3 text-lg font-semibold">{t('writing.pen.title')}</h2>
+        <PenChoice />
+      </section>
     </div>
   )
 }

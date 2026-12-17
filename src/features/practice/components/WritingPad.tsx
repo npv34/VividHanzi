@@ -1,8 +1,9 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, type CSSProperties, type Ref } from 'react'
 import type HanziWriter from 'hanzi-writer'
 import { t } from '../../../i18n/index.ts'
 import { useStrokeData } from '../../dictionary/useStrokeData.ts'
 import { getWriterColors } from '../../dictionary/writerColors.ts'
+import { PEN_COLOR_VARS, PEN_WIDTHS } from '../../settings/settings.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { AUTO_HINT_AFTER_MISSES } from '../writing.ts'
 
@@ -87,7 +88,8 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
   useEffect(() => {
     callbacksRef.current = { onMistake, onDone, onUnavailable }
   })
-  const { theme } = useSettings()
+  const { theme, settings } = useSettings()
+  const { penSize, penColor } = settings
   const isTracing = mode === 'trace'
   const isUnavailable = strokes.status === 'unavailable' || strokes.status === 'missing'
 
@@ -128,6 +130,8 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
           showCharacter: false,
           showOutline: isTracing,
           ...colors,
+          // All in the pen's color: the accent is for the next stroke
+          radicalColor: colors.strokeColor,
           // From memory the outline is only the hint's flash; to trace, a soft color to draw over
           outlineColor: isTracing ? getTraceColor(target) : colors.highlightColor,
           strokeAnimationSpeed: REVEAL_STROKE_SPEED,
@@ -165,6 +169,15 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
     }
   }, [data, hanzi, size, theme, mode, isTracing])
 
+  // Another pen color, without starting the character over. The drawn strokes take the color of the box (getWriterColors)
+  useEffect(() => {
+    const target = targetRef.current
+    const writer = writerRef.current
+    if (!target || !writer) return
+    const { color } = getComputedStyle(target)
+    for (const name of ['strokeColor', 'radicalColor', 'drawingColor'] as const) void writer.updateColor(name, color, { duration: 0 })
+  }, [penColor])
+
   return (
     <div className="relative rounded-xl border border-line bg-paper text-ink" style={{ width: size, height: size }}>
       <GridLines />
@@ -179,8 +192,9 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
           role="img"
           aria-label={t('writing.pad')}
           data-status={strokes.status}
-          className="relative touch-none"
-          style={{ width: size, height: size }}
+          // Hanzi Writer can't change the width once created. Only the line being drawn has no clip-path
+          className="relative touch-none [&_g_path:not([clip-path])]:[stroke-width:var(--pen-width)]"
+          style={{ width: size, height: size, color: PEN_COLOR_VARS[penColor], '--pen-width': PEN_WIDTHS[penSize] } as CSSProperties}
         />
       )}
     </div>

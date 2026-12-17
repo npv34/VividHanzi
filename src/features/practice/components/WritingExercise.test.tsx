@@ -9,6 +9,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { createEmptyProgress, markCharactersTaught } from '../../progress/progress.ts'
 import { loadProgress, saveProgress } from '../../progress/storage.ts'
 import type { WritingExercise as WritingExerciseType } from '../types.ts'
+import { loadSettings } from '../../settings/settings.ts'
 import { inSessionFrame } from '../../../test/inSessionFrame.tsx'
 import { WritingExercise } from './WritingExercise.tsx'
 
@@ -30,6 +31,7 @@ type FakeWriter = {
   highlightStroke: ReturnType<typeof vi.fn>
   showOutline: ReturnType<typeof vi.fn>
   animateCharacter: ReturnType<typeof vi.fn>
+  updateColor: ReturnType<typeof vi.fn>
 }
 const writers = vi.hoisted(() => [] as FakeWriter[])
 
@@ -44,6 +46,7 @@ vi.mock('hanzi-writer', () => ({
           return Promise.resolve()
         },
         cancelQuiz: () => {},
+        updateColor: vi.fn(),
         highlightStroke: vi.fn(),
         showOutline: vi.fn(() => Promise.resolve()),
         hideOutline: vi.fn(() => Promise.resolve()),
@@ -92,6 +95,25 @@ beforeEach(() => {
 })
 
 describe('WritingExercise', () => {
+  it('changes the pen while writing, saves it and keeps the character going', async () => {
+    const user = userEvent.setup()
+    const storage = taughtStorage()
+    renderExercise({ storage })
+    const writer = await writerFor(0)
+    expect(screen.queryByRole('radio', { name: 'Bold' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Pen' }))
+    await user.click(screen.getByRole('radio', { name: 'Bold' }))
+    await user.click(screen.getByRole('radio', { name: 'Blue' }))
+
+    expect(loadSettings(storage)).toMatchObject({ penSize: 'bold', penColor: 'blue' })
+    expect(writer.updateColor).toHaveBeenCalledWith('strokeColor', expect.any(String), { duration: 0 })
+    expect(writer.updateColor).toHaveBeenCalledWith('radicalColor', expect.any(String), { duration: 0 })
+    expect(writer.updateColor).toHaveBeenCalledWith('drawingColor', expect.any(String), { duration: 0 })
+    expect(screen.getByRole('img', { name: 'Writing box: draw the strokes here' })).toHaveStyle({ '--pen-width': '48' })
+    expect(writers).toHaveLength(1)
+  })
+
   it('in a session its buttons and its verdict are in the bottom bar, the look-up buttons above', async () => {
     renderExercise({ framed: true, inLesson: true })
     const bar = screen.getByTestId('action-bar')

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
@@ -10,6 +10,7 @@ import type { StudyItem } from '../../dictionary/studyItem.ts'
 import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
 import { useMeaning } from '../../meanings/meaningContext.ts'
+import { PenChoice } from '../../settings/components/PenChoice.tsx'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
 import { dictionaryLanguage, meaningText } from '../choiceExercises.ts'
 import { useSessionShortcuts } from '../shortcuts.ts'
@@ -81,6 +82,8 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
   const [current, setCurrent] = useState(0)
   const [help, setHelp] = useState<WritingHelp>(NO_HELP)
   const [unavailable, setUnavailable] = useState(false)
+  const [penOpen, setPenOpen] = useState(false)
+  const penPanelId = useId()
   const padRef = useRef<WritingPadHandle>(null)
   const isDone = current >= characters.length
   const isCorrect = isDone && (inLesson ? !help.revealed : gradeWriting(help))
@@ -122,8 +125,19 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
   useSessionShortcuts(isDone ? { Enter: next, ' ': next } : canHint ? { h: hint, H: hint } : {})
 
   return (
-    <Card className="flex flex-col gap-4 sm:gap-6">
-      <div className="flex flex-col items-center gap-2 text-center">
+    <Card className="relative flex flex-col gap-4 sm:gap-6">
+      <button
+        type="button"
+        aria-label={t('writing.pen.title')}
+        title={t('writing.pen.title')}
+        aria-expanded={penOpen}
+        aria-controls={penPanelId}
+        onClick={() => setPenOpen(!penOpen)}
+        className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-xl border border-line bg-surface hover:bg-accent-soft aria-expanded:border-accent aria-expanded:bg-accent-soft"
+      >
+        <PenIcon />
+      </button>
+      <div className="flex flex-col items-center gap-2 px-11 text-center">
         <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">
           {t(item.kind === 'character' ? 'practice.kind.character' : 'practice.kind.word')}
         </p>
@@ -132,6 +146,10 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
         <h2 className="text-lg text-ink-muted">
           {t(lesson ? `writing.${lesson.mode}` : lessons.length > 0 ? 'writing.fromMemory' : 'writing.question')}
         </h2>
+      </div>
+
+      <div id={penPanelId} hidden={!penOpen} className="rounded-xl border border-line bg-paper p-2">
+        <PenChoice compact />
       </div>
 
       <div ref={padsRef}>
@@ -236,6 +254,14 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
         </ActionBar>
       )}
     </Card>
+  )
+}
+
+function PenIcon() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4" />
+    </svg>
   )
 }
 
