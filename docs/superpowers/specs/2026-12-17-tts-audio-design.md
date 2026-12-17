@@ -79,7 +79,7 @@ Mỗi đoạn được đặt tên bằng **mã băm** của: `nhà cung cấp |
 - `voice_dialogue_female text`, `voice_dialogue_male text`: giọng nữ và giọng nam cho hội thoại.
 - `voice_vi text`: giọng tiếng Việt cho lời giảng.
 - `slow_rate numeric default 0.7`: tốc độ đọc chậm, tạo riêng cho tiếng Trung.
-- `monthly_char_limit int default 450000`: dừng trước khi chạm 500.000 ký tự miễn phí.
+- `monthly_char_limit int default 450000`: dừng trước khi chạm 500.000 ký tự miễn phí. **Chỉ áp dụng cho Azure** (chủ dự án chọn 17/12): ElevenLabs đã có hạn mức của gói mua bên đó, và trang không hiện giới hạn khi chọn ElevenLabs.
 - `version int`: tăng mỗi lần đổi giọng hoặc tốc độ, để app biết cấu hình mới.
 
 **Quyền:**

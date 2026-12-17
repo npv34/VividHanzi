@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { ProviderId, Voice } from '../../../supabase/functions/tts/providers.ts'
+import type { Model, ProviderId, Voice } from '../../../supabase/functions/tts/providers.ts'
 import { toAdminApiError } from '../lib/apiError.ts'
 
-export type { ProviderId, Voice }
+export type { Model, ProviderId, Voice }
 
 /** The tts_settings row the admin edits. */
 export type TtsSettings = {
@@ -18,7 +18,7 @@ export type TtsSettings = {
   monthly_char_limit: number
 }
 export type KeyStatus = { provider: ProviderId; last4: string; updated_at: string }
-export type TtsErrorCode = 'no_key' | 'bad_key' | 'provider_limit' | 'monthly_limit' | 'provider_error' | 'network'
+export type TtsErrorCode = 'no_key' | 'bad_key' | 'missing_permission' | 'free_tier_blocked' | 'quota_exceeded' | 'provider_limit' | 'monthly_limit' | 'provider_error' | 'network'
 
 const COLUMNS = 'enabled, provider, azure_region, elevenlabs_model, voice_zh, voice_dialogue_female, voice_dialogue_male, voice_vi, slow_rate, monthly_char_limit'
 
@@ -63,7 +63,7 @@ export class TtsError extends Error {
   }
 }
 
-const CODES: readonly string[] = ['no_key', 'bad_key', 'provider_limit', 'monthly_limit', 'provider_error']
+const CODES: readonly string[] = ['no_key', 'bad_key', 'missing_permission', 'free_tier_blocked', 'quota_exceeded', 'provider_limit', 'monthly_limit', 'provider_error']
 
 async function invokeTts(client: SupabaseClient, body: Record<string, unknown>): Promise<unknown> {
   let result: { data: unknown; error: unknown }
@@ -84,6 +84,13 @@ export async function listVoices(client: SupabaseClient, provider: ProviderId): 
   const data = await invokeTts(client, { action: 'voices', provider })
   const voices = (data as { voices?: unknown } | null)?.voices
   return Array.isArray(voices) ? (voices as Voice[]) : []
+}
+
+/** ElevenLabs' text-to-speech models, those reading Chinese and Vietnamese first. */
+export async function listModels(client: SupabaseClient): Promise<Model[]> {
+  const data = await invokeTts(client, { action: 'models', provider: 'elevenlabs' })
+  const models = (data as { models?: unknown } | null)?.models
+  return Array.isArray(models) ? (models as Model[]) : []
 }
 
 /** An object URL of the preview's mp3; the caller revokes it. */

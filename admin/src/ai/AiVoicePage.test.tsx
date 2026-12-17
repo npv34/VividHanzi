@@ -80,7 +80,50 @@ describe('AiVoicePage', () => {
   it('says a refused key in plain words, and asks for a key before listing voices', async () => {
     const refused = () => ({ error: Object.assign(new Error('x'), { context: new Response(JSON.stringify({ error: 'bad_key' }), { status: 502 }) }) as never })
     setup({ tts: refused })
-    expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent('Khoá không đúng, hoặc sai region.')
+    expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent('Khoá không đúng.')
+  })
+
+  it.each([
+    ['missing_permission', 'Khoá thiếu quyền.'],
+    ['free_tier_blocked', 'ElevenLabs chặn gói miễn phí gọi từ máy chủ.'],
+  ])('says why ElevenLabs refused the key (%s)', async (code, message) => {
+    setup({ tts: () => ({ error: Object.assign(new Error('x'), { context: new Response(JSON.stringify({ error: code }), { status: 502 }) }) as never }) })
+    expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent(message)
+  })
+
+  it("lists ElevenLabs' models once it has a key, saying which read both languages", async () => {
+    const models = [
+      { id: 'eleven_multilingual_v2', name: 'Multilingual v2', zh: true, vi: true },
+      { id: 'eleven_turbo_v2_5', name: 'Turbo v2.5', zh: true, vi: false },
+    ]
+    const keys = [{ provider: 'elevenlabs', last4: 'abcd', updated_at: '2026-12-17T08:00:00Z' }]
+    const { fake } = setup({ keys, tts: (body) => ((body as { action: string }).action === 'models' ? { data: { models } } : { data: { voices } }) })
+    const select = await screen.findByLabelText('Mẫu giọng (model)')
+    await waitFor(() =>
+      expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Multilingual v2 · đọc được tiếng Trung và tiếng Việt',
+        'Turbo v2.5 · chỉ đọc được tiếng Trung',
+      ]),
+    )
+    expect(fake.calls).toContainEqual({ type: 'invoke', name: 'tts', args: { action: 'models', provider: 'elevenlabs' } })
+  })
+
+  it('without an ElevenLabs key, keeps the saved model and asks for a key', async () => {
+    setup()
+    const select = await screen.findByLabelText('Mẫu giọng (model)')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['eleven_multilingual_v2'])
+    expect(screen.getByText('Nhập khoá ElevenLabs để lấy danh sách model.')).toBeInTheDocument()
+  })
+
+  it('shows the monthly limit for Azure only', async () => {
+    const user = userEvent.setup()
+    setup()
+    expect(await screen.findByRole('heading', { name: 'Giới hạn ký tự Azure' })).toBeInTheDocument()
+    expect(screen.getByText('Tháng này: 0 / 450.000 ký tự')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'ElevenLabs' }))
+    expect(screen.queryByRole('heading', { name: 'Giới hạn ký tự Azure' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Giới hạn ký tự mỗi tháng')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Tốc độ đọc chậm')).toBeInTheDocument()
   })
 
   it('without a key for the chosen provider, asks for one', async () => {

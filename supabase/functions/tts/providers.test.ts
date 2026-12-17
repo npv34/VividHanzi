@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { billedChars, failureOf, parseTtsRequest, parseVoices, providerHost, synthesizeRequest, voicesRequest } from './providers.ts'
+import { billedChars, countsAgainstLimit, failureOf, modelsRequest, parseModels, parseTtsRequest, parseVoices, providerHost, synthesizeRequest, voicesRequest } from './providers.ts'
 
 const azure = { provider: 'azure', azure_region: 'southeastasia', elevenlabs_model: 'eleven_multilingual_v2' } as const
 const eleven = { ...azure, provider: 'elevenlabs' } as const
@@ -7,10 +7,31 @@ const eleven = { ...azure, provider: 'elevenlabs' } as const
 describe('parseTtsRequest', () => {
   it('takes voices and short previews only', () => {
     expect(parseTtsRequest({ action: 'voices', provider: 'azure' })).toEqual({ action: 'voices', provider: 'azure' })
+    expect(parseTtsRequest({ action: 'models', provider: 'elevenlabs' })).toEqual({ action: 'models', provider: 'elevenlabs' })
+    expect(parseTtsRequest({ action: 'models', provider: 'azure' })).toBeNull()
     expect(parseTtsRequest({ action: 'preview', provider: 'elevenlabs', voice: 'abc123', lang: 'zh', text: ' 你好 ', rate: 0.7 })).toEqual({ action: 'preview', provider: 'elevenlabs', voice: 'abc123', lang: 'zh', text: '你好', rate: 0.7 })
     for (const bad of [null, { action: 'voices', provider: 'google' }, { action: 'generate', provider: 'azure' }, { action: 'preview', provider: 'azure', voice: 'a b', lang: 'zh', text: 'x' }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'en', text: 'x' }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'zh', text: 'x'.repeat(201) }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'zh', text: 'x', rate: 2 }]) {
       expect(parseTtsRequest(bad)).toBeNull()
     }
+  })
+})
+
+describe('ElevenLabs models', () => {
+  it('keep the text-to-speech ones, those reading Chinese and Vietnamese first', () => {
+    const reply = [
+      { model_id: 'eleven_english_v1', name: 'English v1', can_do_text_to_speech: true, languages: [{ language_id: 'en' }] },
+      { model_id: 'eleven_multilingual_v2', name: 'Multilingual v2', can_do_text_to_speech: true, languages: [{ language_id: 'zh' }, { language_id: 'vi' }] },
+      { model_id: 'eleven_turbo_v2_5', name: 'Turbo v2.5', can_do_text_to_speech: true, languages: [{ language_id: 'zh' }] },
+      { model_id: 'eleven_sts', name: 'Speech to speech', can_do_text_to_speech: false, languages: [{ language_id: 'zh' }] },
+      { model_id: 'bad id!', name: 'x' },
+    ]
+    expect(parseModels(reply)).toEqual([
+      { id: 'eleven_multilingual_v2', name: 'Multilingual v2', zh: true, vi: true },
+      { id: 'eleven_turbo_v2_5', name: 'Turbo v2.5', zh: true, vi: false },
+      { id: 'eleven_english_v1', name: 'English v1', zh: false, vi: false },
+    ])
+    expect(parseModels({ detail: 'x' })).toEqual([])
+    expect(modelsRequest('K')).toEqual({ url: 'https://api.elevenlabs.io/v1/models', init: { method: 'GET', headers: { 'xi-api-key': 'K' } } })
   })
 })
 
@@ -45,9 +66,20 @@ describe('providers', () => {
     expect(JSON.parse(vi.init.body!)).toEqual({ text: 'Xin chào', model_id: 'eleven_multilingual_v2' })
   })
 
+  it('apply the monthly limit to Azure only', () => {
+    expect(countsAgainstLimit('azure')).toBe(true)
+    expect(countsAgainstLimit('elevenlabs')).toBe(false)
+  })
+
   it('count characters as they are billed, and say what a failure means', () => {
     expect(billedChars('azure', '你好 a')).toBe(6)
     expect(billedChars('elevenlabs', '你好 a')).toBe(4)
-    expect([401, 403, 429, 500].map(failureOf)).toEqual(['bad_key', 'bad_key', 'provider_limit', 'provider_error'])
+    expect([401, 403, 429, 500].map((status) => failureOf(status))).toEqual(['bad_key', 'bad_key', 'provider_limit', 'provider_error'])
+    const eleven = (status: string) => ({ detail: { status, message: 'echoes "the text"' } })
+    expect(failureOf(401, eleven('missing_permissions'))).toBe('missing_permission')
+    expect(failureOf(401, eleven('detected_unusual_activity'))).toBe('free_tier_blocked')
+    expect(failureOf(401, eleven('quota_exceeded'))).toBe('quota_exceeded')
+    expect(failureOf(401, eleven('invalid_api_key'))).toBe('bad_key')
+    expect(failureOf(401, 'not json')).toBe('bad_key')
   })
 })

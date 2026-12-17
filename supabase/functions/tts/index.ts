@@ -2,7 +2,7 @@
 // (also the key check) and a short preview. Generation comes in the next step.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { readJsonBody } from '../_shared/readBody.ts'
-import { billedChars, failureOf, parseTtsRequest, parseVoices, synthesizeRequest, voicesRequest, type HttpRequest } from './providers.ts'
+import { billedChars, countsAgainstLimit, failureOf, modelsRequest, parseModels, type Failure, parseTtsRequest, parseVoices, synthesizeRequest, voicesRequest, type HttpRequest } from './providers.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -13,14 +13,16 @@ const respond = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
 /** A redirect must not carry the key to another host. Status only in the logs: the body may echo the text. */
-async function call(request: HttpRequest, label: string): Promise<Response | { status: number }> {
+async function call(request: HttpRequest, label: string): Promise<Response | { failure: Failure }> {
   try {
     const res = await fetch(request.url, { ...request.init, redirect: 'error', signal: AbortSignal.timeout(30_000) })
-    if (!res.ok) console.error('tts provider error', label, res.status)
-    return res.ok ? res : { status: res.status }
+    if (res.ok) return res
+    const failure = failureOf(res.status, await res.json().catch(() => null))
+    console.error('tts provider error', label, res.status, failure)
+    return { failure }
   } catch (e) {
     console.error('tts provider fetch failed', label, (e as Error)?.name)
-    return { status: 0 }
+    return { failure: 'provider_error' }
   }
 }
 
@@ -56,21 +58,31 @@ Deno.serve(async (request: Request) => {
   // The provider asked about, with the saved region and model
   const target = { ...settings, provider: parsed.provider }
 
+  if (parsed.action === 'models') {
+    const res = await call(modelsRequest(key), 'models')
+    if (!(res instanceof Response)) return respond(502, { error: res.failure })
+    return respond(200, { models: parseModels(await res.json().catch(() => null)) })
+  }
+
   if (parsed.action === 'voices') {
     const res = await call(voicesRequest(target, key), 'voices')
-    if (!(res instanceof Response)) return respond(502, { error: res.status ? failureOf(res.status) : 'provider_error' })
+    if (!(res instanceof Response)) return respond(502, { error: res.failure })
     return respond(200, { voices: parseVoices(parsed.provider, await res.json().catch(() => null)) })
   }
 
-  // Preview: counted against the month like any reading, given back if it fails
+  // Preview: on Azure, counted against the month like any reading, given back if it fails.
+  // ElevenLabs is capped by the plan bought there (quota_exceeded), so it has no limit here.
+  const counted = countsAgainstLimit(parsed.provider)
   const chars = billedChars(parsed.provider, parsed.text)
-  const { data: used, error: reserveError } = await admin.rpc('reserve_tts_chars', { p_chars: chars })
-  if (reserveError) return respond(500, { error: 'server_error' })
-  if (used === null) return respond(429, { error: 'monthly_limit' })
+  if (counted) {
+    const { data: used, error: reserveError } = await admin.rpc('reserve_tts_chars', { p_chars: chars })
+    if (reserveError) return respond(500, { error: 'server_error' })
+    if (used === null) return respond(429, { error: 'monthly_limit' })
+  }
   const res = await call(synthesizeRequest(target, key, parsed.voice, parsed.lang, parsed.text, parsed.rate), 'preview')
   if (!(res instanceof Response)) {
-    await admin.rpc('release_tts_chars', { p_chars: chars })
-    return respond(502, { error: res.status ? failureOf(res.status) : 'provider_error' })
+    if (counted) await admin.rpc('release_tts_chars', { p_chars: chars })
+    return respond(502, { error: res.failure })
   }
   return respond(200, { audio: toBase64(new Uint8Array(await res.arrayBuffer())), type: 'audio/mpeg' })
 })

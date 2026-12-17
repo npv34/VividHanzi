@@ -6,8 +6,8 @@ import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
 import {
-  getKeyStatus, getMonthUsage, getTtsSettings, listVoices, previewVoice, saveTtsSettings, setTtsKey, TtsError,
-  type KeyStatus, type ProviderId, type TtsSettings, type Voice,
+  getKeyStatus, getMonthUsage, getTtsSettings, listModels, listVoices, previewVoice, saveTtsSettings, setTtsKey, TtsError,
+  type KeyStatus, type Model, type ProviderId, type TtsSettings, type Voice,
 } from './ttsApi.ts'
 
 const t = text.tts
@@ -15,7 +15,6 @@ const inputClasses = 'w-full rounded-xl border border-line bg-surface px-3 py-2'
 const box = 'flex flex-col gap-3 rounded-xl border border-line bg-surface p-4'
 const PROVIDERS: ProviderId[] = ['azure', 'elevenlabs']
 const AZURE_REGIONS = ['southeastasia', 'eastasia', 'japaneast', 'koreacentral', 'australiaeast', 'centralindia', 'eastus', 'westus2', 'westeurope', 'northeurope']
-const ELEVENLABS_MODELS = ['eleven_multilingual_v2', 'eleven_v3', 'eleven_turbo_v2_5', 'eleven_flash_v2_5']
 /** Which voice each setting is for, and what it reads in a preview. */
 const VOICE_FIELDS = [
   { key: 'voice_zh', lang: 'zh', gender: null },
@@ -121,7 +120,7 @@ function VoiceSettings({ client }: { client: SupabaseClient }) {
                 <Select label={t.region} value={form.azure_region} options={AZURE_REGIONS.map((r) => [r, r])} onChange={(azure_region) => setForm({ ...form, azure_region })} />
               ) : (
                 <>
-                  <Select label={t.model} value={form.elevenlabs_model} options={ELEVENLABS_MODELS.map((m) => [m, m])} onChange={(elevenlabs_model) => setForm({ ...form, elevenlabs_model })} />
+                  <ModelSelect key={keyOf('elevenlabs')?.updated_at ?? ''} client={client} hasKey={keyOf('elevenlabs') !== undefined} value={form.elevenlabs_model} onChange={(elevenlabs_model) => setForm({ ...form, elevenlabs_model })} />
                   <p className="text-sm text-ink-muted">{t.elevenlabsNote}</p>
                 </>
               )}
@@ -133,14 +132,18 @@ function VoiceSettings({ client }: { client: SupabaseClient }) {
         <Voices key={`${form.provider}:${keyOf(form.provider)?.updated_at ?? ''}`} client={client} form={form} setForm={setForm} hasKey={keyOf(form.provider) !== undefined} />
 
         <section className={box}>
-          <h2 className="font-semibold">{t.usageTitle}</h2>
-          <p>{usage === null ? '…' : t.usage(usage, saved.monthly_char_limit)}</p>
-          <div className="flex flex-wrap gap-4">
-            <NumberField label={t.limit} value={form.monthly_char_limit} step={1000} onChange={(monthly_char_limit) => setForm({ ...form, monthly_char_limit })} invalid={!limitValid} />
-            <NumberField label={t.slowRate} value={form.slow_rate} step={0.05} onChange={(slow_rate) => setForm({ ...form, slow_rate })} invalid={!rateValid} />
-          </div>
-          <p className="text-sm text-ink-muted">{t.limitHint}</p>
+          <NumberField label={t.slowRate} value={form.slow_rate} step={0.05} onChange={(slow_rate) => setForm({ ...form, slow_rate })} invalid={!rateValid} />
         </section>
+
+        {/* ElevenLabs is capped by the plan bought there: the limit is Azure's only */}
+        {form.provider === 'azure' && (
+          <section className={box}>
+            <h2 className="font-semibold">{t.usageTitle}</h2>
+            <p>{usage === null ? '…' : t.usage(usage, saved.monthly_char_limit)}</p>
+            <NumberField label={t.limit} value={form.monthly_char_limit} step={1000} onChange={(monthly_char_limit) => setForm({ ...form, monthly_char_limit })} invalid={!limitValid} />
+            <p className="text-sm text-ink-muted">{t.limitHint}</p>
+          </section>
+        )}
       </div>
     </>
   )
@@ -313,6 +316,40 @@ function Voices({ client, form, setForm, hasKey }: { client: SupabaseClient; for
         })
       )}
     </section>
+  )
+}
+
+/** ElevenLabs' models, read from its API once there is a key; the saved one stays listed. */
+function ModelSelect({ client, hasKey, value, onChange }: { client: SupabaseClient; hasKey: boolean; value: string; onChange: (value: string) => void }) {
+  const [models, setModels] = useState<Model[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    if (!hasKey) return
+    let cancelled = false
+    listModels(client).then(
+      (list) => !cancelled && setModels(list),
+      (e) => !cancelled && setError(errorText(e)),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [client, hasKey])
+  const languages = (m: Model) => (m.zh && m.vi ? t.modelBoth : m.zh ? t.modelZhOnly : m.vi ? t.modelViOnly : t.modelNeither)
+  const options: [string, string][] = (models ?? []).map((m) => [m.id, `${m.name} · ${languages(m)}`])
+  if (!options.some(([id]) => id === value)) options.unshift([value, value])
+  return (
+    <div className="flex flex-col gap-1">
+      <Select label={t.model} value={value} options={options} onChange={onChange} />
+      {!hasKey ? (
+        <p className="text-sm text-ink-muted">{t.modelsNeedKey}</p>
+      ) : error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : (
+        !models && <p className="text-sm text-ink-muted">{t.modelsLoading}</p>
+      )}
+    </div>
   )
 }
 
