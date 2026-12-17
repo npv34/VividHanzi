@@ -575,6 +575,13 @@ picks them: a character is taught once it is in `ProgressData.writingTaught`
 (synced, the earliest date wins) or belongs to an item already written right,
 so writing learned before this step doesn't start over.
 
+The pen's size and color (`penSize`, `penColor` in the settings) are chosen with
+`PenChoice`, in the exercise and in Settings. Hanzi Writer replaces a right stroke
+with the printed one, so the size shows while drawing and the color on both. The
+accent is only for the next stroke: no red pen, and no radical in red on the pad.
+A wrong stroke says why (wrong, or drawn backwards) in place of the instruction;
+while tracing, a button flashes the next stroke again.
+
 **Keyboard.** `useSessionShortcuts` (`practice/shortcuts.ts`) gives each
 exercise its keys: Space shows a flashcard's answer and 1/2 answer it; 1-4
 pick a choice option and Enter continues; in Learn, 1/2/3 are skip, already

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
@@ -10,8 +10,12 @@ import type { StudyItem } from '../../dictionary/studyItem.ts'
 import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
 import { useMeaning } from '../../meanings/meaningContext.ts'
+import { PenChoice } from '../../settings/components/PenChoice.tsx'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
 import { dictionaryLanguage, meaningText } from '../choiceExercises.ts'
+import { speak } from '../../speech/speech.ts'
+import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
+import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { useSessionShortcuts } from '../shortcuts.ts'
 import type { WritingExercise as WritingExerciseType } from '../types.ts'
 import { useElementWidth } from '../useElementWidth.ts'
@@ -81,6 +85,11 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
   const [current, setCurrent] = useState(0)
   const [help, setHelp] = useState<WritingHelp>(NO_HELP)
   const [unavailable, setUnavailable] = useState(false)
+  const [penOpen, setPenOpen] = useState(false)
+  const penPanelId = useId()
+  const canSpeak = useCanSpeak()
+  /** What was wrong with the last stroke, until a right one. */
+  const [wrong, setWrong] = useState<'writing.wrongStroke' | 'writing.backwards'>()
   const padRef = useRef<WritingPadHandle>(null)
   const isDone = current >= characters.length
   const isCorrect = isDone && (inLesson ? !help.revealed : gradeWriting(help))
@@ -88,6 +97,7 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
   const shown = Math.min(current, characters.length - 1)
 
   const hint = () => {
+    if (lesson?.mode === 'trace') return padRef.current?.showStroke()
     // While learning a character, help is free
     if (!lesson) setHelp((previous) => ({ ...previous, hintUsed: true }))
     padRef.current?.hint()
@@ -108,30 +118,68 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
     afterPause(() => setLessonIndex((index) => index + 1))
   }
   const reveal = () => {
+    setWrong(undefined)
     setHelp((previous) => ({ ...previous, revealed: true }))
     padRef.current?.reveal()
   }
   const next = () => onAnswer(isCorrect)
-  const onMistake = (misses: number) =>
-    setHelp((previous) => ({ ...previous, maxMissesOnStroke: Math.max(previous.maxMissesOnStroke, misses) }))
+  const onMistake = (misses: number, backwards: boolean) => {
+    setWrong(backwards ? 'writing.backwards' : 'writing.wrongStroke')
+    // Help while learning a character doesn't count
+    if (!lesson) setHelp((previous) => ({ ...previous, maxMissesOnStroke: Math.max(previous.maxMissesOnStroke, misses) }))
+  }
+  const onCorrectStroke = () => setWrong(undefined)
   const hasLocalCopy = item.entry.hskLevel !== undefined
   // On wider screens all the pads sit side by side, smaller for words
   const wideSize = characters.length === 1 ? 240 : 150
 
-  const canHint = !unavailable && !pausing && lesson?.mode !== 'trace'
+  const canHint = !unavailable && !pausing
   useSessionShortcuts(isDone ? { Enter: next, ' ': next } : canHint ? { h: hint, H: hint } : {})
 
   return (
-    <Card className="flex flex-col gap-4 sm:gap-6">
+    <Card className="relative flex flex-col gap-4 sm:gap-6">
+      <button
+        type="button"
+        aria-label={t('writing.pen.title')}
+        title={t('writing.pen.title')}
+        aria-expanded={penOpen}
+        aria-controls={penPanelId}
+        onClick={() => setPenOpen(!penOpen)}
+        className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-xl border border-line bg-surface hover:bg-accent-soft aria-expanded:border-accent aria-expanded:bg-accent-soft"
+      >
+        <PenIcon />
+      </button>
       <div className="flex flex-col items-center gap-2 text-center">
         <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">
           {t(item.kind === 'character' ? 'practice.kind.character' : 'practice.kind.word')}
+          {lessons.length > 0 && ` · ${t('writing.step', { step: Math.min(lessonIndex, lessons.length) + 1, total: lessons.length + 1 })}`}
         </p>
-        <p className="text-2xl font-medium">{meaningLabel}</p>
-        <PinyinText pinyin={formatPinyin(item.entry)} className="text-lg text-accent-strong" />
-        <h2 className="text-lg text-ink-muted">
+        {/* Clear of the pen button */}
+        <p className="px-11 text-2xl font-medium">{meaningLabel}</p>
+        <div className="flex items-center gap-2">
+          <PinyinText pinyin={formatPinyin(item.entry)} className="text-lg text-accent-strong" />
+          {canSpeak && (
+            <button
+              type="button"
+              aria-label={t('lesson.listen')}
+              onClick={() => speak(item.entry.hanzi)}
+              className="flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-xl hover:bg-accent-soft"
+            >
+              <SpeakerIcon />
+            </button>
+          )}
+        </div>
+        {/* What was wrong takes the place of the instruction, so the pad does not move */}
+        <h2 className={wrong ? 'sr-only' : 'text-lg text-ink-muted'}>
           {t(lesson ? `writing.${lesson.mode}` : lessons.length > 0 ? 'writing.fromMemory' : 'writing.question')}
         </h2>
+        <p role="status" className="text-lg font-medium text-danger empty:hidden">
+          {wrong && t(wrong)}
+        </p>
+      </div>
+
+      <div id={penPanelId} hidden={!penOpen} className="rounded-xl border border-line bg-paper p-2">
+        <PenChoice compact />
       </div>
 
       <div ref={padsRef}>
@@ -144,7 +192,8 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
               mode={lesson.mode}
               hasLocalCopy={hasLocalCopy}
               size={isNarrow ? Math.min(width, MAX_NARROW_PAD) : LESSON_PAD}
-              onMistake={() => {}}
+              onMistake={onMistake}
+              onCorrectStroke={onCorrectStroke}
               onDone={() => finishLesson(lesson)}
               onUnavailable={() => setUnavailable(true)}
             />
@@ -161,6 +210,7 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
               hasLocalCopy={hasLocalCopy}
               size={Math.min(width, MAX_NARROW_PAD)}
               onMistake={onMistake}
+              onCorrectStroke={onCorrectStroke}
               // Its pad is replaced by the next character's: pause first (not after the last one, which stays)
               onDone={() => (shown + 1 < characters.length ? afterPause(() => setCurrent(shown + 1)) : setCurrent(shown + 1))}
               onUnavailable={() => setUnavailable(true)}
@@ -177,6 +227,7 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
                     hasLocalCopy={hasLocalCopy}
                     size={wideSize}
                     onMistake={onMistake}
+                    onCorrectStroke={onCorrectStroke}
                     onDone={() => setCurrent(index + 1)}
                     onUnavailable={() => setUnavailable(true)}
                   />
@@ -203,7 +254,7 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
           }
           onContinue={next}
         />
-      ) : (unavailable || !lesson || lesson.mode === 'guided' || inLesson) && (
+      ) : (
         <ActionBar>
           <div className="flex flex-col gap-2">
             {unavailable ? (
@@ -211,12 +262,9 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
                 {t('writing.skip')}
               </Button>
             ) : lesson ? (
-              // Tracing needs no buttons; writing with hints only the hint
-              lesson.mode === 'guided' && (
-                <Button variant="secondary" className="min-h-11 w-full" aria-keyshortcuts="H" disabled={pausing} onClick={hint}>
-                  {t('writing.hint')} <Kbd>H</Kbd>
-                </Button>
-              )
+              <Button variant="secondary" className="min-h-11 w-full" aria-keyshortcuts="H" disabled={pausing} onClick={hint}>
+                {t(lesson.mode === 'trace' ? 'writing.strokeAgain' : 'writing.hint')} <Kbd>H</Kbd>
+              </Button>
             ) : (
               <div className="grid grid-cols-2 gap-3">
                 <Button variant="secondary" className="min-h-11" aria-keyshortcuts="H" disabled={pausing} onClick={hint}>
@@ -236,6 +284,14 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
         </ActionBar>
       )}
     </Card>
+  )
+}
+
+function PenIcon() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4" />
+    </svg>
   )
 }
 

@@ -1,8 +1,9 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, type CSSProperties, type Ref } from 'react'
 import type HanziWriter from 'hanzi-writer'
 import { t } from '../../../i18n/index.ts'
 import { useStrokeData } from '../../dictionary/useStrokeData.ts'
 import { getWriterColors } from '../../dictionary/writerColors.ts'
+import { PEN_COLOR_VARS, PEN_WIDTHS } from '../../settings/settings.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { AUTO_HINT_AFTER_MISSES } from '../writing.ts'
 
@@ -10,6 +11,8 @@ import { AUTO_HINT_AFTER_MISSES } from '../writing.ts'
 export interface WritingPadHandle {
   /** Flashes the whole character, then the next stroke. */
   hint: () => void
+  /** Flashes only the next stroke. */
+  showStroke: () => void
   /** Draws the whole character with its animation; then the pad is done. */
   reveal: () => void
 }
@@ -31,8 +34,9 @@ type WritingPadProps = {
   hasLocalCopy: boolean
   size: number
   ref?: Ref<WritingPadHandle>
-  /** A stroke was missed; `misses` counts the misses on that stroke. */
-  onMistake: (misses: number) => void
+  /** A stroke was missed; `misses` counts the misses on that stroke, `backwards`: right but for its direction. */
+  onMistake: (misses: number, backwards: boolean) => void
+  onCorrectStroke: () => void
   /** The character is written (or was drawn with reveal). */
   onDone: () => void
   /** Its strokes can't be loaded (offline, outside HSK), so it can't be written. */
@@ -76,18 +80,19 @@ function getTraceColor(element: HTMLElement): string {
  * after 3 misses on the same stroke it is shown as a hint. When done, the
  * character stays drawn.
  */
-export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, onMistake, onDone, onUnavailable }: WritingPadProps) {
+export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, onMistake, onCorrectStroke, onDone, onUnavailable }: WritingPadProps) {
   const strokes = useStrokeData(hanzi, hasLocalCopy)
   const data = strokes.status === 'ready' ? strokes.data : undefined
   const targetRef = useRef<HTMLDivElement>(null)
   const writerRef = useRef<HanziWriter>(null)
   const nextStrokeRef = useRef(0)
   // The quiz callbacks are set once: they read the latest props from here
-  const callbacksRef = useRef({ onMistake, onDone, onUnavailable })
+  const callbacksRef = useRef({ onMistake, onCorrectStroke, onDone, onUnavailable })
   useEffect(() => {
-    callbacksRef.current = { onMistake, onDone, onUnavailable }
+    callbacksRef.current = { onMistake, onCorrectStroke, onDone, onUnavailable }
   })
-  const { theme } = useSettings()
+  const { theme, settings } = useSettings()
+  const { penSize, penColor } = settings
   const isTracing = mode === 'trace'
   const isUnavailable = strokes.status === 'unavailable' || strokes.status === 'missing'
 
@@ -104,6 +109,7 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
         if (writerRef.current === writer) void writer.highlightStroke(nextStrokeRef.current)
       })
     },
+    showStroke: () => void writerRef.current?.highlightStroke(nextStrokeRef.current),
     reveal: () => {
       const writer = writerRef.current
       if (!writer) return
@@ -128,6 +134,8 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
           showCharacter: false,
           showOutline: isTracing,
           ...colors,
+          // All in the pen's color: the accent is for the next stroke
+          radicalColor: colors.strokeColor,
           // From memory the outline is only the hint's flash; to trace, a soft color to draw over
           outlineColor: isTracing ? getTraceColor(target) : colors.highlightColor,
           strokeAnimationSpeed: REVEAL_STROKE_SPEED,
@@ -142,9 +150,10 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
         }
         void writer.quiz({
           showHintAfterMisses: mode === 'memory' ? AUTO_HINT_AFTER_MISSES : 1,
-          onMistake: (stroke) => callbacksRef.current.onMistake(stroke.mistakesOnStroke),
+          onMistake: (stroke) => callbacksRef.current.onMistake(stroke.mistakesOnStroke, stroke.isBackwards),
           onCorrectStroke: (stroke) => {
             nextStrokeRef.current = stroke.strokeNum + 1
+            callbacksRef.current.onCorrectStroke()
             if (stroke.strokesRemaining > 0) {
               const next = nextStrokeRef.current
               // Unless another stroke was drawn meanwhile
@@ -165,6 +174,15 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
     }
   }, [data, hanzi, size, theme, mode, isTracing])
 
+  // Another pen color, without starting the character over. The drawn strokes take the color of the box (getWriterColors)
+  useEffect(() => {
+    const target = targetRef.current
+    const writer = writerRef.current
+    if (!target || !writer) return
+    const { color } = getComputedStyle(target)
+    for (const name of ['strokeColor', 'radicalColor', 'drawingColor'] as const) void writer.updateColor(name, color, { duration: 0 })
+  }, [penColor])
+
   return (
     <div className="relative rounded-xl border border-line bg-paper text-ink" style={{ width: size, height: size }}>
       <GridLines />
@@ -179,8 +197,9 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
           role="img"
           aria-label={t('writing.pad')}
           data-status={strokes.status}
-          className="relative touch-none"
-          style={{ width: size, height: size }}
+          // Hanzi Writer can't change the width once created. Only the line being drawn has no clip-path
+          className="relative touch-none [&_g_path:not([clip-path])]:[stroke-width:var(--pen-width)]"
+          style={{ width: size, height: size, color: PEN_COLOR_VARS[penColor], '--pen-width': PEN_WIDTHS[penSize] } as CSSProperties}
         />
       )}
     </div>
