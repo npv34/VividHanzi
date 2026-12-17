@@ -1,6 +1,6 @@
 # Giọng đọc tạo sẵn bằng Azure hoặc ElevenLabs
 
-Ngày: 2026-12-17 · Trạng thái: bước 1 và 2 đã làm (chọn ElevenLabs); bước 3 tiếp theo
+Ngày: 2026-12-17 · Trạng thái: bước 1, 2 và 3 đã làm (ElevenLabs); bước 4 còn lại
 
 ## Vì sao
 
@@ -226,3 +226,9 @@ Việc sửa cách đọc ở bước 4 sẽ đi qua quy trình nháp → duyệ
 - **Chưa tự tạo âm thanh sau khi đăng bài:** có nhiều chỗ đăng bài (trang duyệt, đăng hàng loạt). Tạm thời admin bấm "Tạo âm thanh còn thiếu" trên trang Giọng đọc. Tự tạo sau khi đăng để sau.
 - **Chưa gồm toàn bộ từ HSK:** chỉ những từ có trong nội dung đã đăng. Toàn bộ HSK để sau, vì khoảng 10.000 đoạn với ElevenLabs cần cân nhắc hạn mức của gói.
 - **Bài đọc (readings) không có âm thanh:** app chưa đọc bài đọc.
+
+## Khi làm bước 3 (17/12)
+
+- **Một file cho mỗi đoạn.** Với `eleven_v4`, file "chậm" giống hệt file thường (cùng kích thước, cùng mốc thời gian): model bỏ qua tham số tốc độ. Vì vậy nút nghe chậm phát file thường ở `slow_rate`, giữ nguyên cao độ, và việc tạo không làm bản chậm nữa. Tiết kiệm khoảng 12.800 ký tự.
+- **Có giọng tạo sẵn thì máy không có giọng tiếng Trung vẫn học được:** `canSpeak()` đúng khi tính năng bật. Đoạn nào chưa có file thì đọc bằng giọng máy; máy không có giọng thì đoạn đó im.
+- **Chưa tải sẵn cả bài khi mở bài:** file được giữ trên máy sau lần nghe đầu. Tải sẵn để học khi mất mạng làm sau.

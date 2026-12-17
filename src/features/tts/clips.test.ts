@@ -18,8 +18,9 @@ const brief = (clips: { lang: string; text: string; role: string; slow: boolean 
 
 describe('clips', () => {
   it('give dialogue speakers the chosen voice, else female and male in turn', () => {
-    expect(brief(dialogueClips(dialogue()).filter((c) => !c.slow))).toEqual(['zh:female:1:你好！', 'zh:male:1:妈妈好。', 'zh:female:1:早上好。', 'zh:zh:1:（下课了）'])
-    expect(brief(dialogueClips(dialogue({ 老师: 'male' })).filter((c) => !c.slow)).slice(0, 3)).toEqual(['zh:female:1:你好！', 'zh:male:1:妈妈好。', 'zh:male:1:早上好。'])
+    expect(dialogueClips(dialogue()).every((c) => !c.slow)).toBe(true)
+    expect(brief(dialogueClips(dialogue()))).toEqual(['zh:female:1:你好！', 'zh:male:1:妈妈好。', 'zh:female:1:早上好。', 'zh:zh:1:（下课了）'])
+    expect(brief(dialogueClips(dialogue({ 老师: 'male' }))).slice(0, 3)).toEqual(['zh:female:1:你好！', 'zh:male:1:妈妈好。', 'zh:male:1:早上好。'])
     expect(speakerRole(dialogue(), { speakerName: '', speakerIndex: -1 })).toBe('zh')
   })
 
@@ -37,17 +38,17 @@ describe('clips', () => {
       }] }],
     }
     expect(brief(uniqueClips(courseClips(course)))).toEqual([
-      'zh:zh:1:老师', 'zh:zh:slow:老师',
-      'zh:zh:1:我是。', 'zh:zh:slow:我是。', 'zh:zh:1:我', 'zh:zh:1:是',
-      'vi:vi:1:Chữ', 'zh:zh:1:好', 'vi:vi:1:nghĩa là tốt.', 'zh:zh:1:你好', 'zh:zh:slow:你好',
-      'zh:zh:1:马', 'zh:zh:slow:马',
+      'zh:zh:1:老师',
+      'zh:zh:1:我是。', 'zh:zh:1:我', 'zh:zh:1:是',
+      'vi:vi:1:Chữ', 'zh:zh:1:好', 'vi:vi:1:nghĩa là tốt.', 'zh:zh:1:你好',
+      'zh:zh:1:马',
     ])
   })
 
   it('cover grammar examples and topic words, each once', () => {
-    expect(brief(grammarClips({ word: '把', pinyin: 'bǎ', alsoShownOn: [], title: { vi: '' }, pattern: '', explanation: { vi: '' }, examples: [{ zh: '把书给我。', translation: { vi: '' } }, { zh: 'abc', translation: { vi: '' } }], reference: null }))).toEqual(['zh:zh:1:把书给我。', 'zh:zh:slow:把书给我。'])
+    expect(brief(grammarClips({ word: '把', pinyin: 'bǎ', alsoShownOn: [], title: { vi: '' }, pattern: '', explanation: { vi: '' }, examples: [{ zh: '把书给我。', translation: { vi: '' } }, { zh: 'abc', translation: { vi: '' } }], reference: null }))).toEqual(['zh:zh:1:把书给我。'])
     const topic = { name: { vi: '' }, description: { vi: '' }, icon: '', itemIds: ['word:茶', 'word:茶'] as never, meanings: {} }
-    expect(uniqueClips(topicSetClips(topic))).toHaveLength(2)
+    expect(uniqueClips(topicSetClips(topic))).toHaveLength(1)
   })
 
   it("keep the speakers' voices through saving, and drop anything else", () => {

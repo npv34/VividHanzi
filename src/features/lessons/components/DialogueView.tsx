@@ -12,6 +12,7 @@ import { StopIcon } from '../../speech/icons.tsx'
 import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { dialogueTurns, wordAt } from '../dialogueLayout.ts'
+import { speakerRole } from '../../tts/clips.ts'
 
 // Four clearly different tints; the 3rd and 4th borrow the HSK blue and purple (the soft ones alone were too alike)
 const SPEAKER_CLASSES = ['border-accent bg-accent-soft', 'border-success bg-success-soft', 'border-hsk-4 bg-hsk-4/10', 'border-hsk-5 bg-hsk-5/10']
@@ -55,7 +56,7 @@ export function DialogueView({ content, allLines = false }: { content: ReadingCo
     setReading(null)
     setPlayingAll(count > 1)
     speakLines(
-      turns.slice(first, first + count).map((turn) => ({ text: turn.text, speaker: turn.speakerName })),
+      turns.slice(first, first + count).map((turn) => ({ text: turn.text, speaker: turn.speakerName, role: speakerRole(content, turn) })),
       () => {
         if (!live()) return
         setReading(null)

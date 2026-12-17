@@ -9,6 +9,7 @@ import { getSupabaseConfig } from './features/account/supabase.ts'
 import { syncSoundFiles } from './features/sounds/soundFiles.ts'
 import { setSoundFiles } from './features/sounds/sounds.ts'
 import { unlockSpeechOnTap } from './features/speech/speech.ts'
+import { startClips, unlockClipsOnTap } from './features/speech/clipPlayer.ts'
 import './index.css'
 
 const rootElement = document.getElementById('root')
@@ -26,12 +27,15 @@ listenForInstallPrompt()
 
 // From the first tap anywhere, so a lesson opened later can read by itself on iPhone
 unlockSpeechOnTap()
+unlockClipsOnTap()
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) registerServiceWorker()
 
 // The admin's uploaded sounds, in the background: answers use the built-in ones until they arrive
 const supabaseConfig = getSupabaseConfig()
 if (supabaseConfig) {
+  // The pre-generated speech: its settings saved here at once, the latest in the background
+  void startClips({ config: supabaseConfig, fetchFn: fetch })
   void syncSoundFiles({
     config: supabaseConfig,
     fetchFn: fetch,

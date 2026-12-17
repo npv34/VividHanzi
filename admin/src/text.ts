@@ -950,7 +950,7 @@ export const text = {
     audioNeedKey: 'Nhập khoá của nhà cung cấp đang lưu trước.',
     audioSaveFirst: 'Lưu cấu hình trước: âm thanh được tạo bằng giọng đã lưu.',
     audioNeedVoices: 'Chọn đủ bốn giọng rồi lưu trước.',
-    audioHint: 'Gồm từ, câu, hội thoại, lời giảng và câu hỏi nghe của khoá học, ví dụ ngữ pháp và từ trong chủ đề, ở tốc độ thường và tốc độ chậm. Đổi giọng thì phải tạo lại. Rời trang thì dừng; bấm lại để làm tiếp, đoạn đã có thì bỏ qua. Học viên chưa nghe được cho tới bước tiếp theo.',
+    audioHint: 'Gồm từ, câu, hội thoại, lời giảng và câu hỏi nghe của khoá học, ví dụ ngữ pháp và từ trong chủ đề, mỗi đoạn một file (nút nghe chậm phát chậm lại file đó). Đổi giọng thì phải tạo lại. Rời trang thì dừng; bấm lại để làm tiếp, đoạn đã có thì bỏ qua. Học viên chưa nghe được cho tới bước tiếp theo.',
     usageTitle: 'Giới hạn ký tự Azure',
     usage: (used: number, limit: number) => `Tháng này: ${used.toLocaleString('vi-VN')} / ${limit.toLocaleString('vi-VN')} ký tự`,
     limit: 'Giới hạn ký tự mỗi tháng',

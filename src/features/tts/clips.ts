@@ -21,18 +21,18 @@ export function speakerRole(dialogue: ReadingContent, turn: Pick<DialogueTurn, '
   return dialogue.speakers?.[turn.speakerName] ?? (turn.speakerIndex % 2 === 0 ? 'female' : 'male')
 }
 
-/** Read at normal speed and, from a "slow" button, slowly. */
-const both = (text: string, role: ClipRole = 'zh'): Clip[] => [
-  { lang: 'zh', text, role, slow: false },
-  { lang: 'zh', text, role, slow: true },
-]
+/**
+ * One file per text: a "slow" button plays the same file slower (pitch kept). ElevenLabs gave
+ * the same audio for a slow request with eleven_v4, and the same file costs nothing more.
+ */
+const both = (text: string, role: ClipRole = 'zh'): Clip[] => [{ lang: 'zh', text, role, slow: false }]
 
 function lectureClips(blocks: readonly LectureBlock[]): Clip[] {
   return blocks.flatMap((block) => {
     if (block.type === 'ask') return block.listen ? both(block.listen) : []
     // Read by the teacher (Vietnamese and Chinese pieces); an example's buttons read it again, normal and slow
     return [
-      ...lectureSegments(block, 'vi').map((s): Clip => ({ lang: s.lang, text: s.text, role: s.lang === 'vi' ? 'vi' : 'zh', slow: s.rate !== undefined })),
+      ...lectureSegments(block, 'vi').map((s): Clip => ({ lang: s.lang, text: s.text, role: s.lang === 'vi' ? 'vi' : 'zh', slow: false })),
       ...block.examples.flatMap((e) => (HAN.test(e.zh) ? both(e.zh) : [])),
     ]
   })
