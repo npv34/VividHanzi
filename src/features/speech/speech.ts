@@ -1,4 +1,6 @@
+import type { ClipRole } from '../../../supabase/functions/tts/clipKey.ts';
 import { isIos } from '../install/install.ts';
+import { clipsOn, playLines, stopClips } from './clipPlayer.ts';
 
 export const SLOW_RATE = 0.6;
 
@@ -46,14 +48,15 @@ function current(): SpeechSynthesis | undefined {
   return s;
 }
 
+/** A Chinese voice on the device, or the pre-generated files. */
 export function canSpeak(): boolean {
-  return current() !== undefined && pickChineseVoice(voices) !== undefined;
+  return clipsOn() || (current() !== undefined && pickChineseVoice(voices) !== undefined);
 }
 
 const vietnameseVoice = () => voices.find((v) => /^vi([-_]|$)/i.test(v.lang));
 
 export function canSpeakVietnamese(): boolean {
-  return current() !== undefined && vietnameseVoice() !== undefined;
+  return clipsOn() || (current() !== undefined && vietnameseVoice() !== undefined);
 }
 
 /** Every Chinese voice of the device, the best one first. */
@@ -338,8 +341,33 @@ function readLines(s: SpeechSynthesis, lines: readonly Line[], onEnd: (completed
   queue(s, utterances, () => end(false));
 }
 
-/** Reads a dialogue, each speaker in their own voice while the device has enough Chinese voices. `onEnd`: see readLines. */
+/** Slower than normal: the slow file speed. Other speeds have no file. */
+const clipSpeed = (rate: number | undefined): boolean | null => (rate === undefined || rate === 1 ? false : rate === SLOW_RATE ? true : null);
+
+/**
+ * Reads a dialogue, each speaker in their own voice: from the pre-generated files (`role`: the
+ * speaker's voice), else the device's while it has enough Chinese voices. `onEnd`: see readLines.
+ */
 export function speakLines(
+  lines: readonly { text: string; speaker: string; role?: ClipRole }[],
+  onEnd: (completed: boolean) => void,
+  options: { rate?: number } & ReadingEvents = {},
+): void {
+  const slow = clipSpeed(options.rate);
+  if (clipsOn() && slow !== null && lines.length > 0) {
+    const shift = (i: number): ReadingEvents => ({
+      onLine: (j) => options.onLine?.(i + j),
+      onBoundary: (j, at, length) => options.onBoundary?.(i + j, at, length),
+    });
+    return playLines(lines.map(({ text, role }) => ({ clip: { lang: 'zh', text, role: role ?? 'zh' }, slow })), onEnd, options, (i, done) =>
+      deviceSpeakLines([lines[i]!], done, { ...options, ...shift(i) }),
+    );
+  }
+  stopClips();
+  deviceSpeakLines(lines, onEnd, options);
+}
+
+function deviceSpeakLines(
   lines: readonly { text: string; speaker: string }[],
   onEnd: (completed: boolean) => void,
   options: { rate?: number } & ReadingEvents = {},
@@ -355,8 +383,22 @@ export function speakLines(
   readLines(s, voiced, onEnd, options, false);
 }
 
-/** Reads Vietnamese and Chinese lines in turn; the caller leaves out a language the device has no voice for. `onEnd`: see readLines. */
+/** Reads Vietnamese and Chinese lines in turn, from the files where there are, else with the device voices. `onEnd`: see readLines. */
 export function speakMixed(
+  lines: readonly { text: string; lang: 'vi' | 'zh'; rate?: number }[],
+  onEnd: (completed: boolean) => void,
+  events: ReadingEvents = {},
+): void {
+  if (clipsOn() && lines.length > 0 && lines.every((line) => clipSpeed(line.rate) !== null)) {
+    return playLines(lines.map(({ text, lang, rate }) => ({ clip: { lang, text, role: lang === 'vi' ? 'vi' : 'zh' }, slow: clipSpeed(rate)! })), onEnd, events, (i, done) =>
+      deviceSpeakMixed([lines[i]!], done, { onLine: () => events.onLine?.(i), onBoundary: (_, at, length) => events.onBoundary?.(i, at, length) }),
+    );
+  }
+  stopClips();
+  deviceSpeakMixed(lines, onEnd, events);
+}
+
+function deviceSpeakMixed(
   lines: readonly { text: string; lang: 'vi' | 'zh'; rate?: number }[],
   onEnd: (completed: boolean) => void,
   events: ReadingEvents = {},
@@ -368,6 +410,7 @@ export function speakMixed(
 }
 
 export function stopSpeaking(): void {
+  stopClips();
   playing = [];
   takeOver();
   const s = current();
@@ -377,6 +420,8 @@ export function stopSpeaking(): void {
 }
 
 export function speak(text: string, options: { rate?: number } = {}): void {
+  if (clipsOn() && clipSpeed(options.rate) !== null) return speakMixed([{ lang: 'zh', text, ...(options.rate !== undefined && { rate: options.rate }) }], () => {});
+  stopClips();
   const s = current();
   const voice = pickChineseVoice(voices);
   if (s && voice) speakWith(s, voice, text, options.rate);
@@ -384,6 +429,8 @@ export function speak(text: string, options: { rate?: number } = {}): void {
 
 /** Reads Vietnamese; nothing without a Vietnamese voice. Same queue as speak(): each cuts the other. */
 export function speakVietnamese(text: string): void {
+  if (clipsOn()) return speakMixed([{ lang: 'vi', text }], () => {});
+  stopClips();
   const s = current();
   const voice = vietnameseVoice();
   if (s && voice) speakWith(s, voice, text, 1, VIETNAMESE);

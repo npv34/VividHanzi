@@ -49,29 +49,29 @@ describe('lesson audio', () => {
     const done = await clipKey({ ...voiced, provider: 'elevenlabs' } as never, { lang: 'zh', text: '茶', role: 'zh', slow: false })
     const { fake } = setup({
       savedSettings: voiced, keys: elevenKey, published: [topic], files: [`${done}.mp3`, `${done}.json`],
-      tts: (body) => ((body as { action: string }).action === 'generate' ? { data: { made: 3, skipped: 0 } } : { data: { voices: [], models: [] } }),
+      tts: (body) => ((body as { action: string }).action === 'generate' ? { data: { made: 1, skipped: 0 } } : { data: { voices: [], models: [] } }),
     })
-    expect(await screen.findByText('1 / 4 đoạn có âm thanh với giọng đang lưu.')).toBeInTheDocument()
-    expect(screen.getByText('Phần còn thiếu khoảng 3 ký tự.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Tạo âm thanh còn thiếu (3 đoạn)' }))
-    expect(await screen.findByText('Đã tạo 3 đoạn.')).toBeInTheDocument()
+    expect(await screen.findByText('1 / 2 đoạn có âm thanh với giọng đang lưu.')).toBeInTheDocument()
+    expect(screen.getByText('Phần còn thiếu khoảng 1 ký tự.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tạo âm thanh còn thiếu (1 đoạn)' }))
+    expect(await screen.findByText('Đã tạo 1 đoạn.')).toBeInTheDocument()
     const sent = fake.calls.filter((c) => c.type === 'invoke' && (c.args as { action: string }).action === 'generate')
-    expect(sent.map((c) => (c.args as { clips: { text: string; slow: boolean }[] }).clips.map((clip) => `${clip.text}${clip.slow ? ' chậm' : ''}`))).toEqual([['茶 chậm', '水', '水 chậm']])
+    expect(sent.map((c) => (c.args as { clips: { text: string; slow: boolean }[] }).clips.map((clip) => `${clip.text}${clip.slow ? ' chậm' : ''}`))).toEqual([['水']])
   })
 
   it('counts and makes one piece of content at a time', async () => {
     const user = userEvent.setup()
     const grammar = { content_id: 'g1', kind: 'grammar', data: { word: '把', pinyin: 'bǎ', alsoShownOn: [], title: { vi: 'Câu chữ 把' }, pattern: '', explanation: { vi: '' }, examples: [{ zh: '把书给我。', translation: { vi: '' } }], reference: null } }
-    const { fake } = setup({ savedSettings: voiced, keys: elevenKey, published: [grammar, topic], tts: (body) => ((body as { action: string }).action === 'generate' ? { data: { made: 2 } } : { data: { voices: [], models: [] } }) })
+    const { fake } = setup({ savedSettings: voiced, keys: elevenKey, published: [grammar, topic], tts: (body) => ((body as { action: string }).action === 'generate' ? { data: { made: 1 } } : { data: { voices: [], models: [] } }) })
     const scope = await screen.findByLabelText('Phạm vi')
     expect(within(scope).getAllByRole('option').map((o) => o.textContent)).toEqual(['Tất cả nội dung đã đăng', 'Chủ đề: Ăn', 'Ngữ pháp: 把 · Câu chữ 把'])
-    expect(screen.getByText('0 / 6 đoạn có âm thanh với giọng đang lưu.')).toBeInTheDocument()
+    expect(screen.getByText('0 / 3 đoạn có âm thanh với giọng đang lưu.')).toBeInTheDocument()
     await user.selectOptions(scope, 'g1')
-    expect(await screen.findByText('0 / 2 đoạn có âm thanh với giọng đang lưu.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Tạo âm thanh còn thiếu (2 đoạn)' }))
-    expect(await screen.findByText('Đã tạo 2 đoạn.')).toBeInTheDocument()
+    expect(await screen.findByText('0 / 1 đoạn có âm thanh với giọng đang lưu.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tạo âm thanh còn thiếu (1 đoạn)' }))
+    expect(await screen.findByText('Đã tạo 1 đoạn.')).toBeInTheDocument()
     const sent = fake.calls.filter((c) => c.type === 'invoke' && (c.args as { action: string }).action === 'generate')
-    expect(sent.flatMap((c) => (c.args as { clips: { text: string }[] }).clips.map((clip) => clip.text))).toEqual(['把书给我。', '把书给我。'])
+    expect(sent.flatMap((c) => (c.args as { clips: { text: string }[] }).clips.map((clip) => clip.text))).toEqual(['把书给我。'])
   })
 
   it('waits for every voice the content needs, saved', async () => {
@@ -83,14 +83,14 @@ describe('lesson audio', () => {
   it('waits for a key', async () => {
     setup({ savedSettings: voiced, keys: [], published: [topic] })
     expect(await screen.findByText('Nhập khoá của nhà cung cấp đang lưu trước.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Tạo âm thanh còn thiếu (4 đoạn)' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Tạo âm thanh còn thiếu (2 đoạn)' })).toBeDisabled()
   })
 
   it('reports a failure with how many were made', async () => {
     const user = userEvent.setup()
     const refused = { error: Object.assign(new Error('x'), { context: new Response(JSON.stringify({ error: 'quota_exceeded', made: 1 }), { status: 502 }) }) as never }
     setup({ savedSettings: voiced, keys: elevenKey, published: [topic], tts: (body) => ((body as { action: string }).action === 'generate' ? refused : { data: { voices: [], models: [] } }) })
-    await user.click(await screen.findByRole('button', { name: 'Tạo âm thanh còn thiếu (4 đoạn)' }))
+    await user.click(await screen.findByRole('button', { name: 'Tạo âm thanh còn thiếu (2 đoạn)' }))
     expect(await screen.findByText(/^Đã tạo 1 đoạn\. Tài khoản của nhà cung cấp đã hết hạn mức ký tự\.$/)).toBeInTheDocument()
   })
 })

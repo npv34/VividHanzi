@@ -55,9 +55,9 @@ describe('DialogueStep', () => {
     await user.click(screen.getByRole('button', { name: /Listen from the start/ }))
     expect(speech.speakLines).toHaveBeenCalledWith(
       [
-        { text: '你好', speaker: '王' },
-        { text: '我姓王', speaker: '王' },
-        { text: '老师好！', speaker: '李' },
+        { text: '你好', speaker: '王', role: 'female' },
+        { text: '我姓王', speaker: '王', role: 'female' },
+        { text: '老师好！', speaker: '李', role: 'male' },
       ],
       expect.any(Function),
       expect.any(Object),
@@ -86,7 +86,7 @@ describe('DialogueStep', () => {
     render()
     await showAll(user)
     await user.click(within(items()[2]!).getByRole('button', { name: 'Listen again' }))
-    expect(speech.speakLines.mock.calls.at(-1)![0]).toEqual([{ text: '老师好！', speaker: '李' }])
+    expect(speech.speakLines.mock.calls.at(-1)![0]).toEqual([{ text: '老师好！', speaker: '李', role: 'male' }])
     act(() => lastOptions().onLine!(0))
     expect(items()[2]).toHaveAttribute('aria-current', 'true')
     await user.click(within(items()[0]!).getByRole('button', { name: 'Listen slowly' }))
@@ -177,7 +177,7 @@ describe('DialogueStep', () => {
       render()
       await user.click(screen.getByRole('button', { name: /Next line/ }))
       expect(items()).toHaveLength(1)
-      expect(speech.speakLines.mock.calls.at(-1)![0]).toEqual([{ text: '你好', speaker: '王' }])
+      expect(speech.speakLines.mock.calls.at(-1)![0]).toEqual([{ text: '你好', speaker: '王', role: 'female' }])
       expect(screen.getByText('2 more lines')).toBeInTheDocument()
     })
 

@@ -160,8 +160,11 @@ button; a signed-out learner sees a link to sign in only while it is on.
 ## Speech voices (Cấu hình AI › Giọng đọc)
 
 Pre-generated speech for lessons, from Azure or ElevenLabs
-(`docs/superpowers/specs/2026-12-17-tts-audio-design.md`). The files can be
-made, but the learner app does not play them yet (step 3).
+(`docs/superpowers/specs/2026-12-17-tts-audio-design.md`). With "Dùng giọng đọc
+tạo sẵn" on, the learner app plays the files (`src/features/speech/clipPlayer.ts`):
+a line without a file is read by the device voice, as before. A slow button plays
+the same file at the slow speed, pitch kept, so one file per text is made.
+Files played once are kept in the `tts-1` cache for offline use.
 
 - **Âm thanh bài học** counts the clips the app reads in the published content
   (`src/features/tts/clips.ts`: course words, sentences and their tiles,
