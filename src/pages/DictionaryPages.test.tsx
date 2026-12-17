@@ -5,7 +5,7 @@ import { AppRoutes } from '../app/AppRoutes.tsx'
 import { allCharacters, allWords } from '../data/index.ts'
 import { createEmptyProgress, isExcluded, recordAnswer, setItemExcluded } from '../features/progress/progress.ts'
 import { loadProgress, saveProgress } from '../features/progress/storage.ts'
-import { canSpeak, speak } from '../features/speech/speech.ts'
+import { canSpeak, speakMixed } from '../features/speech/speech.ts'
 import { memoryStorage } from '../test/memoryStorage.ts'
 import { renderWithProviders } from '../test/renderWithProviders.tsx'
 
@@ -13,6 +13,7 @@ vi.mock('../features/speech/speech.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../features/speech/speech.ts')>()),
   canSpeak: vi.fn(() => false),
   speak: vi.fn(),
+  speakMixed: vi.fn(),
 }))
 
 afterEach(() => vi.mocked(canSpeak).mockReturnValue(false))
@@ -114,7 +115,7 @@ describe('EntryDetailPage', () => {
     vi.mocked(canSpeak).mockReturnValue(true)
     renderWithProviders(<AppRoutes />, { path: '/vocabulary/谢谢' })
     await user.click(screen.getByRole('button', { name: 'Listen' }))
-    expect(speak).toHaveBeenCalledWith('谢谢')
+    expect(speakMixed).toHaveBeenCalledWith([{ lang: 'zh', text: '谢谢' }], expect.any(Function))
   })
 
   it('Add to review puts the item in progress, then reads "In review already"', async () => {

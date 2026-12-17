@@ -9,8 +9,7 @@ import { scorer, wasInstalled } from '../../speech/pronunciation/scorer.ts'
 import { sentenceTarget } from '../../speech/pronunciation/target.ts'
 import { toneTip } from '../../speech/pronunciation/tips.ts'
 import { useScorer } from '../../speech/pronunciation/useScorer.ts'
-import { speak } from '../../speech/speech.ts'
-import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
+import { SpeakButton } from '../../speech/SpeakButton.tsx'
 import type { useVoiceRecording } from '../../speech/useVoiceRecording.ts'
 
 type Recording = ReturnType<typeof useVoiceRecording>
@@ -239,14 +238,11 @@ function Result({ verdict, word, ownVoice, onTryAgain, onDismiss }: { verdict: T
           {wrong.map((c, i) => (
             <div key={i} className="flex items-center gap-2 text-sm">
               <p className="flex-1">{heardLine(c)}</p>
-              <button
-                type="button"
+              <SpeakButton
+                text={c.char}
                 className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-surface hover:bg-accent-soft"
-                aria-label={t('lesson.speak.listenChar', { char: c.char })}
-                onClick={() => speak(c.char)}
-              >
-                <SpeakerIcon />
-              </button>
+                label={t('lesson.speak.listenChar', { char: c.char })}
+              />
             </div>
           ))}
           <p className="mt-1 text-sm font-medium">{t('lesson.speak.target', { tip: first ? t(toneTip(first.expected)) : t('lesson.speak.genericTarget') })}</p>

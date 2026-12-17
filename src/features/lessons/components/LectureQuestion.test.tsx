@@ -5,7 +5,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import type { AskBlock } from '../../content/lecture.ts'
 import { LectureQuestion } from './LectureQuestion.tsx'
 
-const speech = vi.hoisted(() => ({ canSpeak: vi.fn(() => true), speak: vi.fn(), stopSpeaking: vi.fn() }))
+const speech = vi.hoisted(() => ({ canSpeak: vi.fn(() => true), speak: vi.fn(), speakMixed: vi.fn(), stopSpeaking: vi.fn() }))
 vi.mock('../../speech/speech.ts', async (original) => ({ ...(await original<typeof import('../../speech/speech.ts')>()), ...speech }))
 
 const block: AskBlock = {
@@ -29,9 +29,8 @@ describe('LectureQuestion', () => {
 
   it('the listen button plays the hanzi to hear', async () => {
     renderWithProviders(<LectureQuestion block={block} onAnswer={() => {}} />)
-    speech.speak.mockClear()
     await userEvent.click(screen.getByRole('button', { name: 'Listen again' }))
-    expect(speech.speak).toHaveBeenCalledWith('马')
+    expect(speech.speakMixed).toHaveBeenCalledWith([{ lang: 'zh', text: '马' }], expect.any(Function))
   })
 
   it('has no listen button without something to hear', () => {

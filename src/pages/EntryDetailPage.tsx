@@ -14,8 +14,8 @@ import { useProgress } from '../features/progress/progressContext.ts'
 import { useStudySets } from '../features/studySets/useStudySets.ts'
 import { getSetPath } from '../features/studySets/setPaths.ts'
 import { getSetsWithItem } from '../features/studySets/studySets.ts'
-import { speak } from '../features/speech/speech.ts'
-import { SpeakerIcon } from '../features/speech/SpeakerIcon.tsx'
+import { buttonClasses } from '../components/ui/buttonStyles.ts'
+import { SpeakButton } from '../features/speech/SpeakButton.tsx'
 import { useCanSpeak } from '../features/speech/useCanSpeak.ts'
 import { t } from '../i18n/index.ts'
 import { getEntryPath } from '../features/dictionary/entryPaths.ts'
@@ -65,10 +65,9 @@ function Entry({ itemId }: { itemId: StudyItemId }) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {speaks && (
-              <Button onClick={() => speak(item.entry.hanzi)}>
-                <SpeakerIcon />
+              <SpeakButton text={item.entry.hanzi} label={t('dictionary.listen')} className={`${buttonClasses()} border-2 border-transparent`}>
                 {t('dictionary.listen')}
-              </Button>
+              </SpeakButton>
             )}
             {progress.items[itemId] ? (
               <span className="px-2 text-ink-muted">{t('dictionary.inReview')}</span>
