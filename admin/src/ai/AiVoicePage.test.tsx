@@ -91,6 +91,30 @@ describe('AiVoicePage', () => {
     expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent(message)
   })
 
+  it("lists ElevenLabs' models once it has a key, saying which read both languages", async () => {
+    const models = [
+      { id: 'eleven_multilingual_v2', name: 'Multilingual v2', zh: true, vi: true },
+      { id: 'eleven_turbo_v2_5', name: 'Turbo v2.5', zh: true, vi: false },
+    ]
+    const keys = [{ provider: 'elevenlabs', last4: 'abcd', updated_at: '2026-12-17T08:00:00Z' }]
+    const { fake } = setup({ keys, tts: (body) => ((body as { action: string }).action === 'models' ? { data: { models } } : { data: { voices } }) })
+    const select = await screen.findByLabelText('Mẫu giọng (model)')
+    await waitFor(() =>
+      expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Multilingual v2 · đọc được tiếng Trung và tiếng Việt',
+        'Turbo v2.5 · chỉ đọc được tiếng Trung',
+      ]),
+    )
+    expect(fake.calls).toContainEqual({ type: 'invoke', name: 'tts', args: { action: 'models', provider: 'elevenlabs' } })
+  })
+
+  it('without an ElevenLabs key, keeps the saved model and asks for a key', async () => {
+    setup()
+    const select = await screen.findByLabelText('Mẫu giọng (model)')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['eleven_multilingual_v2'])
+    expect(screen.getByText('Nhập khoá ElevenLabs để lấy danh sách model.')).toBeInTheDocument()
+  })
+
   it('without a key for the chosen provider, asks for one', async () => {
     setup({ keys: [] })
     expect(await screen.findByText('Nhập khoá của nhà cung cấp đang chọn để xem danh sách giọng.')).toBeInTheDocument()

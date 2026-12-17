@@ -7,9 +7,13 @@ export type ProviderId = 'azure' | 'elevenlabs'
 export type Voice = { id: string; name: string; gender: 'female' | 'male' | 'neutral'; lang: 'zh' | 'vi' | 'any' }
 export type ProviderSettings = { provider: ProviderId; azure_region: string; elevenlabs_model: string }
 
+/** A model ElevenLabs can read with, and whether it reads both languages of the app. */
+export type Model = { id: string; name: string; zh: boolean; vi: boolean }
+
 /** What the admin may send. */
 export type TtsRequest =
   | { action: 'voices'; provider: ProviderId }
+  | { action: 'models'; provider: 'elevenlabs' }
   | { action: 'preview'; provider: ProviderId; voice: string; lang: 'zh' | 'vi'; text: string; rate: number }
 
 export const PREVIEW_MAX = 200
@@ -21,6 +25,7 @@ export function parseTtsRequest(body: unknown): TtsRequest | null {
   const { action, provider, voice, lang, text, rate } = body as Record<string, unknown>
   if (!PROVIDERS.includes(provider as ProviderId)) return null
   if (action === 'voices') return { action, provider: provider as ProviderId }
+  if (action === 'models') return provider === 'elevenlabs' ? { action, provider } : null
   if (action !== 'preview') return null
   if (typeof voice !== 'string' || !VOICE_ID.test(voice) || (lang !== 'zh' && lang !== 'vi')) return null
   if (typeof text !== 'string' || text.trim() === '' || text.length > PREVIEW_MAX) return null
@@ -49,6 +54,22 @@ export function voicesRequest(settings: ProviderSettings, key: string): HttpRequ
   return settings.provider === 'azure'
     ? { url: `https://${host}/cognitiveservices/voices/list`, init: { method: 'GET', headers: { 'Ocp-Apim-Subscription-Key': key } } }
     : { url: `https://${host}/v1/voices`, init: { method: 'GET', headers: { 'xi-api-key': key } } }
+}
+
+export function modelsRequest(key: string): HttpRequest {
+  return { url: 'https://api.elevenlabs.io/v1/models', init: { method: 'GET', headers: { 'xi-api-key': key } } }
+}
+
+/** ElevenLabs' text-to-speech models, those reading Chinese and Vietnamese first. */
+export function parseModels(reply: unknown): Model[] {
+  if (!Array.isArray(reply)) return []
+  const models = reply.flatMap((m: Record<string, unknown>) => {
+    if (typeof m.model_id !== 'string' || !/^[a-z0-9_]+$/.test(m.model_id) || m.can_do_text_to_speech === false) return []
+    const langs = Array.isArray(m.languages) ? m.languages.map((l: Record<string, unknown>) => String(l?.language_id ?? '').toLowerCase()) : []
+    return [{ id: m.model_id, name: typeof m.name === 'string' ? m.name : m.model_id, zh: langs.some((l) => l === 'zh' || l.startsWith('cmn') || l.startsWith('zh-')), vi: langs.includes('vi') }]
+  })
+  const rank = (m: Model) => Number(m.zh) + Number(m.vi)
+  return models.toSorted((a, b) => rank(b) - rank(a))
 }
 
 const gender = (raw: unknown): Voice['gender'] => {

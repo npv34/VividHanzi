@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { ProviderId, Voice } from '../../../supabase/functions/tts/providers.ts'
+import type { Model, ProviderId, Voice } from '../../../supabase/functions/tts/providers.ts'
 import { toAdminApiError } from '../lib/apiError.ts'
 
-export type { ProviderId, Voice }
+export type { Model, ProviderId, Voice }
 
 /** The tts_settings row the admin edits. */
 export type TtsSettings = {
@@ -84,6 +84,13 @@ export async function listVoices(client: SupabaseClient, provider: ProviderId): 
   const data = await invokeTts(client, { action: 'voices', provider })
   const voices = (data as { voices?: unknown } | null)?.voices
   return Array.isArray(voices) ? (voices as Voice[]) : []
+}
+
+/** ElevenLabs' text-to-speech models, those reading Chinese and Vietnamese first. */
+export async function listModels(client: SupabaseClient): Promise<Model[]> {
+  const data = await invokeTts(client, { action: 'models', provider: 'elevenlabs' })
+  const models = (data as { models?: unknown } | null)?.models
+  return Array.isArray(models) ? (models as Model[]) : []
 }
 
 /** An object URL of the preview's mp3; the caller revokes it. */

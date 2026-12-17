@@ -2,7 +2,7 @@
 // (also the key check) and a short preview. Generation comes in the next step.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { readJsonBody } from '../_shared/readBody.ts'
-import { billedChars, failureOf, type Failure, parseTtsRequest, parseVoices, synthesizeRequest, voicesRequest, type HttpRequest } from './providers.ts'
+import { billedChars, failureOf, modelsRequest, parseModels, type Failure, parseTtsRequest, parseVoices, synthesizeRequest, voicesRequest, type HttpRequest } from './providers.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -57,6 +57,12 @@ Deno.serve(async (request: Request) => {
   if (typeof key !== 'string' || key === '') return respond(409, { error: 'no_key' })
   // The provider asked about, with the saved region and model
   const target = { ...settings, provider: parsed.provider }
+
+  if (parsed.action === 'models') {
+    const res = await call(modelsRequest(key), 'models')
+    if (!(res instanceof Response)) return respond(502, { error: res.failure })
+    return respond(200, { models: parseModels(await res.json().catch(() => null)) })
+  }
 
   if (parsed.action === 'voices') {
     const res = await call(voicesRequest(target, key), 'voices')
