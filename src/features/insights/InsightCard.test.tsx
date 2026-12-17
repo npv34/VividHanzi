@@ -47,14 +47,14 @@ vi.mock('../courses/usePublishedCourses.ts', () => ({
 vi.mock('../classes/classesApi.ts', () => ({ myClasses: vi.fn(() => Promise.resolve([])) }))
 
 const noop = () => Promise.resolve()
-function renderCard(signedIn = true, answered = 10) {
+function renderCard(signedIn = true, answered = 10, loading = false) {
   const storage = memoryStorage()
   saveCourseProgress({ hsk1: { lessons: {} } }, storage)
   let progress = createEmptyProgress()
   for (let i = 0; i < answered; i++) progress = recordAnswer(progress, 'word:你好', true, new Date())
   saveProgress(progress, storage)
   renderWithProviders(
-    <AccountContext value={{ enabled: true, loading: false, user: signedIn ? { id: 'u', email: null } : null, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
+    <AccountContext value={{ enabled: true, loading, user: signedIn ? { id: 'u', email: null } : null, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
       <MyClassesProvider>
         <InsightCard />
       </MyClassesProvider>
@@ -64,6 +64,7 @@ function renderCard(signedIn = true, answered = 10) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   content.state.value = { status: 'ready', courses: [] }
   config.value = { url: 'u', publishableKey: 'k' }
   invoke.mockReset().mockResolvedValue({ data: { text: 'Fresh note', actions: ['quick_review'], week: weekOf(new Date()) }, error: null })
@@ -79,6 +80,64 @@ describe('InsightCard', () => {
     expect(screen.getByRole('link', { name: 'Quick review' })).toHaveAttribute('href', '/study/practice?focus=review')
     expect(screen.getByRole('link', { name: 'Difficult words' })).toHaveAttribute('href', '/study/practice?focus=difficult')
     expect(screen.getByText('Written by AI from your study numbers.')).toBeInTheDocument()
+  })
+
+  it('shows the saved note at once, before the session is known and while asking again', async () => {
+    renderCard()
+    await screen.findByText('Fresh note')
+    cleanup()
+    invoke.mockReturnValue(new Promise(() => {}))
+
+    renderCard(false, 10, true)
+    expect(screen.getByText('Fresh note')).toBeInTheDocument()
+    cleanup()
+    renderCard()
+    expect(screen.getByText('Fresh note')).toBeInTheDocument()
+  })
+
+  it('keeps the saved note when offline, and drops it once turned off, then shows no outline', async () => {
+    renderCard()
+    await screen.findByText('Fresh note')
+    cleanup()
+    invoke.mockClear().mockResolvedValue({ data: null, error: Object.assign(new Error('x'), { context: new TypeError('fetch failed') }) })
+    renderCard()
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.getByText('Fresh note')).toBeInTheDocument()
+    cleanup()
+
+    invoke.mockResolvedValue({ data: null, error: Object.assign(new Error('409'), { context: new Response('{}', { status: 409 }) }) })
+    renderCard()
+    await vi.waitFor(() => expect(screen.queryByText("This week's note")).not.toBeInTheDocument())
+    cleanup()
+    renderCard()
+    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["last week's", { userId: 'u', week: '2020-01-06', text: 'Old note', actions: [] }, true, false],
+    ["someone else's", { userId: 'other', week: weekOf(new Date()), text: 'Old note', actions: [] }, true, false],
+    ['a signed-out', { userId: 'u', week: weekOf(new Date()), text: 'Old note', actions: [] }, false, false],
+  ])('never shows %s note', (_name, saved, signedIn, loading) => {
+    localStorage.setItem('hanzivocab.insight', JSON.stringify(saved))
+    renderCard(signedIn, 10, loading)
+    expect(screen.queryByText('Old note')).not.toBeInTheDocument()
+    if (!signedIn) expect(localStorage.getItem('hanzivocab.insight')).toBeNull()
+  })
+
+  it('keeps its place while the first note of the week is written, unless none can be', async () => {
+    renderCard()
+    expect(screen.getByText("Preparing this week's note…")).toBeInTheDocument()
+    expect(await screen.findByText('Fresh note')).toBeInTheDocument()
+    expect(screen.queryByText("Preparing this week's note…")).not.toBeInTheDocument()
+    cleanup()
+    localStorage.clear()
+    renderCard(true, 9)
+    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+    cleanup()
+    // Not signed in before here: nothing to wait for
+    renderCard(false, 10, true)
+    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
   })
 
   it('tells a class member the teacher can see it', async () => {
@@ -110,7 +169,7 @@ describe('InsightCard', () => {
     renderCard(true, 9)
 
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
-    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.queryByText("This week's note")).not.toBeInTheDocument())
   })
 
   it.each([
@@ -153,7 +212,7 @@ describe('InsightCard', () => {
     renderCard()
 
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
-    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.queryByText("This week's note")).not.toBeInTheDocument())
   })
 
   it('makes no request without account config, or signed out', async () => {

@@ -183,3 +183,11 @@ Tiếng Việt, kèm tiếng Anh cho app học viên.
 - Đặt hàm mới ở thư mục riêng `supabase/functions/learner-insight/` hay import chung code nhà cung cấp từ `ai-fill`. Ưu tiên import đường dẫn tương đối, nếu Supabase CLI đóng gói được.
 - ~~Cách đọc nhận xét tuần này: query bảng trực tiếp hay để hàm trả về luôn.~~ Đã chốt: luôn qua hàm (chế độ `peek`).
 - Câu chữ cụ thể của prompt.
+
+## Bổ sung 17/12: hiện ngay trên trang chủ
+
+Trước đây mỗi lần mở trang chủ, thẻ phải chờ đăng nhập, nội dung khoá và hàm máy chủ rồi mới hiện, đẩy phần dưới xuống.
+- Nhận xét được lưu trên máy (`hanzivocab.insight`, kèm mã người dùng và tuần) và hiện ngay. App vẫn hỏi lại máy chủ ở phía sau.
+- Chưa có nhận xét của tuần mà đủ điều kiện: hiện khung chờ để giữ chỗ. Không hiện khung nếu lần trước máy chủ báo tính năng đang tắt.
+- Mất mạng thì giữ nhận xét đã lưu. Tính năng bị tắt, hoặc máy chủ không còn nhận xét, thì xoá.
+- Đăng xuất hoặc hết phiên thì xoá khỏi máy. Không bao giờ hiện nhận xét của tài khoản khác.

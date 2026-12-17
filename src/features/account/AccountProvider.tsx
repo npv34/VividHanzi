@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type React
 import { getUiLocale } from '../../i18n/index.ts'
 import { getBrowserStorage, type KeyValueStorage } from '../../lib/storage.ts'
 import { MyClassesProvider } from '../classes/MyClassesProvider.tsx'
+import { clearCachedInsight } from '../insights/insightCache.ts'
 import { loadSettings } from '../settings/settings.ts'
 import { observeStorage } from '../sync/observeStorage.ts'
 import { clearSnapshot, isSyncedKey } from '../sync/snapshot.ts'
@@ -204,6 +205,7 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
         // Cleared before signing out: the sign-out event reloads the page (here and in other tabs)
         clearSnapshot(baseStorage)
         clearSyncState(baseStorage)
+        clearCachedInsight()
         await client.auth.signOut()
         window.location.reload()
       },

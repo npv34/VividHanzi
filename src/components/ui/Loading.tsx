@@ -106,6 +106,17 @@ const SHAPES = {
       </span>
     </>
   ),
+  /** This week's note on Home: the text, its buttons and the line under them. */
+  note: (
+    <>
+      <Lines widths={['w-full', 'w-11/12', 'w-full', 'w-3/5']} />
+      <span className="flex gap-2">
+        <Bone className="h-11 w-28 rounded-xl!" />
+        <Bone className="h-11 w-28 rounded-xl!" />
+      </span>
+      <Bone className="h-3 w-4/5" />
+    </>
+  ),
   /** One line inside a card that is already there. */
   line: <Bone className="h-5 w-3/5" />,
 } as const
