@@ -116,8 +116,8 @@ function createPracticeSession(pool: readonly StudyItem[], progress: ProgressDat
  * with ?focus=writing, a writing-only session (see selectWritingItems); with
  * ?type=pinyin-choice (or any other type), a session of that type only.
  * Without a set, the mixed session over all vocabulary. The `key` makes
- * changing set or type create a new session. Sessions that follow the
- * Settings exercise types ask for them first (SessionStart).
+ * changing set or type create a new session. The mixed session and
+ * a set's Study ask for the exercise types first (SessionStart).
  */
 export function PracticePage() {
   const [searchParams] = useSearchParams()
@@ -371,7 +371,8 @@ function QuickReview() {
     return { ...session, steps }
   }
   const [session, setSession] = useState(() => createSession(progress))
-  const [started, setStarted] = useState(false)
+  // Opened to review: straight to the first question. The types are in Settings
+  const [started, setStarted] = useState(true)
   const [chooseOpen, setChooseOpen] = useState(false)
 
   if (session.poolSize === 0 && session.steps.length === 0) {
@@ -416,7 +417,8 @@ function FocusSession({ itemIds, empty }: { itemIds: readonly StudyItemId[]; emp
     return createPracticeSession(pool, current, settings, newMeanings())
   }
   const [session, setSession] = useState(() => createSession(progress))
-  const [started, setStarted] = useState(false)
+  // Opened to review: straight to the first question. The types are in Settings
+  const [started, setStarted] = useState(true)
   const [chooseOpen, setChooseOpen] = useState(false)
 
   if (session.poolSize === 0) {

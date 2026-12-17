@@ -27,7 +27,10 @@ export function createHskSet(dictionary: Dictionary, level: HskLevel): StudySet 
     type: 'hsk',
     level,
     name: t('sets.hsk.name', { level }),
-    description: t(HSK_DESCRIPTIONS[level]),
+    // Read when shown: the app's sets are made before the interface language is known
+    get description() {
+      return t(HSK_DESCRIPTIONS[level])
+    },
     icon: HSK_ICONS[level],
     itemIds: listWords(dictionary, level).map((word): StudyItemId => `word:${word.id}`),
   }
