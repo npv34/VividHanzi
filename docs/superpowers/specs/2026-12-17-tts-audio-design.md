@@ -1,6 +1,6 @@
 # Giọng đọc tạo sẵn bằng Azure
 
-Ngày: 2026-12-17 · Trạng thái: chờ duyệt
+Ngày: 2026-12-17 · Trạng thái: đã duyệt hướng làm, đang thử nghiệm (bước 0)
 
 ## Vì sao
 
@@ -24,6 +24,8 @@ Hiện app dùng giọng đọc có sẵn trong máy học viên (Web Speech). C
 - **Cả các từ có sẵn trong app:** từ HSK, chủ đề có sẵn, Từ của hôm nay. Phần luyện tập và ôn tập đọc những từ này. Thêm khoảng 15.000 ký tự, tạo một lần. *(Quyết định của người viết, sau khi người đọc độc lập chỉ ra rằng nếu không có phần này thì phần lớn những gì học viên nghe vẫn là giọng máy.)*
 - **Tô chữ chạy đúng từ đang đọc**, theo mốc thời gian Azure trả về.
 - **Mỗi người trong hội thoại một giọng**, nam và nữ rõ ràng.
+  - Giáo viên chọn **nam hoặc nữ** cho từng người nói trong trang soạn hội thoại (chủ dự án chọn 17/12).
+  - Admin chọn giọng nam và giọng nữ dùng chung. Người nói chưa được chọn thì xen kẽ nữ/nam theo thứ tự xuất hiện trong cả đoạn hội thoại.
 - **Đọc đúng chữ nhiều âm khi đứng riêng** (好 hǎo/hào, 了 le/liǎo, 长 cháng/zhǎng): dùng pinyin có sẵn trong nội dung.
 - **Trang "Giọng đọc" trong admin:** bật/tắt, chọn giọng, nghe thử, đặt giới hạn ký tự mỗi tháng, xem thống kê, tạo phần âm thanh còn thiếu.
 - **Không bao giờ im lặng:** chưa có file hoặc tải lỗi thì app quay về giọng của máy như hiện nay.
@@ -69,7 +71,7 @@ Mỗi đoạn được đặt tên bằng **mã băm** của: `nhà cung cấp |
 - `region text`, ví dụ `southeastasia`
 - `key_secret text`, kiểm tra theo mẫu `^TTS_KEY_[A-Z0-9_]+$`. Bảng chỉ lưu **tên** secret, khoá thật đặt bằng `supabase secrets set`.
 - `voice_zh text`: giọng tiếng Trung đọc từ, câu và ví dụ.
-- `voices_dialogue text[]`: 2–4 giọng tiếng Trung cho hội thoại. Giọng được gán theo **thứ tự xuất hiện của người nói trong cả đoạn hội thoại**, không theo đoạn đang phát, nên nghe lại một câu ở giữa vẫn đúng giọng và đúng mã. *(Câu hỏi còn mở: xem cuối tài liệu.)*
+- `voice_dialogue_female text`, `voice_dialogue_male text`: giọng nữ và giọng nam cho hội thoại.
 - `voice_vi text`: giọng tiếng Việt cho lời giảng.
 - `slow_rate numeric default 0.7`: tốc độ đọc chậm, tạo riêng cho tiếng Trung.
 - `monthly_char_limit int default 450000`: dừng trước khi chạm 500.000 ký tự miễn phí.
@@ -122,7 +124,7 @@ Nhà cung cấp  Azure       Region  [southeastasia ▾]
 Tên khoá      [TTS_KEY_AZURE]   (đặt bằng supabase secrets set)
 
 Giọng tiếng Trung     [Xiaoxiao (nữ) ▾]   [▶ Nghe thử]
-Giọng hội thoại       [Xiaoxiao (nữ)] [Yunxi (nam)] [+ thêm]
+Giọng hội thoại nữ    [Xiaoxiao ▾]   Giọng hội thoại nam  [Yunxi ▾]
 Giọng tiếng Việt      [HoaiMy (nữ) ▾]     [▶ Nghe thử]
 Tốc độ đọc chậm       [0.7]
 Giới hạn mỗi tháng    [450.000] ký tự
@@ -159,7 +161,11 @@ Nội dung đã đăng: 1.380 / 1.393 đoạn có âm thanh
    - Kiểm tra `<phoneme>` với pinyin.
    - Xác định cách lấy mốc thời gian từng chữ trên gói F0.
    - Kết quả: một trang so sánh cho giáo viên nghe; chốt giọng và cách gọi Azure.
-1. **Cấu hình và trang admin:** migration, view, bucket, hàm `tts` (`voices`, `preview`), trang "Giọng đọc".
+1. **Cấu hình và trang admin:**
+   - migration, view, bucket;
+   - hàm `tts` (`voices`, `preview`);
+   - trang "Giọng đọc";
+   - ô chọn nam/nữ cho từng người nói trong trang soạn hội thoại, lưu ở `speakers: { [tên]: 'female' | 'male' }` của nội dung hội thoại. Dữ liệu cũ không có trường này vẫn hợp lệ.
 2. **Tạo âm thanh:** `generate`, code dùng chung để liệt kê đoạn của từng loại nội dung và tính mã, nút tạo phần còn thiếu, tự tạo sau khi đăng.
 3. **Phát trong app:** lớp phát âm thanh, dự phòng giọng máy, mở khoá iPhone, mốc thời gian, lưu cho lúc mất mạng.
 4. **Sửa cách đọc từng đoạn** trong trang duyệt bài (`ttsOverrides`).
@@ -182,11 +188,11 @@ Mỗi bước là một PR riêng. Hai bước 1 và 2 chưa thay đổi gì v�
 - Hàm băm cụ thể. Gợi ý SHA-256 lấy 24 ký tự đầu, có sẵn trên cả trình duyệt và Deno.
 - Thời gian giãn cách giữa các lần gọi Azure.
 
-## Câu hỏi còn mở (chủ dự án trả lời)
+## Đã chốt (17/12)
 
-1. **Giọng theo nhân vật:** nội dung hội thoại chỉ có tên người nói, không có giới tính. Gán giọng xoay vòng thì có thể "妈妈" bị đọc bằng giọng nam. Chọn một:
-   - (a) chấp nhận xoay vòng nam/nữ theo thứ tự xuất hiện;
-   - (b) giáo viên chọn giọng cho từng người nói trong trang soạn hội thoại (thêm một ô chọn).
-2. **Gói Azure:** miễn phí (F0) hay trả tiền theo dùng (S0)? Nếu mốc thời gian từng chữ chỉ có ở S0, bạn có chấp nhận trả tiền không? Với lượng nội dung này, chi phí rất nhỏ.
+1. **Giọng theo nhân vật:** giáo viên chọn nam hoặc nữ cho từng người nói (mục Mục tiêu và bước 1).
+2. **Gói Azure:** chấp nhận gói trả tiền (S0) nếu mốc thời gian từng chữ cần đến nó.
+   - Khi đó giới hạn `monthly_char_limit` là chốt chặn duy nhất, nên phải giữ chỗ ký tự trước khi gọi (mục 2).
+   - Bài thử dùng gói F0 trước.
 
-Việc sửa cách đọc ở bước 4 sẽ đi qua quy trình nháp → duyệt → đăng như mọi chỉnh sửa khác. Câu hỏi này chỉ cần chốt khi tới bước 4.
+Việc sửa cách đọc ở bước 4 sẽ đi qua quy trình nháp → duyệt → đăng như mọi chỉnh sửa khác.
