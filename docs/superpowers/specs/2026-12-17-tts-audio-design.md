@@ -1,4 +1,4 @@
-# Giọng đọc tạo sẵn bằng Azure
+# Giọng đọc tạo sẵn bằng Azure hoặc ElevenLabs
 
 Ngày: 2026-12-17 · Trạng thái: đã duyệt hướng làm, đang thử nghiệm (bước 0)
 
@@ -27,13 +27,14 @@ Hiện app dùng giọng đọc có sẵn trong máy học viên (Web Speech). C
   - Giáo viên chọn **nam hoặc nữ** cho từng người nói trong trang soạn hội thoại (chủ dự án chọn 17/12).
   - Admin chọn giọng nam và giọng nữ dùng chung. Người nói chưa được chọn thì xen kẽ nữ/nam theo thứ tự xuất hiện trong cả đoạn hội thoại.
 - **Đọc đúng chữ nhiều âm khi đứng riêng** (好 hǎo/hào, 了 le/liǎo, 长 cháng/zhǎng): dùng pinyin có sẵn trong nội dung.
+- **Hai nhà cung cấp để chọn: Azure hoặc ElevenLabs** (chủ dự án thêm 17/12). Mỗi lúc chỉ dùng một. Đổi nhà cung cấp thì tạo lại toàn bộ, như đổi giọng.
 - **Trang "Giọng đọc" trong admin:** bật/tắt, chọn giọng, nghe thử, đặt giới hạn ký tự mỗi tháng, xem thống kê, tạo phần âm thanh còn thiếu.
 - **Không bao giờ im lặng:** chưa có file hoặc tải lỗi thì app quay về giọng của máy như hiện nay.
 - **Nghe được khi mất mạng** với những bài đã mở.
 
 **Không làm (đợt này)**
 - Giáo viên tự thu âm (phương án C). Thiết kế để sau này thêm được.
-- ElevenLabs, nhân bản giọng giáo viên. Chỉ chừa chỗ cho nhà cung cấp khác.
+- Nhân bản giọng giáo viên trong app. Nếu trung tâm tự tạo giọng nhân bản trên trang ElevenLabs, giọng đó sẽ tự hiện trong danh sách chọn (xem mục 3).
 - Xoá file cũ không còn dùng. Dung lượng rất nhỏ: khoảng 1.400 đoạn × 15 KB ≈ 20 MB.
 - Học viên chọn giọng riêng cho mình.
 
@@ -67,11 +68,12 @@ Mỗi đoạn được đặt tên bằng **mã băm** của: `nhà cung cấp |
 
 **Bảng `public.tts_settings`**: một dòng duy nhất, theo kiểu `ai_settings`.
 - `enabled boolean default false`
-- `provider text default 'azure'`, kiểm tra thuộc `('azure')`
+- `provider text default 'azure'`, kiểm tra thuộc `('azure', 'elevenlabs')`
+- `elevenlabs_model text default 'eleven_multilingual_v2'`: chỉ dùng khi chọn ElevenLabs.
 - `region text`, ví dụ `southeastasia`
-- **Không có cột khoá.** Khoá Azure do admin nhập trên trang Giọng đọc (chủ dự án chọn 17/12), lưu mã hoá trong **Supabase Vault** dưới tên `tts_azure_key`:
-  - Hàm `set_tts_key(p_key text)` (security definer, chỉ admin) tạo hoặc thay bí mật trong Vault. Truyền `null` để xoá.
-  - Hàm `tts_key_status()` (chỉ admin) trả về có khoá hay chưa, 4 ký tự cuối và ngày đặt. **Không bao giờ trả khoá.**
+- **Không có cột khoá.** Khoá do admin nhập trên trang Giọng đọc (chủ dự án chọn 17/12), lưu mã hoá trong **Supabase Vault**. Mỗi nhà cung cấp một bí mật: `tts_azure_key`, `tts_elevenlabs_key`.
+  - Hàm `set_tts_key(p_provider text, p_key text)` (security definer, chỉ admin) tạo hoặc thay bí mật trong Vault. Truyền `null` để xoá.
+  - Hàm `tts_key_status()` (chỉ admin) trả về, cho từng nhà cung cấp: có khoá hay chưa, 4 ký tự cuối và ngày đặt. **Không bao giờ trả khoá.**
   - Chỉ hàm máy chủ `tts`, chạy bằng service role, đọc được khoá đã giải mã (`vault.decrypted_secrets`).
 - `voice_zh text`: giọng tiếng Trung đọc từ, câu và ví dụ.
 - `voice_dialogue_female text`, `voice_dialogue_male text`: giọng nữ và giọng nam cho hội thoại.
@@ -108,7 +110,20 @@ Có ba thao tác:
 - Khoá chỉ gửi tới máy chủ Azure của đúng region đã cấu hình, theo cách `ALLOWED_PROVIDER_HOSTS` đang làm, và không đi theo chuyển hướng.
 - Gọi Azure từng đoạn một, có giãn cách, để không vượt giới hạn tốc độ của gói miễn phí.
 
-**Mốc thời gian từng chữ:** cần kiểm chứng ở bước 0. API đọc thường của Azure (REST) không trả mốc từng chữ; mốc này có qua Speech SDK hoặc API tạo hàng loạt (batch synthesis). Chọn một trong hai sau bước 0.
+**Phần riêng của từng nhà cung cấp** nằm sau một giao diện chung, gồm `listVoices`, `synthesize(text, voice, rate, phonemes?)` trả về `{mp3, timings?}`, và `billedChars(text)`. Thêm nhà cung cấp sau này chỉ cần thêm một cài đặt mới.
+
+| | Azure | ElevenLabs |
+|---|---|---|
+| Danh sách giọng | `voices/list` của region | `GET /v1/voices`, gồm cả giọng trung tâm tự tạo hoặc nhân bản trên ElevenLabs |
+| Tạo âm thanh | SSML qua REST | `POST /v1/text-to-speech/{voice}/with-timestamps` |
+| Mốc thời gian | Xem đoạn dưới | **Có sẵn từng ký tự** trong cùng lần gọi |
+| Tốc độ chậm | `<prosody rate>` | Tham số tốc độ của giọng; nếu mẫu giọng không hỗ trợ thì phát file thường ở tốc độ 0.7 |
+| Ép cách đọc chữ nhiều âm | `<phoneme>` với pinyin | **Không ép được** cho tiếng Trung. Trang admin ghi rõ điều này, và trang duyệt bài cho nghe lại từng chữ để giáo viên phát hiện chỗ sai |
+| Câu tiếng Việt xen chữ Hán | Một lần gọi, nhiều `<voice>` | Hai đoạn riêng nối nhau, như cách app đang chia đoạn lời giảng |
+| Tính ký tự | Có thể tính chữ Hán là 2 (bước 0 kiểm tra) | Theo số ký tự gửi đi |
+| Máy chủ được gửi khoá | `<region>.tts.speech.microsoft.com` | `api.elevenlabs.io` |
+
+**Mốc thời gian từng chữ với Azure:** cần kiểm chứng ở bước 0. API đọc thường của Azure (REST) không trả mốc từng chữ; mốc này có qua Speech SDK hoặc API tạo hàng loạt (batch synthesis). Chọn một trong hai sau bước 0.
 - Nếu không lấy được, file json chỉ có thời lượng. App sẽ ước lượng như hiện nay nhưng chính xác hơn, vì biết chính xác độ dài đoạn.
 
 ### 4. Đọc đúng chữ nhiều âm
@@ -123,8 +138,12 @@ Có ba thao tác:
 
 ```
 Giọng đọc                                   [Bật] ●
-Nhà cung cấp  Azure       Region  [Southeast Asia ▾]
-Khoá Azure    Đã có khoá · …a1b2 (đặt 17/12)   [Thay khoá] [Xoá khoá] [Kiểm tra khoá]
+Nhà cung cấp  (•) Azure   ( ) ElevenLabs
+  Azure       Region [Southeast Asia ▾]
+              Khoá: Đã có khoá · …a1b2 (đặt 17/12)  [Thay khoá] [Xoá khoá] [Kiểm tra khoá]
+  ElevenLabs  Mẫu giọng [eleven_multilingual_v2 ▾]
+              Khoá: Chưa có khoá  [Nhập khoá]
+              ⓘ ElevenLabs không ép được cách đọc chữ nhiều âm (好, 了, 长…)
 
 Giọng tiếng Trung     [Xiaoxiao (nữ) ▾]   [▶ Nghe thử]
 Giọng hội thoại nữ    [Xiaoxiao ▾]   Giọng hội thoại nam  [Yunxi ▾]
@@ -137,7 +156,8 @@ Nội dung đã đăng: 1.380 / 1.393 đoạn có âm thanh
 [ Tạo âm thanh còn thiếu (13 đoạn · ~420 ký tự) ]
 ```
 
-- **Đổi giọng hoặc tốc độ:** hộp xác nhận báo số đoạn và số ký tự cần tạo lại.
+- **Đổi nhà cung cấp, giọng hoặc tốc độ:** hộp xác nhận báo số đoạn và số ký tự cần tạo lại. Danh sách giọng chỉ hiện giọng của nhà cung cấp đang chọn.
+- **Khoá của cả hai nhà cung cấp** có thể nhập sẵn để chuyển qua lại, nhưng chỉ nhà cung cấp đang chọn được gọi.
 - **Tạo lại chạy theo từng đợt 50 đoạn**, có thanh tiến độ, như nút "AI hoàn thiện nội dung". Rời trang thì dừng; lần sau bấm tiếp, đoạn đã có thì bỏ qua.
 - **Sau khi đăng một bài:** trang duyệt tự tạo âm thanh cho bài đó, nếu tính năng đang bật.
 - Nội dung phần này nằm trong `admin/src/text.ts` như các trang khác.
@@ -163,7 +183,8 @@ Nội dung đã đăng: 1.380 / 1.393 đoạn có âm thanh
    - Nghe thử các giọng `zh-CN` và `vi-VN`.
    - Kiểm tra `<phoneme>` với pinyin.
    - Xác định cách lấy mốc thời gian từng chữ trên gói F0.
-   - Kết quả: một trang so sánh cho giáo viên nghe; chốt giọng và cách gọi Azure.
+   - Nếu có khoá ElevenLabs: tạo cùng bộ mẫu bằng 1–2 giọng ElevenLabs, đặt cạnh Azure trong trang so sánh.
+   - Kết quả: một trang so sánh cho giáo viên nghe; chốt nhà cung cấp, giọng và cách gọi Azure.
 1. **Cấu hình và trang admin:**
    - migration, view, bucket;
    - hàm `tts` (`voices`, `preview`);
