@@ -69,7 +69,10 @@ Mỗi đoạn được đặt tên bằng **mã băm** của: `nhà cung cấp |
 - `enabled boolean default false`
 - `provider text default 'azure'`, kiểm tra thuộc `('azure')`
 - `region text`, ví dụ `southeastasia`
-- `key_secret text`, kiểm tra theo mẫu `^TTS_KEY_[A-Z0-9_]+$`. Bảng chỉ lưu **tên** secret, khoá thật đặt bằng `supabase secrets set`.
+- **Không có cột khoá.** Khoá Azure do admin nhập trên trang Giọng đọc (chủ dự án chọn 17/12), lưu mã hoá trong **Supabase Vault** dưới tên `tts_azure_key`:
+  - Hàm `set_tts_key(p_key text)` (security definer, chỉ admin) tạo hoặc thay bí mật trong Vault. Truyền `null` để xoá.
+  - Hàm `tts_key_status()` (chỉ admin) trả về có khoá hay chưa, 4 ký tự cuối và ngày đặt. **Không bao giờ trả khoá.**
+  - Chỉ hàm máy chủ `tts`, chạy bằng service role, đọc được khoá đã giải mã (`vault.decrypted_secrets`).
 - `voice_zh text`: giọng tiếng Trung đọc từ, câu và ví dụ.
 - `voice_dialogue_female text`, `voice_dialogue_male text`: giọng nữ và giọng nam cho hội thoại.
 - `voice_vi text`: giọng tiếng Việt cho lời giảng.
@@ -79,7 +82,7 @@ Mỗi đoạn được đặt tên bằng **mã băm** của: `nhà cung cấp |
 
 **Quyền:**
 - Admin đọc và sửa toàn bộ bảng.
-- Học viên chỉ đọc được phần công khai qua view `tts_public`: `enabled`, `provider`, các giọng, `slow_rate`, `version`. Không có `key_secret` hay `region`.
+- Học viên chỉ đọc được phần công khai qua view `tts_public`: `enabled`, `provider`, các giọng, `slow_rate`, `version`. Không có `region`; khoá thì nằm trong Vault, không nằm trong bảng.
 
 **Bảng `public.tts_usage(month date, chars int)`**:
 - Đếm số ký tự **theo cách Azure tính tiền**, cộng bằng một hàm chạy một lệnh duy nhất như `record_ai_call`.
@@ -92,7 +95,7 @@ Mỗi đoạn được đặt tên bằng **mã băm** của: `nhà cung cấp |
 ### 3. Hàm máy chủ `tts` (Edge Function mới, chỉ admin gọi được)
 
 Có ba thao tác:
-- **`voices`:** lấy danh sách giọng `zh-CN` và `vi-VN` từ Azure, cho admin chọn.
+- **`voices`:** lấy danh sách giọng `zh-CN` và `vi-VN` từ Azure, cho admin chọn. Đây cũng là nút **Kiểm tra khoá**: báo rõ khoá sai, sai region hoặc hết hạn mức.
 - **`preview`:** đọc thử một câu ngắn, trả âm thanh về luôn, không lưu. Có tính vào số ký tự đã dùng.
 - **`generate`:** nhận tối đa 50 đoạn, mỗi đoạn gồm `{lang, text, voice, rate, phonemes?}`.
   1. Tính mã của từng đoạn.
@@ -116,12 +119,12 @@ Có ba thao tác:
 - **Từ ghép, câu và hội thoại:** **không ép.** Pinyin lưu trong dữ liệu là thanh gốc (一起 lưu "yī qǐ", đọc là yì qǐ), nên ép sẽ làm mất biến điệu. Azure tự xử lý biến điệu; bước 0 sẽ kiểm tra điều này.
 - **Admin nghe lại** các đoạn trong trang duyệt bài. Đoạn nào Azure đọc sai, giáo viên ghi cách đọc đúng cho riêng đoạn đó; app lưu vào nội dung bài (`ttsOverrides`) và tạo lại. Phần này làm ở đợt 3.
 
-### 5. Trang "Giọng đọc" trong admin (`/tts`, chỉ admin)
+### 5. Trang "Giọng đọc" trong admin (`Cấu hình AI › Giọng đọc`, `/ai/voice`, chỉ admin)
 
 ```
 Giọng đọc                                   [Bật] ●
-Nhà cung cấp  Azure       Region  [southeastasia ▾]
-Tên khoá      [TTS_KEY_AZURE]   (đặt bằng supabase secrets set)
+Nhà cung cấp  Azure       Region  [Southeast Asia ▾]
+Khoá Azure    Đã có khoá · …a1b2 (đặt 17/12)   [Thay khoá] [Xoá khoá] [Kiểm tra khoá]
 
 Giọng tiếng Trung     [Xiaoxiao (nữ) ▾]   [▶ Nghe thử]
 Giọng hội thoại nữ    [Xiaoxiao ▾]   Giọng hội thoại nam  [Yunxi ▾]
@@ -155,7 +158,7 @@ Nội dung đã đăng: 1.380 / 1.393 đoạn có âm thanh
 
 ### 7. Chia việc
 
-0. **Thử nghiệm (1 ngày, bỏ đi sau đó):**
+0. **Thử nghiệm (1 ngày), chạy qua trang Giọng đọc của bước 1** vì khoá được nhập trên admin. Vì vậy bước 1 làm trước, bước 0 dùng nút Nghe thử và một trang tạm để nghe so sánh:
    - Lấy 30–40 mục khó từ khoá học: chữ lẻ, chữ nhiều âm, 一 và 不 biến thanh, thanh nhẹ, câu hội thoại.
    - Nghe thử các giọng `zh-CN` và `vi-VN`.
    - Kiểm tra `<phoneme>` với pinyin.
@@ -176,7 +179,7 @@ Mỗi bước là một PR riêng. Hai bước 1 và 2 chưa thay đổi gì v�
 
 - **Migration không tự chạy khi deploy:** sau khi merge phải chạy `npx supabase db push --remote`.
 - **Hàm máy chủ mới phải deploy:** `npx supabase functions deploy tts`.
-- **Khoá Azure do chủ dự án tự đặt:** `npx supabase secrets set TTS_KEY_AZURE=…`. Không gửi khoá qua chat.
+- **Khoá Azure do admin nhập trên trang Giọng đọc.** Ô nhập là ô mật khẩu, không tự điền, và được xoá trắng sau khi lưu. Không gửi khoá qua chat.
 - **Mọi chữ hiện cho người dùng:** nằm trong `vi.ts`/`en.ts` (app) và `admin/src/text.ts` (admin).
 - **Test:** chạy không có Azure; giả lập `fetch` và thẻ `<audio>`.
 - **Dữ liệu và tiến độ học** của học viên không đổi.
