@@ -32,6 +32,8 @@ export interface ReadingContent {
   paragraphs: ReadingContentParagraph[]
   questions: ReadingContentSentence[]
   vocabulary: ReadingContentWord[]
+  /** The voice of each dialogue speaker, by name; unset ones alternate female and male. */
+  speakers?: Record<string, 'female' | 'male'>
 }
 
 export function emptyReading(): ReadingContent {
@@ -103,7 +105,15 @@ export function parseReadingContent(data: unknown): ReadingContent | null {
     paragraphs: data.paragraphs.map(parseParagraph).filter((paragraph): paragraph is ReadingContentParagraph => paragraph !== null),
     questions: parseSentences(data.questions),
     vocabulary: parseWords(data.vocabulary),
+    ...speakersOf(data.speakers),
   }
+}
+
+/** Only names with 'female' or 'male'; nothing when there is none. */
+function speakersOf(value: unknown): { speakers?: Record<string, 'female' | 'male'> } {
+  if (!isRecord(value)) return {}
+  const speakers = Object.fromEntries(Object.entries(value).filter((entry): entry is [string, 'female' | 'male'] => entry[1] === 'female' || entry[1] === 'male'))
+  return Object.keys(speakers).length > 0 ? { speakers } : {}
 }
 
 /** Pinyin as the reader needs it: one syllable per hanzi, plus "r" for an erhua 儿. */

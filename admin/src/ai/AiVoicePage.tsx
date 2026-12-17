@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from '../../../src/components/ui/Button.tsx'
 import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
+import { audioStatus, existingClipNames, generateClips, publishedClips } from './ttsAudio.ts'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
 import {
@@ -131,6 +132,8 @@ function VoiceSettings({ client }: { client: SupabaseClient }) {
         {/* A new list for another provider or key */}
         <Voices key={`${form.provider}:${keyOf(form.provider)?.updated_at ?? ''}`} client={client} form={form} setForm={setForm} hasKey={keyOf(form.provider) !== undefined} />
 
+        <LessonAudio client={client} saved={saved} unsaved={changed} hasKey={keyOf(saved.provider) !== undefined} />
+
         <section className={box}>
           <NumberField label={t.slowRate} value={form.slow_rate} step={0.05} onChange={(slow_rate) => setForm({ ...form, slow_rate })} invalid={!rateValid} />
         </section>
@@ -157,6 +160,85 @@ type ProviderRowProps = {
   keyStatus: KeyStatus | undefined
   onKeyChanged: () => void
   children: ReactNode
+}
+
+/** How many of the clips read in the published content have a file with the saved voices, and the button that makes the rest. */
+function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClient; saved: TtsSettings; unsaved: boolean; hasKey: boolean }) {
+  const [status, setStatus] = useState<Awaited<ReturnType<typeof audioStatus>> | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [reload, setReload] = useState(0)
+  const stop = useRef(false)
+  useEffect(() => () => void (stop.current = true), [])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([publishedClips(client), existingClipNames(client)])
+      .then(([clips, existing]) => audioStatus(saved, clips, existing))
+      .then(
+        (next) => !cancelled && setStatus(next),
+        () => !cancelled && setLoadFailed(true),
+      )
+    return () => {
+      cancelled = true
+    }
+  }, [client, saved, reload])
+
+  const run = async () => {
+    if (!status) return
+    stop.current = false
+    setMessage(null)
+    setProgress({ done: 0, total: status.missing.length })
+    try {
+      const made = await generateClips(client, status.missing, (done) => setProgress({ done, total: status.missing.length }), () => stop.current)
+      setMessage(t.audioMade(made))
+    } catch (error) {
+      setMessage(`${t.audioMade((error as { made?: number }).made ?? 0)} ${errorText(error)}`)
+    } finally {
+      setProgress(null)
+      setReload((n) => n + 1)
+    }
+  }
+
+  const blocked = !hasKey ? t.audioNeedKey : unsaved ? t.audioSaveFirst : status && status.noVoice > 0 ? t.audioNeedVoices : null
+  return (
+    <section className={box}>
+      <h2 className="font-semibold">{t.audioTitle}</h2>
+      {loadFailed ? (
+        <p role="alert" className="text-danger">
+          {t.audioLoadError}
+        </p>
+      ) : !status ? (
+        <p className="text-ink-muted">{t.audioLoading}</p>
+      ) : (
+        <>
+          <p>{t.audioStatus(status.done, status.total)}</p>
+          {progress ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="status">{t.audioWorking(progress.done, progress.total)}</p>
+              <Button variant="secondary" onClick={() => (stop.current = true)}>
+                {t.audioStop}
+              </Button>
+            </div>
+          ) : (
+            status.missing.length > 0 && (
+              <Button variant="secondary" className="self-start" disabled={blocked !== null} onClick={() => void run()}>
+                {t.audioMake(status.missing.length)}
+              </Button>
+            )
+          )}
+          {blocked && !progress && <p className="text-sm text-ink-muted">{blocked}</p>}
+          {message && (
+            <p role="status" className="text-sm">
+              {message}
+            </p>
+          )}
+          <p className="text-sm text-ink-muted">{t.audioHint}</p>
+        </>
+      )}
+    </section>
+  )
 }
 
 /** A provider to choose, with its key: entered here, never shown back. */

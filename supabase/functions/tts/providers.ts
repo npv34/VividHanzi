@@ -3,6 +3,8 @@
  * Plain TypeScript (no Deno APIs) so that vitest can test it.
  */
 
+import { parseClips, type Clip, type ClipTimings } from './clipKey.ts'
+
 export type ProviderId = 'azure' | 'elevenlabs'
 export type Voice = { id: string; name: string; gender: 'female' | 'male' | 'neutral'; lang: 'zh' | 'vi' | 'any' }
 export type ProviderSettings = { provider: ProviderId; azure_region: string; elevenlabs_model: string }
@@ -15,6 +17,7 @@ export type TtsRequest =
   | { action: 'voices'; provider: ProviderId }
   | { action: 'models'; provider: 'elevenlabs' }
   | { action: 'check'; provider: 'elevenlabs' }
+  | { action: 'generate'; clips: Clip[] }
   | { action: 'preview'; provider: ProviderId; voice: string; lang: 'zh' | 'vi'; text: string; rate: number }
 
 export const PREVIEW_MAX = 200
@@ -24,6 +27,10 @@ const VOICE_ID = /^[A-Za-z0-9_:-]{1,100}$/
 export function parseTtsRequest(body: unknown): TtsRequest | null {
   if (typeof body !== 'object' || body === null) return null
   const { action, provider, voice, lang, text, rate } = body as Record<string, unknown>
+  if (action === 'generate') {
+    const clips = parseClips((body as { clips?: unknown }).clips)
+    return clips && { action, clips }
+  }
   if (!PROVIDERS.includes(provider as ProviderId)) return null
   if (action === 'voices') return { action, provider: provider as ProviderId }
   if (action === 'models' || action === 'check') return provider === 'elevenlabs' ? { action, provider } : null
@@ -152,6 +159,29 @@ export function synthesizeRequest(settings: ProviderSettings, key: string, voice
       body: JSON.stringify({ text, model_id: settings.elevenlabs_model, ...(rate !== 1 && { voice_settings: { speed: Math.max(0.7, rate) } }) }),
     },
   }
+}
+
+/**
+ * The request that makes a clip's file. ElevenLabs is asked for its character timings too
+ * (`with-timestamps`, JSON with the audio in base64); Azure's plain call has none.
+ */
+export function generateRequest(settings: ProviderSettings, key: string, voice: string, clip: Clip, rate: number): HttpRequest {
+  const plain = synthesizeRequest(settings, key, voice, clip.lang, clip.text, rate)
+  if (settings.provider !== 'elevenlabs') return plain
+  const path = `/text-to-speech/${encodeURIComponent(voice)}`
+  return { url: plain.url.replace(`${path}?`, `${path}/with-timestamps?`), init: { ...plain.init, headers: { ...plain.init.headers, Accept: 'application/json' } } }
+}
+
+/** The mp3 and the timings out of a reply: ElevenLabs' JSON, or Azure's bytes. Null when unusable. */
+export function readGenerated(provider: ProviderId, reply: { json?: unknown; bytes?: Uint8Array }): { mp3: Uint8Array; timings: ClipTimings } | null {
+  if (provider !== 'elevenlabs') return reply.bytes && reply.bytes.length > 0 ? { mp3: reply.bytes, timings: { v: 1, chars: null, startMs: null } } : null
+  const body = reply.json as { audio_base64?: unknown; alignment?: { characters?: unknown; character_start_times_seconds?: unknown } } | null
+  if (typeof body?.audio_base64 !== 'string' || body.audio_base64 === '') return null
+  const mp3 = Uint8Array.from(atob(body.audio_base64), (c) => c.charCodeAt(0))
+  const chars = body.alignment?.characters
+  const starts = body.alignment?.character_start_times_seconds
+  const aligned = Array.isArray(chars) && Array.isArray(starts) && chars.length === starts.length && chars.every((c) => typeof c === 'string') && starts.every((s) => typeof s === 'number')
+  return { mp3, timings: aligned ? { v: 1, chars: chars as string[], startMs: (starts as number[]).map((s) => Math.round(s * 1000)) } : { v: 1, chars: null, startMs: null } }
 }
 
 export type Failure = 'bad_key' | 'missing_permission' | 'free_tier_blocked' | 'quota_exceeded' | 'provider_limit' | 'provider_error'

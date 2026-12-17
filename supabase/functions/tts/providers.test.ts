@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { billedChars, countsAgainstLimit, ELEVENLABS_CHECKS, elevenLabsCheckRequest, failureOf, parsePlan, modelsRequest, parseModels, parseTtsRequest, parseVoices, providerHost, synthesizeRequest, voicesRequest } from './providers.ts'
+import { billedChars, countsAgainstLimit, ELEVENLABS_CHECKS, elevenLabsCheckRequest, failureOf, generateRequest, readGenerated, parsePlan, modelsRequest, parseModels, parseTtsRequest, parseVoices, providerHost, synthesizeRequest, voicesRequest } from './providers.ts'
 
 const azure = { provider: 'azure', azure_region: 'southeastasia', elevenlabs_model: 'eleven_multilingual_v2' } as const
 const eleven = { ...azure, provider: 'elevenlabs' } as const
@@ -9,10 +9,34 @@ describe('parseTtsRequest', () => {
     expect(parseTtsRequest({ action: 'voices', provider: 'azure' })).toEqual({ action: 'voices', provider: 'azure' })
     expect(parseTtsRequest({ action: 'models', provider: 'elevenlabs' })).toEqual({ action: 'models', provider: 'elevenlabs' })
     expect(parseTtsRequest({ action: 'models', provider: 'azure' })).toBeNull()
+    expect(parseTtsRequest({ action: 'generate', clips: [{ lang: 'zh', text: '你', role: 'zh', slow: false }] })).toEqual({ action: 'generate', clips: [{ lang: 'zh', text: '你', role: 'zh', slow: false }] })
+    expect(parseTtsRequest({ action: 'generate', clips: [] })).toBeNull()
     expect(parseTtsRequest({ action: 'preview', provider: 'elevenlabs', voice: 'abc123', lang: 'zh', text: ' 你好 ', rate: 0.7 })).toEqual({ action: 'preview', provider: 'elevenlabs', voice: 'abc123', lang: 'zh', text: '你好', rate: 0.7 })
     for (const bad of [null, { action: 'voices', provider: 'google' }, { action: 'generate', provider: 'azure' }, { action: 'preview', provider: 'azure', voice: 'a b', lang: 'zh', text: 'x' }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'en', text: 'x' }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'zh', text: 'x'.repeat(201) }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'zh', text: 'x', rate: 2 }]) {
       expect(parseTtsRequest(bad)).toBeNull()
     }
+  })
+})
+
+describe('generating a clip', () => {
+  const clip = { lang: 'zh', text: '你好', role: 'zh', slow: true } as const
+  it('asks ElevenLabs for the character timings, at the clip speed', () => {
+    const request = generateRequest(eleven, 'K', 'v1', clip, 0.7)
+    expect(request.url).toBe('https://api.elevenlabs.io/v1/text-to-speech/v1/with-timestamps?output_format=mp3_44100_64')
+    expect(request.init.headers.Accept).toBe('application/json')
+    expect(JSON.parse(request.init.body!)).toEqual({ text: '你好', model_id: 'eleven_multilingual_v2', voice_settings: { speed: 0.7 } })
+    expect(generateRequest(azure, 'K', 'zh-CN-XiaoxiaoNeural', clip, 0.7).url).toBe('https://southeastasia.tts.speech.microsoft.com/cognitiveservices/v1')
+  })
+
+  it('reads the mp3 and the timings in ms, or none when they do not line up', () => {
+    const reply = { audio_base64: btoa('mp3!'), alignment: { characters: ['你', '好'], character_start_times_seconds: [0, 0.312], character_end_times_seconds: [0.3, 0.6] } }
+    const out = readGenerated('elevenlabs', { json: reply })!
+    expect(new TextDecoder().decode(out.mp3)).toBe('mp3!')
+    expect(out.timings).toEqual({ v: 1, chars: ['你', '好'], startMs: [0, 312] })
+    expect(readGenerated('elevenlabs', { json: { ...reply, alignment: { characters: ['你'], character_start_times_seconds: [0, 1] } } })!.timings).toEqual({ v: 1, chars: null, startMs: null })
+    expect(readGenerated('elevenlabs', { json: { detail: 'x' } })).toBeNull()
+    expect(readGenerated('azure', { bytes: new Uint8Array([1, 2]) })!.timings.chars).toBeNull()
+    expect(readGenerated('azure', { bytes: new Uint8Array() })).toBeNull()
   })
 })
 

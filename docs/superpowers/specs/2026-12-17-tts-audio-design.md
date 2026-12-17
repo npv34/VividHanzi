@@ -1,6 +1,6 @@
 # Giọng đọc tạo sẵn bằng Azure hoặc ElevenLabs
 
-Ngày: 2026-12-17 · Trạng thái: đã duyệt hướng làm, đang thử nghiệm (bước 0)
+Ngày: 2026-12-17 · Trạng thái: bước 1 và 2 đã làm (chọn ElevenLabs); bước 3 tiếp theo
 
 ## Vì sao
 
@@ -220,3 +220,9 @@ Mỗi bước là một PR riêng. Hai bước 1 và 2 chưa thay đổi gì v�
    - Bài thử dùng gói F0 trước.
 
 Việc sửa cách đọc ở bước 4 sẽ đi qua quy trình nháp → duyệt → đăng như mọi chỉnh sửa khác.
+
+## Khi làm bước 2 (17/12)
+
+- **Chưa tự tạo âm thanh sau khi đăng bài:** có nhiều chỗ đăng bài (trang duyệt, đăng hàng loạt). Tạm thời admin bấm "Tạo âm thanh còn thiếu" trên trang Giọng đọc. Tự tạo sau khi đăng để sau.
+- **Chưa gồm toàn bộ từ HSK:** chỉ những từ có trong nội dung đã đăng. Toàn bộ HSK để sau, vì khoảng 10.000 đoạn với ElevenLabs cần cân nhắc hạn mức của gói.
+- **Bài đọc (readings) không có âm thanh:** app chưa đọc bài đọc.

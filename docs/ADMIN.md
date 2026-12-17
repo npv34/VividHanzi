@@ -160,8 +160,23 @@ button; a signed-out learner sees a link to sign in only while it is on.
 ## Speech voices (Cấu hình AI › Giọng đọc)
 
 Pre-generated speech for lessons, from Azure or ElevenLabs
-(`docs/superpowers/specs/2026-12-17-tts-audio-design.md`). This first part is
-the settings page only: nothing is generated or played to learners yet.
+(`docs/superpowers/specs/2026-12-17-tts-audio-design.md`). The files can be
+made, but the learner app does not play them yet (step 3).
+
+- **Âm thanh bài học** counts the clips the app reads in the published content
+  (`src/features/tts/clips.ts`: course words, sentences and their tiles,
+  dialogues, lectures and listening questions, grammar examples, topic words;
+  normal and slow) and how many have a file with the saved voices.
+  **Tạo âm thanh còn thiếu** sends them to the `tts` function a few at a time.
+- **File names** come from `supabase/functions/tts/clipKey.ts`: a hash of the
+  provider, model, voice, speed, language and text. The function works the name
+  out itself; a changed text or voice is another file, never a stale one. Each
+  clip is `tts-audio/<name>.mp3` with `<name>.json` beside it (ElevenLabs'
+  character timings, in ms).
+- **Speakers** of a lesson dialogue get a female or male voice in the dialogue
+  editor (`dialogue.speakers`); unset ones alternate, female first.
+- **Deploy:** `npx supabase db push --remote` (`20261222000001_tts_audio_list.sql`
+  lets admins list the bucket), then `npx supabase functions deploy tts`.
 
 - **Keys:** entered on the page, kept encrypted in Supabase Vault
   (`tts_azure_key`, `tts_elevenlabs_key`). They are write-only: the page shows
