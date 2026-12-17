@@ -320,7 +320,8 @@ describe('PdfImportDialog', () => {
     await waitFor(() => expect(onBuildingChange).toHaveBeenLastCalledWith(true))
     finish(lessonReply('Bài một'))
     await screen.findByText('Đã dựng 2 bài.')
-    expect(onBuildingChange).toHaveBeenLastCalledWith(false)
+    // Reported by an effect just after the message shows
+    await waitFor(() => expect(onBuildingChange).toHaveBeenLastCalledWith(false))
   })
 
   it('stops when saving fails', async () => {
