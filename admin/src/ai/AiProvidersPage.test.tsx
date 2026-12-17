@@ -14,7 +14,7 @@ const provider = {
   key_secret: 'AI_KEY_OPENAI', is_active: false, created_at: '2026-12-01T00:00:00Z',
 }
 
-function setup(role: 'admin' | 'teacher' = 'admin') {
+function setup(role: 'admin' | 'teacher' = 'admin', path = '/ai/providers') {
   const inserted: unknown[] = []
   const limitUpdates: unknown[] = []
   const fake = createFakeSupabase({
@@ -32,14 +32,33 @@ function setup(role: 'admin' | 'teacher' = 'admin') {
             update: (v: unknown) => ({ eq: async () => (limitUpdates.push(v), { error: null }) }),
           })
         : from(table)) as unknown as typeof fake.from
-  renderAdmin('/ai', fake)
+  renderAdmin(path, fake)
   return { fake, inserted, limitUpdates }
 }
+
+describe('Cấu hình AI', () => {
+  it('lists its parts under it in the menu; the old address opens the first one', async () => {
+    setup('admin', '/ai')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nhà cung cấp AI' })).toBeInTheDocument()
+    expect(primaryButtons().map((b) => b.textContent)).toEqual(['+ Thêm nhà cung cấp'])
+    const menu = screen.getByRole('navigation')
+    expect(within(menu).getByText('Cấu hình AI')).toBeInTheDocument()
+    expect(['Nhà cung cấp AI', 'Lượt dùng', 'Tính năng cho học viên'].map((name) => within(menu).getByRole('link', { name }).getAttribute('href'))).toEqual(['/ai/providers', '/ai/usage', '/ai/learners'])
+    expect(within(menu).getByRole('link', { name: 'Nhà cung cấp AI' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('each part has only its own settings', async () => {
+    setup('admin', '/ai/usage')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lượt dùng' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ Thêm nhà cung cấp' })).not.toBeInTheDocument()
+  })
+})
 
 describe('AiProvidersPage', () => {
   it('shows the daily AI call limit and saves a new one', async () => {
     const user = userEvent.setup()
-    const { limitUpdates } = setup()
+    const { limitUpdates } = setup('admin', '/ai/usage')
     const input = await screen.findByLabelText('Số lượt mỗi người mỗi ngày')
     await waitFor(() => expect(input).toHaveValue(50))
     const save = screen.getByRole('button', { name: 'Lưu giới hạn' })
@@ -51,12 +70,11 @@ describe('AiProvidersPage', () => {
     expect(await successToast().findByText('Đã lưu giới hạn.')).toBeInTheDocument()
     expect(limitUpdates).toEqual([{ daily_limit: 120 }])
     expect(save).toBeDisabled()
-    expect(primaryButtons().map((b) => b.textContent)).toEqual(['+ Thêm nhà cung cấp'])
   })
 
   it('shows the weekly learner note switch and saves a change', async () => {
     const user = userEvent.setup()
-    const { fake, limitUpdates } = setup()
+    const { fake, limitUpdates } = setup('admin', '/ai/learners')
     const box = await screen.findByRole('checkbox', { name: 'Nhận xét học tập hằng tuần cho học viên' })
     await waitFor(() => expect(box).not.toBeDisabled())
     expect(box).not.toBeChecked()
@@ -69,7 +87,7 @@ describe('AiProvidersPage', () => {
 
   it('shows the lecture questions switch, off by default, naming both limits, and saves a change', async () => {
     const user = userEvent.setup()
-    const { limitUpdates } = setup()
+    const { limitUpdates } = setup('admin', '/ai/learners')
     const box = await screen.findByRole('checkbox', { name: 'Học viên hỏi giảng viên AI trong bài giảng' })
     await waitFor(() => expect(box).not.toBeDisabled())
     expect(box).not.toBeChecked()
@@ -108,7 +126,7 @@ describe('AiProvidersPage', () => {
     expect(screen.queryByText('Đang dùng')).not.toBeInTheDocument()
     cleanup()
     const fake = createFakeSupabase({ session: { userId: 'me', email: 'me@example.com' }, role: 'admin', tables: { ai_providers: [{ ...provider, is_active: true }], ai_settings: [{ id: true, daily_limit: 50 }] } })
-    renderAdmin('/ai', fake)
+    renderAdmin('/ai/providers', fake)
     const card = within(await screen.findByRole('list', { name: 'Nhà cung cấp AI' })).getByRole('listitem')
     expect(within(card).getByText('Đang dùng')).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'Dùng OpenAI' })).not.toBeInTheDocument()
@@ -116,7 +134,7 @@ describe('AiProvidersPage', () => {
 
   it('shows a short explanation when there is no provider', async () => {
     const fake = createFakeSupabase({ session: { userId: 'me', email: 'me@example.com' }, role: 'admin', tables: { ai_providers: [], ai_settings: [{ id: true, daily_limit: 50 }] } })
-    renderAdmin('/ai', fake)
+    renderAdmin('/ai/providers', fake)
     expect(await screen.findByText(/Chưa có nhà cung cấp AI nào/)).toBeInTheDocument()
   })
 
@@ -129,7 +147,7 @@ describe('AiProvidersPage', () => {
       Object.assign(from(table), {
         update: (v: unknown) => ({ eq: async () => (updates.push(v), { error: null }) }),
       })) as unknown as typeof fake.from
-    renderAdmin('/ai', fake)
+    renderAdmin('/ai/providers', fake)
     await user.click(await screen.findByRole('button', { name: 'Sửa OpenAI' }))
     expect(screen.getByRole('dialog', { name: 'Sửa OpenAI' })).toBeInTheDocument()
     await user.keyboard('{Escape}')
@@ -173,7 +191,7 @@ describe('AiProvidersPage', () => {
       Object.assign(from(table), {
         update: (v: unknown) => ({ eq: async (c: string, id: string) => (updates.push([v, c, id]), { error: null }) }),
       })) as unknown as typeof fake.from
-    renderAdmin('/ai', fake)
+    renderAdmin('/ai/providers', fake)
     await user.click(await screen.findByRole('button', { name: 'Sửa OpenAI' }))
     expect(screen.getByRole('button', { name: 'Huỷ' })).toBeInTheDocument()
     expect(primaryButtons(screen.getByRole('dialog'))).toHaveLength(1)
@@ -234,7 +252,7 @@ describe('AiProvidersPage', () => {
     const from = fake.from.bind(fake) as unknown as (t: string) => object
     fake.from = ((table: string) =>
       Object.assign(from(table), { delete: () => ({ eq: async () => ({ error: null }) }) })) as unknown as typeof fake.from
-    renderAdmin('/ai', fake)
+    renderAdmin('/ai/providers', fake)
     await user.click(await screen.findByRole('button', { name: 'Sửa OpenAI' }))
     expect(screen.getByRole('button', { name: 'Huỷ' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Xoá OpenAI' }))
@@ -247,7 +265,7 @@ describe('AiProvidersPage', () => {
     const from = fake.from.bind(fake) as unknown as (t: string) => object
     fake.from = ((table: string) =>
       table === 'ai_providers' ? Object.assign(from(table), { update: () => ({ eq: async () => ({ error: { message: 'boom' } }) }) }) : from(table)) as unknown as typeof fake.from
-    renderAdmin('/ai', fake)
+    renderAdmin('/ai/providers', fake)
     await user.click(await screen.findByRole('button', { name: 'Sửa OpenAI' }))
     await user.click(screen.getByRole('button', { name: 'Lưu' }))
     const dialog = screen.getByRole('dialog')
@@ -258,7 +276,7 @@ describe('AiProvidersPage', () => {
   it('reports a failed activation in an error toast, outside the dialog', async () => {
     const user = userEvent.setup()
     const fake = createFakeSupabase({ session: { userId: 'me', email: 'me@example.com' }, role: 'admin', tables: { ai_providers: [provider], ai_settings: [{ id: true, daily_limit: 50 }] }, rpc: { set_active_ai_provider: () => ({ error: { code: 'XX000', message: 'boom' } }) } })
-    renderAdmin('/ai', fake)
+    renderAdmin('/ai/providers', fake)
     await user.click(await screen.findByRole('button', { name: 'Dùng OpenAI' }))
     expect(await errorToast().findByText(text.ai.actionError)).toBeInTheDocument()
   })

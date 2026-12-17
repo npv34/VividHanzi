@@ -189,10 +189,7 @@ export function AiProvidersPage() {
           </div>
         </form>
       </Dialog>
-      <DailyLimit client={client} />
-      <AiSwitch client={client} get={getLearnerInsights} set={setLearnerInsights} label={text.ai.insightsLabel} hint={text.ai.insightsHint} error={text.ai.insightsError} loadError={text.ai.insightsLoadError} />
-      <AiSwitch client={client} get={getLectureAsk} set={setLectureAsk} label={text.ai.lectureAskLabel} hint={text.ai.lectureAskHint} error={text.ai.insightsError} loadError={text.ai.lectureAskLoadError} />
-      <div className="mt-6 rounded-xl border border-line bg-surface p-4">
+      <div className="rounded-xl border border-line bg-surface p-4">
         <p className="text-sm text-ink-muted">
           {text.ai.secretsNote} <code>{text.ai.secretsCommand}</code>
         </p>
@@ -202,6 +199,34 @@ export function AiProvidersPage() {
             <li key={url}>{url}</li>
           ))}
         </ul>
+      </div>
+    </>
+  )
+}
+
+/** Cấu hình AI › Lượt dùng. */
+export function AiUsagePage() {
+  const auth = useAdminAuth()
+  if (auth.status !== 'ready') return null
+  return (
+    <>
+      <PageHeader title={text.navAiUsage} />
+      <DailyLimit client={auth.client} />
+    </>
+  )
+}
+
+/** Cấu hình AI › Tính năng cho học viên: what learners may use, each on or off. */
+export function AiLearnersPage() {
+  const auth = useAdminAuth()
+  if (auth.status !== 'ready') return null
+  const client = auth.client
+  return (
+    <>
+      <PageHeader title={text.navAiLearners} />
+      <div className="flex flex-col gap-6">
+        <AiSwitch client={client} get={getLearnerInsights} set={setLearnerInsights} label={text.ai.insightsLabel} hint={text.ai.insightsHint} error={text.ai.insightsError} loadError={text.ai.insightsLoadError} />
+        <AiSwitch client={client} get={getLectureAsk} set={setLectureAsk} label={text.ai.lectureAskLabel} hint={text.ai.lectureAskHint} error={text.ai.insightsError} loadError={text.ai.lectureAskLoadError} />
       </div>
     </>
   )
@@ -324,7 +349,7 @@ function AiSwitch({ client, get, set, label, hint, error, loadError }: AiSwitchP
   }
 
   return (
-    <section className="mt-6 rounded-xl border border-line bg-surface p-4">
+    <section className="rounded-xl border border-line bg-surface p-4">
       {loadFailed ? (
         <p role="alert" className="text-danger">
           {loadError}

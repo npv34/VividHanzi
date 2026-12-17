@@ -132,7 +132,7 @@ UI: the UI only stores the secret's name.
 
 `learner-insight` writes a learner's weekly study note with the same active
 provider. It is off until an admin turns on "Nhận xét học tập hằng tuần cho học
-viên" on the AI page. Each learner who studied that week costs at most one AI
+viên" in Cấu hình AI › Tính năng cho học viên. Each learner who studied that week costs at most one AI
 call per week, and at most 3 attempts a week, failed ones included (then
 `429 weekly_limit`); these calls do not count against the daily limit. Only the study
 numbers are sent to the provider, never a name, email or user id.
@@ -141,12 +141,12 @@ numbers are sent to the provider, never a name, email or user id.
 
 `lecture-ask` answers a learner's question about the lecture block on screen,
 with the same active provider. It is off until an admin turns on "Học viên hỏi
-giảng viên AI trong bài giảng" on the AI page. While it is off, learners see no
+giảng viên AI trong bài giảng" in Cấu hình AI › Tính năng cho học viên. While it is off, learners see no
 button; a signed-out learner sees a link to sign in only while it is on.
 
 - Limits: 10 questions per learner per day and 500 per day for the whole app.
   The day starts at 00:00 in Vietnam. They are constants in
-  `supabase/functions/lecture-ask/ask.ts`; the learner app and the AI page
+  `supabase/functions/lecture-ask/ask.ts`; the learner app and Cấu hình AI
   state them too.
 - These questions do not count against the teachers' daily AI limit.
 - The app limit caps the cost, not availability: anyone can create an account,
@@ -167,7 +167,7 @@ by one and added to the course; save and submit as usual.
   browser; only extracted text is sent to `ai-fill`.
 - Cost: 1 AI call for the outline plus 1 per lesson. The sample 146-page
   textbook has 14 lessons, so 15 calls. The default daily limit is 50 calls per
-  user, so a large book may need two days or a higher limit (set it on the AI page).
+  user, so a large book may need two days or a higher limit (set it in Cấu hình AI › Lượt dùng).
 - Outline and lesson calls allow up to 8000 output tokens. For
   `api.deepseek.com` the function turns DeepSeek's thinking mode off, since it
   can use the whole budget and return no answer.

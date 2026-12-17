@@ -1,9 +1,9 @@
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import { useAdminAuth } from './auth/adminAuthContext.ts'
 import { RequireAdmin } from './auth/RequireAdmin.tsx'
 import { ClassDetailPage } from './classes/ClassDetailPage.tsx'
 import { ClassesPage } from './classes/ClassesPage.tsx'
-import { AiProvidersPage } from './ai/AiProvidersPage.tsx'
+import { AiLearnersPage, AiProvidersPage, AiUsagePage } from './ai/AiProvidersPage.tsx'
 import { SoundsPage } from './sounds/SoundsPage.tsx'
 import { ContentEditorRoute } from './content/ContentEditorRoute.tsx'
 import { ContentListPage } from './content/ContentListPage.tsx'
@@ -83,14 +83,11 @@ export function AdminRoutes() {
                   </RequireAdmin>
                 }
               />
-              <Route
-                path="ai"
-                element={
-                  <RequireAdmin>
-                    <AiProvidersPage />
-                  </RequireAdmin>
-                }
-              />
+              {/* Old address: the first part of Cấu hình AI */}
+              <Route path="ai" element={<Navigate to="/ai/providers" replace />} />
+              <Route path="ai/providers" element={<RequireAdmin><AiProvidersPage /></RequireAdmin>} />
+              <Route path="ai/usage" element={<RequireAdmin><AiUsagePage /></RequireAdmin>} />
+              <Route path="ai/learners" element={<RequireAdmin><AiLearnersPage /></RequireAdmin>} />
               <Route
                 path="sounds"
                 element={
