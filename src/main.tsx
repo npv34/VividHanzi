@@ -8,6 +8,7 @@ import { loadSettings } from './features/settings/settings.ts'
 import { getSupabaseConfig } from './features/account/supabase.ts'
 import { syncSoundFiles } from './features/sounds/soundFiles.ts'
 import { setSoundFiles } from './features/sounds/sounds.ts'
+import { unlockSpeechOnTap } from './features/speech/speech.ts'
 import './index.css'
 
 const rootElement = document.getElementById('root')
@@ -22,6 +23,9 @@ document.documentElement.lang = uiLanguage
 
 // Before mounting React: the browser may offer to install the app right after loading
 listenForInstallPrompt()
+
+// From the first tap anywhere, so a lesson opened later can read by itself on iPhone
+unlockSpeechOnTap()
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) registerServiceWorker()
 
