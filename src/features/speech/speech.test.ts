@@ -673,3 +673,83 @@ describe('iOS drops what is said outside a tap, without any event', () => {
     expect(fake.speak).not.toHaveBeenCalled();
   });
 });
+
+describe('a voice that does not say which word it reads (many phones)', () => {
+  type Spoken = FakeUtterance & Record<'onstart' | 'onend' | 'onboundary', (e: unknown) => void>;
+  const text = 'Con ngựa, chạy (nhanh) quá.';
+  const starts = ['Con', 'ngựa', 'chạy', 'nhanh', 'quá'].map((word) => text.indexOf(word));
+  const read = (lines: Parameters<typeof speakMixed>[0] = [{ lang: 'vi', text }]) => {
+    vi.useFakeTimers();
+    const { fake } = install([voice('zh-CN'), voice('vi-VN')]);
+    const onBoundary = vi.fn();
+    speakMixed(lines, () => {}, { onBoundary });
+    const spoken = fake.speak.mock.calls.map(([u]) => u as Spoken);
+    return { spoken, at: () => onBoundary.mock.calls.map(([, index]) => index as number), onBoundary };
+  };
+
+  it('is followed word by word at a guessed pace, up to the last word', () => {
+    const { spoken, at } = read();
+    spoken[0]!.onstart({});
+    expect(at()).toEqual([]);
+    vi.advanceTimersByTime(10_000);
+    expect(at().at(-1)).toBe(starts.at(-1));
+    expect(at().every((index) => starts.includes(index))).toBe(true);
+    expect(new Set(at()).size).toBeGreaterThanOrEqual(4);
+  });
+
+  it('follows hanzi too, and the guess stops with the line', () => {
+    const { spoken, at, onBoundary } = read([{ lang: 'zh', text: '我喜欢马。' }, { lang: 'vi', text }]);
+    spoken[0]!.onstart({});
+    vi.advanceTimersByTime(3000);
+    expect(at().at(-1)).toBe(3);
+    spoken[0]!.onend({});
+    onBoundary.mockClear();
+    vi.advanceTimersByTime(1000);
+    expect(onBoundary).not.toHaveBeenCalled();
+    spoken[1]!.onstart({});
+    vi.advanceTimersByTime(1000);
+    expect(onBoundary).toHaveBeenCalled();
+    expect(onBoundary.mock.calls.every(([line]) => line === 1)).toBe(true);
+    stopSpeaking();
+    onBoundary.mockClear();
+    vi.advanceTimersByTime(5000);
+    expect(onBoundary).not.toHaveBeenCalled();
+  });
+
+  it('guesses nothing once the voice tells', () => {
+    const { spoken, onBoundary } = read();
+    spoken[0]!.onstart({});
+    vi.advanceTimersByTime(100);
+    spoken[0]!.onboundary({ name: 'word', charIndex: 0, charLength: 3 });
+    vi.advanceTimersByTime(5000);
+    expect(onBoundary).toHaveBeenCalledExactlyOnceWith(0, 0, 3);
+  });
+
+  it.each([0, 1])('a "word" that is the whole text tells nothing (%i mark left out)', (left) => {
+    const { spoken, at, onBoundary } = read();
+    spoken[0]!.onstart({});
+    spoken[0]!.onboundary({ name: 'word', charIndex: 0, charLength: text.length - left });
+    expect(onBoundary).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10_000);
+    expect(at().at(-1)).toBe(starts.at(-1));
+  });
+
+  it('learns the pace of the voice from the lines it read', () => {
+    const line = { lang: 'vi', text, rate: 0.9 } as const; // a rate of its own: the pace is kept per rate
+    const { spoken, onBoundary } = read([line, line]);
+    const timeToLastWord = (u: Spoken) => {
+      onBoundary.mockClear();
+      u.onstart({});
+      let ms = 0;
+      while (onBoundary.mock.lastCall?.[1] !== starts.at(-1) && ms < 20_000) {
+        vi.advanceTimersByTime(50);
+        ms += 50;
+      }
+      return ms;
+    };
+    const first = timeToLastWord(spoken[0]!);
+    vi.advanceTimersByTime(first); // a slow voice: about twice as long as guessed
+    spoken[0]!.onend({});
+    expect(timeToLastWord(spoken[1]!)).toBeGreaterThan(first * 1.3);
+  });
+});
