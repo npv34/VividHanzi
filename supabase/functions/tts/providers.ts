@@ -1,0 +1,110 @@
+/**
+ * The speech providers behind one shape (docs/superpowers/specs/2026-12-17-tts-audio-design.md).
+ * Plain TypeScript (no Deno APIs) so that vitest can test it.
+ */
+
+export type ProviderId = 'azure' | 'elevenlabs'
+export type Voice = { id: string; name: string; gender: 'female' | 'male' | 'neutral'; lang: 'zh' | 'vi' | 'any' }
+export type ProviderSettings = { provider: ProviderId; azure_region: string; elevenlabs_model: string }
+
+/** What the admin may send. */
+export type TtsRequest =
+  | { action: 'voices'; provider: ProviderId }
+  | { action: 'preview'; provider: ProviderId; voice: string; lang: 'zh' | 'vi'; text: string; rate: number }
+
+export const PREVIEW_MAX = 200
+const PROVIDERS: readonly ProviderId[] = ['azure', 'elevenlabs']
+const VOICE_ID = /^[A-Za-z0-9_:-]{1,100}$/
+
+export function parseTtsRequest(body: unknown): TtsRequest | null {
+  if (typeof body !== 'object' || body === null) return null
+  const { action, provider, voice, lang, text, rate } = body as Record<string, unknown>
+  if (!PROVIDERS.includes(provider as ProviderId)) return null
+  if (action === 'voices') return { action, provider: provider as ProviderId }
+  if (action !== 'preview') return null
+  if (typeof voice !== 'string' || !VOICE_ID.test(voice) || (lang !== 'zh' && lang !== 'vi')) return null
+  if (typeof text !== 'string' || text.trim() === '' || text.length > PREVIEW_MAX) return null
+  const speed = rate === undefined ? 1 : rate
+  if (typeof speed !== 'number' || !(speed >= 0.5 && speed <= 1)) return null
+  return { action, provider: provider as ProviderId, voice, lang, text: text.trim(), rate: speed }
+}
+
+/** Characters as the provider bills them. Azure is said to count a CJK character as 2 (step 0 checks it): counted so, the limit errs on the safe side. */
+export function billedChars(provider: ProviderId, text: string): number {
+  if (provider === 'elevenlabs') return [...text].length
+  return [...text].reduce((n, c) => n + (/\p{Script=Han}/u.test(c) ? 2 : 1), 0)
+}
+
+/** The only host the key is sent to, for each provider. */
+export function providerHost(settings: ProviderSettings): string {
+  if (settings.provider === 'elevenlabs') return 'api.elevenlabs.io'
+  if (!/^[a-z0-9]+$/.test(settings.azure_region)) throw new Error('bad region')
+  return `${settings.azure_region}.tts.speech.microsoft.com`
+}
+
+export type HttpRequest = { url: string; init: { method: string; headers: Record<string, string>; body?: string } }
+
+export function voicesRequest(settings: ProviderSettings, key: string): HttpRequest {
+  const host = providerHost(settings)
+  return settings.provider === 'azure'
+    ? { url: `https://${host}/cognitiveservices/voices/list`, init: { method: 'GET', headers: { 'Ocp-Apim-Subscription-Key': key } } }
+    : { url: `https://${host}/v1/voices`, init: { method: 'GET', headers: { 'xi-api-key': key } } }
+}
+
+const gender = (raw: unknown): Voice['gender'] => {
+  const g = String(raw ?? '').toLowerCase()
+  return g === 'female' ? 'female' : g === 'male' ? 'male' : 'neutral'
+}
+
+/** The provider's voices that can read Chinese or Vietnamese; ElevenLabs voices read any language. */
+export function parseVoices(provider: ProviderId, reply: unknown): Voice[] {
+  if (provider === 'azure') {
+    if (!Array.isArray(reply)) return []
+    return reply.flatMap((v: Record<string, unknown>) => {
+      const lang = v.Locale === 'zh-CN' ? 'zh' : v.Locale === 'vi-VN' ? 'vi' : null
+      if (!lang || typeof v.ShortName !== 'string') return []
+      return [{ id: v.ShortName, name: String(v.LocalName ?? v.DisplayName ?? v.ShortName), gender: gender(v.Gender), lang } satisfies Voice]
+    })
+  }
+  const list = (reply as { voices?: unknown } | null)?.voices
+  if (!Array.isArray(list)) return []
+  return list.flatMap((v: Record<string, unknown>) =>
+    typeof v.voice_id === 'string' && typeof v.name === 'string'
+      ? [{ id: v.voice_id, name: v.name, gender: gender((v.labels as Record<string, unknown> | undefined)?.gender), lang: 'any' as const }]
+      : [],
+  )
+}
+
+const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/** An mp3 of `text` read by `voice` at `rate` (1 = normal). */
+export function synthesizeRequest(settings: ProviderSettings, key: string, voice: string, lang: 'zh' | 'vi', text: string, rate: number): HttpRequest {
+  const host = providerHost(settings)
+  if (settings.provider === 'azure') {
+    const locale = lang === 'zh' ? 'zh-CN' : 'vi-VN'
+    const inner = rate === 1 ? escapeXml(text) : `<prosody rate="${Math.round((rate - 1) * 100)}%">${escapeXml(text)}</prosody>`
+    return {
+      url: `https://${host}/cognitiveservices/v1`,
+      init: {
+        method: 'POST',
+        headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3', 'User-Agent': 'vividhanzi' },
+        body: `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${escapeXml(voice)}">${inner}</voice></speak>`,
+      },
+    }
+  }
+  return {
+    url: `https://${host}/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_64`,
+    init: {
+      method: 'POST',
+      headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+      body: JSON.stringify({ text, model_id: settings.elevenlabs_model, ...(rate !== 1 && { voice_settings: { speed: Math.max(0.7, rate) } }) }),
+    },
+  }
+}
+
+/** What a failed provider call means for the admin. */
+export function failureOf(status: number): 'bad_key' | 'provider_limit' | 'provider_error' {
+  if (status === 401 || status === 403) return 'bad_key'
+  if (status === 429) return 'provider_limit'
+  return 'provider_error'
+}

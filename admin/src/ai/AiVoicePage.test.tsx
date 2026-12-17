@@ -1,0 +1,112 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createFakeSupabase } from '../test/fakeSupabase.ts'
+import { primaryButtons } from '../test/primaryButtons.ts'
+import { renderAdmin } from '../test/renderAdmin.tsx'
+import { text } from '../text.ts'
+
+const settings = {
+  id: true, enabled: false, provider: 'azure', azure_region: 'southeastasia', elevenlabs_model: 'eleven_multilingual_v2',
+  voice_zh: null, voice_dialogue_female: null, voice_dialogue_male: null, voice_vi: null, slow_rate: '0.70', monthly_char_limit: 450000,
+}
+const voices = [
+  { id: 'zh-CN-XiaoxiaoNeural', name: '晓晓', gender: 'female', lang: 'zh' },
+  { id: 'zh-CN-YunxiNeural', name: '云希', gender: 'male', lang: 'zh' },
+  { id: 'vi-VN-HoaiMyNeural', name: 'Hoài My', gender: 'female', lang: 'vi' },
+]
+const successToast = () => within(screen.getByRole('status', { name: text.toast.successRegion }))
+const errorToast = () => within(screen.getByRole('alert', { name: text.toast.errorRegion }))
+
+function setup({ keys = [{ provider: 'azure', last4: 'WXYZ', updated_at: '2026-12-17T08:00:00Z' }] as unknown[], tts = (() => ({ data: { voices } })) as (b: unknown) => { data?: unknown; error?: { code: string; message: string } } } = {}) {
+  const updates: unknown[] = []
+  const keyCalls: unknown[] = []
+  const fake = createFakeSupabase({
+    session: { userId: 'me', email: 'me@example.com' },
+    role: 'admin',
+    tables: { tts_settings: [settings], tts_usage: [] },
+    rpc: { tts_key_status: () => ({ data: keys }), set_tts_key: (args) => (keyCalls.push(args), { data: null }) },
+    functions: { tts: tts },
+  })
+  const from = fake.from.bind(fake)
+  fake.from = ((table: string) =>
+    table === 'tts_settings' ? Object.assign(from(table) as object, { update: (v: unknown) => ({ eq: async () => (updates.push(v), { error: null }) }) }) : from(table)) as unknown as typeof fake.from
+  renderAdmin('/ai/voice', fake)
+  return { fake, updates, keyCalls }
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('AiVoicePage', () => {
+  it('is in Cấu hình AI, with one main button, and saves the voices picked by gender', async () => {
+    const user = userEvent.setup()
+    const { updates } = setup()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Giọng đọc' })).toBeInTheDocument()
+    await screen.findByRole('checkbox', { name: 'Dùng giọng đọc tạo sẵn' })
+    expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Giọng đọc' })).toHaveAttribute('aria-current', 'page')
+    expect(primaryButtons().map((b) => b.textContent)).toEqual(['Lưu cấu hình'])
+    expect(screen.getByRole('button', { name: 'Lưu cấu hình' })).toBeDisabled()
+
+    const female = await screen.findByLabelText('Hội thoại: giọng nữ')
+    expect(within(female).getAllByRole('option').map((o) => o.textContent)).toEqual(['Chưa chọn', '晓晓 (nữ)'])
+    expect(within(screen.getByLabelText('Tiếng Việt: lời giảng')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Chưa chọn', 'Hoài My (nữ)'])
+    await user.selectOptions(female, 'zh-CN-XiaoxiaoNeural')
+    await user.selectOptions(screen.getByLabelText('Hội thoại: giọng nam'), 'zh-CN-YunxiNeural')
+    await user.click(screen.getByRole('checkbox', { name: 'Dùng giọng đọc tạo sẵn' }))
+    await user.click(screen.getByRole('button', { name: 'Lưu cấu hình' }))
+    expect(await successToast().findByText('Đã lưu cấu hình giọng đọc.')).toBeInTheDocument()
+    expect(updates).toEqual([expect.objectContaining({ enabled: true, voice_dialogue_female: 'zh-CN-XiaoxiaoNeural', voice_dialogue_male: 'zh-CN-YunxiNeural', slow_rate: 0.7 })])
+  })
+
+  it('takes a key without ever showing it back, and checks it', async () => {
+    const user = userEvent.setup()
+    const { keyCalls } = setup()
+    const eleven = (await screen.findByRole('radio', { name: 'ElevenLabs' })).closest('div')!
+    expect(within(eleven).getByText('Chưa có khoá')).toBeInTheDocument()
+    await user.click(within(eleven).getByRole('button', { name: 'Nhập khoá' }))
+    const input = within(eleven).getByLabelText('Khoá ElevenLabs')
+    expect(input).toHaveAttribute('type', 'password')
+    await user.type(input, '  sk_secret_123  ')
+    await user.click(within(eleven).getByRole('button', { name: 'Lưu khoá' }))
+    expect(keyCalls).toEqual([{ p_provider: 'elevenlabs', p_key: 'sk_secret_123' }])
+    expect(screen.queryByDisplayValue(/sk_secret/)).not.toBeInTheDocument()
+
+    const azure = screen.getByRole('radio', { name: 'Azure (Microsoft)' }).closest('div')!
+    expect(within(azure).getByText('Đã có khoá · …WXYZ (đặt 2026-12-17)')).toBeInTheDocument()
+    await user.click(within(azure).getByRole('button', { name: 'Kiểm tra khoá' }))
+    expect(await within(azure).findByText('Khoá dùng được: 3 giọng tiếng Trung và tiếng Việt.')).toBeInTheDocument()
+  })
+
+  it('says a refused key in plain words, and asks for a key before listing voices', async () => {
+    const refused = () => ({ error: Object.assign(new Error('x'), { context: new Response(JSON.stringify({ error: 'bad_key' }), { status: 502 }) }) as never })
+    setup({ tts: refused })
+    expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent('Khoá không đúng, hoặc sai region.')
+  })
+
+  it('without a key for the chosen provider, asks for one', async () => {
+    setup({ keys: [] })
+    expect(await screen.findByText('Nhập khoá của nhà cung cấp đang chọn để xem danh sách giọng.')).toBeInTheDocument()
+  })
+
+  it('plays a preview of the chosen voice', async () => {
+    const user = userEvent.setup()
+    const play = vi.fn(async () => {})
+    vi.stubGlobal('Audio', class { play = play; pause() {}; addEventListener() {} })
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
+    const { fake } = setup({ tts: (body) => ((body as { action: string }).action === 'voices' ? { data: { voices } } : { data: { audio: btoa('mp3'), type: 'audio/mpeg' } }) })
+    await user.selectOptions(await screen.findByLabelText('Tiếng Trung: từ, câu, ví dụ'), 'zh-CN-XiaoxiaoNeural')
+    await user.click(screen.getByRole('button', { name: 'Nghe thử: Tiếng Trung: từ, câu, ví dụ' }))
+    await waitFor(() => expect(play).toHaveBeenCalled())
+    expect(fake.calls.at(-1)).toEqual({ type: 'invoke', name: 'tts', args: { action: 'preview', provider: 'azure', voice: 'zh-CN-XiaoxiaoNeural', lang: 'zh', text: text.tts.sampleZh } })
+  })
+
+  it('reports a preview over the monthly limit', async () => {
+    const user = userEvent.setup()
+    const over = (body: unknown) =>
+      (body as { action: string }).action === 'voices' ? { data: { voices } } : { error: Object.assign(new Error('x'), { context: new Response(JSON.stringify({ error: 'monthly_limit' }), { status: 429 }) }) as never }
+    setup({ tts: over })
+    await user.selectOptions(await screen.findByLabelText('Tiếng Việt: lời giảng'), 'vi-VN-HoaiMyNeural')
+    await user.click(screen.getByRole('button', { name: 'Nghe thử: Tiếng Việt: lời giảng' }))
+    expect(await errorToast().findByText('Đã tới giới hạn ký tự của tháng.')).toBeInTheDocument()
+  })
+})

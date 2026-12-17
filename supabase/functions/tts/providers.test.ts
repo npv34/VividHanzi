@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { billedChars, failureOf, parseTtsRequest, parseVoices, providerHost, synthesizeRequest, voicesRequest } from './providers.ts'
+
+const azure = { provider: 'azure', azure_region: 'southeastasia', elevenlabs_model: 'eleven_multilingual_v2' } as const
+const eleven = { ...azure, provider: 'elevenlabs' } as const
+
+describe('parseTtsRequest', () => {
+  it('takes voices and short previews only', () => {
+    expect(parseTtsRequest({ action: 'voices', provider: 'azure' })).toEqual({ action: 'voices', provider: 'azure' })
+    expect(parseTtsRequest({ action: 'preview', provider: 'elevenlabs', voice: 'abc123', lang: 'zh', text: ' 你好 ', rate: 0.7 })).toEqual({ action: 'preview', provider: 'elevenlabs', voice: 'abc123', lang: 'zh', text: '你好', rate: 0.7 })
+    for (const bad of [null, { action: 'voices', provider: 'google' }, { action: 'generate', provider: 'azure' }, { action: 'preview', provider: 'azure', voice: 'a b', lang: 'zh', text: 'x' }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'en', text: 'x' }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'zh', text: 'x'.repeat(201) }, { action: 'preview', provider: 'azure', voice: 'v', lang: 'zh', text: 'x', rate: 2 }]) {
+      expect(parseTtsRequest(bad)).toBeNull()
+    }
+  })
+})
+
+describe('providers', () => {
+  it('send the key to their own host only, and refuse a region that would change it', () => {
+    expect(providerHost(azure)).toBe('southeastasia.tts.speech.microsoft.com')
+    expect(providerHost(eleven)).toBe('api.elevenlabs.io')
+    expect(() => providerHost({ ...azure, azure_region: 'evil.com/x' })).toThrow()
+    expect(voicesRequest(azure, 'K').init.headers).toEqual({ 'Ocp-Apim-Subscription-Key': 'K' })
+    expect(voicesRequest(eleven, 'K')).toMatchObject({ url: 'https://api.elevenlabs.io/v1/voices', init: { headers: { 'xi-api-key': 'K' } } })
+  })
+
+  it('keep the Chinese and Vietnamese Azure voices, and every ElevenLabs one', () => {
+    const azureReply = [
+      { ShortName: 'zh-CN-XiaoxiaoNeural', LocalName: '晓晓', Gender: 'Female', Locale: 'zh-CN' },
+      { ShortName: 'vi-VN-NamMinhNeural', LocalName: 'Nam Minh', Gender: 'Male', Locale: 'vi-VN' },
+      { ShortName: 'en-US-JennyNeural', Gender: 'Female', Locale: 'en-US' },
+    ]
+    expect(parseVoices('azure', azureReply)).toEqual([
+      { id: 'zh-CN-XiaoxiaoNeural', name: '晓晓', gender: 'female', lang: 'zh' },
+      { id: 'vi-VN-NamMinhNeural', name: 'Nam Minh', gender: 'male', lang: 'vi' },
+    ])
+    expect(parseVoices('elevenlabs', { voices: [{ voice_id: 'v1', name: 'Cô Lan', labels: { gender: 'female' } }, { name: 'no id' }] })).toEqual([{ id: 'v1', name: 'Cô Lan', gender: 'female', lang: 'any' }])
+    expect(parseVoices('azure', { error: 1 })).toEqual([])
+  })
+
+  it('read through SSML on Azure, escaped and slowed, and as JSON on ElevenLabs', () => {
+    const slow = synthesizeRequest(azure, 'K', 'zh-CN-XiaoxiaoNeural', 'zh', '1 < 2 & 你好', 0.7)
+    expect(slow.init.body).toBe('<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN"><voice name="zh-CN-XiaoxiaoNeural"><prosody rate="-30%">1 &lt; 2 &amp; 你好</prosody></voice></speak>')
+    const vi = synthesizeRequest(eleven, 'K', 'v1', 'vi', 'Xin chào', 1)
+    expect(vi.url).toBe('https://api.elevenlabs.io/v1/text-to-speech/v1?output_format=mp3_44100_64')
+    expect(JSON.parse(vi.init.body!)).toEqual({ text: 'Xin chào', model_id: 'eleven_multilingual_v2' })
+  })
+
+  it('count characters as they are billed, and say what a failure means', () => {
+    expect(billedChars('azure', '你好 a')).toBe(6)
+    expect(billedChars('elevenlabs', '你好 a')).toBe(4)
+    expect([401, 403, 429, 500].map(failureOf)).toEqual(['bad_key', 'bad_key', 'provider_limit', 'provider_error'])
+  })
+})

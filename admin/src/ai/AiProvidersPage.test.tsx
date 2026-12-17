@@ -43,7 +43,7 @@ describe('Cấu hình AI', () => {
     expect(primaryButtons().map((b) => b.textContent)).toEqual(['+ Thêm nhà cung cấp'])
     const menu = screen.getByRole('navigation')
     expect(within(menu).getByText('Cấu hình AI')).toBeInTheDocument()
-    expect(['Nhà cung cấp AI', 'Lượt dùng', 'Tính năng cho học viên'].map((name) => within(menu).getByRole('link', { name }).getAttribute('href'))).toEqual(['/ai/providers', '/ai/usage', '/ai/learners'])
+    expect(['Nhà cung cấp AI', 'Lượt dùng', 'Tính năng cho học viên', 'Giọng đọc'].map((name) => within(menu).getByRole('link', { name }).getAttribute('href'))).toEqual(['/ai/providers', '/ai/usage', '/ai/learners', '/ai/voice'])
     expect(within(menu).getByRole('link', { name: 'Nhà cung cấp AI' })).toHaveAttribute('aria-current', 'page')
   })
 

@@ -100,6 +100,7 @@ export function AdminLayout() {
                     ['/ai/providers', text.navAiProviders],
                     ['/ai/usage', text.navAiUsage],
                     ['/ai/learners', text.navAiLearners],
+                    ['/ai/voice', text.navAiVoice],
                   ] as const
                 ).map(([to, label]) => (
                   <NavLink key={to} to={to} className={linkClasses}>
