@@ -18,7 +18,7 @@ describe('saveSettings / loadSettings', () => {
 
   it('settings saved before tones existed take the default values', () => {
     const storage = memoryStorage({ 'hanzivocab.settings': JSON.stringify({ version: 1, sessionSize: 5 }) })
-    expect(loadSettings(storage)).toEqual({ sessionSize: 5, dailyGoal: 20, toneColors: true, toneNumbers: false, autoSpeak: true, soundEffects: true, exerciseTypes: EXERCISE_TYPES, penSize: 'thin', penColor: 'ink', theme: 'system', hskLevel: null, meaningLanguage: 'en', uiLanguage: 'en' })
+    expect(loadSettings(storage)).toEqual({ sessionSize: 5, dailyGoal: 20, toneColors: true, toneNumbers: false, autoSpeak: true, soundEffects: true, exerciseTypes: EXERCISE_TYPES, penSize: 'medium', penColor: 'ink', theme: 'system', hskLevel: null, meaningLanguage: 'en', uiLanguage: 'en' })
   })
 
   it('ignores invalid values', () => {

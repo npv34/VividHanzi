@@ -7,7 +7,7 @@
 - A pen button at the top right of the writing exercise opens a small panel: size (thin, medium, bold) and colour (ink, blue, green, orange, purple).
 - A change applies at once and keeps the strokes already written.
 - Saved with the other settings; Settings › Study shows the same choices.
-- Defaults are today's pen: thin, ink. No red: the accent already shows the next stroke.
+- Defaults: medium, ink (at first thin, today's pen; on a phone that line is about 1.2 px, so it was changed). No red: the accent already shows the next stroke.
 - Each colour has a shade for the dark theme. Grading does not change.
 
 **How it behaves.** Hanzi Writer replaces each right stroke with the printed one. So the size is seen while drawing, and the colour applies to both the line being drawn and the written strokes. Radicals are no longer red on the pad: that hid the pen's colour and looked like the hint. In the exercise the colours show no names, to keep the pad in view on a phone.

@@ -77,7 +77,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSpeak: true,
   soundEffects: true,
   exerciseTypes: EXERCISE_TYPES,
-  penSize: 'thin',
+  penSize: 'medium',
   penColor: 'ink',
   theme: 'system',
   hskLevel: null,

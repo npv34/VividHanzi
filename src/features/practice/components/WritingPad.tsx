@@ -11,6 +11,8 @@ import { AUTO_HINT_AFTER_MISSES } from '../writing.ts'
 export interface WritingPadHandle {
   /** Flashes the whole character, then the next stroke. */
   hint: () => void
+  /** Flashes only the next stroke. */
+  showStroke: () => void
   /** Draws the whole character with its animation; then the pad is done. */
   reveal: () => void
 }
@@ -32,8 +34,9 @@ type WritingPadProps = {
   hasLocalCopy: boolean
   size: number
   ref?: Ref<WritingPadHandle>
-  /** A stroke was missed; `misses` counts the misses on that stroke. */
-  onMistake: (misses: number) => void
+  /** A stroke was missed; `misses` counts the misses on that stroke, `backwards`: right but for its direction. */
+  onMistake: (misses: number, backwards: boolean) => void
+  onCorrectStroke: () => void
   /** The character is written (or was drawn with reveal). */
   onDone: () => void
   /** Its strokes can't be loaded (offline, outside HSK), so it can't be written. */
@@ -77,16 +80,16 @@ function getTraceColor(element: HTMLElement): string {
  * after 3 misses on the same stroke it is shown as a hint. When done, the
  * character stays drawn.
  */
-export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, onMistake, onDone, onUnavailable }: WritingPadProps) {
+export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, onMistake, onCorrectStroke, onDone, onUnavailable }: WritingPadProps) {
   const strokes = useStrokeData(hanzi, hasLocalCopy)
   const data = strokes.status === 'ready' ? strokes.data : undefined
   const targetRef = useRef<HTMLDivElement>(null)
   const writerRef = useRef<HanziWriter>(null)
   const nextStrokeRef = useRef(0)
   // The quiz callbacks are set once: they read the latest props from here
-  const callbacksRef = useRef({ onMistake, onDone, onUnavailable })
+  const callbacksRef = useRef({ onMistake, onCorrectStroke, onDone, onUnavailable })
   useEffect(() => {
-    callbacksRef.current = { onMistake, onDone, onUnavailable }
+    callbacksRef.current = { onMistake, onCorrectStroke, onDone, onUnavailable }
   })
   const { theme, settings } = useSettings()
   const { penSize, penColor } = settings
@@ -106,6 +109,7 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
         if (writerRef.current === writer) void writer.highlightStroke(nextStrokeRef.current)
       })
     },
+    showStroke: () => void writerRef.current?.highlightStroke(nextStrokeRef.current),
     reveal: () => {
       const writer = writerRef.current
       if (!writer) return
@@ -146,9 +150,10 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
         }
         void writer.quiz({
           showHintAfterMisses: mode === 'memory' ? AUTO_HINT_AFTER_MISSES : 1,
-          onMistake: (stroke) => callbacksRef.current.onMistake(stroke.mistakesOnStroke),
+          onMistake: (stroke) => callbacksRef.current.onMistake(stroke.mistakesOnStroke, stroke.isBackwards),
           onCorrectStroke: (stroke) => {
             nextStrokeRef.current = stroke.strokeNum + 1
+            callbacksRef.current.onCorrectStroke()
             if (stroke.strokesRemaining > 0) {
               const next = nextStrokeRef.current
               // Unless another stroke was drawn meanwhile

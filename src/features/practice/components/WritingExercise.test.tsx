@@ -20,7 +20,7 @@ import { WritingExercise } from './WritingExercise.tsx'
  */
 type QuizOptions = {
   showHintAfterMisses: number
-  onMistake: (stroke: { mistakesOnStroke: number }) => void
+  onMistake: (stroke: { mistakesOnStroke: number; isBackwards?: boolean }) => void
   onCorrectStroke: (stroke: { strokeNum: number }) => void
   onComplete: () => void
 }
@@ -284,11 +284,39 @@ describe('WritingExercise', () => {
     }
   })
 
-  it('tracing a new character in practice has no buttons, so no empty bar', async () => {
+  it('while tracing, the next stroke can be seen again', async () => {
+    const user = userEvent.setup()
     renderExercise({ framed: true, storage: memoryStorage() })
-    await writerFor(0)
-    expect(screen.getByText('New character: trace it')).toBeInTheDocument()
-    expect(screen.getByTestId('action-bar')).toBeEmptyDOMElement()
+    const writer = await writerFor(0)
+    act(() => writer.quizOptions!.onCorrectStroke({ strokeNum: 0 }))
+    writer.highlightStroke.mockClear()
+    await user.click(within(screen.getByTestId('action-bar')).getByRole('button', { name: /Show the stroke again/ }))
+    expect(writer.highlightStroke).toHaveBeenCalledExactlyOnceWith(1)
+    expect(writer.showOutline).not.toHaveBeenCalled()
+  })
+
+  it('says what was wrong with a stroke until a right one', async () => {
+    renderExercise()
+    const writer = await writerFor(0)
+    act(() => writer.quizOptions!.onMistake({ mistakesOnStroke: 1, isBackwards: false }))
+    expect(screen.getByRole('status')).toHaveTextContent('Not quite, try this stroke again')
+    act(() => writer.quizOptions!.onMistake({ mistakesOnStroke: 2, isBackwards: true }))
+    expect(screen.getByRole('status')).toHaveTextContent('Wrong direction: start from the other end')
+    act(() => writer.quizOptions!.onCorrectStroke({ strokeNum: 0 }))
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('reads the word aloud on demand', async () => {
+    const speakNow = vi.fn()
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'zh-CN' }], addEventListener() {}, removeEventListener() {}, resume() {}, cancel() {}, speak: speakNow })
+    vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(text: string) { this.text = text } })
+    try {
+      renderExercise()
+      await userEvent.click(screen.getByRole('button', { name: 'Listen again' }))
+      expect(speakNow).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: '谢谢' }))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('teaches a new character first: traced over its outline, then with hints, then from memory', async () => {
@@ -298,6 +326,7 @@ describe('WritingExercise', () => {
 
     // 谢 appears twice in 谢谢 but is taught once
     expect(screen.getByText('New character: trace it')).toBeInTheDocument()
+    expect(screen.getByText(/Time 1 of 3/)).toBeInTheDocument()
     const trace = await writerFor(0)
     expect(trace.hanzi).toBe('谢')
     expect(trace.options.showOutline).toBe(true)
@@ -308,8 +337,9 @@ describe('WritingExercise', () => {
     // The traced character stays on screen for a moment before the next step
     expect(screen.getByText('New character: trace it')).toBeInTheDocument()
     expect(
-      await screen.findByText('Now without the outline: a missed stroke is shown', {}, { timeout: 3000 }),
+      await screen.findByText('On your own: a wrong stroke is shown', {}, { timeout: 3000 }),
     ).toBeInTheDocument()
+    expect(screen.getByText(/Time 2 of 3/)).toBeInTheDocument()
     const guided = await writerFor(1)
     expect(guided.options.showOutline).toBe(false)
     expect(guided.quizOptions!.showHintAfterMisses).toBe(1)
@@ -319,6 +349,7 @@ describe('WritingExercise', () => {
     expect(loadProgress(storage).writingTaught).toHaveProperty('谢')
 
     expect(await screen.findByText('Now write it from memory', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText(/Time 3 of 3/)).toBeInTheDocument()
     expect((await writerFor(2)).quizOptions!.showHintAfterMisses).toBe(3)
     await write(2)
     await write(3)
