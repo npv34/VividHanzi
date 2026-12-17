@@ -80,7 +80,15 @@ describe('AiVoicePage', () => {
   it('says a refused key in plain words, and asks for a key before listing voices', async () => {
     const refused = () => ({ error: Object.assign(new Error('x'), { context: new Response(JSON.stringify({ error: 'bad_key' }), { status: 502 }) }) as never })
     setup({ tts: refused })
-    expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent('Khoá không đúng, hoặc sai region.')
+    expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent('Khoá không đúng.')
+  })
+
+  it.each([
+    ['missing_permission', 'Khoá thiếu quyền.'],
+    ['free_tier_blocked', 'ElevenLabs chặn gói miễn phí gọi từ máy chủ.'],
+  ])('says why ElevenLabs refused the key (%s)', async (code, message) => {
+    setup({ tts: () => ({ error: Object.assign(new Error('x'), { context: new Response(JSON.stringify({ error: code }), { status: 502 }) }) as never }) })
+    expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent(message)
   })
 
   it('without a key for the chosen provider, asks for one', async () => {

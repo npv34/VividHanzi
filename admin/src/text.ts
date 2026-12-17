@@ -925,7 +925,10 @@ export const text = {
     limitHint: 'Gồm cả lần nghe thử. Tới giới hạn thì dừng tạo âm thanh cho tới tháng sau. Azure miễn phí 500.000 ký tự mỗi tháng; chữ Hán có thể bị tính là 2 ký tự.',
     errors: {
       no_key: 'Chưa có khoá cho nhà cung cấp này.',
-      bad_key: 'Khoá không đúng, hoặc sai region.',
+      bad_key: 'Khoá không đúng. Với Azure, kiểm tra cả region: phải trùng với ô Location/Region của tài nguyên Speech.',
+      missing_permission: 'Khoá thiếu quyền. Với ElevenLabs, sửa khoá và bật quyền Text to Speech và Voices (đọc), hoặc tạo khoá không giới hạn quyền.',
+      free_tier_blocked: 'ElevenLabs chặn gói miễn phí gọi từ máy chủ. Cần nâng lên một gói trả phí (gói Starter là đủ) rồi thử lại.',
+      quota_exceeded: 'Tài khoản của nhà cung cấp đã hết hạn mức ký tự.',
       provider_limit: 'Nhà cung cấp đang giới hạn số lần gọi. Thử lại sau ít phút.',
       monthly_limit: 'Đã tới giới hạn ký tự của tháng.',
       provider_error: 'Nhà cung cấp đang lỗi, thử lại sau.',

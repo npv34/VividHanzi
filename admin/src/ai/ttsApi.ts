@@ -18,7 +18,7 @@ export type TtsSettings = {
   monthly_char_limit: number
 }
 export type KeyStatus = { provider: ProviderId; last4: string; updated_at: string }
-export type TtsErrorCode = 'no_key' | 'bad_key' | 'provider_limit' | 'monthly_limit' | 'provider_error' | 'network'
+export type TtsErrorCode = 'no_key' | 'bad_key' | 'missing_permission' | 'free_tier_blocked' | 'quota_exceeded' | 'provider_limit' | 'monthly_limit' | 'provider_error' | 'network'
 
 const COLUMNS = 'enabled, provider, azure_region, elevenlabs_model, voice_zh, voice_dialogue_female, voice_dialogue_male, voice_vi, slow_rate, monthly_char_limit'
 
@@ -63,7 +63,7 @@ export class TtsError extends Error {
   }
 }
 
-const CODES: readonly string[] = ['no_key', 'bad_key', 'provider_limit', 'monthly_limit', 'provider_error']
+const CODES: readonly string[] = ['no_key', 'bad_key', 'missing_permission', 'free_tier_blocked', 'quota_exceeded', 'provider_limit', 'monthly_limit', 'provider_error']
 
 async function invokeTts(client: SupabaseClient, body: Record<string, unknown>): Promise<unknown> {
   let result: { data: unknown; error: unknown }

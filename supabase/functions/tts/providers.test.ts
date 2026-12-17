@@ -48,6 +48,12 @@ describe('providers', () => {
   it('count characters as they are billed, and say what a failure means', () => {
     expect(billedChars('azure', '你好 a')).toBe(6)
     expect(billedChars('elevenlabs', '你好 a')).toBe(4)
-    expect([401, 403, 429, 500].map(failureOf)).toEqual(['bad_key', 'bad_key', 'provider_limit', 'provider_error'])
+    expect([401, 403, 429, 500].map((status) => failureOf(status))).toEqual(['bad_key', 'bad_key', 'provider_limit', 'provider_error'])
+    const eleven = (status: string) => ({ detail: { status, message: 'echoes "the text"' } })
+    expect(failureOf(401, eleven('missing_permissions'))).toBe('missing_permission')
+    expect(failureOf(401, eleven('detected_unusual_activity'))).toBe('free_tier_blocked')
+    expect(failureOf(401, eleven('quota_exceeded'))).toBe('quota_exceeded')
+    expect(failureOf(401, eleven('invalid_api_key'))).toBe('bad_key')
+    expect(failureOf(401, 'not json')).toBe('bad_key')
   })
 })

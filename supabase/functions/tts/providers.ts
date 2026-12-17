@@ -102,8 +102,17 @@ export function synthesizeRequest(settings: ProviderSettings, key: string, voice
   }
 }
 
-/** What a failed provider call means for the admin. */
-export function failureOf(status: number): 'bad_key' | 'provider_limit' | 'provider_error' {
+export type Failure = 'bad_key' | 'missing_permission' | 'free_tier_blocked' | 'quota_exceeded' | 'provider_limit' | 'provider_error'
+
+/**
+ * What a failed provider call means for the admin. ElevenLabs says why in `detail.status`: only that
+ * code is read, never the rest of the body (it may echo the text).
+ */
+export function failureOf(status: number, body?: unknown): Failure {
+  const detail = (body as { detail?: { status?: unknown } } | null)?.detail?.status
+  if (detail === 'missing_permissions' || detail === 'needs_authorization') return 'missing_permission'
+  if (detail === 'detected_unusual_activity') return 'free_tier_blocked'
+  if (detail === 'quota_exceeded') return 'quota_exceeded'
   if (status === 401 || status === 403) return 'bad_key'
   if (status === 429) return 'provider_limit'
   return 'provider_error'
