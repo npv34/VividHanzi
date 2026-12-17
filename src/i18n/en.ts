@@ -17,6 +17,7 @@ export const en = {
   'dashboard.startSession': 'Start session',
   'dashboard.today': 'Today',
   'insight.title': "This week's note",
+  'insight.loading': "Preparing this week's note…",
   'insight.disclaimer': 'Written by AI from your study numbers.',
   'insight.disclaimerClass': 'Written by AI from your study numbers. Your class teacher can see it too.',
   'insight.action.quick_review': 'Quick review',
