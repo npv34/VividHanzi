@@ -97,6 +97,8 @@ describe('lesson audio', () => {
     expect(screen.getByText('cháng')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Nghe 长' }))
     expect(play).toHaveBeenCalled()
+    // The row being heard shows it, and its button stops it
+    expect(screen.getByRole('button', { name: 'Dừng nghe 长' })).toHaveTextContent('■ Đang nghe')
     await user.click(screen.getByRole('button', { name: 'Sửa cách đọc' }))
     await user.type(screen.getByLabelText('Đọc thành'), 'zhǎng')
     await user.click(screen.getByRole('button', { name: 'Lưu và tạo lại' }))

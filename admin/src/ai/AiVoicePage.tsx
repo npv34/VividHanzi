@@ -7,6 +7,7 @@ import { pinyin as toPinyin } from 'pinyin-pro'
 import { clipKey, overrideId, voiceFor, withOverride, type Clip } from '../../../supabase/functions/tts/clipKey.ts'
 import { allClips, audioStatus, clipFileUrl, existingClipNames, generateClips, hasPolyphone, publishedClips, type ContentClips } from './ttsAudio.ts'
 import { useToast } from '../components/toastContext.ts'
+import { useAudioPlayer } from '../components/useAudioPlayer.ts'
 import { text } from '../text.ts'
 import {
   checkElevenLabs, deleteOverride, getKeyStatus, listOverrides, saveOverride, getMonthUsage, getTtsSettings, listModels, listVoices, previewVoice, saveTtsSettings, setTtsKey, TtsError,
@@ -283,6 +284,7 @@ function ReviewClips({ client, saved, clips, existing, overrides, onChanged }: {
   const [onlyPolyphones, setOnlyPolyphones] = useState(true)
   const [search, setSearch] = useState('')
   const [shown, setShown] = useState(REVIEW_PAGE)
+  const player = useAudioPlayer()
   const list = clips.filter((clip) => (!onlyPolyphones || hasPolyphone(clip) || overrides.has(overrideId(clip.lang, clip.text))) && (search.trim() === '' || clip.text.includes(search.trim())))
   return (
     <details className="mt-2 rounded-xl border border-line p-3">
@@ -299,7 +301,7 @@ function ReviewClips({ client, saved, clips, existing, overrides, onChanged }: {
         <p className="text-sm text-ink-muted">{t.reviewCount(list.length)}</p>
         <ul className="flex flex-col divide-y divide-line">
           {list.slice(0, shown).map((clip) => (
-            <ReviewRow key={`${clip.lang}|${clip.role}|${clip.text}`} client={client} saved={saved} clip={clip} existing={existing} say={overrides.get(overrideId(clip.lang, clip.text))} onChanged={onChanged} />
+            <ReviewRow key={`${clip.lang}|${clip.role}|${clip.text}`} id={`${clip.lang}|${clip.role}|${clip.text}`} player={player} client={client} saved={saved} clip={clip} existing={existing} say={overrides.get(overrideId(clip.lang, clip.text))} onChanged={onChanged} />
           ))}
         </ul>
         {list.length > shown && (
@@ -312,9 +314,7 @@ function ReviewClips({ client, saved, clips, existing, overrides, onChanged }: {
   )
 }
 
-let reviewAudio: HTMLAudioElement | undefined
-
-function ReviewRow({ client, saved, clip, existing, say, onChanged }: { client: SupabaseClient; saved: TtsSettings; clip: Clip; existing: ReadonlySet<string>; say: string | undefined; onChanged: () => void }) {
+function ReviewRow({ id, player, client, saved, clip, existing, say, onChanged }: { id: string; player: ReturnType<typeof useAudioPlayer>; client: SupabaseClient; saved: TtsSettings; clip: Clip; existing: ReadonlySet<string>; say: string | undefined; onChanged: () => void }) {
   const toast = useToast()
   const [key, setKey] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
@@ -328,17 +328,14 @@ function ReviewRow({ client, saved, clip, existing, say, onChanged }: { client: 
     }
   }, [saved, clip, say])
   const hasFile = key !== null && existing.has(key)
-  const play = (url: string) => {
-    reviewAudio?.pause()
-    reviewAudio = new Audio(url)
-    void reviewAudio.play().catch(() => {})
-  }
+  const listening = player.playing === id
+  const trying = player.playing === `${id}:try`
   const tryIt = async () => {
     const voice = voiceFor(saved, clip.role)
     if (!voice || value.trim() === '') return
     setBusy(true)
     try {
-      play(await previewVoice(client, { provider: saved.provider, voice, lang: clip.lang, text: value.trim() }))
+      player.play(`${id}:try`, await previewVoice(client, { provider: saved.provider, voice, lang: clip.lang, text: value.trim() }))
     } catch (error) {
       toast.error(errorText(error))
     } finally {
@@ -363,7 +360,7 @@ function ReviewRow({ client, saved, clip, existing, say, onChanged }: { client: 
   }
   const role = { zh: t.roleZh, female: t.voiceFemaleShort, male: t.voiceMaleShort, vi: t.roleVi }[clip.role]
   return (
-    <li className="flex flex-col gap-2 py-2">
+    <li className={`flex flex-col gap-2 py-2 ${listening || trying ? 'rounded-lg bg-accent-soft px-2' : ''}`}>
       <div className="flex flex-wrap items-center gap-3">
         <span lang={clip.lang === 'zh' ? 'zh-Hans' : 'vi'} className={clip.lang === 'zh' ? 'font-hanzi text-xl' : ''}>
           {clip.text}
@@ -372,8 +369,13 @@ function ReviewRow({ client, saved, clip, existing, say, onChanged }: { client: 
         <span className="text-sm text-ink-muted">{role}</span>
         {say && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-sm">{t.reviewSaysAs(say)}</span>}
         <span className="ml-auto flex gap-2">
-          <Button variant="secondary" disabled={!hasFile || key === null} aria-label={t.reviewListen(clip.text)} onClick={() => key && play(clipFileUrl(client, key))}>
-            {hasFile ? `▶ ${t.reviewPlay}` : t.reviewNoFile}
+          <Button
+            variant="secondary"
+            disabled={!hasFile || key === null}
+            aria-label={listening ? t.reviewStop(clip.text) : t.reviewListen(clip.text)}
+            onClick={() => (listening ? player.stop() : key && player.play(id, clipFileUrl(client, key)))}
+          >
+            {!hasFile ? t.reviewNoFile : listening ? `■ ${t.reviewPlaying}` : `▶ ${t.reviewPlay}`}
           </Button>
           {!editing && (
             <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -388,8 +390,8 @@ function ReviewRow({ client, saved, clip, existing, say, onChanged }: { client: 
             {t.reviewSay}
             <input value={value} onChange={(event) => setValue(event.target.value)} placeholder={t.reviewSayPlaceholder} className={inputClasses} />
           </label>
-          <Button variant="secondary" disabled={busy || value.trim() === ''} onClick={() => void tryIt()}>
-            ▶ {t.preview}
+          <Button variant="secondary" disabled={busy || value.trim() === ''} onClick={() => (trying ? player.stop() : void tryIt())}>
+            {trying ? `■ ${t.previewing}` : `▶ ${t.preview}`}
           </Button>
           <Button variant="secondary" disabled={busy || value.trim() === '' || value.trim() === say} onClick={() => void change(value.trim())}>
             {t.reviewSave}
@@ -591,7 +593,7 @@ function Voices({ client, form, setForm, hasKey }: { client: SupabaseClient; for
                 onChange={(id) => setForm({ ...form, [key]: id === '' ? null : id })}
               />
               <Button variant="secondary" disabled={!value || playing !== null} aria-label={`${t.preview}: ${t.voiceLabels[key]}`} onClick={() => value && void preview(key, value, lang)}>
-                {playing === key ? t.previewing : `▶ ${t.preview}`}
+                {playing === key ? `■ ${t.previewing}` : `▶ ${t.preview}`}
               </Button>
             </div>
           )
