@@ -678,6 +678,7 @@ export const vi: Record<MessageKey, string> = {
   'readings.empty': 'Chưa có bài đọc nào.',
   'readings.sentenceMeaning': 'Nghĩa của câu',
   'readings.wordMeaning': 'Nghĩa của từ',
+  'readings.closeWordMeaning': 'Đóng nghĩa của từ',
   'readings.hide': 'Ẩn',
   'readings.show': 'Hiện',
   'readings.tapWord': 'Chạm vào một từ để xem nghĩa của từ và bản dịch của câu chứa nó.',

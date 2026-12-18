@@ -148,9 +148,10 @@ function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps
   if (spoken) add({ kind: 'speak', sentence: spoken }, RANK.speak, 'sentences')
   if (has('text') && lesson.dialogue) add({ kind: 'dialogue', reading: lesson.dialogue }, RANK.teacher, 'dialogue')
   // Questions are about the dialogue: without one there is nothing to read
-  for (const question of has('text') && lesson.dialogue ? lesson.questions : []) {
-    // Two identical options would both be right
-    if (!hasDuplicateOptions(question)) lessonStep({ type: 'comprehension', question }, RANK.teacher, 'dialogue')
+  const dialogue = has('text') ? lesson.dialogue : null
+  for (const question of dialogue ? lesson.questions : []) {
+    // Two identical options would both be right; the dialogue goes along, to read or hear again
+    if (dialogue && !hasDuplicateOptions(question)) lessonStep({ type: 'comprehension', question, dialogue }, RANK.teacher, 'dialogue')
   }
 
   // Keep by priority (stable, so later exercises go first), then show in generated order.
