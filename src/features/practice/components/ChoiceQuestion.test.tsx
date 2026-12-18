@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StudyItem } from '../../dictionary/studyItem.ts'
 import type { Character } from '../../dictionary/types.ts'
 import type { ChoiceExercise, ChoiceExerciseType } from '../types.ts'
@@ -46,7 +46,30 @@ function optionText(option: HTMLElement) {
 
 
 vi.mock('../../sounds/sounds.ts', () => ({ playSound: vi.fn() }))
+const speech = vi.hoisted(() => ({ canSpeak: vi.fn(() => true), speak: vi.fn() }))
+vi.mock('../../speech/speech.ts', async (original) => ({ ...(await original<object>()), ...speech }))
 describe('ChoiceQuestion', () => {
+  beforeEach(() => speech.speak.mockClear())
+
+  it('meaning-choice: reads the word on show, offers Listen, and reads it again once answered', async () => {
+    renderQuestion('meaning-choice')
+    expect(speech.speak).toHaveBeenCalledWith('二')
+    expect(screen.getByRole('button', { name: 'Listen again' })).toBeInTheDocument()
+    speech.speak.mockClear()
+    await userEvent.setup().click(getOptions()[1]!)
+    await userEvent.setup().click(screen.getByRole('button', { name: /check/i }))
+    expect(speech.speak).toHaveBeenCalledWith('二')
+  })
+
+  it('pinyin-choice: no sound and no Listen before answering, the word is read once answered', async () => {
+    renderQuestion('pinyin-choice')
+    expect(speech.speak).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Listen again' })).not.toBeInTheDocument()
+    await userEvent.setup().click(getOptions()[0]!)
+    await userEvent.setup().click(screen.getByRole('button', { name: /check/i }))
+    expect(speech.speak).toHaveBeenCalledWith('二')
+  })
+
   it('meaning-choice: shows the hanzi and the meanings as options', () => {
     renderQuestion('meaning-choice')
 
