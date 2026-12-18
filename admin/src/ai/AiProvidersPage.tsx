@@ -7,7 +7,9 @@ import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { Dialog } from '../components/Dialog.tsx'
 import { useToast } from '../components/toastContext.ts'
 import { text } from '../text.ts'
-import { deleteAiProvider, getAiDailyLimit, getLearnerInsights, getLectureAsk, setLearnerInsights, setLectureAsk, listAiProviders, saveAiProvider, setActiveAiProvider, setAiDailyLimit, type AiProvider } from './aiApi.ts'
+import { ProgressBar } from '../../../src/components/ui/ProgressBar.tsx'
+import { APP_DAILY as LECTURE_ASK_DAILY } from '../../../supabase/functions/lecture-ask/ask.ts'
+import { deleteAiProvider, getAiDailyLimit, getAiUsageToday, getLectureAskToday, type AiUsageRow, getLearnerInsights, getLectureAsk, setLearnerInsights, setLectureAsk, listAiProviders, saveAiProvider, setActiveAiProvider, setAiDailyLimit, type AiProvider } from './aiApi.ts'
 
 const inputClasses = 'w-full rounded-xl border border-line bg-surface px-3 py-2'
 const SAMPLE_URLS = [
@@ -207,13 +209,92 @@ export function AiProvidersPage() {
 /** Cấu hình AI › Lượt dùng. */
 export function AiUsagePage() {
   const auth = useAdminAuth()
+  // A new limit reloads the bars
+  const [saves, setSaves] = useState(0)
   if (auth.status !== 'ready') return null
   return (
     <>
       <PageHeader title={text.navAiUsage} />
-      <DailyLimit client={auth.client} />
+      <div className="flex flex-col gap-6">
+        <UsageToday key={saves} client={auth.client} />
+        <DailyLimit client={auth.client} onSaved={() => setSaves((n) => n + 1)} />
+      </div>
     </>
   )
+}
+
+type Usage = { limit: number; people: { id: string; name: string; used: number; kinds: [kind: string | null, calls: number][] }[]; lecture: number }
+
+/** Each person's calls today against the daily limit, what they were for, and the learners' questions to the AI lecturer. */
+function UsageToday({ client }: { client: SupabaseClient }) {
+  const id = useId()
+  const [usage, setUsage] = useState<Usage | 'failed'>()
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([getAiDailyLimit(client), getAiUsageToday(client), getLectureAskToday(client)]).then(
+      ([limit, rows, lecture]) => !cancelled && setUsage({ limit, people: byPerson(rows), lecture }),
+      () => !cancelled && setUsage('failed'),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [client])
+
+  return (
+    <section aria-labelledby={`${id}-title`} className="rounded-xl border border-line bg-surface p-4">
+      <h2 id={`${id}-title`} className="font-semibold">
+        {text.ai.usageTitle}
+      </h2>
+      <p className="text-sm text-ink-muted">{text.ai.usageHint}</p>
+      {usage === 'failed' ? (
+        <p role="alert" className="mt-2 text-danger">
+          {text.ai.usageLoadError}
+        </p>
+      ) : usage === undefined ? null : (
+        <ul className="mt-3 flex flex-col gap-4">
+          {usage.people.length === 0 && <li className="text-ink-muted">{text.ai.usageEmpty}</li>}
+          {usage.people.map((person) => (
+            <li key={person.id}>
+              <UsageBar name={person.name} used={person.used} limit={usage.limit} />
+              <p className="mt-1 text-sm text-ink-muted">
+                {person.kinds.map(([kind, calls]) => `${kind === null ? text.ai.usageUnknown : (text.ai.usageKinds[kind] ?? kind)}: ${calls}`).join(' · ')}
+              </p>
+            </li>
+          ))}
+          <li className="border-t border-line pt-4">
+            <UsageBar name={text.ai.usageLecture} label={text.ai.usageLecture} used={usage.lecture} limit={LECTURE_ASK_DAILY} />
+          </li>
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function UsageBar({ name, used, limit, label = text.ai.usageBar(name) }: { name: string; used: number; limit: number; label?: string }) {
+  return (
+    <>
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-medium">{name}</span>
+        <span className="text-sm">
+          {text.ai.usageOf(used, limit)} <span className="text-ink-muted">({text.ai.usageLeft(Math.max(limit - used, 0))})</span>
+        </span>
+      </div>
+      <ProgressBar value={Math.min(used, limit)} max={limit} label={label} />
+    </>
+  )
+}
+
+/** Rows by person, most used first; each person's tasks most used first. */
+function byPerson(rows: readonly AiUsageRow[]): Usage['people'] {
+  const people = new Map<string, Usage['people'][number]>()
+  for (const row of rows) {
+    const person = people.get(row.user_id) ?? { id: row.user_id, name: row.display_name || row.email || row.user_id, used: 0, kinds: [] }
+    person.used += row.calls
+    person.kinds.push([row.kind, row.calls])
+    people.set(row.user_id, person)
+  }
+  for (const person of people.values()) person.kinds.sort((a, b) => b[1] - a[1])
+  return [...people.values()].sort((a, b) => b.used - a.used)
 }
 
 /** Cấu hình AI › Tính năng cho học viên: what learners may use, each on or off. */
@@ -233,7 +314,7 @@ export function AiLearnersPage() {
 }
 
 /** AI calls each teacher or admin may make per day; ai-fill reads it from ai_settings. */
-function DailyLimit({ client }: { client: SupabaseClient }) {
+function DailyLimit({ client, onSaved }: { client: SupabaseClient; onSaved: () => void }) {
   const id = useId()
   const toast = useToast()
   const [saved, setSaved] = useState<number | null>(null)
@@ -264,6 +345,7 @@ function DailyLimit({ client }: { client: SupabaseClient }) {
       setSaved(limit)
       setState('idle')
       toast.success(text.ai.limitSaved)
+      onSaved()
     } catch {
       setState('idle')
       toast.error(text.ai.limitError)

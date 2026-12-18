@@ -67,10 +67,10 @@ Deno.serve(async (request: Request) => {
   const limit = Number.isFinite(configured) && configured >= 0 ? configured : 50
 
   // Reserve the call first so parallel requests cannot all pass a read-then-record check.
-  const { data: used, error: usedError } = await admin.rpc('record_ai_call', { p_user: userId })
+  const { data: used, error: usedError } = await admin.rpc('record_ai_call', { p_user: userId, p_kind: requestKind })
   if (usedError) return respond(500, { error: 'server_error' })
   const refundAndRespond = async (status: number, error: string) => {
-    const { error: refundError } = await admin.rpc('refund_ai_call', { p_user: userId })
+    const { error: refundError } = await admin.rpc('refund_ai_call', { p_user: userId, p_kind: requestKind })
     if (refundError) console.error('refund_ai_call failed', refundError.code)
     return respond(status, { error })
   }

@@ -21,7 +21,17 @@ function setup(role: 'admin' | 'teacher' = 'admin', path = '/ai/providers') {
     session: { userId: 'me', email: 'me@example.com' },
     role,
     tables: { ai_providers: [provider], ai_settings: [{ id: true, daily_limit: 50 }] },
-    rpc: { set_active_ai_provider: () => ({ data: null }) },
+    rpc: {
+      set_active_ai_provider: () => ({ data: null }),
+      ai_usage_today: () => ({
+        data: [
+          { user_id: 't1', display_name: 'Cô Lan', email: 'lan@x.vn', kind: 'content_review', calls: 12 },
+          { user_id: 't1', display_name: 'Cô Lan', email: 'lan@x.vn', kind: 'pinyin', calls: 3 },
+          { user_id: 't2', display_name: null, email: 'minh@x.vn', kind: null, calls: 50 },
+        ],
+      }),
+      lecture_ask_today: () => ({ data: 40 }),
+    },
   })
   const from = fake.from.bind(fake)
   fake.from = ((table: string) =>
@@ -56,6 +66,21 @@ describe('Cấu hình AI', () => {
 })
 
 describe('AiProvidersPage', () => {
+  it('shows each person\'s calls today against the limit, what for, and the learners\' questions', async () => {
+    setup('admin', '/ai/usage')
+    const lan = await screen.findByRole('progressbar', { name: 'Lượt AI hôm nay của Cô Lan' })
+    expect(lan).toHaveAttribute('aria-valuenow', '15')
+    expect(lan).toHaveAttribute('aria-valuemax', '50')
+    expect(screen.getByText('Soát nội dung: 12 · Sửa pinyin: 3')).toBeInTheDocument()
+    expect(screen.getByText('còn 35', { exact: false })).toBeInTheDocument()
+    // Named by email without a display name; most used first; calls before tasks were counted
+    const bars = screen.getAllByRole('progressbar')
+    expect(bars.map((b) => b.getAttribute('aria-label'))).toEqual(['Lượt AI hôm nay của minh@x.vn', 'Lượt AI hôm nay của Cô Lan', 'Học viên hỏi giảng viên AI (cả app)'])
+    expect(screen.getByText('Chưa rõ việc: 50')).toBeInTheDocument()
+    expect(bars[2]).toHaveAttribute('aria-valuenow', '40')
+    expect(bars[2]).toHaveAttribute('aria-valuemax', '500')
+  })
+
   it('shows the daily AI call limit and saves a new one', async () => {
     const user = userEvent.setup()
     const { limitUpdates } = setup('admin', '/ai/usage')
