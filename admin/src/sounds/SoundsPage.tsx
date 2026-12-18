@@ -5,6 +5,7 @@ import { PageHeader } from '../../../src/components/ui/PageHeader.tsx'
 import { playSound, type SoundKind } from '../../../src/features/sounds/sounds.ts'
 import { useAdminAuth } from '../auth/adminAuthContext.ts'
 import { useToast } from '../components/toastContext.ts'
+import { useAudioPlayer } from '../components/useAudioPlayer.ts'
 import { text } from '../text.ts'
 import { checkSoundFile, type SoundCheck } from './checkSoundFile.ts'
 import { getAppSounds, resetSound, soundPublicUrl, uploadSound, type AppSounds } from './soundsApi.ts'
@@ -61,6 +62,10 @@ function SoundRow({ client, kind, path, onChange }: { client: SupabaseClient; ki
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const inputId = `sound-${kind}`
+  const player = useAudioPlayer()
+  // shortcut: the built-in sound has no end event, shown for a fixed 1.2 s (its longest is ~1 s); give sounds.ts an onEnd if that drifts
+  const [synthPlaying, setSynthPlaying] = useState(false)
+  const playing = player.playing !== null || synthPlaying
 
   const upload = async (file: File) => {
     setProblem(null)
@@ -89,8 +94,10 @@ function SoundRow({ client, kind, path, onChange }: { client: SupabaseClient; ki
     }
   }
   const play = () => {
-    if (path) void new Audio(soundPublicUrl(client, path)).play().catch(() => {})
-    else playSound(kind)
+    if (path) return player.play(kind, soundPublicUrl(client, path))
+    playSound(kind)
+    setSynthPlaying(true)
+    setTimeout(() => setSynthPlaying(false), 1200)
   }
 
   return (
@@ -98,8 +105,9 @@ function SoundRow({ client, kind, path, onChange }: { client: SupabaseClient; ki
       <legend className="px-1 font-semibold">{text.sounds[kind]}</legend>
       <p className="text-ink-muted">{path ? text.sounds.custom : text.sounds.default}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button variant="secondary" className="min-h-11" onClick={play}>
-          {text.sounds.play}
+        <Button variant="secondary" className="min-h-11" onClick={playing && path ? player.stop : play}>
+          <span aria-hidden="true">{playing ? '■ ' : '▶ '}</span>
+          {playing ? text.sounds.playing : text.sounds.play}
         </Button>
         <label htmlFor={inputId} className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line px-4 font-medium hover:bg-paper has-[:focus-visible]:outline-2">
           {text.sounds.upload}

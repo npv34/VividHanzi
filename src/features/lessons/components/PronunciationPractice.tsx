@@ -3,6 +3,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { ProgressBar } from '../../../components/ui/ProgressBar.tsx'
 import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
+import { useFeedbackSound } from '../../sounds/useFeedbackSound.ts'
 import { MicIcon, StopIcon } from '../../speech/icons.tsx'
 import { judgeTones, type ToneVerdict } from '../../speech/pronunciation/judge.ts'
 import { scorer, wasInstalled } from '../../speech/pronunciation/scorer.ts'
@@ -220,6 +221,7 @@ function Result({ verdict, word, ownVoice, onTryAgain, onDismiss }: { verdict: T
         <span aria-hidden="true">{good ? '✓ ' : '✕ '}</span>
         {title}
       </p>
+      {good && <CorrectSound />}
       {good && <p className="text-sm">{t('lesson.speak.correctSub')}</p>}
       {verdict !== 'error' && verdict.status === 'mistakes' && (
         <>
@@ -251,9 +253,9 @@ function Result({ verdict, word, ownVoice, onTryAgain, onDismiss }: { verdict: T
       {ownVoice && <div className="mt-3 flex gap-3">{ownVoice}</div>}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {good ? (
-          <Button className="min-h-11" variant="secondary" onClick={onDismiss}>
-            {t('lesson.speak.again')}
-          </Button>
+          <button type="button" className={`${ROUND} bg-accent text-on-accent`} aria-label={t('lesson.speak.again')} title={t('lesson.speak.again')} onClick={onTryAgain}>
+            <MicIcon />
+          </button>
         ) : (
           <>
             <Button className="min-h-11" onClick={onTryAgain}>
@@ -267,4 +269,10 @@ function Result({ verdict, word, ownVoice, onTryAgain, onDismiss }: { verdict: T
       </div>
     </div>
   )
+}
+
+/** The "correct" chime, once per correct result. */
+function CorrectSound() {
+  useFeedbackSound('correct')
+  return null
 }

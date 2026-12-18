@@ -21,6 +21,8 @@ vi.mock('../../speech/pronunciation/scorer.ts', () => ({
   wasInstalled: () => fake.installed,
 }))
 vi.mock('../../speech/speech.ts', () => ({ speak: vi.fn() }))
+const sound = vi.hoisted(() => vi.fn())
+vi.mock('../../sounds/useFeedbackSound.ts', () => ({ useFeedbackSound: sound }))
 
 const sentence: LessonSentence = { words: [{ text: '我', pinyin: 'wǒ' }, { text: '四', pinyin: 'sì' }, { text: '。' }], translation: { vi: '', en: '' } }
 const syl = (text: string, e: number, h: number, p: number) => ({ text, tone_expected: e, tone_heard: h, tone_prob: p })
@@ -59,7 +61,7 @@ describe('PronunciationPractice', () => {
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
   })
 
-  it('analysing right after Stop, then Correct with my voice and Say it again', async () => {
+  it('analysing right after Stop, then Correct with a chime, my voice and a mic to say it again', async () => {
     const user = userEvent.setup()
     let resolve!: (r: ScoreResult) => void
     fake.score.mockReturnValue(new Promise<ScoreResult>((r) => (resolve = r)))
@@ -68,15 +70,17 @@ describe('PronunciationPractice', () => {
     await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(recording.stop).toHaveBeenCalledOnce()
     expect(screen.getByText('Checking your pronunciation…')).toBeInTheDocument()
-    view.rerender(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} ownVoice={own} />)
+    const done = rec('idle', new Blob(['a']))
+    view.rerender(<PronunciationPractice sentence={sentence} rec={done} ownVoice={own} />)
     expect(screen.getByText('Checking your pronunciation…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Record' })).toBeDisabled()
     await act(async () => resolve(scored(syl('四', 4, 4, 0.9))))
     // In the result frame, and announced by the live region
     expect(screen.getAllByText('Correct!').length).toBeGreaterThan(0)
+    expect(sound).toHaveBeenCalledWith('correct')
     expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Say it again' }))
-    expect(screen.getByText('Tap to start')).toBeInTheDocument()
+    expect(done.record).toHaveBeenCalledOnce()
   })
 
   it('mistakes: what was heard, a target from the expected tone, Try again records, Later dismisses', async () => {

@@ -85,6 +85,7 @@ describe('SoundsPage', () => {
     await waitFor(() => expect(within(row(text.sounds.finish)).getByText(text.sounds.default)).toBeInTheDocument())
     await user.click(within(row(text.sounds.finish)).getByRole('button', { name: text.sounds.play }))
     expect(playSound).toHaveBeenCalledWith('finish')
+    expect(within(row(text.sounds.finish)).getByRole('button', { name: text.sounds.playing })).toBeInTheDocument()
   })
 
   it('turns a teacher away, as on /ai', async () => {

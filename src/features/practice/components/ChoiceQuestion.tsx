@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Card } from '../../../components/ui/Card.tsx'
 import { t, type MessageKey } from '../../../i18n/index.ts'
 import type { Dictionary } from '../../dictionary/dictionary.ts'
@@ -7,7 +7,9 @@ import { dictionaryLanguage, getPinyinLabel, isCorrectOption, meaningText } from
 import type { ChoiceExercise, ChoiceExerciseType } from '../types.ts'
 import { getOptionState, optionColumns } from '../choiceState.ts'
 import { useMeaning } from '../../meanings/meaningContext.ts'
-import { useMeaningLanguage } from '../../settings/settingsContext.ts'
+import { useMeaningLanguage, useSettings } from '../../settings/settingsContext.ts'
+import { canSpeak, speak } from '../../speech/speech.ts'
+import { SpeakButtons } from '../../lessons/components/SpeakButtons.tsx'
 import { AnswerFeedback, CheckBar, OptionButton } from './ChoiceParts.tsx'
 import { useCheckedChoice } from './useCheckedChoice.ts'
 import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
@@ -41,6 +43,13 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
   const isCorrect = isAnswered && isCorrectOption(exercise, selected)
   const next = () => onAnswer(isCorrect)
   const choice = useCheckedChoice(options.length, (index) => setSelected(options[index]), next)
+  const { autoSpeak } = useSettings().settings
+  // Hearing the word gives away pinyin and hanzi answers: only a meaning question reads it before answering
+  const hearFirst = type === 'meaning-choice'
+  const hanzi = item.entry.hanzi
+  useEffect(() => {
+    if ((hearFirst || isAnswered) && autoSpeak && canSpeak()) speak(hanzi)
+  }, [hearFirst, isAnswered, autoSpeak, hanzi])
   const label = (option: StudyItem) =>
     type === 'hanzi-choice' ? option.entry.hanzi : type === 'pinyin-choice' ? getPinyinLabel(option) : meaningText(option, meaningSource, meanings, language)
 
@@ -60,6 +69,7 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
             className="text-6xl leading-tight sm:text-8xl"
           />
         )}
+        {hearFirst && !isAnswered && <SpeakButtons text={hanzi} />}
         <h2 className="text-lg text-ink-muted">{t(QUESTIONS[type])}</h2>
       </div>
 

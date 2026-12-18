@@ -187,3 +187,20 @@ export async function setAiDailyLimit(client: SupabaseClient, limit: number): Pr
   const { error } = await client.from('ai_settings').update({ daily_limit: limit }).eq('id', true)
   if (error) throw toAdminApiError(error)
 }
+
+/** One person's AI calls today for one task; kind null = calls made before tasks were counted. */
+export type AiUsageRow = { user_id: string; display_name: string | null; email: string | null; kind: string | null; calls: number }
+
+/** Every teacher's and admin's AI calls today, by task (admins only). */
+export async function getAiUsageToday(client: SupabaseClient): Promise<AiUsageRow[]> {
+  const { data, error } = await client.rpc('ai_usage_today')
+  if (error) throw toAdminApiError(error)
+  return (data ?? []) as AiUsageRow[]
+}
+
+/** Questions learners asked the AI lecturer today, the whole app (admins only). */
+export async function getLectureAskToday(client: SupabaseClient): Promise<number> {
+  const { data, error } = await client.rpc('lecture_ask_today')
+  if (error) throw toAdminApiError(error)
+  return Number(data)
+}
