@@ -99,7 +99,13 @@ export function DialogueView({ content, allLines = false }: { content: ReadingCo
     <div className="flex flex-col gap-4">
       {selectedWord && (
         <div className="sticky top-0 z-[5] -mx-4 border-b border-line bg-surface px-4 py-3 shadow-sm sm:-mx-6 sm:px-6">
-          <h2 className="text-xs font-medium tracking-wide text-ink-muted uppercase">{t('readings.wordMeaning')}</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-medium tracking-wide text-ink-muted uppercase">{t('readings.wordMeaning')}</h2>
+            {/* On a phone it covers a third of the screen: let it go */}
+            <button type="button" className="-my-2 -mr-2 flex size-11 items-center justify-center rounded-xl text-xl text-ink-muted hover:bg-paper" aria-label={t('readings.closeWordMeaning')} title={t('readings.closeWordMeaning')} onClick={() => setSelected(null)}>
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
           <WordDetails word={selectedWord} sentence={sentences[selected.turn]} level={content.level ?? undefined} hsk5Words={[]} preview={false} />
         </div>
       )}
@@ -152,7 +158,8 @@ export function DialogueView({ content, allLines = false }: { content: ReadingCo
                 <span data-speaker lang="zh-Hans" className="font-hanzi text-sm font-semibold text-ink-muted">
                   {turn.speaker.words.map((word, w) =>
                     word.pinyin ? (
-                      <ruby key={w}>
+                      // A long pinyin would otherwise spread the hanzi apart (王 老 师)
+                      <ruby key={w} className="[ruby-align:center]">
                         {word.text}
                         <rt className="font-sans text-xs font-normal">{displayPinyin(word.pinyin)}</rt>
                       </ruby>
@@ -194,6 +201,7 @@ export function DialogueView({ content, allLines = false }: { content: ReadingCo
                     </button>
                     <button type="button" className={SPEAK_BUTTON} aria-label={t('lesson.listenSlow')} onClick={() => read(index, 1, SLOW_RATE)}>
                       <SpeakerIcon slow />
+                      <span className="ml-1 text-sm font-semibold">0.6×</span>
                     </button>
                   </div>
                 )}

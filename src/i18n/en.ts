@@ -680,6 +680,7 @@ export const en = {
   'readings.empty': 'No readings yet.',
   'readings.sentenceMeaning': 'Sentence meaning',
   'readings.wordMeaning': 'Word meaning',
+  'readings.closeWordMeaning': 'Close the word meaning',
   'readings.hide': 'Hide',
   'readings.show': 'Show',
   'readings.tapWord': "Tap a word to see its meaning and its sentence's translation.",

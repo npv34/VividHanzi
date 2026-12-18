@@ -81,6 +81,10 @@ describe('buildLessonSteps', () => {
     expect(kinds(steps)).toContain('grammar')
     expect(lessonTypes(steps)).toContain('comprehension')
   })
+  it('a question about the dialogue carries it, to read or hear again while answering', () => {
+    const question = run(full).find((s) => s.kind === 'lesson' && s.exercise.type === 'comprehension')
+    expect(question?.kind === 'lesson' && question.exercise.type === 'comprehension' && question.exercise.dialogue).toBe(full.dialogue)
+  })
   it('has no listening step when canSpeak is false', () => {
     const steps = run(full, false)
     expect(lessonTypes(steps)).not.toContain('listen-choice')

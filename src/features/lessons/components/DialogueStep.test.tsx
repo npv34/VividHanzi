@@ -102,12 +102,14 @@ describe('DialogueStep', () => {
     expect(screen.getByText('Tôi họ Vương')).toBeInTheDocument()
   })
 
-  it('a tapped word shows its meaning', async () => {
+  it('a tapped word shows its meaning, which can be closed', async () => {
     const user = userEvent.setup()
     render()
     await showAll(user)
     await user.click(within(items()[1]!).getByRole('button', { name: /姓/ }))
     expect(screen.getByText('Word meaning')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close the word meaning' }))
+    expect(screen.queryByText('Word meaning')).not.toBeInTheDocument()
   })
 
   it('without a Chinese voice: no listen buttons, Next line still shows lines one by one', async () => {
