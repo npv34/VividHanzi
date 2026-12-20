@@ -207,6 +207,8 @@ export function validateCourseLocated(content: CourseContent): { errors: CourseI
         const seen = new Set<string>()
         for (const word of vocab) {
           if (noVi(word.meaning)) push(`${at}: từ "${word.text}" thiếu nghĩa tiếng Việt`)
+          // The learner app tells a Korean word by its Hangul (see languages/koreanWords.ts)
+          if (!/\p{Script=Hangul}/u.test(word.text)) push(`${at}: từ "${word.text}" không có chữ Hàn`)
           if (seen.has(word.text)) push(`${at}: từ "${word.text}" bị lặp`)
           seen.add(word.text)
         }

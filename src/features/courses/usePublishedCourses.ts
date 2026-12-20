@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { usePublishedContent, type PublishedContentState } from '../content/contentContext.ts'
+import { asStudyCourse } from '../../languages/koreanWords.ts'
 import { parseCourseContent, type CourseContent } from '../content/course.ts'
 import { splitCourse } from './lessonParts.ts'
 import { sortCourses } from './path.ts'
@@ -13,7 +14,7 @@ export function usePublishedCourses(): { courses: { contentId: string; slug: str
         items.flatMap((item) => {
           const parsed = item.kind === 'course' ? parseCourseContent(item.data) : null
           // Long (textbook) lessons play as parts: every course page sees the parts as lessons
-          const course = parsed && splitCourse(parsed)
+          const course = parsed && splitCourse(asStudyCourse(parsed))
           return course ? [{ contentId: item.contentId, slug: item.slug, course, retired: item.retired }] : []
         }),
       ),

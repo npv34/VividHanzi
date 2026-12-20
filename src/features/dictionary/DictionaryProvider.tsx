@@ -1,4 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { use, useMemo, useState, type ReactNode } from 'react'
+import { koreanStudyWords } from '../../languages/koreanWords.ts'
+import { ContentContext } from '../content/contentContext.ts'
+import { parseCourseContent } from '../content/course.ts'
 import { DictionaryStoreContext } from './dictionaryContext.ts'
 import { createDictionaryStore, type LoadChunk } from './dictionaryStore.ts'
 import { hskDictionary } from './hskDictionary.ts'
@@ -17,5 +20,17 @@ export function DictionaryProvider({ children, loadChunk }: DictionaryProviderPr
   const [store] = useState(() =>
     createDictionaryStore(hskDictionary, loadChunk ?? ((index) => loadDictionaryChunk(sources, index))),
   )
+  // No content provider (a dictionary on its own, in tests): no published courses
+  const items = use(ContentContext)?.items
+  const korean = useMemo(
+    () =>
+      (items ?? []).flatMap((item) => {
+        const course = item.kind === 'course' ? parseCourseContent(item.data) : null
+        return course ? koreanStudyWords(course) : []
+      }),
+    [items],
+  )
+  // Korean lesson vocabulary joins the dictionary before anything below renders (see addWords; a word in twice is skipped)
+  store.addWords(korean)
   return <DictionaryStoreContext value={store}>{children}</DictionaryStoreContext>
 }
