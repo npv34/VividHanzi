@@ -448,13 +448,14 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
           {text.topicSet.entriesUnavailable}
         </p>
       )}
-      {chinese && <AiFillButton
+      <AiFillButton
         kind="reading"
+        language={courseLanguage(content)}
         blanks={courseBlanks(content, (itemId) => getStudyItem(dictionary, itemId)?.entry.hanzi)}
         onResults={applyAiFill}
         disabled={!canEdit || writing || pinyinRunning}
         onRunningChange={setFillRunning}
-      />}
+      />
       <SourceFields source={source} confirmed={sourceConfirmed} onSourceChange={setSource} onConfirmedChange={setSourceConfirmed} />
     </>
   )

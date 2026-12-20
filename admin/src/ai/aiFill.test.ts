@@ -193,6 +193,19 @@ describe('courses', () => {
   })
   const hanziOf = (id: string) => (id === 'char:谢' ? undefined : id.slice(5))
 
+  it('lists a Korean lesson vocabulary with no meaning, and fills it without touching a given one', () => {
+    const korean = {
+      ...course(),
+      language: 'ko' as const,
+      chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [{ id: 'k1', title: { vi: 'B' }, words: [], vocab: [{ text: '사과', meaning: { vi: '' } }, { text: '배', meaning: { vi: 'lê' } }], grammar: [], sentences: [{ words: [{ text: '사과를' }, { text: '먹어요' }], translation: { vi: '' } }], dialogue: null, questions: [] }] }],
+    }
+    const blanks = courseBlanks(korean, hanziOf)
+    expect(blanks).toEqual([{ id: 'Lk1:v:사과', zh: '사과', word: true }, { id: 'Lk1:s0', zh: '사과를먹어요' }])
+    const { content, filled } = applyCourseFill(korean, [{ id: 'Lk1:v:사과', vi: 'quả táo' }, { id: 'Lk1:v:배', vi: 'ghi đè' }])
+    expect(filled).toBe(1)
+    expect(content.chapters[0]!.lessons[0]!.vocab).toEqual([{ text: '사과', meaning: { vi: 'quả táo' } }, { text: '배', meaning: { vi: 'lê' } }])
+  })
+
   it('lists blank meanings, translations and dialogue blanks, skipping filled and unknown words', () => {
     expect(courseBlanks(course(), hanziOf).map((i) => i.id)).toEqual([
       'Ll1:w:char:你',

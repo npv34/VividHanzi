@@ -10,6 +10,8 @@ import { chunkItems } from './aiFill.ts'
 
 type Props = {
   kind: AiFillKind
+  /** The language of the content (a Korean course); Chinese by default. */
+  language?: 'zh' | 'ko'
   /** The blanks as of now: read when the button is pressed. */
   blanks: AiFillItem[]
   /** Applies a batch to the editor's CURRENT content (and may save it); returns how many cells it filled. */
@@ -21,7 +23,7 @@ type Props = {
   local?: { count: number; fill: () => number }
 }
 
-export function AiFillButton({ kind, blanks, onResults, disabled = false, onRunningChange, local }: Props) {
+export function AiFillButton({ kind, language = 'zh', blanks, onResults, disabled = false, onRunningChange, local }: Props) {
   const total = blanks.length + (local?.count ?? 0)
   const auth = useAdminAuth()
   const toast = useToast()
@@ -52,7 +54,7 @@ export function AiFillButton({ kind, blanks, onResults, disabled = false, onRunn
     try {
       for (const batch of chunkItems(blanks)) {
         if (!mounted.current) return
-        const results = await callAiFill(client, kind, batch)
+        const results = await callAiFill(client, kind, batch, language)
         if (!mounted.current) return
         filled += await onResults(results)
         setProgress(text.ai.working(filled, total))

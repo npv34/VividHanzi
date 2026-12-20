@@ -162,13 +162,13 @@ Deno.serve(async (request: Request) => {
     return 'result' in outcome ? respond(200, { blocks: outcome.result }) : failWith(outcome)
   }
 
-  const { kind, items } = parsed
+  const { kind, items, language } = parsed
   const collected: { id: string; vi: string }[] = []
   let firstFailure: Extract<ProviderOutcome<unknown>, { failure: string }> | null = null
   for (const batch of splitForProvider(items)) {
     const askedIds = new Set(batch.map((i) => i.id))
     const outcome = await callWithRetry(
-      (jsonMode) => buildChatRequest(kind, batch, provider.model, { jsonMode }),
+      (jsonMode) => buildChatRequest(kind, batch, provider.model, { jsonMode }, language),
       (reply) => {
         const items = parseChatReply(reply, askedIds)
         return items && items.length > 0 ? items : null

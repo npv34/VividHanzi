@@ -1,5 +1,5 @@
 /** Plain TypeScript (no Deno APIs) so that vitest can test it. */
-import type { AiFillItem, AiFillKind } from './request.ts'
+import type { AiFillItem, AiFillKind, ContentLanguage } from './request.ts'
 import { extractJson } from '../_shared/aiProvider.ts'
 
 // Moved to _shared; re-exported so the other ai-fill modules and tests keep their imports.
@@ -11,6 +11,11 @@ Với mỗi mục không có "pinyin" (là câu): viết bản dịch tiếng Vi
 Với mỗi mục có "en": dịch đoạn tiếng Anh trong "en" sang tiếng Việt ("zh" là chữ Hán đang được giải thích, giữ nguyên chữ Hán nếu có trong đoạn).
 Chỉ trả về JSON đúng dạng {"items":[{"id":"…","vi":"…"}]}, mỗi id được cho đúng một mục, không thêm chữ nào khác.`
 
+const KO_SYSTEM_PROMPT = `Bạn là trợ lý dịch tiếng Hàn sang tiếng Việt cho giáo viên.
+Với mỗi mục có "word": true (là từ vựng): viết nghĩa tiếng Việt ngắn gọn của từ trong "zh", đúng với câu trong "context" nếu có.
+Với các mục khác (là câu tiếng Hàn trong "zh"): viết bản dịch tiếng Việt tự nhiên.
+Chỉ trả về JSON đúng dạng {"items":[{"id":"…","vi":"…"}]}, mỗi id được cho đúng một mục, không thêm chữ nào khác.`
+
 /** Items per provider call: 200 items would overflow max_tokens. */
 export const PROVIDER_BATCH = 50
 
@@ -20,11 +25,11 @@ export function splitForProvider<T>(items: T[]): T[][] {
   return out
 }
 
-export function buildChatRequest(kind: AiFillKind, items: AiFillItem[], model: string, opts: { jsonMode?: boolean } = {}) {
+export function buildChatRequest(kind: AiFillKind, items: AiFillItem[], model: string, opts: { jsonMode?: boolean } = {}, language: ContentLanguage = 'zh') {
   const request = {
     model,
     messages: [
-      { role: 'system' as const, content: `${SYSTEM_PROMPT}\nLoại nội dung: ${kind}.` },
+      { role: 'system' as const, content: `${language === 'ko' ? KO_SYSTEM_PROMPT : SYSTEM_PROMPT}\nLoại nội dung: ${kind}.` },
       { role: 'user' as const, content: JSON.stringify({ items }) },
     ],
     max_tokens: 4000 as number,
