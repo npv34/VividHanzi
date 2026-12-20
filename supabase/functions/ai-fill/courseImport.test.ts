@@ -172,6 +172,8 @@ describe('Korean textbooks', () => {
     expect(prompt).toContain('Nếu bài không có bảng từ vựng')
     expect(prompt).toContain('5 đến 10 từ mới')
     expect(prompt).toContain('Sách không có bảng từ vựng cho bài này: từ mới do AI chọn từ câu ví dụ')
+    // A scanned book comes as recognised text, in two readings
+    expect(prompt).toContain('=== Chỉ chữ Hàn (nhận dạng lượt 2) ===')
     expect(prompt).not.toContain('giản thể')
     expect(buildLessonRequest({ text: 't', title: 'B', grammar: [] }, 'm').messages[0].content).toContain('bài học tiếng Trung')
     expect(parseCourseLessonRequest({ text: 't', title: 'B', grammar: [], language: 'ja' })).toMatchObject({ ok: false })

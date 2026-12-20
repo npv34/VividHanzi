@@ -1,4 +1,5 @@
-export type PdfBook = { fileName: string; title: string; author: string; pages: string[][]; bookmarks: { title: string; page: number }[] }
+/** `scanned`: the pages are text recognised from a scan (OCR), not the PDF's own text layer. */
+export type PdfBook = { fileName: string; title: string; author: string; pages: string[][]; bookmarks: { title: string; page: number }[]; scanned?: true }
 /** `width`: how wide the item is drawn (pdf.js gives it); lets Korean syllables laid out one by one join up. */
 export type TextItem = { str: string; x: number; y: number; hasEOL: boolean; width?: number }
 

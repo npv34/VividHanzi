@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from '../../../../../src/components/ui/Button.tsx'
-import { ProgressBar } from '../../../../../src/components/ui/ProgressBar.tsx'
 import { buttonClasses } from '../../../../../src/components/ui/buttonStyles.ts'
 import { Dialog } from '../../../components/Dialog.tsx'
 import { AiFillError, callCourseOutline } from '../../../ai/aiApi.ts'
@@ -11,6 +10,8 @@ import { fingerprintOf, loadRecord, saveRecord, type ImportRecord } from './impo
 import { useLessonBuilder } from './useLessonBuilder.ts'
 import { buildDigest, cleanPages, textlessShare, type PdfBook } from './pdfPages.ts'
 import { readPdf } from './readPdf.ts'
+import { ImportSteps, type ImportStep } from './ImportSteps.tsx'
+import { loadOcrPages, OCR_LANGUAGES, ocrBook, ocrConcurrency, openOcr } from './ocr.ts'
 import {
   addLesson, mergeWithPrevious, removeLesson, renameChapter, renameLesson, selectedLessons, setRange, toDraft, toggleLesson,
   type DraftOutline,
@@ -24,6 +25,9 @@ const inputClasses = 'rounded-xl border border-line bg-surface px-3 py-2'
 type State =
   | { step: 'choose'; error?: string }
   | { step: 'reading' }
+  /** A PDF with no text layer: waiting for the teacher to start recognising it (`error`: the last try failed). */
+  | { step: 'scanned'; read: PdfBook; error?: string }
+  | { step: 'ocr'; read: PdfBook; done: number }
   | { step: 'outlining'; book: PdfBook; warning?: string }
   | { step: 'failed'; book: PdfBook; warning?: string; message: string }
   | { step: 'outline'; book: PdfBook; warning?: string; draft: DraftOutline }
@@ -58,7 +62,7 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
     setRecord(next)
     saveRecord(contentId, next)
   }
-  const builder = useLessonBuilder({ client, recordRef, commit, onSourceSuggestion, onLessonBuilt, language })
+  const builder = useLessonBuilder({ client, recordRef, commit, onSourceSuggestion, onLessonBuilt, language, file })
 
   const pick = (chosen: File | undefined, from: HTMLElement) => {
     if (!chosen) return
@@ -94,7 +98,8 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
         if (cancelled) return
         if (read.pages.length > 2000) return setState({ step: 'choose', error: text.pdfImport.tooLong })
         const share = textlessShare(cleanPages(read.pages))
-        if (share >= 0.9) return setState({ step: 'choose', error: text.pdfImport.noText })
+        // No text layer: offer to recognise it in the browser
+        if (share >= 0.9) return setState({ step: 'scanned', read })
         setBook(read)
         setState({ step: 'outlining', book: read, warning: share >= 0.2 ? text.pdfImport.someTextless(Math.round(share * read.pages.length)) : undefined })
       },
@@ -146,6 +151,47 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
     }
   }, [open, book, attempt, client]) // eslint-disable-line react-hooks/exhaustive-deps -- file, contentId and commit only matter together with book
 
+  // Recognising a scanned book: every page, a few at a time, saved as it goes (see ocr.ts)
+  const ocrStop = useRef(false)
+  const ocrKey = (read: PdfBook) => `${fingerprintOf(file!, read.pages.length)}:${OCR_LANGUAGES[language].both}`
+  const startOcr = async (read: PdfBook) => {
+    ocrStop.current = false
+    setState({ step: 'ocr', read, done: 0 })
+    const workers = ocrConcurrency()
+    let ocr: Awaited<ReturnType<typeof openOcr>> | undefined
+    try {
+      ocr = await openOcr(file!, OCR_LANGUAGES[language].both, workers)
+      const reader = ocr
+      const pages = await ocrBook({
+        key: ocrKey(read),
+        pageCount: read.pages.length,
+        concurrency: workers,
+        ocrPage: (n) => reader.pageLines(n),
+        onProgress: (done) => setState((s) => (s.step === 'ocr' ? { ...s, done } : s)),
+        stopped: () => ocrStop.current,
+      })
+      if (!pages) return setState({ step: 'scanned', read })
+      const recognised = { ...read, pages, scanned: true as const }
+      setBook(recognised)
+      setState({ step: 'outlining', book: recognised })
+    } catch (error) {
+      console.error('Could not recognise the PDF', error)
+      setState({ step: 'scanned', read, error: text.pdfImport.ocrFailed })
+    } finally {
+      await ocr?.close()
+    }
+  }
+  // Closing the dialog, or leaving the page, stops the recognition (what is done is kept)
+  useEffect(() => {
+    if (!open) ocrStop.current = true
+  }, [open])
+  useEffect(
+    () => () => {
+      ocrStop.current = true
+    },
+    [],
+  )
+
   const edit = (change: (d: DraftOutline) => DraftOutline) =>
     setState((s) => (s.step === 'outline' ? { ...s, draft: change(s.draft) } : s))
 
@@ -163,6 +209,51 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
 
   const title = state.step === 'outline' ? text.pdfImport.title(state.book.fileName, state.book.pages.length) : text.pdfImport.titleEmpty
   const picking = state.step === 'choose'
+
+  // Each step, where it is and what it gave (an AI error stays in its own alert below)
+  const t = text.pdfImport.steps
+  const read = state.step === 'scanned' || state.step === 'ocr' ? state.read : 'book' in state ? state.book : null
+  const scanned = state.step === 'scanned' || state.step === 'ocr' || read?.scanned === true
+  const pageCount = read?.pages.length ?? 0
+  const lessons = state.step === 'outline' ? state.draft.chapters.reduce((n, c) => n + c.lessons.length, 0) : 0
+  const steps: ImportStep[] = [
+    {
+      id: 'read',
+      label: t.read,
+      status: state.step === 'reading' ? 'running' : 'done',
+      detail: state.step === 'reading' ? text.pdfImport.reading : `${t.pages(pageCount)}${scanned ? t.scanned : ''}`,
+    },
+    ...(scanned
+      ? [
+          {
+            id: 'ocr',
+            label: t.ocr,
+            status: state.step === 'ocr' ? 'running' : state.step === 'scanned' ? (state.error ? 'failed' : 'waiting') : 'done',
+            detail: state.step === 'ocr' ? t.ocrProgress(state.done, pageCount) : state.step === 'scanned' ? (state.error ?? t.ocrWaiting) : t.ocrDone(pageCount),
+            ...(state.step === 'ocr' && { progress: { value: state.done, max: pageCount } }),
+          } satisfies ImportStep,
+        ]
+      : []),
+    {
+      id: 'outline',
+      label: t.outline,
+      status: state.step === 'outlining' ? 'running' : state.step === 'failed' ? 'failed' : state.step === 'outline' ? 'done' : 'waiting',
+      ...(state.step === 'outlining' && { detail: text.pdfImport.outlining }),
+      ...(state.step === 'outline' && { detail: t.outlineDone(state.draft.chapters.length, lessons) }),
+    },
+    {
+      id: 'build',
+      label: t.build,
+      status: status.running ? 'running' : status.message ? 'failed' : status.finished ? 'done' : 'waiting',
+      ...(status.running
+        ? { detail: text.pdfImport.building(status.index + 1, status.total, status.title), progress: { value: status.index, max: status.total } }
+        : status.finished && !status.message
+          ? { detail: text.pdfImport.done(status.built, status.failed.length) }
+          : state.step === 'outline' && !status.message
+            ? { detail: t.buildWaiting }
+            : {}),
+    },
+  ]
 
   return (
     <Dialog title={title} open={open} onClose={onClose} wide={state.step === 'outline'}>
@@ -198,9 +289,31 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
             {state.error && <p role="alert" className="text-danger">{state.error}</p>}
           </>
         )}
-        {state.step === 'reading' && <p role="status">{text.pdfImport.reading}</p>}
+        {!picking && <ImportSteps steps={steps} />}
         {'warning' in state && state.warning && <p role="status" className="text-ink-muted">{state.warning}</p>}
-        {state.step === 'outlining' && <p role="status">{text.pdfImport.outlining}</p>}
+        {state.step === 'scanned' && (
+          <div className="flex flex-col gap-2">
+            <p className="font-medium">{text.pdfImport.scannedAsk}</p>
+            <p className="text-sm text-ink-muted">{text.pdfImport.scannedHint(pageCount, Math.max(1, Math.round((pageCount * 6) / ocrConcurrency() / 60)))}</p>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="primary" onClick={(event) => {
+                  keepFocusInDialog(event.currentTarget)
+                  void startOcr(state.read)
+                }}>
+                {(() => {
+                  const done = loadOcrPages(ocrKey(state.read), pageCount).filter((p) => p !== null).length
+                  return done > 0 ? text.pdfImport.resumeOcr(done, pageCount) : text.pdfImport.startOcr
+                })()}
+              </Button>
+              <Button variant="secondary" onClick={(event) => chooseAnother(event.currentTarget)}>{text.pdfImport.chooseAnother}</Button>
+            </div>
+          </div>
+        )}
+        {state.step === 'ocr' && (
+          <div>
+            <Button variant="secondary" onClick={() => (ocrStop.current = true)}>{text.pdfImport.stopOcr}</Button>
+          </div>
+        )}
         {state.step === 'failed' && (
           <div className="flex flex-wrap items-center gap-3">
             <p role="alert" className="text-danger">{state.message}</p>
@@ -211,14 +324,7 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
               }}>{text.pdfImport.retry}</Button>
           </div>
         )}
-        {status.running && (
-          <>
-            <p role="status">{text.pdfImport.building(status.index + 1, status.total, status.title)}</p>
-            <ProgressBar value={status.index} max={status.total} label={text.pdfImport.progress} />
-          </>
-        )}
         {status.message && <p role="alert" className="text-danger">{status.message}</p>}
-        {status.finished && <p role="status">{text.pdfImport.done(status.built, status.failed.length)}</p>}
         {status.failed.length > 0 && (
           <div>
             <p className="text-ink-muted">{text.pdfImport.failedHint}</p>
