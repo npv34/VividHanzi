@@ -1008,14 +1008,14 @@ describe('CourseEditorPage AI completes the course', () => {
     expect(kinds.filter((k) => k === 'reading')).toHaveLength(1)
   })
 
-  it('offers no PDF import, AI completion or AI revision on a Korean course, and no preview yet', async () => {
+  it('offers PDF import, AI completion and AI revision on a Korean course, and no preview yet', async () => {
     const user = userEvent.setup()
     const koDraft = { ...liveDraft, language: 'ko' }
     setup('/content/c1', { row: { ...baseRow, draft: koDraft, status: 'changes_requested', review_note: 'Câu 1 dịch sai' } as Row })
     await screen.findByRole('button', { name: text.topicSet.save })
-    expect(screen.queryByRole('button', { name: text.pdfImport.open })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: text.course.complete.button })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: text.course.revise.button })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.pdfImport.open })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.course.complete.button })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.course.revise.button })).toBeInTheDocument()
     // AI translation works for Korean (step 4b-1)
     expect(screen.getByRole('button', { name: text.ai.fillButton })).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: text.editor.preview }))
@@ -1040,7 +1040,8 @@ describe('CourseEditorPage AI completes the course', () => {
     const user = userEvent.setup()
     const other = (id: string, title: string, language?: string) => ({ ...baseRow, id, slug: id, draft: { ...liveDraft, title: { vi: title }, ...(language && { language }) } })
     setup('/content/c1', { row: { ...baseRow, draft: { ...emptyDraft, title: { vi: 'Nhập môn tiếng Hàn' }, language: 'ko' } }, others: [other('hsk2', 'Khoá HSK'), other('han2', 'Hàn hai', 'ko')] })
-    expect(await screen.findByText('Khoá chưa có chương nào. Thêm chương ở cột bên trái.')).toBeInTheDocument()
+    // Korean courses import from PDF too (step 4b-2)
+    expect(await screen.findByText('Khoá chưa có chương nào. Thêm chương ở cột bên trái, hoặc bấm "Nhập từ PDF".')).toBeInTheDocument()
     await openInfo(user)
     const level = screen.getByRole('combobox', { name: 'Cấp TOPIK' })
     expect(within(level).getByRole('option', { name: 'TOPIK 1' })).toBeInTheDocument()

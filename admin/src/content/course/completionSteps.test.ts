@@ -36,6 +36,23 @@ const deps = (client: StepDeps['client'], over: Partial<StepDeps> = {}): StepDep
   ...over,
 })
 
+describe('completionSteps for a Korean course', () => {
+  it('asks the fill and the questions in Korean terms', async () => {
+    const fake = createFakeSupabase()
+    const bodies: { kind: string; language?: string }[] = []
+    fake.functions.invoke = (async (_n: string, o: { body: { kind: string; language?: string } }) => {
+      bodies.push(o.body)
+      return o.body.kind === 'questions' ? { data: { questions: [{ prompt: 'Ai?', options: ['a', 'b', 'c'], answer: 0 }] }, error: null } : { data: { items: [] }, error: null }
+    }) as never
+    const turn = { sentences: [{ words: [{ text: '안녕' }], translation: { vi: 'Chào' } }] }
+    const korean = { ...course, language: 'ko', chapters: [{ id: 'ch1', title: { vi: 'C' }, lessons: [{ id: 'l1', title: { vi: 'B' }, words: [], vocab: [{ text: '사과', meaning: { vi: '' } }], grammar: [], sentences: [], dialogue: { title: { words: [{ text: '인사' }], translation: { vi: 'x' } }, level: null, tags: [], paragraphs: [turn], questions: [], vocabulary: [] }, questions: [] }] }] } as unknown as CourseContent
+    const steps = completionSteps(deps(fake as never, { course: () => korean, plan: { blanks: [], pinyinItems: [], pinyinBatches: 0, grammarPoints: [], questionLessons: ['l1'], missingDialogue: [] } as unknown as CompletionPlan }))
+    await steps.fill()
+    await steps.questions()
+    expect(bodies.map((b) => [b.kind, b.language])).toEqual([['reading', 'ko'], ['questions', 'ko']])
+  })
+})
+
 describe('completionSteps fill', () => {
   it('skips a batch the AI fails on and goes on with the next', async () => {
     const fake = createFakeSupabase()

@@ -38,9 +38,11 @@ type Props = {
   onLessonBuilt: (append: (course: CourseContent) => CourseContent) => Promise<void>
   /** Tells the editor a build is running, so it can stay read-only. */
   onBuildingChange?: (building: boolean) => void
+  /** The course's language: a Korean textbook is read as Korean. */
+  language?: 'zh' | 'ko'
 }
 
-export function PdfImportDialog({ client, contentId, open, onClose, onSourceSuggestion, onLessonBuilt, onBuildingChange }: Props) {
+export function PdfImportDialog({ client, contentId, open, onClose, onSourceSuggestion, onLessonBuilt, onBuildingChange, language = 'zh' }: Props) {
   const [state, setState] = useState<State>({ step: 'choose' })
   const [file, setFile] = useState<File | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -56,7 +58,7 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
     setRecord(next)
     saveRecord(contentId, next)
   }
-  const builder = useLessonBuilder({ client, recordRef, commit, onSourceSuggestion, onLessonBuilt })
+  const builder = useLessonBuilder({ client, recordRef, commit, onSourceSuggestion, onLessonBuilt, language })
 
   const pick = (chosen: File | undefined, from: HTMLElement) => {
     if (!chosen) return
@@ -115,7 +117,7 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
     const found: Promise<ImportRecord> =
       saved
         ? Promise.resolve(saved)
-        : callCourseOutline(client, buildDigest(book, cleaned), book.pages.length).then((outline) => ({
+        : callCourseOutline(client, buildDigest(book, cleaned), book.pages.length, language).then((outline) => ({
             fingerprint,
             outline: toDraft(outline, book.pages.length),
             built: {},

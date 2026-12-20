@@ -258,7 +258,6 @@ export const text = {
       noMatch: 'Không có bài nào khớp bộ lọc.',
       chapter: (n: number) => `Chương ${n}`,
       empty: 'Khoá chưa có chương nào. Thêm chương ở cột bên trái, hoặc bấm "Nhập từ PDF".',
-      emptyNoPdf: 'Khoá chưa có chương nào. Thêm chương ở cột bên trái.',
       stats: {
         lessons: (lessons: number, chapters: number) => `${lessons} bài · ${chapters} chương`,
         ready: (n: number) => `${n} bài sẵn sàng`,

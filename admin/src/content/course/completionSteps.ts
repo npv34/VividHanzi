@@ -15,6 +15,7 @@ import type { ReviewItem } from './pdfImport/buildLesson.ts'
 import { appendQuestions, questionsRequest } from './questionsRequest.ts'
 import { pinyinTargets } from './reviewFixes.ts'
 import type { CompletionSteps, StepResult } from './runCompletion.ts'
+import { courseLanguage } from '../../../../src/features/content/course.ts'
 
 export interface StepDeps {
   client: SupabaseClient
@@ -78,7 +79,7 @@ export function completionSteps(d: StepDeps): CompletionSteps {
           if (signal.aborted) return void (r.stopped = true)
           let results
           try {
-            results = await callAiFill(client, 'reading', batch)
+            results = await callAiFill(client, 'reading', batch, courseLanguage(d.course()))
           } catch (error) {
             skipOrThrow(error, r.failed, text.course.complete.fillBatch(i + 1))
             continue
@@ -120,7 +121,8 @@ export function completionSteps(d: StepDeps): CompletionSteps {
           const request = lesson && questionsRequest(lesson)
           if (!lesson || !request) continue
           try {
-            const made = await callQuestions(client, request)
+            // A Korean dialogue is asked about as Korean
+            const made = await callQuestions(client, courseLanguage(d.course()) === 'ko' ? { ...request, language: 'ko' } : request)
             await d.saveNow((course) => {
               const now = course.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId)
               return now ? updateLesson(course, { ...now, questions: appendQuestions(now.questions, made) }) : course

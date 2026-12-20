@@ -28,10 +28,12 @@ type Props = {
   /** Applies `change` to the latest course and saves it; throws when saving fails. */
   onApply: (change: (course: CourseContent) => CourseContent) => Promise<void>
   onReviewsChanged: () => void
+  /** The course's language: Korean needs no pinyin engine. */
+  language?: 'zh' | 'ko'
 }
 
 /** Builds one lesson again from a PDF and puts it in the place of the old one (same id, title and lecture). */
-export function RebuildLessonDialog({ client, contentId, lessonId, lessonTitle, open, onClose, onApply, onReviewsChanged }: Props) {
+export function RebuildLessonDialog({ client, contentId, lessonId, lessonTitle, open, onClose, onApply, onReviewsChanged, language = 'zh' }: Props) {
   const store = useDictionaryStore()
   const { annotate } = useAnnotate()
   const toast = useToast()
@@ -91,13 +93,13 @@ export function RebuildLessonDialog({ client, contentId, lessonId, lessonTitle, 
   const valid = Number.isInteger(a) && Number.isInteger(b) && from !== '' && to !== '' && a >= 1 && a <= b && b <= count
 
   const rebuild = async () => {
-    if (!book || !file || !annotate) return setError(text.pdfImport.noPinyin)
+    if (!book || !file || (!annotate && language === 'zh')) return setError(text.pdfImport.noPinyin)
     setError(null)
     setRunning(true)
     let made: Awaited<ReturnType<typeof buildOneLesson>>
     try {
       made = await buildOneLesson(client, {
-        cleaned: cleanPages(book.pages), from: a, to: b, title: lessonTitle, grammar: await loadGrammarCatalog(client), id: lessonId, store, annotate,
+        cleaned: cleanPages(book.pages), from: a, to: b, title: lessonTitle, grammar: await loadGrammarCatalog(client), id: lessonId, store, annotate, language,
       })
     } catch (e) {
       if (alive.current) {

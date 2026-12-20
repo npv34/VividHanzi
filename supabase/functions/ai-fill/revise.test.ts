@@ -61,4 +61,17 @@ describe('parseReviseReply', () => {
     expect(parseReviseReply(reply({ nope: 1 }), asked, 1)).toBeNull()
     expect(parseReviseReply({ choices: [{ message: { content: 'x' } }] }, asked, 1)).toBeNull()
   })
+
+describe('Korean lessons', () => {
+  const body = { lesson: 'B', note: ['Sai nghĩa'], fields: [{ id: 's0:zh', kind: 'zh', label: 'Câu 1', value: '사과를 먹어요.' }] }
+  it('are revised with the Korean prompt, and never send a word split', () => {
+    const ko = parseReviseRequest({ ...body, language: 'ko' })
+    expect(ko).toMatchObject({ ok: true, language: 'ko' })
+    const prompt = buildReviseRequest(ko as never, 'm').messages[0].content
+    expect(prompt).toContain('bài học tiếng Hàn')
+    expect(prompt).not.toContain('pinyin')
+    expect(buildReviseRequest(parseReviseRequest(body) as never, 'm').messages[0].content).toContain('bài học tiếng Trung')
+    expect(parseReviseRequest({ ...body, language: 'ko', fields: [{ id: 's0:words', kind: 'words', label: 'x', value: 'a' }] })).toMatchObject({ ok: false })
+  })
+})
 })

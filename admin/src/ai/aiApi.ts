@@ -98,15 +98,15 @@ export async function callLecture(client: SupabaseClient, request: LectureDraftR
   return blocks
 }
 
-export async function callCourseOutline(client: SupabaseClient, digest: string, pageCount: number): Promise<ImportOutline> {
-  const data = await invokeAiFill(client, { kind: 'course_outline', digest, pageCount })
+export async function callCourseOutline(client: SupabaseClient, digest: string, pageCount: number, language: 'zh' | 'ko' = 'zh'): Promise<ImportOutline> {
+  const data = await invokeAiFill(client, { kind: 'course_outline', digest, pageCount, ...(language !== 'zh' && { language }) })
   const outline = typeof data === 'object' && data !== null ? (data as { outline?: ImportOutline }).outline : undefined
   if (!Array.isArray(outline?.chapters)) throw new AiFillError('provider_error')
   return outline
 }
 
-export async function callCourseLesson(client: SupabaseClient, text: string, title: string, grammar: GrammarChoice[]): Promise<ImportLesson> {
-  const data = await invokeAiFill(client, { kind: 'course_lesson', text, title, grammar })
+export async function callCourseLesson(client: SupabaseClient, text: string, title: string, grammar: GrammarChoice[], language: 'zh' | 'ko' = 'zh'): Promise<ImportLesson> {
+  const data = await invokeAiFill(client, { kind: 'course_lesson', text, title, grammar, ...(language !== 'zh' && { language }) })
   const lesson = typeof data === 'object' && data !== null ? (data as { lesson?: ImportLesson }).lesson : undefined
   if (typeof lesson !== 'object' || lesson === null) throw new AiFillError('provider_error')
   return lesson

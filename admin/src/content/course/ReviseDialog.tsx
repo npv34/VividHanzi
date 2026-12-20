@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import { ProgressBar } from '../../../../src/components/ui/ProgressBar.tsx'
-import type { CourseContent } from '../../../../src/features/content/course.ts'
+import { courseLanguage, type CourseContent } from '../../../../src/features/content/course.ts'
 import { useDictionaryStore } from '../../../../src/features/dictionary/dictionaryContext.ts'
 import { toFailure } from '../contentFailure.ts'
 import { aiErrorMessage, AiFillError, callRevise } from '../../ai/aiApi.ts'
@@ -101,7 +101,9 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
 
   const apply = async () => {
     const ticked = proposals.filter((p) => accepted.has(keyOf(p)))
-    if (!annotate || ticked.length === 0) return
+    // Korean sentences are split by their spaces: no pinyin engine needed
+    const korean = courseLanguage(course()) === 'ko'
+    if ((!annotate && !korean) || ticked.length === 0) return
     setPhase({ state: 'saving' })
     let result: ReturnType<typeof applyChanges> | undefined
     try {
@@ -109,7 +111,7 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
       const sentences = ticked.filter((p) => p.kind === 'zh').map((p) => p.to)
       if (sentences.length > 0) await store.loadText(sentences.join('\n'))
       await saveNow((now) => {
-        result = applyChanges(now, ticked, (zh) => draftSentence(zh, store.wordIndex, annotate))
+        result = applyChanges(now, ticked, (zh) => draftSentence(zh, store.wordIndex, annotate!))
         return result.course
       })
     } catch (error) {
@@ -263,7 +265,7 @@ export function ReviseDialog({ client, note, course, saveNow, onClose }: Props) 
               {text.course.complete.close}
             </Button>
             {proposals.length > 0 && (
-              <Button disabled={busy || !annotate || accepted.size === 0} onClick={() => void apply()}>
+              <Button disabled={busy || (!annotate && courseLanguage(course()) !== 'ko') || accepted.size === 0} onClick={() => void apply()}>
                 {phase.state === 'saving' ? t.saving : t.apply(accepted.size)}
               </Button>
             )}

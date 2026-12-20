@@ -77,7 +77,7 @@ export function CourseOverview({ course, source, statuses, infoForm, onOpenLesso
       </div>
 
       {course.chapters.length === 0 ? (
-        <p className="text-ink-muted">{courseLanguage(course) === 'zh' ? t.empty : t.emptyNoPdf}</p>
+        <p className="text-ink-muted">{t.empty}</p>
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">

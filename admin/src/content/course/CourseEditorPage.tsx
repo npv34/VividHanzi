@@ -349,7 +349,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
           {text.course.progress(ready, lessons)}
         </label>
       )}
-      {chinese && canEdit && (row.status === 'draft' || row.status === 'changes_requested') && (
+      {canEdit && (row.status === 'draft' || row.status === 'changes_requested') && (
         <Button variant="secondary" onClick={() => {
             setImporting(true)
             setImportUsed(true)
@@ -360,11 +360,9 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
       <Button variant="secondary" disabled={!canEdit || busy || building} onClick={() => void run(false)}>
         {text.topicSet.save}
       </Button>
-      {chinese && (
-        <Button variant="secondary" disabled={!canEdit || aiBusy || busy || building} onClick={() => void openComplete()}>
-          {text.course.complete.button}
-        </Button>
-      )}
+      <Button variant="secondary" disabled={!canEdit || aiBusy || busy || building} onClick={() => void openComplete()}>
+        {text.course.complete.button}
+      </Button>
       <Button variant="primary" disabled={!canEdit || !canSubmit || building || rebuilding !== null} onClick={() => void run(true)}>
         {text.topicSet.submit}
       </Button>
@@ -387,7 +385,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
   const messages = (
     <>
       <ReviewNote row={row} />
-      {chinese && row.reviewNote && canEdit && (
+      {row.reviewNote && canEdit && (
         <div>
           <Button variant="secondary" disabled={busy || building || aiBusy} onClick={() => setRevising(true)}>
             {text.course.revise.button}
@@ -575,6 +573,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
       {importUsed && (
         <PdfImportDialog
           client={client}
+          language={courseLanguage(content)}
           contentId={row.id}
           open={importing}
           onClose={() => setImporting(false)}
@@ -589,6 +588,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
       {rebuilding && selected?.id === rebuilding && (
         <RebuildLessonDialog
           client={client}
+          language={courseLanguage(content)}
           contentId={row.id}
           lessonId={rebuilding}
           lessonTitle={selected.title.vi}
@@ -627,7 +627,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
               language={courseLanguage(content)}
               client={client}
               published={publishedIds.has(lesson.id)}
-              onRebuild={chinese && canEdit && (row.status === 'draft' || row.status === 'changes_requested') && !building ? () => setRebuilding(lesson.id) : undefined}
+              onRebuild={canEdit && (row.status === 'draft' || row.status === 'changes_requested') && !building ? () => setRebuilding(lesson.id) : undefined}
               focus={reviewFocus?.lessonId === lesson.id ? reviewFocus : undefined}
               lessonNow={canEdit ? () => latest.current.chapters.flatMap((c) => c.lessons).find((l) => l.id === lesson.id) : undefined}
               onChange={(update) =>

@@ -87,9 +87,9 @@ Deno.serve(async (request: Request) => {
   }
 
   if (parsed.kind === 'course_outline') {
-    const { digest, pageCount } = parsed
+    const { digest, pageCount, language } = parsed
     const outcome = await callWithRetry(
-      (jsonMode) => buildOutlineRequest(digest, pageCount, provider.model, { jsonMode }),
+      (jsonMode) => buildOutlineRequest(digest, pageCount, provider.model, { jsonMode }, language),
       (reply) => parseOutlineReply(reply, pageCount),
     )
     return 'result' in outcome ? respond(200, { outline: outcome.result }) : failWith(outcome)
@@ -100,7 +100,7 @@ Deno.serve(async (request: Request) => {
     const allowedSlugs = new Set(lessonRequest.grammar.map((g) => g.slug))
     const outcome = await callWithRetry(
       (jsonMode) => buildLessonRequest(lessonRequest, provider.model, { jsonMode }),
-      (reply) => parseLessonReply(reply, allowedSlugs),
+      (reply) => parseLessonReply(reply, allowedSlugs, lessonRequest.language),
     )
     return 'result' in outcome ? respond(200, { lesson: outcome.result }) : failWith(outcome)
   }
