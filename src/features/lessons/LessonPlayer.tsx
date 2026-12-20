@@ -264,13 +264,15 @@ function LessonSessionBody({
   // Past the lesson's own steps come the redone questions
   const retry = state.index >= originalCount
   const section = retry ? t('lesson.section.retry') : t(SECTION_LABELS[step.section])
-  const progressText = `${section} · ${t('lesson.progress', { current: state.index + setup.startAt + 1, total })}`
+  const current = state.index + setup.startAt + 1
+  const progressText = `${section} · ${t('lesson.progress', { current, total })}`
 
   return (
     <LessonStepView
       stepKey={state.index}
       step={step}
       progressText={progressText}
+      count={`${current}/${total}`}
       value={state.index + setup.startAt}
       max={total}
       onAnswer={answer}

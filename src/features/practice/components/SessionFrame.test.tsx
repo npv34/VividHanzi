@@ -35,6 +35,17 @@ describe('SessionFrame', () => {
     expect(onExit).toHaveBeenCalled()
   })
 
+  it('shows the exit button as a bare ✕, still named Exit', () => {
+    renderFrame()
+    expect(screen.getByRole('button', { name: 'Exit' })).toHaveTextContent(/^✕$/)
+  })
+
+  it('shows only the short count on the right when given one, the long progress for screen readers', () => {
+    renderFrame({ count: '3/12' })
+    expect(screen.getByText('3/12')).toBeVisible()
+    expect(screen.getByText('Card 1 of 3')).toHaveClass('sr-only')
+  })
+
   it('shows Undo only with onUndo', async () => {
     const onUndo = vi.fn()
     const { unmount } = renderFrame()

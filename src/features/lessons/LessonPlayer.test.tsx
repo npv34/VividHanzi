@@ -40,6 +40,8 @@ describe('LessonPlayer, a lecture part', () => {
     const user = userEvent.setup()
     const { storage } = play(part('l1~b', [say('Một'), ask('Hỏi 1'), ask('Hỏi 2')]))
     expect((await screen.findAllByText('Lecture · Step 1 of 3')).length).toBeGreaterThan(0)
+    // The bar shows only where the learner is
+    expect(screen.getByText('1/3')).toBeInTheDocument()
     await next(user)
     await answer(user, 'Sai')
     await answer(user, 'Đúng')
