@@ -70,4 +70,10 @@ describe('grammar requests', () => {
     const items = Array.from({ length: 41 }, (_, i) => ({ id: `e${i}`, zh: '把', en: 'x'.repeat(LIMITS.en - 1) }))
     expect(req(items, 'grammar')).toEqual(bad)
   })
+
+  it('reads the language of the content, Chinese when none is given, and refuses an unknown one', () => {
+    expect(parseAiFillRequest({ kind: 'reading', items: [{ id: 'a', zh: '사과', word: true }], language: 'ko' })).toEqual({ ok: true, kind: 'reading', items: [{ id: 'a', zh: '사과', word: true }], language: 'ko' })
+    expect('language' in (req([{ id: 'a', zh: '好' }]) as object)).toBe(false)
+    expect(parseAiFillRequest({ kind: 'reading', items: [{ id: 'a', zh: '好' }], language: 'ja' })).toEqual(bad)
+  })
 })

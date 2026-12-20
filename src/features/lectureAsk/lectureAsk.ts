@@ -5,7 +5,8 @@ import type { ContentLanguage } from '../content/types.ts'
 
 // The function's contract (supabase/functions/lecture-ask/ask.ts); the app does not import from there.
 export type Exchange = { question: string; answer: string }
-export type AskRequest = { language: ContentLanguage; lesson: string; block: string; question: string; history: Exchange[] }
+/** `studied`: a Korean lecture (Chinese sends none, as before). */
+export type AskRequest = { language: ContentLanguage; studied?: 'ko'; lesson: string; block: string; question: string; history: Exchange[] }
 type Peek = { enabled: boolean; remaining?: number }
 export type AskReply = { answer: string; remaining: number }
 

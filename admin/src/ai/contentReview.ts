@@ -1,5 +1,5 @@
 import type { LessonContent, LessonQuestion, LessonSentence } from '../../../src/features/content/course.ts'
-import { courseLanguage, parseCourseContent } from '../../../src/features/content/course.ts'
+import { parseCourseContent } from '../../../src/features/content/course.ts'
 import type { LectureBlock } from '../../../src/features/content/lecture.ts'
 import { isRecord } from '../../../src/lib/guards.ts'
 import { parseReadingContent, type ReadingContent, type ReadingContentSentence, type ReadingContentWord } from '../../../src/features/content/reading.ts'
@@ -113,6 +113,8 @@ function lessonPieces(l: LessonContent, where: string): Piece[] {
   const rest = {
     title: l.title.vi,
     words: l.words.map((id) => ({ zh: bare(id), meaning: l.meanings?.[id]?.vi ?? '' })),
+    // A Korean lesson's own vocabulary (its "words" are empty)
+    ...(l.vocab && l.vocab.length > 0 && { vocab: l.vocab.map((w) => ({ word: w.text, meaning: w.meaning.vi })) }),
     sentences: l.sentences.map(lessonSentence),
   }
   const questions = l.questions.map(question)
@@ -121,7 +123,7 @@ function lessonPieces(l: LessonContent, where: string): Piece[] {
   const whole = JSON.stringify({ ...rest, questions, dialogue, lecture })
   if (whole.length <= UNIT_MAX_CHARS) return [{ where, content: whole }]
   if (lecture) {
-    const others = l.words.length > 0 || l.sentences.length > 0 || l.questions.length > 0 || l.dialogue !== null
+    const others = l.words.length > 0 || (l.vocab?.length ?? 0) > 0 || l.sentences.length > 0 || l.questions.length > 0 || l.dialogue !== null
     return [
       ...(others ? lessonPieces({ ...l, lecture: undefined }, where) : []),
       ...paragraphRuns(lecture, (run) => ({ title: l.title.vi, lecture: run }), 'Khối').map((p) => ({ ...p, where: `${text.aiReview.lectureOf(where)} · ${p.where}` })),
@@ -144,7 +146,7 @@ function lessonPieces(l: LessonContent, where: string): Piece[] {
 function coursePieces(row: ContentRow): Piece[] {
   const c = parseCourseContent(row.draft)
   // The review prompt is written for Chinese
-  if (!c || courseLanguage(c) !== 'zh') return []
+  if (!c) return []
   const chapters = c.chapters.map((ch) => ({ title: ch.title.vi, lessons: ch.lessons.map((l) => l.title.vi) }))
   return [
     { where: text.aiReview.courseInfo, kind: 'course', content: JSON.stringify({ title: c.title.vi, description: c.description.vi, chapters }) },
@@ -160,6 +162,8 @@ export function planRow(row: ContentRow): RowPlan {
   const make = PIECES[row.kind as keyof typeof PIECES]
   const pieces = make ? make(row) : []
   const sendable = pieces.filter((p) => p.content.length <= UNIT_MAX_CHARS)
+  // A Korean course's units say so: they are reviewed with the Korean prompt
+  const korean = row.kind === 'course' && isRecord(row.draft) && row.draft.language === 'ko'
   return {
     rowId: row.id,
     tooLong: pieces.filter((p) => p.content.length > UNIT_MAX_CHARS).map((p) => text.aiReview.tooLong(p.where)),
@@ -168,6 +172,7 @@ export function planRow(row: ContentRow): RowPlan {
       kind: p.kind ?? UNIT_KIND[row.kind as keyof typeof UNIT_KIND],
       content: p.content,
       where: pieces.length === 1 ? '' : p.where,
+      ...(korean && { language: 'ko' as const }),
     })),
   }
 }
@@ -195,13 +200,14 @@ export function checksOf(unit: ReviewUnit): string[] {
 export function packCalls(plans: RowPlan[]): ReviewUnit[][] {
   const calls: ReviewUnit[][] = []
   let chars = 0
-  for (const { id, kind, content } of plans.flatMap((p) => p.units)) {
+  for (const { id, kind, content, language } of plans.flatMap((p) => p.units)) {
     const last = calls.at(-1)
-    if (!last || last.length >= CALL_MAX_UNITS || chars + content.length > CALL_MAX_CHARS) {
+    // A call is one language: the function picks its prompt by it
+    if (!last || last.length >= CALL_MAX_UNITS || chars + content.length > CALL_MAX_CHARS || (last[0]?.language ?? 'zh') !== (language ?? 'zh')) {
       calls.push([])
       chars = 0
     }
-    calls.at(-1)!.push({ id, kind, content })
+    calls.at(-1)!.push({ id, kind, content, ...(language && { language }) })
     chars += content.length
   }
   return calls

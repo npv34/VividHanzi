@@ -22,12 +22,12 @@ type Props = {
   questions: LessonQuestion[]
   dialogue: ReadingContent | null
   onChange: (questions: LessonQuestion[]) => void
-  /** False for Korean: the AI question prompt is written for Chinese. */
-  allowAi?: boolean
+  /** The course's language: a Korean dialogue is asked about as Korean. */
+  language?: 'zh' | 'ko'
 }
 
 /** Comprehension questions of the lesson: a prompt, two to four options and the right one. */
-export function LessonQuestions({ questions, dialogue, onChange, allowAi = true }: Props) {
+export function LessonQuestions({ questions, dialogue, onChange, language = 'zh' }: Props) {
   const t = text.course.lesson
   const auth = useAdminAuth()
   const toast = useToast()
@@ -51,12 +51,12 @@ export function LessonQuestions({ questions, dialogue, onChange, allowAi = true 
     return () => window.removeEventListener('beforeunload', warn)
   }, [running])
   const request = questionsRequest({ questions, dialogue } as LessonContent)
-  const canAsk = allowAi && auth.status === 'ready' && request !== null
+  const canAsk = auth.status === 'ready' && request !== null
   const askAi = async () => {
     if (auth.status !== 'ready' || !request) return
     setRunning(true)
     try {
-      const made = await callQuestions(auth.client, request)
+      const made = await callQuestions(auth.client, language === 'zh' ? request : { ...request, language })
       if (!mounted.current) return
       const next = appendQuestions(latest.current, made)
       onChange(next)

@@ -111,4 +111,28 @@ describe('parseLectureReply', () => {
     expect(parseLectureReply(wrap('Đây:\n```json\n' + JSON.stringify({ blocks: [say()] }) + '\n```'))).toEqual([say()])
     for (const body of [null, wrap('no'), reply('x'), reply([])]) expect(parseLectureReply(body)).toBeNull()
   })
+
+describe('Korean lectures', () => {
+  const body = { kind: 'course_lecture', title: 'Chào hỏi', brief: 'Giảng cách chào', words: ['안녕하세요'], grammar: [] }
+  it('are drafted with a Korean prompt: Korean examples, no pinyin, no stroke order', () => {
+    const request = parseLectureRequest({ ...body, language: 'ko' })
+    expect(request).toMatchObject({ ok: true, language: 'ko' })
+    const prompt = buildLectureRequest(request as never, 'm').messages[0].content
+    expect(prompt).toContain('giảng viên tiếng Hàn')
+    // The JSON field is still named "pinyin" (left empty); nothing asks for pinyin to be written
+    expect(prompt).not.toContain('pinyin có dấu')
+    expect(prompt).not.toContain('chữ Hán giản thể')
+    expect(buildLectureRequest(parseLectureRequest(body) as never, 'm').messages[0].content).toContain('giảng viên tiếng Trung')
+  })
+  it('keep Korean examples and listening without pinyin, and drop Chinese ones', () => {
+    const reply = { choices: [{ message: { content: JSON.stringify({ blocks: [
+      { type: 'say', text: 'Lời chào.', examples: [{ zh: '안녕하세요', pinyin: '', meaning: 'xin chào', note: 'Dùng hằng ngày.' }, { zh: '你好', pinyin: 'nǐ hǎo', meaning: 'x', note: 'x' }], repeat: true, strokes: true },
+      { type: 'ask', prompt: 'Nghe và chọn', options: ['xin chào', 'tạm biệt'], answer: 0, listen: '안녕하세요', explain: 'x' },
+    ] }) } }] }
+    expect(parseLectureReply(reply, 'ko')).toEqual([
+      { type: 'say', text: 'Lời chào.', examples: [{ zh: '안녕하세요', pinyin: '', meaning: 'xin chào', note: 'Dùng hằng ngày.' }], repeat: true, strokes: false },
+      { type: 'ask', prompt: 'Nghe và chọn', options: ['xin chào', 'tạm biệt'], answer: 0, listen: '안녕하세요', explain: 'x' },
+    ])
+  })
+})
 })

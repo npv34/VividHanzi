@@ -210,11 +210,12 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
               annotate={korean ? null : annotate}
               korean={korean}
               aiDraft={
-                !korean && lessonNow && (
+                lessonNow && (
                   <LectureDraftDialog
                     client={client}
+                    language={language}
                     lesson={lesson}
-                    words={lesson.words.flatMap((itemId) => getStudyItem(dictionary, itemId)?.entry.hanzi ?? [])}
+                    words={korean ? vocab.map((w) => w.text) : lesson.words.flatMap((itemId) => getStudyItem(dictionary, itemId)?.entry.hanzi ?? [])}
                     grammar={lesson.grammar.map((slug) => notes.get(slug) || slug)}
                     lessonNow={lessonNow}
                     onDraft={(lecture) => patch({ lecture })}
@@ -313,7 +314,7 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
           ) },
           { id: 'questions', label: `${text.course.lesson.questionsTab} (${lesson.questions.length})`, panel: (
             <>
-      <LessonQuestions questions={lesson.questions} dialogue={lesson.dialogue} onChange={(questions) => patch({ questions })} allowAi={!korean} />
+      <LessonQuestions questions={lesson.questions} dialogue={lesson.dialogue} onChange={(questions) => patch({ questions })} language={language} />
             </>
           ) },
           // Grammar notes are Chinese ones

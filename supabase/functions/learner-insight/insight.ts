@@ -70,19 +70,21 @@ export function parseInsightSummary(body: unknown): { ok: true; summary: Insight
 }
 
 const PROMPT = {
-  vi: (codes: string) => `Bạn là giáo viên tiếng Trung, viết nhận xét học tập hằng tuần cho một học viên.
+  vi: (codes: string) => `Bạn là giáo viên ngoại ngữ (tiếng Trung, tiếng Hàn), viết nhận xét học tập hằng tuần cho một học viên.
 Dữ liệu là bản tóm tắt JSON:
 - "daysActive" (số ngày có học) và "answers" (số câu đã trả lời) tính trong 7 ngày qua.
 - "skills" là độ chính xác từng kỹ năng (meaning: nghĩa, pinyin, tones: thanh điệu) tính từ trước tới nay, không phải riêng tuần này; "accuracy" từ 0 đến 1.
 - "weakWords" là các từ hay sai ("wrong" là số lần sai), "writingMistakes" là các chữ viết sai, "course" là khoá đang học ("done"/"total" bài, "next" là bài tiếp theo).
+- "weakWords" có thể gồm từ tiếng Trung (chữ Hán) và từ tiếng Hàn (Hangul); có cả hai thì nói riêng từng ngôn ngữ.
 Viết 2–3 câu tiếng Việt, tổng cộng dưới 600 ký tự, giọng khích lệ và cụ thể. Chỉ nói về số liệu có trong bản tóm tắt, không bịa thêm.
 Chọn tối đa 2 mã gợi ý, chỉ trong các mã: ${codes}.
 Chỉ trả về JSON đúng dạng {"text":"…","actions":["…"]}, không thêm chữ nào khác.`,
-  en: (codes: string) => `You are a Chinese teacher writing a weekly study note for one learner.
+  en: (codes: string) => `You are a language teacher (Chinese, Korean) writing a weekly study note for one learner.
 The data is a JSON summary:
 - "daysActive" (days studied) and "answers" (questions answered) cover the last 7 days.
 - "skills" is the accuracy per skill (meaning, pinyin, tones) over all time (all-time, not just this week); "accuracy" is from 0 to 1.
 - "weakWords" are often-missed words ("wrong" is the number of mistakes), "writingMistakes" are characters written wrong, "course" is the current course ("done"/"total" lessons, "next" is the next lesson).
+- "weakWords" may hold Chinese words (hanzi) and Korean words (Hangul); when both are there, speak of each language apart.
 Write 2–3 sentences in English, under 600 characters in total, encouraging and specific. Only mention numbers that are in the summary; do not invent any.
 Pick at most 2 action codes, only from: ${codes}.
 Return only JSON shaped exactly {"text":"…","actions":["…"]}, with no other words.`,

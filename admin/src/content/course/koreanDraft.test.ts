@@ -11,7 +11,8 @@ const vocab: LessonWord[] = [
 describe('draftKoreanSentence', () => {
   it('splits on spaces, links the longest vocabulary prefix, and splits off end punctuation', () => {
     expect(draftKoreanSentence('사과를 먹어요.', vocab)).toEqual({
-      words: [{ text: '사과를', base: '사과' }, { text: '먹어요' }, { text: '.' }],
+      // The space stays, as its own word: the sentence reads and joins back as written
+      words: [{ text: '사과를', base: '사과' }, { text: ' ' }, { text: '먹어요' }, { text: '.' }],
       translation: { vi: '' },
     })
   })

@@ -214,4 +214,16 @@ describe('parseQuestionsReply', () => {
     expect(parseQuestionsReply(reply({ questions: 'x' }), 2)).toBeNull()
     expect(parseQuestionsReply(reply({ questions: [] }), 2)).toBeNull()
   })
+
+describe('Korean questions', () => {
+  const body = { kind: 'questions', dialogue: [{ speaker: '민수', zh: '사과를 먹어요.', vi: 'Ăn táo.' }], existing: [], count: 2 }
+  it('ask about a Korean dialogue for a Korean course, and as before without a language', () => {
+    const ko = parseQuestionsRequest({ ...body, language: 'ko' })
+    expect(ko).toMatchObject({ ok: true, language: 'ko' })
+    expect(buildQuestionsRequest(ko as never, 'm').messages[0].content).toContain('hội thoại tiếng Hàn')
+    const zh = parseQuestionsRequest(body)
+    expect(buildQuestionsRequest(zh as never, 'm').messages[0].content).toContain('hội thoại tiếng Trung')
+    expect(parseQuestionsRequest({ ...body, language: 'ja' })).toMatchObject({ ok: false })
+  })
+})
 })

@@ -9,6 +9,7 @@ import { stopSpeaking } from '../speech/speech.ts'
 import { AskDialog } from './AskDialog.tsx'
 import { askLecture, blockText, type AskFailure, type Exchange } from './lectureAsk.ts'
 import { useLectureAsk } from './lectureAskContext.ts'
+import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 
 const HISTORY = 2
 const MAX_QUESTION = 300
@@ -33,6 +34,7 @@ function SignInLink({ className = '' }: { className?: string }) {
 function Panel({ block }: { block: LectureBlock }) {
   const ask = useLectureAsk()!
   const language = useMeaningLanguage()
+  const { code } = useLanguagePack()
   const [open, setOpen] = useState(false)
   const [question, setQuestion] = useState('')
   const [log, setLog] = useState<{ block: LectureBlock; items: Exchange[] }>({ block, items: [] })
@@ -76,7 +78,7 @@ function Panel({ block }: { block: LectureBlock }) {
     input.current?.focus() // the clicked button is about to be disabled
     const asked = block
     try {
-      const reply = await askLecture(await ask.client(), { language, lesson: ask.lesson, block: blockText(block, language), question: text, history: items.slice(-HISTORY) })
+      const reply = await askLecture(await ask.client(), { language, ...(code === 'ko' && { studied: 'ko' as const }), lesson: ask.lesson, block: blockText(block, language), question: text, history: items.slice(-HISTORY) })
       ask.setRemaining(reply.remaining)
       if (current.current !== asked) return
       setLog((l) => ({ block: asked, items: [...(l.block === asked ? l.items : []), { question: text, answer: reply.answer }] }))

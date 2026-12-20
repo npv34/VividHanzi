@@ -67,4 +67,9 @@ describe('toLectureBlocks', () => {
     const many = parseLectureReply({ choices: [{ message: { content: JSON.stringify({ blocks: Array(40).fill(says[0]) }) } }] })!
     expect(lectureErrors(toLectureBlocks(many))).toEqual([])
   })
+
+  it('says the language of a Korean lesson, and nothing for Chinese', () => {
+    expect(lectureRequest({ title: 'T', brief: 'b', words: ['사과'], grammar: [], language: 'ko' })).toMatchObject({ language: 'ko', words: ['사과'] })
+    expect('language' in lectureRequest({ title: 'T', brief: 'b', words: [], grammar: [] })).toBe(false)
+  })
 })

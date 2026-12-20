@@ -199,6 +199,14 @@ export function courseBlanks(course: CourseContent, hanziOf: (id: StudyItemId) =
       const zh = hanziOf(id)
       if (zh && zh.length <= LIMITS.zh && isBlank(lesson.meanings?.[id]?.vi)) items.push({ id: `L${lesson.id}:w:${id}`, zh })
     }
+    // A Korean lesson's own vocabulary
+    // An empty row (being typed) is not sent, and a word twice (배 the pear, 배 the boat) once: the function refuses both
+    const asked = new Set<string>()
+    for (const word of lesson.vocab ?? []) {
+      if (word.text.trim() === '' || asked.has(word.text) || word.text.length > LIMITS.zh || !isBlank(word.meaning.vi)) continue
+      asked.add(word.text)
+      items.push({ id: `L${lesson.id}:v:${word.text}`, zh: word.text, word: true })
+    }
     lesson.sentences.forEach((sentence, i) => {
       const zh = sentenceText(sentence.words)
       if (zh.trim() !== '' && zh.length <= LIMITS.zh && isBlank(sentence.translation.vi)) items.push({ id: `L${lesson.id}:s${i}`, zh })
@@ -234,6 +242,11 @@ export function applyCourseFill(course: CourseContent, results: AiFillResult[]):
       const itemId = rest.slice(2) as StudyItemId
       if (!lesson.words.includes(itemId) || !isBlank(lesson.meanings?.[itemId]?.vi)) return false
       return edit(lesson.id, (l) => ({ ...l, meanings: { ...l.meanings, [itemId]: { ...l.meanings?.[itemId], vi } } }))
+    }
+    if (rest.startsWith('v:')) {
+      const text = rest.slice(2)
+      if (!(lesson.vocab ?? []).some((w) => w.text === text && isBlank(w.meaning.vi))) return false
+      return edit(lesson.id, (l) => ({ ...l, vocab: (l.vocab ?? []).map((w) => (w.text === text && isBlank(w.meaning.vi) ? { ...w, meaning: { ...w.meaning, vi } } : w)) }))
     }
     if (rest.startsWith('d:')) {
       if (!lesson.dialogue) return false

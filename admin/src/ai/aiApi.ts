@@ -52,8 +52,9 @@ async function invokeAiFill(client: SupabaseClient, body: Record<string, unknown
   }
 }
 
-export async function callAiFill(client: SupabaseClient, kind: AiFillKind, items: AiFillItem[]): Promise<AiFillResult[]> {
-  const data = await invokeAiFill(client, { kind, items })
+export async function callAiFill(client: SupabaseClient, kind: AiFillKind, items: AiFillItem[], language: 'zh' | 'ko' = 'zh'): Promise<AiFillResult[]> {
+  // Chinese sends no language: the function reads it as Chinese, like before
+  const data = await invokeAiFill(client, { kind, items, ...(language !== 'zh' && { language }) })
   const list = typeof data === 'object' && data !== null ? (data as { items?: unknown }).items : undefined
   if (!Array.isArray(list)) throw new AiFillError('provider_error')
   return list.filter((r): r is AiFillResult => typeof r?.id === 'string' && typeof r?.vi === 'string')

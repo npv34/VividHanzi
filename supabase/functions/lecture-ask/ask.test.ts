@@ -159,4 +159,18 @@ describe('dayOf', () => {
     expect(dayOf(new Date('2026-12-16T17:00:00Z'))).toBe('2026-12-17')
     expect(dayOf(new Date('2026-12-16T16:59:59Z'))).toBe('2026-12-16')
   })
+
+describe('Korean lectures', () => {
+  it('answers as a Korean teacher, in the learner\'s language, without pinyin', () => {
+    const vi = buildAskRequest(requestOf({ ...example, studied: 'ko' }), 'm', { jsonMode: true }).messages[0]!.content
+    expect(vi).toMatch(/giảng viên tiếng Hàn/)
+    expect(vi).not.toMatch(/pinyin/)
+    const en = buildAskRequest(requestOf({ ...example, language: 'en', studied: 'ko' }), 'm', { jsonMode: true }).messages[0]!.content
+    expect(en).toMatch(/Korean teacher/)
+  })
+  it('answers as before without a studied language, and refuses an unknown one', () => {
+    expect(buildAskRequest(requestOf(example), 'm', { jsonMode: true }).messages[0]!.content).toMatch(/giảng viên tiếng Trung/)
+    expect(parseAskRequest({ ...example, studied: 'ja' })).toEqual({ ok: false })
+  })
+})
 })

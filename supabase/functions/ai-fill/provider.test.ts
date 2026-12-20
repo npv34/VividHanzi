@@ -67,4 +67,16 @@ describe('providerExtras', () => {
     expect(providerExtras('https://api.openai.com/v1')).toEqual({})
     expect(providerExtras('not a url')).toEqual({})
   })
+
+describe('Korean translation', () => {
+  it('keeps the Chinese prompt as it was, and asks in Korean terms for a Korean course', () => {
+    const zh = buildChatRequest('reading', [], 'm').messages[0].content
+    expect(zh).toContain('dịch tiếng Trung sang tiếng Việt')
+    expect(buildChatRequest('reading', [], 'm', {}, 'zh').messages[0].content).toBe(zh)
+    const ko = buildChatRequest('reading', [], 'm', {}, 'ko').messages[0].content
+    expect(ko).toContain('tiếng Hàn')
+    expect(ko).not.toContain('pinyin')
+    expect(ko).not.toContain('chữ Hán')
+  })
+})
 })
