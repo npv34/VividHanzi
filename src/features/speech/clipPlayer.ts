@@ -3,7 +3,7 @@
  * one shared <audio>, the file named from the public settings and the text, kept in a cache for
  * offline use. A line without a file is handed back to the device voice by the caller.
  */
-import { clipKey, overrideId, withOverride, type Clip, type ClipTimings, type VoiceSettings } from '../../../supabase/functions/tts/clipKey.ts'
+import { clipKey, overrideId, voiceFor, withOverride, type Clip, type ClipTimings, type VoiceSettings } from '../../../supabase/functions/tts/clipKey.ts'
 import type { SupabaseConfig } from '../account/supabase.ts'
 import { readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
 
@@ -35,7 +35,7 @@ function toOverrides(rows: unknown[]): Map<string, string> {
   const map = new Map<string, string>()
   for (const row of rows) {
     const { lang, text, say } = (row ?? {}) as Record<string, unknown>
-    if ((lang === 'zh' || lang === 'vi') && typeof text === 'string' && typeof say === 'string') map.set(overrideId(lang, text), say)
+    if ((lang === 'zh' || lang === 'vi' || lang === 'ko') && typeof text === 'string' && typeof say === 'string') map.set(overrideId(lang, text), say)
   }
   return map
 }
@@ -78,6 +78,9 @@ export async function startClips(deps: { config: SupabaseConfig; fetchFn: typeof
 
 /** Whether files may be played at all: the feature is on and its settings are known. */
 export const clipsOn = (): boolean => base !== null && settings?.enabled === true
+
+/** Files for this language. Chinese and Vietnamese as ever; Korean only once a Korean voice is set (settings saved before it have none). */
+export const clipsOnFor = (lang: Clip['lang']): boolean => clipsOn() && (lang !== 'ko' || !!voiceFor(settings!, 'zh', 'ko'))
 
 let audio: HTMLAudioElement | undefined
 function player(): HTMLAudioElement | undefined {

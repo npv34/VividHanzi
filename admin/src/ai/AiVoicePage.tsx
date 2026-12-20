@@ -25,6 +25,9 @@ const VOICE_FIELDS = [
   { key: 'voice_dialogue_female', lang: 'zh', gender: 'female' },
   { key: 'voice_dialogue_male', lang: 'zh', gender: 'male' },
   { key: 'voice_vi', lang: 'vi', gender: null },
+  { key: 'voice_ko', lang: 'ko', gender: null },
+  { key: 'voice_ko_dialogue_female', lang: 'ko', gender: 'female' },
+  { key: 'voice_ko_dialogue_male', lang: 'ko', gender: 'male' },
 ] as const
 
 const errorText = (error: unknown) => (error instanceof TtsError ? t.errors[error.code] : t.errors.provider_error)
@@ -222,7 +225,8 @@ function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClien
     }
   }
 
-  const blocked = !hasKey ? t.audioNeedKey : unsaved ? t.audioSaveFirst : status && status.noVoice > 0 ? t.audioNeedVoices : null
+  // Clips without a voice (Korean ones before Korean voices are chosen) wait; the others can still be made
+  const blocked = !hasKey ? t.audioNeedKey : unsaved ? t.audioSaveFirst : status && status.noVoice > 0 && status.missing.length === 0 ? t.audioNeedVoices : null
   return (
     <section className={box}>
       <h2 className="font-semibold">{t.audioTitle}</h2>
@@ -259,6 +263,7 @@ function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClien
             )
           )}
           {blocked && !progress && <p className="text-sm text-ink-muted">{blocked}</p>}
+          {!blocked && status && status.noVoice > 0 && <p className="text-sm text-ink-muted">{t.audioSomeNoVoice(status.noVoice)}</p>}
           {message && (
             <p role="status" className="text-sm">
               {message}
@@ -331,7 +336,7 @@ function ReviewRow({ id, player, client, saved, clip, existing, say, onChanged }
   const listening = player.playing === id
   const trying = player.playing === `${id}:try`
   const tryIt = async () => {
-    const voice = voiceFor(saved, clip.role)
+    const voice = voiceFor(saved, clip.role, clip.lang)
     if (!voice || value.trim() === '') return
     setBusy(true)
     try {
@@ -552,11 +557,11 @@ function Voices({ client, form, setForm, hasKey }: { client: SupabaseClient; for
   }, [client, form.provider, hasKey])
   useEffect(() => () => audio.current?.pause(), [])
 
-  const preview = async (field: (typeof VOICE_FIELDS)[number]['key'], voice: string, lang: 'zh' | 'vi') => {
+  const preview = async (field: (typeof VOICE_FIELDS)[number]['key'], voice: string, lang: 'zh' | 'vi' | 'ko') => {
     audio.current?.pause()
     setPlaying(field)
     try {
-      const url = await previewVoice(client, { provider: form.provider, voice, lang, text: lang === 'zh' ? t.sampleZh : t.sampleVi })
+      const url = await previewVoice(client, { provider: form.provider, voice, lang, text: { zh: t.sampleZh, vi: t.sampleVi, ko: t.sampleKo }[lang] })
       const player = new Audio(url)
       audio.current = player
       const done = () => (URL.revokeObjectURL(url), setPlaying((p) => (p === field ? null : p)))

@@ -8,7 +8,7 @@ import { text } from '../text.ts'
 
 const settings = {
   id: true, enabled: false, provider: 'azure', azure_region: 'southeastasia', elevenlabs_model: 'eleven_multilingual_v2',
-  voice_zh: null, voice_dialogue_female: null, voice_dialogue_male: null, voice_vi: null, slow_rate: '0.70', monthly_char_limit: 450000,
+  voice_zh: null, voice_dialogue_female: null, voice_dialogue_male: null, voice_vi: null, voice_ko: null, voice_ko_dialogue_female: null, voice_ko_dialogue_male: null, slow_rate: '0.70', monthly_char_limit: 450000,
 }
 const voices = [
   { id: 'zh-CN-XiaoxiaoNeural', name: '晓晓', gender: 'female', lang: 'zh' },
@@ -109,8 +109,15 @@ describe('lesson audio', () => {
 
   it('waits for every voice the content needs, saved', async () => {
     setup({ savedSettings: { ...voiced, voice_zh: null }, keys: elevenKey, published: [topic] })
-    expect(await screen.findByText('Chọn đủ bốn giọng rồi lưu trước.')).toBeInTheDocument()
+    expect(await screen.findByText('Chọn giọng cho các đoạn này rồi lưu trước.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Tạo âm thanh còn thiếu/ })).not.toBeInTheDocument()
+  })
+
+  it('makes the Chinese files without Korean voices, and says how many Korean ones wait', async () => {
+    const korean = { content_id: 'k1', kind: 'course', data: { title: { vi: 'Hàn' }, description: { vi: '' }, level: null, language: 'ko', chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [{ id: 'l', title: { vi: 'B' }, words: [], vocab: [{ text: '사과', meaning: { vi: 'táo' } }], grammar: [], sentences: [], dialogue: null, questions: [] }] }] } }
+    setup({ savedSettings: voiced, keys: elevenKey, published: [topic, korean] })
+    expect(await screen.findByRole('button', { name: 'Tạo âm thanh còn thiếu (2 đoạn)' })).toBeEnabled()
+    expect(screen.getByText('1 đoạn chưa có giọng (chọn giọng cho ngôn ngữ của nó để tạo).')).toBeInTheDocument()
   })
 
   it('waits for a key', async () => {
@@ -277,5 +284,18 @@ describe('AiVoicePage', () => {
     await user.selectOptions(await screen.findByLabelText('Tiếng Việt: lời giảng'), 'vi-VN-HoaiMyNeural')
     await user.click(screen.getByRole('button', { name: 'Nghe thử: Tiếng Việt: lời giảng' }))
     expect(await errorToast().findByText('Đã tới giới hạn ký tự của tháng.')).toBeInTheDocument()
+  })
+
+  it('picks the Korean voices among the Korean ones, and saves them', async () => {
+    const user = userEvent.setup()
+    const withKorean = [...voices, { id: 'ko-KR-SunHiNeural', name: '선히', gender: 'female', lang: 'ko' }]
+    const { updates } = setup({ tts: () => ({ data: { voices: withKorean } }) })
+    const korean = await screen.findByLabelText('Tiếng Hàn: từ, câu, ví dụ')
+    expect(within(korean).getAllByRole('option').map((o) => o.textContent)).toEqual(['Chưa chọn', '선히 (nữ)'])
+    expect(within(screen.getByLabelText('Tiếng Hàn – hội thoại: giọng nữ')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Chưa chọn', '선히 (nữ)'])
+    await user.selectOptions(korean, 'ko-KR-SunHiNeural')
+    await user.click(screen.getByRole('button', { name: 'Lưu cấu hình' }))
+    expect(await successToast().findByText('Đã lưu cấu hình giọng đọc.')).toBeInTheDocument()
+    expect(updates).toEqual([expect.objectContaining({ voice_ko: 'ko-KR-SunHiNeural' })])
   })
 })

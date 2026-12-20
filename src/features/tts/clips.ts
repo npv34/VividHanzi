@@ -11,8 +11,9 @@ import type { TopicSetContent } from '../content/topicSet.ts'
 import { dialogueTurns, type DialogueTurn } from '../lessons/dialogueLayout.ts'
 import { lectureSegments } from '../lessons/lectureSegments.ts'
 import { hanziOfId } from '../practice/writing.ts'
+import { STUDY_TEXT, textLanguage } from '../../languages/script.ts'
 
-const HAN = /\p{Script=Han}/u
+const HAN = STUDY_TEXT
 const textOf = (words: { text: string }[]) => words.map((w) => w.text).join('')
 
 /** The voice of a dialogue line: the gender the teacher chose for its speaker, else female and male in turn. */
@@ -25,15 +26,14 @@ export function speakerRole(dialogue: ReadingContent, turn: Pick<DialogueTurn, '
  * One file per text: a "slow" button plays the same file slower (pitch kept). ElevenLabs gave
  * the same audio for a slow request with eleven_v4, and the same file costs nothing more.
  */
-const both = (text: string, role: ClipRole = 'zh'): Clip[] => [{ lang: 'zh', text, role, slow: false }]
+const both = (text: string, role: ClipRole = 'zh'): Clip[] => [{ lang: textLanguage(text), text, role, slow: false }]
 
 function lectureClips(blocks: readonly LectureBlock[]): Clip[] {
   return blocks.flatMap((block) => {
     if (block.type === 'ask') return block.listen ? both(block.listen) : []
     // Read by the teacher (Vietnamese and Chinese pieces); an example's buttons read it again, normal and slow
     return [
-      // Korean has no files yet: the device reads it
-      ...lectureSegments(block, 'vi').flatMap((s): Clip[] => (s.lang === 'ko' ? [] : [{ lang: s.lang, text: s.text, role: s.lang === 'vi' ? 'vi' : 'zh', slow: false }])),
+      ...lectureSegments(block, 'vi').map((s): Clip => ({ lang: s.lang, text: s.text, role: s.lang === 'vi' ? 'vi' : 'zh', slow: false })),
       ...block.examples.flatMap((e) => (HAN.test(e.zh) ? both(e.zh) : [])),
     ]
   })
@@ -47,10 +47,12 @@ export function courseClips(course: CourseContent): Clip[] {
   return course.chapters.flatMap((chapter) =>
     chapter.lessons.flatMap((lesson) => [
       ...lesson.words.flatMap((id) => both(hanziOfId(id))),
+      // A Korean lesson's own vocabulary (Chinese lessons point at the dictionary)
+      ...(lesson.vocab ?? []).flatMap((word) => both(word.text)),
       ...lesson.sentences.flatMap((sentence) => {
         const full = textOf(sentence.words)
         // A sentence to put in order reads its tiles too
-        const tiles = sentence.words.filter((w) => HAN.test(w.text)).map((w): Clip => ({ lang: 'zh', text: w.text, role: 'zh', slow: false }))
+        const tiles = sentence.words.filter((w) => HAN.test(w.text)).flatMap((w) => both(w.text))
         return [...(HAN.test(full) ? both(full) : []), ...tiles]
       }),
       ...(lesson.dialogue ? dialogueClips(lesson.dialogue) : []),

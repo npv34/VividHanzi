@@ -50,7 +50,7 @@ async function generate(admin: Admin, url: string, settings: Settings, clips: Cl
   let skipped = 0
   for (const clip of clips) {
     const name = await clipKey(settings, clip)
-    const voice = voiceFor(settings, clip.role)
+    const voice = voiceFor(settings, clip.role, clip.lang)
     if (!name || !voice) return respond(409, { error: 'no_voice', role: clip.role, made, skipped })
     const head = await fetch(`${url}/storage/v1/object/public/tts-audio/${name}.mp3`, { method: 'HEAD' }).catch(() => null)
     if (head?.ok) {
@@ -102,7 +102,7 @@ Deno.serve(async (request: Request) => {
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } })
   const { data: settings, error: settingsError } = await admin
     .from('tts_settings')
-    .select('provider, azure_region, elevenlabs_model, voice_zh, voice_dialogue_female, voice_dialogue_male, voice_vi, slow_rate')
+    .select('provider, azure_region, elevenlabs_model, voice_zh, voice_dialogue_female, voice_dialogue_male, voice_vi, voice_ko, voice_ko_dialogue_female, voice_ko_dialogue_male, slow_rate')
     .maybeSingle()
   if (settingsError || !settings) return respond(500, { error: 'server_error' })
   if (parsed.action === 'generate') return generate(admin, url, settings as Settings, parsed.clips)

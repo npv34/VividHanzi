@@ -1,7 +1,7 @@
 import type { ClipRole } from '../../../supabase/functions/tts/clipKey.ts';
 import { isIos } from '../install/install.ts';
 import { HANGUL } from '../../languages/script.ts';
-import { clipsOn, playLines, stopClips } from './clipPlayer.ts';
+import { clipsOn, clipsOnFor, playLines, stopClips } from './clipPlayer.ts';
 
 export const SLOW_RATE = 0.6;
 
@@ -57,7 +57,7 @@ function current(): SpeechSynthesis | undefined {
 
 /** Chinese: a Chinese voice on the device, or the pre-generated files. Korean: a Korean voice (it has no files yet). */
 export function canSpeak(language: 'zh' | 'ko' = 'zh'): boolean {
-  if (language === 'ko') return current() !== undefined && pickKoreanVoice(voices) !== undefined;
+  if (language === 'ko') return clipsOnFor('ko') || (current() !== undefined && pickKoreanVoice(voices) !== undefined);
   return clipsOn() || (current() !== undefined && pickChineseVoice(voices) !== undefined);
 }
 
@@ -362,12 +362,13 @@ export function speakLines(
   options: { rate?: number } & ReadingEvents = {},
 ): void {
   const slow = clipSpeed(options.rate);
-  if (clipsOn() && slow !== null && lines.length > 0 && !lines.some((line) => HANGUL.test(line.text))) {
+  const lang = lines.some((line) => HANGUL.test(line.text)) ? 'ko' : 'zh';
+  if (clipsOnFor(lang) && slow !== null && lines.length > 0) {
     const shift = (i: number): ReadingEvents => ({
       onLine: (j) => options.onLine?.(i + j),
       onBoundary: (j, at, length) => options.onBoundary?.(i + j, at, length),
     });
-    return playLines(lines.map(({ text, role }) => ({ clip: { lang: 'zh', text, role: role ?? 'zh' }, slow })), onEnd, options, (i, done) =>
+    return playLines(lines.map(({ text, role }) => ({ clip: { lang, text, role: role ?? 'zh' }, slow })), onEnd, options, (i, done) =>
       deviceSpeakLines([lines[i]!], done, { ...options, ...shift(i) }),
     );
   }
@@ -398,8 +399,8 @@ export function speakMixed(
   onEnd: (completed: boolean) => void,
   events: ReadingEvents = {},
 ): void {
-  if (clipsOn() && lines.length > 0 && lines.every((line) => line.lang !== 'ko' && clipSpeed(line.rate) !== null)) {
-    return playLines(lines.map(({ text, lang, rate }) => ({ clip: { lang: lang === 'vi' ? 'vi' : 'zh', text, role: lang === 'vi' ? 'vi' : 'zh' }, slow: clipSpeed(rate)! })), onEnd, events, (i, done) =>
+  if (clipsOn() && lines.length > 0 && lines.every((line) => clipsOnFor(line.lang) && clipSpeed(line.rate) !== null)) {
+    return playLines(lines.map(({ text, lang, rate }) => ({ clip: { lang, text, role: lang === 'vi' ? 'vi' : 'zh' }, slow: clipSpeed(rate)! })), onEnd, events, (i, done) =>
       deviceSpeakMixed([lines[i]!], done, { onLine: () => events.onLine?.(i), onBoundary: (_, at, length) => events.onBoundary?.(i, at, length) }),
     );
   }
@@ -429,10 +430,10 @@ export function stopSpeaking(): void {
 }
 
 export function speak(text: string, options: { rate?: number } = {}): void {
-  // Korean: the device's Korean voice or nothing, like Chinese without one (another voice would garble it)
+  // Korean: its files when a Korean voice is set, else the device's Korean voice or nothing (another voice would garble it)
   if (HANGUL.test(text)) {
     current();
-    if (pickKoreanVoice(voices)) speakMixed([{ lang: 'ko', text, ...(options.rate !== undefined && { rate: options.rate }) }], () => {});
+    if (clipsOnFor('ko') || pickKoreanVoice(voices)) speakMixed([{ lang: 'ko', text, ...(options.rate !== undefined && { rate: options.rate }) }], () => {});
     return;
   }
   if (clipsOn() && clipSpeed(options.rate) !== null) return speakMixed([{ lang: 'zh', text, ...(options.rate !== undefined && { rate: options.rate }) }], () => {});

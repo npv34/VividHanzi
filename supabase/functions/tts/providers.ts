@@ -6,7 +6,7 @@
 import { parseClips, type Clip, type ClipTimings } from './clipKey.ts'
 
 export type ProviderId = 'azure' | 'elevenlabs'
-export type Voice = { id: string; name: string; gender: 'female' | 'male' | 'neutral'; lang: 'zh' | 'vi' | 'any' }
+export type Voice = { id: string; name: string; gender: 'female' | 'male' | 'neutral'; lang: 'zh' | 'vi' | 'ko' | 'any' }
 export type ProviderSettings = { provider: ProviderId; azure_region: string; elevenlabs_model: string }
 
 /** A model ElevenLabs can read with, and whether it reads both languages of the app. */
@@ -18,7 +18,7 @@ export type TtsRequest =
   | { action: 'models'; provider: 'elevenlabs' }
   | { action: 'check'; provider: 'elevenlabs' }
   | { action: 'generate'; clips: Clip[] }
-  | { action: 'preview'; provider: ProviderId; voice: string; lang: 'zh' | 'vi'; text: string; rate: number }
+  | { action: 'preview'; provider: ProviderId; voice: string; lang: 'zh' | 'vi' | 'ko'; text: string; rate: number }
 
 export const PREVIEW_MAX = 200
 const PROVIDERS: readonly ProviderId[] = ['azure', 'elevenlabs']
@@ -35,7 +35,7 @@ export function parseTtsRequest(body: unknown): TtsRequest | null {
   if (action === 'voices') return { action, provider: provider as ProviderId }
   if (action === 'models' || action === 'check') return provider === 'elevenlabs' ? { action, provider } : null
   if (action !== 'preview') return null
-  if (typeof voice !== 'string' || !VOICE_ID.test(voice) || (lang !== 'zh' && lang !== 'vi')) return null
+  if (typeof voice !== 'string' || !VOICE_ID.test(voice) || (lang !== 'zh' && lang !== 'vi' && lang !== 'ko')) return null
   if (typeof text !== 'string' || text.trim() === '' || text.length > PREVIEW_MAX) return null
   const speed = rate === undefined ? 1 : rate
   if (typeof speed !== 'number' || !(speed >= 0.5 && speed <= 1)) return null
@@ -115,12 +115,12 @@ const gender = (raw: unknown): Voice['gender'] => {
   return g === 'female' ? 'female' : g === 'male' ? 'male' : 'neutral'
 }
 
-/** The provider's voices that can read Chinese or Vietnamese; ElevenLabs voices read any language. */
+/** The provider's voices that can read Chinese, Vietnamese or Korean; ElevenLabs voices read any language. */
 export function parseVoices(provider: ProviderId, reply: unknown): Voice[] {
   if (provider === 'azure') {
     if (!Array.isArray(reply)) return []
     return reply.flatMap((v: Record<string, unknown>) => {
-      const lang = v.Locale === 'zh-CN' ? 'zh' : v.Locale === 'vi-VN' ? 'vi' : null
+      const lang = v.Locale === 'zh-CN' ? 'zh' : v.Locale === 'vi-VN' ? 'vi' : v.Locale === 'ko-KR' ? 'ko' : null
       if (!lang || typeof v.ShortName !== 'string') return []
       return [{ id: v.ShortName, name: String(v.LocalName ?? v.DisplayName ?? v.ShortName), gender: gender(v.Gender), lang } satisfies Voice]
     })
@@ -137,10 +137,10 @@ export function parseVoices(provider: ProviderId, reply: unknown): Voice[] {
 const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** An mp3 of `text` read by `voice` at `rate` (1 = normal). */
-export function synthesizeRequest(settings: ProviderSettings, key: string, voice: string, lang: 'zh' | 'vi', text: string, rate: number): HttpRequest {
+export function synthesizeRequest(settings: ProviderSettings, key: string, voice: string, lang: 'zh' | 'vi' | 'ko', text: string, rate: number): HttpRequest {
   const host = providerHost(settings)
   if (settings.provider === 'azure') {
-    const locale = lang === 'zh' ? 'zh-CN' : 'vi-VN'
+    const locale = { zh: 'zh-CN', vi: 'vi-VN', ko: 'ko-KR' }[lang]
     const inner = rate === 1 ? escapeXml(text) : `<prosody rate="${Math.round((rate - 1) * 100)}%">${escapeXml(text)}</prosody>`
     return {
       url: `https://${host}/cognitiveservices/v1`,

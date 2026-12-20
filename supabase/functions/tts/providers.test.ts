@@ -121,4 +121,14 @@ describe('providers', () => {
     expect(failureOf(401, eleven('invalid_api_key'))).toBe('bad_key')
     expect(failureOf(401, 'not json')).toBe('bad_key')
   })
+
+describe('Korean voices', () => {
+  it('lists the Azure Korean voices and reads Korean in SSML as ko-KR', () => {
+    expect(parseVoices('azure', [{ ShortName: 'ko-KR-SunHiNeural', LocalName: '선히', Gender: 'Female', Locale: 'ko-KR' }])).toEqual([{ id: 'ko-KR-SunHiNeural', name: '선히', gender: 'female', lang: 'ko' }])
+    expect(String(synthesizeRequest(azure, 'K', 'ko-KR-SunHiNeural', 'ko', '사과', 1).init.body)).toContain('xml:lang="ko-KR"')
+  })
+  it('previews a Korean voice', () => {
+    expect(parseTtsRequest({ action: 'preview', provider: 'azure', voice: 'ko-KR-SunHiNeural', lang: 'ko', text: '안녕하세요', rate: 1 })).toMatchObject({ lang: 'ko' })
+  })
+})
 })

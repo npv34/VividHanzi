@@ -11,8 +11,10 @@ const course = (language?: string) => ({
 })
 
 describe('publishedClips', () => {
-  it('reads Chinese courses, never Korean ones with the Chinese voice', async () => {
+  it('reads Korean courses with Korean clips, Chinese ones as before', async () => {
     const client = createFakeSupabase({ tables: { content_published: [{ content_id: 'z', kind: 'course', data: course() }, { content_id: 'k', kind: 'course', data: course('ko') }] } })
-    expect((await publishedClips(client)).map((c) => c.id)).toEqual(['z'])
+    const byId = Object.fromEntries((await publishedClips(client)).map((c) => [c.id, c.clips]))
+    expect(byId.z).toContainEqual({ lang: 'zh', text: '你好', role: 'zh', slow: false })
+    expect(byId.k).toContainEqual({ lang: 'ko', text: '사과', role: 'zh', slow: false })
   })
 })
