@@ -46,7 +46,7 @@ const MIN_OTHER_STEPS = 9
 const MATCH_EVERY = 3
 const MAX_LISTEN_ORDERS = 2
 // What can be written or said: Chinese characters or Hangul blocks
-const WRITTEN = /[\p{Script=Han}\uac00-\ud7a3]/u
+const WRITTEN = /[\p{Script=Han}\uac00-\ud7a3\u3131-\u3163]/u
 
 /** Lower is kept first. Intros are never dropped; teacher-written content outranks per-word drills. */
 const RANK = { intro: 0, teacher: 1, grammar: 2, speak: 4, writing: 5, order: 6, drill: 7 } as const

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hangulStrokeData, isHangulWritable } from './hangulStrokes.ts'
+import { blockLetters, hangulStrokeData, isHangulWritable } from './hangulStrokes.ts'
 
 const count = (ch: string) => hangulStrokeData(ch)?.medians.length
 
@@ -43,7 +43,7 @@ describe('hangulStrokeData', () => {
     const left = (ch: string) => Math.max(...hangulStrokeData(ch)!.medians[0]!.map(([x]) => x!))
     const top = (ch: string) => Math.min(...hangulStrokeData(ch)!.medians[0]!.map(([, y]) => y!))
     expect(left('나')).toBeLessThan(560) // ㄴ stays in the left half
-    expect(top('노')).toBeGreaterThan(400) // ㄴ stays in the top half (y goes up)
+    expect(top('노')).toBeGreaterThan(380) // ㄴ stays in the top half (y goes up, the middle is 388)
   })
 
   it('has nothing for other characters', () => {
@@ -51,5 +51,35 @@ describe('hangulStrokeData', () => {
     expect(hangulStrokeData('a')).toBeNull()
     expect(isHangulWritable('한')).toBe(true)
     expect(isHangulWritable('你')).toBe(false)
+  })
+
+  it('keeps the letters of every block apart: no stroke of one touches another', () => {
+    type P = [number, number]
+    const segDist = (a: P, b: P, c: P, d: P): number => {
+      const pt = (p: P, q: P, r: P) => {
+        const [dx, dy] = [r[0] - q[0], r[1] - q[1]]
+        const t = Math.max(0, Math.min(1, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / (dx * dx + dy * dy || 1)))
+        return Math.hypot(p[0] - q[0] - t * dx, p[1] - q[1] - t * dy)
+      }
+      return Math.min(pt(a, c, d), pt(b, c, d), pt(c, a, b), pt(d, a, b))
+    }
+    const segments = (letter: number[][][]) => letter.flatMap((m) => m.slice(1).map((p, i) => [m[i]!, p] as [P, P]))
+    const touching: string[] = []
+    for (let code = 0xac00; code <= 0xd7a3; code++) {
+      const ch = String.fromCharCode(code)
+      const letters = blockLetters(ch)!.map(segments)
+      let min = Infinity
+      for (let i = 0; i < letters.length; i++)
+        for (let j = i + 1; j < letters.length; j++)
+          for (const [a, b] of letters[i]!) for (const [c, d] of letters[j]!) min = Math.min(min, segDist(a, b, c, d))
+      // Two strokes 68 wide overlap when their middles are closer than that
+      if (min < 72) touching.push(ch)
+    }
+    expect(touching.slice(0, 20)).toEqual([])
+  })
+
+  it('keeps the bar of ㅓ in ㅝ apart from the bar of ㅜ, so 워 does not read as 위', () => {
+    const bars = blockLetters('워')![1]!.filter((m) => Math.abs(m[0]![1]! - m.at(-1)![1]!) < 1).map((m) => m[0]![1]!)
+    expect(Math.abs(bars[0]! - bars[1]!)).toBeGreaterThan(60)
   })
 })

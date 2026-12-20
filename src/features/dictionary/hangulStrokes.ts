@@ -94,28 +94,55 @@ function vowel(letter: string): Glyph | undefined {
 const VERTICAL = new Set([...'ㅏㅐㅑㅒㅓㅔㅕㅖㅣ'])
 const HORIZONTAL = new Set([...'ㅗㅛㅜㅠㅡ'])
 
-// Where each letter of a block goes: [initial, vowel, final]
-function layout(v: string, hasFinal: boolean): [Box, Box, Box] {
-  const final: Box = [0.15, 0.6, 0.85, 0.98]
-  if (VERTICAL.has(v)) return hasFinal ? [[0.02, 0.04, 0.58, 0.56], [0.42, 0, 1, 0.62], final] : [[0.02, 0.15, 0.6, 0.85], [0.42, 0, 1, 1], final]
-  if (HORIZONTAL.has(v)) return hasFinal ? [[0.18, 0, 0.82, 0.36], [0, 0.18, 1, 0.62], final] : [[0.15, 0.02, 0.85, 0.55], [0, 0.35, 1, 1], final]
-  return hasFinal ? [[0.02, 0, 0.56, 0.34], [0, 0, 1, 0.62], final] : [[0.02, 0.02, 0.56, 0.5], [0, 0, 1, 1], final]
+/** A letter stretched so its strokes span `box` exactly: boxes kept apart keep letters apart. */
+function fit(glyph: Glyph, [x0, y0, x1, y1]: Box): Glyph {
+  const xs = glyph.flat().map(([x]) => x)
+  const ys = glyph.flat().map(([, y]) => y)
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  // A letter with no width or height (ㅡ, ㅣ) sits in the middle of its box
+  const at = (v: number, min: number, max: number, a: number, b: number) => (max - min < 1e-6 ? (a + b) / 2 : a + ((v - min) / (max - min)) * (b - a))
+  return glyph.map((stroke) => stroke.map(([x, y]) => [at(x, minX, maxX, x0, x1), at(y, minY, maxY, y0, y1)] as Point))
+}
+
+/** ㅓ and ㅔ in ㅝ, ㅞ: their short bar raised, clear of the bar of ㅜ (else 워 reads as 위). */
+const RAISED: Record<string, Glyph> = {
+  ㅓ: [H(0.3, 0.32, 0.6), V(0.6)],
+  ㅔ: [H(0.3, 0.2, 0.42), V(0.42), [[0.66, 0.08], [0.66, 0.92]]],
+}
+
+// Where the letters of a block go (unit box, y down), stroke middles kept about 0.1 apart: a stroke is 0.075 wide
+type Layout = { initial: Box; vowel: Box; across?: Box; final: Box }
+const FINAL: Box = [0.2, 0.72, 0.8, 0.95]
+function layout(v: string, hasFinal: boolean): Layout {
+  if (VERTICAL.has(v)) return hasFinal ? { initial: [0.08, 0.06, 0.5, 0.5], vowel: [0.6, 0.03, 0.9, 0.6], final: FINAL } : { initial: [0.08, 0.2, 0.52, 0.8], vowel: [0.62, 0.05, 0.9, 0.95], final: FINAL }
+  if (HORIZONTAL.has(v)) return hasFinal ? { initial: [0.25, 0.04, 0.75, 0.32], vowel: [0.08, 0.42, 0.92, 0.6], final: FINAL } : { initial: [0.22, 0.06, 0.78, 0.5], vowel: [0.08, 0.6, 0.92, 0.88], final: FINAL }
+  // A compound vowel: its horizontal part (`across`) under the initial, its vertical part on the right
+  return hasFinal
+    ? { initial: [0.08, 0.04, 0.46, 0.28], across: [0.06, 0.38, 0.6, 0.58], vowel: [0.7, 0.03, 0.92, 0.62], final: FINAL }
+    : { initial: [0.08, 0.06, 0.48, 0.38], across: [0.06, 0.5, 0.62, 0.8], vowel: [0.7, 0.04, 0.92, 0.95], final: FINAL }
 }
 
 const LEADS = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
 const VOWELS = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'
 const TAILS = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ']
 
+/** The letters of a syllable block, each placed in its part of the unit box; null for anything else. */
+function partsOf(ch: string): Glyph[] | null {
+  const code = ch.codePointAt(0) ?? 0
+  if (ch.length !== 1 || code < 0xac00 || code > 0xd7a3) return null
+  const o = code - 0xac00
+  const [l, v, t] = [LEADS[Math.floor(o / 588)]!, VOWELS[Math.floor((o % 588) / 28)]!, TAILS[o % 28]!]
+  const boxes = layout(v, t !== '')
+  const compound = COMPOUND[v]
+  const vowelGlyph = compound
+    ? [...fit(SIMPLE_VOWELS[compound[0]]!, boxes.across!), ...fit(RAISED[compound[1]] ?? SIMPLE_VOWELS[compound[1]]!, boxes.vowel)]
+    : fit(SIMPLE_VOWELS[v]!, boxes.vowel)
+  return [fit(consonant(l)!, boxes.initial), vowelGlyph, ...(t ? [fit(consonant(t)!, boxes.final)] : [])]
+}
+
 /** The strokes of a letter (compatibility jamo) or a syllable block, in the unit box. */
 function glyphOf(ch: string): Glyph | null {
-  const code = ch.codePointAt(0) ?? 0
-  if (ch.length === 1 && code >= 0xac00 && code <= 0xd7a3) {
-    const o = code - 0xac00
-    const [l, v, t] = [LEADS[Math.floor(o / 588)]!, VOWELS[Math.floor((o % 588) / 28)]!, TAILS[o % 28]!]
-    const [lBox, vBox, tBox] = layout(v, t !== '')
-    return [...place(consonant(l)!, lBox), ...place(vowel(v)!, vBox), ...(t ? place(consonant(t)!, tBox) : [])]
-  }
-  return consonant(ch) ?? vowel(ch) ?? null
+  return partsOf(ch)?.flat() ?? consonant(ch) ?? vowel(ch) ?? null
 }
 
 // ---------------------------------------------------------------- Hanzi Writer data
@@ -164,6 +191,9 @@ function outline(median: Stroke): string {
 
 /** A median of a few points: Hanzi Writer compares the learner's stroke to it. */
 const medianPoints = (stroke: Stroke): number[][] => stroke.map(toWriter)
+
+/** The medians of a block's letters (initial, vowel, final) in Hanzi Writer's box; for tests of the layout. */
+export const blockLetters = (ch: string): number[][][][] | null => partsOf(ch)?.map((letter) => letter.map(medianPoints)) ?? null
 
 export const HANGUL_STROKE_SOURCE = 'VividHanzi Hangul'
 

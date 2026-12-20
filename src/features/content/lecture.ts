@@ -1,3 +1,4 @@
+import { isHangulWritable } from '../dictionary/hangulStrokes.ts'
 import { isRecord } from '../../lib/guards.ts'
 import { splitSyllables } from '../../lib/tones.ts'
 import { parseLocalizedText, pickLocalized } from './localized.ts'
@@ -84,7 +85,7 @@ function blockErrors(block: LectureBlock, other: LanguagePack | null): string[] 
     if (block.repeat && block.examples.length === 0) errors.push('đọc theo cần ít nhất một ví dụ')
     const firstZh = block.examples[0]?.zh.trim() ?? ''
     // Korean: one Hangul letter or block, whose strokes the app makes (hangulStrokes.ts)
-    if (block.strokes && other && !(Array.from(firstZh).length === 1 && /\p{Script=Hangul}/u.test(firstZh))) errors.push('cách viết cần ví dụ đầu đúng một chữ cái hoặc một khối Hangul')
+    if (block.strokes && other && !isHangulWritable(firstZh)) errors.push('cách viết cần ví dụ đầu đúng một chữ cái hoặc một khối Hangul')
     else if (block.strokes && !other && hanCount(firstZh) !== 1) errors.push('cách viết cần ví dụ đầu đúng một chữ Hán')
   } else {
     const { question, listen } = block

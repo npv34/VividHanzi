@@ -46,6 +46,8 @@ describe('canWrite', () => {
     const apple = word('사과', 'quả táo')
     expect(canWrite(apple, readRight(apple, 1))).toBe(true)
     expect(getCharactersToTeach(apple, createEmptyProgress())).toEqual(['사', '과'])
+    const letter = word('ㄱ', 'the letter g')
+    expect(canWrite(letter, readRight(letter, 1))).toBe(true)
     const spaced = word('안녕 하세요', 'chào')
     expect(canWrite(spaced, readRight(spaced, 1))).toBe(false)
   })

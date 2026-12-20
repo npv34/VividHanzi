@@ -114,7 +114,7 @@ function parseBlock(raw: unknown, language: ContentLanguage): DraftBlock | null 
       examples,
       repeat: block.repeat === true && examples.length > 0,
       // One character to show the strokes of: a Chinese one, or a Hangul letter or block
-      strokes: block.strokes === true && Array.from(first).length === 1 && (korean ? hangulCount(first) === 1 : hanCount(first) === 1),
+      strokes: block.strokes === true && Array.from(first).length === 1 && (korean ? /^[\u3131-\u3163\uac00-\ud7a3]$/u.test(first) : hanCount(first) === 1),
     }
   }
   if (block.type === 'ask') {
