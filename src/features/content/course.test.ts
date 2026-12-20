@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyCourse, newLessonId, parseCourseContent, validateCourse, validateCourseLocated, type CourseContent, type LessonContent } from './course.ts'
+import { courseLanguage, emptyCourse, newLessonId, parseCourseContent, validateCourse, validateCourseLocated, type CourseContent, type LessonContent } from './course.ts'
 import { emptyReading } from './reading.ts'
 
 function lesson(id: string, extra: Partial<LessonContent> = {}): LessonContent {
@@ -212,5 +212,23 @@ describe('newLessonId', () => {
       expect(seen.has(id)).toBe(false)
       seen.add(id)
     }
+  })
+})
+
+describe('course language', () => {
+  it('defaults to zh when unset and keeps a known one', () => {
+    const plain = parseCourseContent(JSON.parse(JSON.stringify(course())))!
+    expect('language' in plain).toBe(false)
+    expect(courseLanguage(plain)).toBe('zh')
+    const zh = parseCourseContent({ ...JSON.parse(JSON.stringify(course())), language: 'zh' })!
+    expect(zh.language).toBe('zh')
+    expect(parseCourseContent(JSON.parse(JSON.stringify(zh)))).toEqual(zh)
+  })
+  it('skips a course in a language this app does not know', () => {
+    expect(parseCourseContent({ ...JSON.parse(JSON.stringify(course())), language: 'ko' })).toBeNull()
+  })
+  it('still reports Chinese pinyin problems word for word', () => {
+    const bad = lesson('l1', { sentences: [{ words: [{ text: '你好', pinyin: 'nǐ' }], translation: { vi: 'Xin chào.' } }] })
+    expect(validateCourse(course(bad)).errors.some((e) => e.includes('"你好" có 2 chữ Hán nhưng pinyin có 1 âm tiết'))).toBe(true)
   })
 })
