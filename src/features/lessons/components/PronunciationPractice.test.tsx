@@ -148,6 +148,12 @@ describe('PronunciationPractice', () => {
     expect(view.container.querySelector('[data-record-ring]')).toHaveStyle({ animationDuration: '15000ms' })
   })
 
+  it('lets a tap through the ring to the Stop button under it', () => {
+    const view = render(<PronunciationPractice sentence={sentence} rec={rec('recording')} />)
+    // The ring is drawn over the button: taps that land on it must reach Stop (it did not on phones)
+    expect(view.container.querySelector('[data-record-ring]')!.closest('svg')).toHaveClass('pointer-events-none')
+  })
+
   it('a new recording does not show the old verdict while it is checked', async () => {
     fake.score.mockResolvedValueOnce(scored(syl('四', 4, 1, 0.02))).mockReturnValueOnce(new Promise(() => {}))
     const view = render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)

@@ -15,7 +15,7 @@ vi.mock('../../account/supabase.ts', async (original) => ({
   getSupabaseConfig: () => ({ url: 'u', publishableKey: 'k' }),
   loadSupabaseClient: () => Promise.resolve({ functions: { invoke: async () => ({ data: { enabled: true, remaining: 5 }, error: null }) } }),
 }))
-const recorder = vi.hoisted(() => ({ startRecording: vi.fn(async () => ({ stop: async () => new Blob(['a']) })) }))
+const recorder = vi.hoisted(() => ({ startRecording: vi.fn(async () => ({ stop: async () => new Blob(['a']), ended: new Promise<Blob>(() => {}) })) }))
 vi.mock('../../speech/recorder.ts', () => ({ ...recorder, canRecord: () => true }))
 
 type Utterance = { text: string; lang: string; rate: number; onstart?: (e: object) => void; onend?: (e: object) => void; onerror?: (e: object) => void; onboundary?: (e: object) => void }

@@ -5,7 +5,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import type { StudyItem } from '../../dictionary/studyItem.ts'
 import { IntroStep } from './IntroStep.tsx'
 
-const recorder = vi.hoisted(() => ({ startRecording: vi.fn(async () => ({ stop: async () => new Blob(['a']) })) }))
+const recorder = vi.hoisted(() => ({ startRecording: vi.fn(async () => ({ stop: async () => new Blob(['a']), ended: new Promise<Blob>(() => {}) })) }))
 vi.mock('../../speech/recorder.ts', () => ({ ...recorder, canRecord: () => true }))
 const tones = vi.hoisted(() => ({ calls: [] as { word?: boolean; text: string; pinyin?: string; readyTip?: string }[] }))
 vi.mock('./PronunciationPractice.tsx', () => ({

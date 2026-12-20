@@ -38,6 +38,13 @@ export function useVoiceRecording(beforeRecord?: () => void) {
       if (left.current) return void started.stop()
       recording.current = started
       setPhase('recording')
+      // Stopped by itself at the longest recording (when Stop was tapped, stop() below has done this already)
+      void started.ended.then((recorded) => {
+        if (left.current || recording.current !== started) return
+        recording.current = undefined
+        setPhase('idle')
+        setBlob(recorded)
+      })
     } catch {
       if (left.current) return
       setMicBlocked(true)
