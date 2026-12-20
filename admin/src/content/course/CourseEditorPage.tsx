@@ -360,11 +360,9 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
       <Button variant="secondary" disabled={!canEdit || busy || building} onClick={() => void run(false)}>
         {text.topicSet.save}
       </Button>
-      {chinese && (
-        <Button variant="secondary" disabled={!canEdit || aiBusy || busy || building} onClick={() => void openComplete()}>
-          {text.course.complete.button}
-        </Button>
-      )}
+      <Button variant="secondary" disabled={!canEdit || aiBusy || busy || building} onClick={() => void openComplete()}>
+        {text.course.complete.button}
+      </Button>
       <Button variant="primary" disabled={!canEdit || !canSubmit || building || rebuilding !== null} onClick={() => void run(true)}>
         {text.topicSet.submit}
       </Button>
