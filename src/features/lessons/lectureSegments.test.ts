@@ -67,3 +67,10 @@ describe('wordRange', () => {
     expect(wordRange(segment, 99)).toBeUndefined()
   })
 })
+
+describe('Korean lectures', () => {
+  it('reads a Korean example and the Korean in the talk with the Korean voice', () => {
+    const block = { type: 'say' as const, text: { vi: 'Từ 사과 nghĩa là táo.' }, examples: [{ zh: '사과', pinyin: '', meaning: { vi: 'quả táo' } }] }
+    expect(lectureSegments(block, 'vi').map((s) => `${s.lang}:${s.text}`)).toEqual(['vi:Từ', 'ko:사과', 'vi:nghĩa là táo.', 'ko:사과', 'vi:quả táo', 'ko:사과'])
+  })
+})

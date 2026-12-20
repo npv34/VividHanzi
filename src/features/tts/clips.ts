@@ -32,7 +32,8 @@ function lectureClips(blocks: readonly LectureBlock[]): Clip[] {
     if (block.type === 'ask') return block.listen ? both(block.listen) : []
     // Read by the teacher (Vietnamese and Chinese pieces); an example's buttons read it again, normal and slow
     return [
-      ...lectureSegments(block, 'vi').map((s): Clip => ({ lang: s.lang, text: s.text, role: s.lang === 'vi' ? 'vi' : 'zh', slow: false })),
+      // Korean has no files yet: the device reads it
+      ...lectureSegments(block, 'vi').flatMap((s): Clip[] => (s.lang === 'ko' ? [] : [{ lang: s.lang, text: s.text, role: s.lang === 'vi' ? 'vi' : 'zh', slow: false }])),
       ...block.examples.flatMap((e) => (HAN.test(e.zh) ? both(e.zh) : [])),
     ]
   })

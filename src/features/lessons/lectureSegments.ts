@@ -2,10 +2,11 @@ import type { SayBlock } from '../content/lecture.ts'
 import { pickLocalizedWithLanguage } from '../content/localized.ts'
 import type { ContentLanguage, LocalizedText } from '../content/types.ts'
 import { SLOW_RATE } from '../speech/speech.ts'
+import { HANGUL, STUDY_TEXT } from '../../languages/script.ts'
 
 /** One thing the teacher reads in one voice, and where it stands on screen. */
 export interface LectureSegment {
-  lang: 'vi' | 'zh'
+  lang: 'vi' | 'zh' | 'ko'
   text: string
   rate?: number
   /** Index of the example; none for the talk. */
@@ -15,9 +16,8 @@ export interface LectureSegment {
   at: number
 }
 
-const HAN = /\p{Script=Han}/u
-// With the mark that ends it: the voice needs a ？ to ask
-const CHINESE_RUN = /\p{Script=Han}+(?:[\s，。、！？；：,.!?;:…]+\p{Script=Han}+)*[，。、！？；：,.!?;:…]*/gu
+// With the mark that ends it: the voice needs a ？ to ask. Hangul runs are Korean (a Korean course's lecture)
+const CHINESE_RUN = /\p{Script=Han}+(?:[\s，。、！？；：,.!?;:…]+\p{Script=Han}+)*[，。、！？；：,.!?;:…]*|\p{Script=Hangul}+(?:[\s,.!?;:…]+\p{Script=Hangul}+)*[.!?…]*/gu
 const LEADING_MARKS = /^(?:[\p{P}\p{Extended_Pictographic}\s]|️|‍)+/u
 const TRAILING_OPENERS = /(?:[\p{Ps}\p{Pi}\p{Extended_Pictographic}"'\s]|️|‍)+$/u
 
@@ -34,7 +34,7 @@ function splitVoices(text: string): Piece[] {
   let end = 0
   for (const { 0: run, index } of text.matchAll(CHINESE_RUN)) {
     vietnamese(end, index)
-    pieces.push({ lang: 'zh', text: run, at: index })
+    pieces.push({ lang: HANGUL.test(run) ? 'ko' : 'zh', text: run, at: index })
     end = index + run.length
   }
   vietnamese(end, text.length)
@@ -51,8 +51,8 @@ export function lectureSegments(block: SayBlock, language: ContentLanguage): Lec
   return [
     ...readable(block.text).map((piece) => ({ ...piece, part: 'text' as const })),
     ...block.examples.flatMap(({ zh, meaning, note }, example): LectureSegment[] => {
-      if (!HAN.test(zh)) return []
-      const sample = { lang: 'zh', text: zh, example, part: 'zh', at: 0 } as const
+      if (!STUDY_TEXT.test(zh)) return []
+      const sample = { lang: HANGUL.test(zh) ? 'ko' : 'zh', text: zh, example, part: 'zh', at: 0 } as const
       const told = note ? { text: note, part: 'note' as const } : { text: meaning, part: 'meaning' as const }
       return [sample, ...readable(told.text).map((piece) => ({ ...piece, example, part: told.part })), { ...sample, rate: SLOW_RATE }]
     }),

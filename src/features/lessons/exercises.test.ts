@@ -163,3 +163,15 @@ describe('buildPictureChoice', () => {
     expect(isChoiceCorrect(ex, cat)).toBe(false)
   })
 })
+
+describe('Korean sentences', () => {
+  it('fills a Korean blank, with distractors from the other Hangul words', () => {
+    const exercise = buildFillBlank(sentence(['사과를', '먹어요', '.'], 0), ['먹어요', '배를', '물을', '.'], seededRandom(1))
+    expect(exercise && exercise.type === 'fill-blank' && exercise.answer).toBe('사과를')
+    expect(exercise && exercise.type === 'fill-blank' && [...exercise.options].sort()).toEqual(['물을', '배를', '사과를', '먹어요'].sort())
+  })
+  it('orders the Hangul words of a sentence, not its punctuation', () => {
+    const exercise = order(sentence(['사과를', '먹어요', '.']))
+    expect([...exercise.tiles].sort()).toEqual(['먹어요', '사과를'])
+  })
+})
