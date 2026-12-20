@@ -1,7 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { CourseContent } from '../../../../src/features/content/course.ts'
 import type { StudyItemId } from '../../../../src/features/dictionary/studyItem.ts'
-import { AiFillError, aiErrorMessage, callAiFill, callContentReview, callQuestions } from '../../ai/aiApi.ts'
+import { AiFillError, aiErrorMessage, callAiFill, callContentReview, callLecture, callQuestions } from '../../ai/aiApi.ts'
+import type { LessonContent } from '../../../../src/features/content/course.ts'
+import type { LectureDraftRequest } from '../../../../supabase/functions/ai-fill/lecture.ts'
+import type { BookSource } from './bookSource.ts'
+import { lectureRequest, toLectureBlocks } from './lectureDraft.ts'
+import { addedNote, mergeMissing, type PartId } from './missingParts.ts'
 import { chunkItems, courseBlanks } from '../../ai/aiFill.ts'
 import { runContentReview } from '../../ai/contentReview.ts'
 import { labelFor, loadReviews, saveReviews } from '../../ai/grammarReview.ts'
@@ -19,7 +24,18 @@ import { courseLanguage } from '../../../../src/features/content/course.ts'
 
 export interface StepDeps {
   client: SupabaseClient
-  plan: CompletionPlan
+  /** The plan as it is now: runCompletion plans again after the missing parts are filled. */
+  plan: () => CompletionPlan
+  /** The course's PDF the teacher picked, if any. */
+  book: BookSource | null
+  /** A lesson written by the AI from what it has (no book); `id` is the lesson's. */
+  composeLesson: (lesson: LessonContent, need: PartId[]) => Promise<{ lesson: LessonContent; review: ReviewItem[] }>
+  /** A lesson built again from its pages in the book. */
+  buildFromBook: (lesson: LessonContent, range: { from: number; to: number }) => Promise<{ lesson: LessonContent; review: ReviewItem[] }>
+  /** Keeps review items for the teacher (the import reviews). */
+  addReviews: (items: ReviewItem[]) => void
+  /** What the AI is asked for the lesson's lecture. */
+  lectureFor: (lesson: LessonContent) => LectureDraftRequest
   signal: AbortSignal
   course: () => CourseContent
   courseRow: () => ContentRow
@@ -66,12 +82,68 @@ const reason = (error: unknown) => {
 
 /** The six steps of "AI completes the course"; each works from the course as it is when it starts. */
 export function completionSteps(d: StepDeps): CompletionSteps {
-  const { client, plan, signal } = d
+  const { client, signal } = d
+  const lessonNow = (id: string) => d.course().chapters.flatMap((c) => c.lessons).find((l) => l.id === id)
   // Notes written by step 3 of this run count as listed: the person ticked for "the notes AI writes" too
   const created = new Set<string>()
   const notes = async () =>
     notesToSubmit(d.course(), await listContent(client, { kind: 'grammar' })).filter((r) => d.listed.has(r.id) || created.has(r.slug))
   return {
+    parts: () =>
+      track(async (r) => {
+        const todo = d.plan().partLessons
+        for (const [i, { lessonId, need }] of todo.entries()) {
+          if (signal.aborted) return void (r.stopped = true)
+          const lesson = lessonNow(lessonId)
+          if (!lesson) continue
+          const range = d.book?.ranges.get(lessonId)
+          try {
+            const made = range ? await d.buildFromBook(lesson, range) : await d.composeLesson(lesson, need)
+            let added: PartId[] = []
+            // Merged into the lesson as it is at save time: whatever the teacher filled meanwhile stays
+            await d.saveNow((course) => {
+              const now = course.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId)
+              if (!now) return course
+              const merged = mergeMissing(now, made.lesson, need)
+              added = merged.added
+              return added.length > 0 ? updateLesson(course, merged.lesson) : course
+            })
+            if (added.length > 0) {
+              // Grammar is not merged, so neither are its review items
+              const kept = made.review.filter((item) => item.kind !== 'unmatched_grammar').map((item) => ({ ...item, lessonId }))
+              d.addReviews([...kept, { lessonId, kind: 'ai_problem', detail: addedNote(added, range !== undefined) }])
+              r.done++
+            }
+          } catch (error) {
+            skipOrThrow(error, r.failed, lesson.title.vi)
+          }
+          d.onProgress(i + 1, todo.length)
+        }
+      }),
+    lecture: () =>
+      track(async (r) => {
+        const todo = d.plan().lectureLessons
+        for (const [i, lessonId] of todo.entries()) {
+          if (signal.aborted) return void (r.stopped = true)
+          const lesson = lessonNow(lessonId)
+          if (lesson && !lesson.lecture?.length) {
+            try {
+              const blocks = toLectureBlocks(await callLecture(client, lectureRequest(d.lectureFor(lesson))))
+              let saved = false
+              await d.saveNow((course) => {
+                const now = course.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId)
+                if (!now || now.lecture?.length || blocks.length === 0) return course
+                saved = true
+                return updateLesson(course, { ...now, lecture: blocks })
+              })
+              if (saved) r.done++
+            } catch (error) {
+              skipOrThrow(error, r.failed, lesson.title.vi)
+            }
+          }
+          d.onProgress(i + 1, todo.length)
+        }
+      }),
     fill: () =>
       track(async (r) => {
         const batches = chunkItems(courseBlanks(d.course(), d.hanziOf))
@@ -90,6 +162,7 @@ export function completionSteps(d: StepDeps): CompletionSteps {
       }),
     pinyin: () =>
       track(async (r) => {
+        const plan = d.plan()
         const total = pinyinTargets(d.course(), plan.pinyinItems).asks.length
         const saved = await d.fixPinyin(plan.pinyinItems, (n) => d.onProgress((r.done = n), total), {
           signal,
@@ -100,7 +173,8 @@ export function completionSteps(d: StepDeps): CompletionSteps {
       }),
     grammar: () =>
       track(async (r) => {
-        for (const point of plan.grammarPoints) {
+        const { grammarPoints } = d.plan()
+        for (const point of grammarPoints) {
           if (signal.aborted) return void (r.stopped = true)
           try {
             const slug = await d.writeNote(point.items)
@@ -110,12 +184,13 @@ export function completionSteps(d: StepDeps): CompletionSteps {
           } catch (error) {
             skipOrThrow(error, r.failed, point.detail)
           }
-          d.onProgress(r.done + r.failed.length, plan.grammarPoints.length)
+          d.onProgress(r.done + r.failed.length, grammarPoints.length)
         }
       }),
     questions: () =>
       track(async (r) => {
-        for (const lessonId of plan.questionLessons) {
+        const { questionLessons } = d.plan()
+        for (const lessonId of questionLessons) {
           if (signal.aborted) return void (r.stopped = true)
           const lesson = d.course().chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId)
           const request = lesson && questionsRequest(lesson)
@@ -131,7 +206,7 @@ export function completionSteps(d: StepDeps): CompletionSteps {
           } catch (error) {
             skipOrThrow(error, r.failed, lesson.title.vi)
           }
-          d.onProgress(r.done + r.failed.length, plan.questionLessons.length)
+          d.onProgress(r.done + r.failed.length, questionLessons.length)
         }
       }),
     review: () =>

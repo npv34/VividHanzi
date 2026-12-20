@@ -5,13 +5,17 @@ import { Dialog } from '../../components/Dialog.tsx'
 import { text } from '../../text.ts'
 import { contentTitle, type ContentRow } from '../contentApi.ts'
 import { HandledNotes } from '../ReviewNote.tsx'
-import type { CompletionPlan } from './aiComplete.ts'
+import type { CompletionPlan, PartsChoice } from './aiComplete.ts'
+import { PART_IDS, type PartId } from './missingParts.ts'
 import { ORDER, type CompletionReport, type StepId } from './runCompletion.ts'
 
 export type CompletePhase =
   | { state: 'confirm' }
   | { state: 'running'; step: StepId | null; progress: [number, number] | null }
   | { state: 'done'; report: CompletionReport }
+
+/** What the chosen PDF gives: lessons from the book, lessons the AI writes, pages still to recognise. */
+export type BookInfo = { fromBook: number; composed: number; scannedPages: number; known: boolean } | { error: string }
 
 type Props = {
   course: ContentRow
@@ -24,6 +28,11 @@ type Props = {
   limit: number | null
   source: string
   phase: CompletePhase
+  /** Lessons lacking each part (whatever is ticked). */
+  missing: Record<PartId | 'lecture', number>
+  choice: PartsChoice
+  onChoice: (choice: PartsChoice) => void
+  onFile: (file: File | null) => Promise<BookInfo>
   onStart: (courseSource: string, noteSource: string) => void
   onStop: () => void
   onClose: () => void
@@ -33,7 +42,7 @@ const t = text.course.complete
 const inputClasses = 'rounded-xl border border-line bg-surface px-3 py-2'
 
 /** Confirm, follow and report "AI completes the course". The rights box is the person's own tick. */
-export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, pendingReviews, limit, source, phase, onStart, onStop, onClose }: Props) {
+export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, pendingReviews, limit, source, phase, missing, choice, onChoice, onFile, onStart, onStop, onClose }: Props) {
   const id = useId()
   const [courseSource, setCourseSource] = useState(source)
   const [noteSource, setNoteSource] = useState<string>(text.bulk.defaultSource)
@@ -43,6 +52,8 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
   const toHandle = [course, ...notes]
   // Same "nothing to do" as runCompletion: those steps never run
   const amount: Record<StepId, number | null> = {
+    parts: plan.partLessons.length,
+    lecture: plan.lectureLessons.length,
     fill: chunkItems(plan.blanks).length,
     pinyin: plan.pinyinBatches,
     grammar: plan.grammarPoints.length,
@@ -52,6 +63,14 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
   }
   const needed = (s: StepId) => amount[s] !== 0
   const countOf = (s: StepId) => t.counts[s](amount[s] ?? (s === 'review' ? pendingReviews : notes.length))
+
+  const [book, setBook] = useState<BookInfo | 'reading' | null>(null)
+  const chooseFile = async (file: File | null) => {
+    setBook(file ? 'reading' : null)
+    const info = await onFile(file)
+    if (file) setBook(info)
+  }
+  const togglePart = (part: PartId, on: boolean) => onChoice({ ...choice, parts: PART_IDS.filter((p) => (p === part ? on : choice.parts.includes(p))) })
 
   const running = phase.state === 'running'
   // The button that had focus goes away when the phase changes: keep focus in the dialog
@@ -125,6 +144,43 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
         </div>
       ) : (
         <div className="flex flex-col gap-3">
+          <fieldset className="flex flex-col gap-1">
+            <legend className="text-sm font-medium">{t.partsLegend}</legend>
+            {PART_IDS.filter((part) => missing[part] > 0).map((part) => (
+              <label key={part} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={choice.parts.includes(part)} onChange={(e) => togglePart(part, e.target.checked)} />
+                {t.part[part](missing[part])}
+              </label>
+            ))}
+            {missing.lecture > 0 && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={choice.lecture} onChange={(e) => onChoice({ ...choice, lecture: e.target.checked })} />
+                {t.part.lecture(missing.lecture)}
+              </label>
+            )}
+          </fieldset>
+          {plan.partLessons.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor={`${id}-book`} className="text-sm font-medium">
+                {t.bookFile}
+              </label>
+              <input id={`${id}-book`} type="file" accept="application/pdf" onChange={(e) => void chooseFile(e.target.files?.[0] ?? null)} />
+              <p className="text-sm text-muted" role="status">
+                {book === null
+                  ? t.bookHint
+                  : book === 'reading'
+                    ? t.bookReading
+                    : 'error' in book
+                      ? book.error
+                      : (
+                          <>
+                            <span>{book.known ? t.bookSplit(book.fromBook, book.composed) : t.bookUnknown}</span>
+                            {book.scannedPages > 0 && <span> {t.bookScan(book.scannedPages)}</span>}
+                          </>
+                        )}
+              </p>
+            </div>
+          )}
           <p>{ORDER.filter(needed).map(countOf).join(' · ')}</p>
           <p>
             {t.estimate(estimate)}

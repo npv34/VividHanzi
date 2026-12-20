@@ -278,7 +278,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
   }
 
   const ai = useCourseAi({
-    client, latest, rowRef, saveNow, attach, markSeen, reviews, seen, dictionary, grammarNotes, setGrammarNotes, toast,
+    client, latest, rowRef, saveNow, attach, markSeen, refreshReviews, reviews, seen, dictionary, grammarNotes, setGrammarNotes, toast,
     onCourseSent: (saved) => {
       rowRef.current = saved
       sourceRef.current = saved.source
@@ -565,6 +565,10 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
           limit={complete.limit}
           source={source}
           phase={complete.phase}
+          missing={complete.missing}
+          choice={complete.choice}
+          onChoice={ai.chooseParts}
+          onFile={ai.chooseBook}
           onStart={(courseSource, noteSource) => void startComplete(complete.plan, complete.notes, courseSource, noteSource)}
           onStop={ai.stopComplete}
           onClose={ai.closeComplete}

@@ -1,7 +1,7 @@
 import { AiFillError, aiErrorMessage } from '../../ai/aiApi.ts'
 import type { CompletionPlan } from './aiComplete.ts'
 
-export type StepId = 'fill' | 'pinyin' | 'grammar' | 'questions' | 'review' | 'submit'
+export type StepId = 'parts' | 'lecture' | 'fill' | 'pinyin' | 'grammar' | 'questions' | 'review' | 'submit'
 export interface StepResult {
   done: number
   failed: { name: string; reason: string }[]
@@ -10,6 +10,8 @@ export interface StepResult {
 }
 /** Each function saves what it did itself; it throws to stop the whole run. */
 export interface CompletionSteps {
+  parts(): Promise<StepResult>
+  lecture(): Promise<StepResult>
   fill(): Promise<StepResult>
   pinyin(): Promise<StepResult>
   grammar(): Promise<StepResult>
@@ -25,21 +27,30 @@ export interface CompletionReport {
   missingDialogue: { lessonId: string; title: string }[]
 }
 
-export const ORDER: StepId[] = ['fill', 'pinyin', 'grammar', 'questions', 'review', 'submit']
+export const ORDER: StepId[] = ['parts', 'lecture', 'fill', 'pinyin', 'grammar', 'questions', 'review', 'submit']
 
 export async function runCompletion(
   steps: CompletionSteps,
   plan: CompletionPlan,
-  opts: { signal: AbortSignal; onStep: (id: StepId) => void; missingDialogue: CompletionPlan['missingDialogue'] },
+  opts: {
+    signal: AbortSignal
+    onStep: (id: StepId) => void
+    missingDialogue: CompletionPlan['missingDialogue']
+    /** The plan for the course as it is now: after `parts` and `lecture`, the later steps also cover what they added. */
+    replan?: () => CompletionPlan
+  },
 ): Promise<CompletionReport> {
-  const nothingToDo: Record<StepId, boolean> = {
-    fill: plan.blanks.length === 0,
-    pinyin: plan.pinyinBatches === 0,
-    grammar: plan.grammarPoints.length === 0,
-    questions: plan.questionLessons.length === 0,
-    review: false,
-    submit: false,
-  }
+  const nothingToDo = (id: StepId): boolean =>
+    ({
+      parts: plan.partLessons.length === 0,
+      lecture: plan.lectureLessons.length === 0,
+      fill: plan.blanks.length === 0,
+      pinyin: plan.pinyinBatches === 0,
+      grammar: plan.grammarPoints.length === 0,
+      questions: plan.questionLessons.length === 0,
+      review: false,
+      submit: false,
+    })[id]
   const report: CompletionReport = { steps: [], stoppedBy: null, missingDialogue: opts.missingDialogue }
   for (const id of ORDER) {
     if (report.stoppedBy) {
@@ -51,7 +62,8 @@ export async function runCompletion(
       report.steps.push({ id, state: 'not_run' })
       continue
     }
-    if (nothingToDo[id]) {
+    if (id === 'fill' && opts.replan && (plan.partLessons.length > 0 || plan.lectureLessons.length > 0)) plan = opts.replan()
+    if (nothingToDo(id)) {
       report.steps.push({ id, state: 'skipped' })
       continue
     }
@@ -73,5 +85,7 @@ export async function runCompletion(
       }
     }
   }
+  // Lessons given a dialogue in this run no longer lack one
+  if (opts.replan && report.steps.some((s) => s.id === 'parts' && s.state !== 'skipped')) report.missingDialogue = opts.replan().missingDialogue
   return report
 }

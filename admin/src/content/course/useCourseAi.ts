@@ -1,19 +1,26 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { CourseContent } from '../../../../src/features/content/course.ts'
+import { courseLanguage, type CourseContent, type LessonContent } from '../../../../src/features/content/course.ts'
+import { useDictionaryStore } from '../../../../src/features/dictionary/dictionaryContext.ts'
 import { grammarPoints } from '../../../../src/data/grammar.ts'
 import type { useDictionary } from '../../../../src/features/dictionary/dictionaryContext.ts'
 import { getStudyItem } from '../../../../src/features/dictionary/studyItem.ts'
 import { PINYIN_MAX_ITEMS } from '../../../../supabase/functions/ai-fill/reviewFixes.ts'
 import { applyCourseFill } from '../../ai/aiFill.ts'
-import { AiFillError, aiErrorMessage, callGrammarNote, callPinyin, getAiDailyLimit } from '../../ai/aiApi.ts'
+import { AiFillError, aiErrorMessage, callCourseLesson, callGrammarNote, callPinyin, getAiDailyLimit } from '../../ai/aiApi.ts'
 import { labelFor, loadReviews } from '../../ai/grammarReview.ts'
 import type { useToast } from '../../components/toastContext.ts'
 import { AdminApiError } from '../../lib/apiError.ts'
 import { text } from '../../text.ts'
 import { createContent, listContent, type ContentRow } from '../contentApi.ts'
-import { estimateCalls, notesToSubmit, planCompletion, type CompletionPlan } from './aiComplete.ts'
-import type { CompletePhase } from './AiCompleteDialog.tsx'
+import { loadAnnotate } from '../reading/pinyinEngine.ts'
+import { ALL_PARTS, estimateCalls, notesToSubmit, planCompletion, type CompletionPlan, type PartsChoice } from './aiComplete.ts'
+import type { BookInfo, CompletePhase } from './AiCompleteDialog.tsx'
+import { openBookSource, type BookSource } from './bookSource.ts'
+import { composeBrief, PART_IDS, type PartId } from './missingParts.ts'
+import { assembleKoreanLesson, assembleLesson } from './pdfImport/buildLesson.ts'
+import { listRecords, saveRecord } from './pdfImport/importRecord.ts'
+import { buildOneLesson } from './pdfImport/useLessonBuilder.ts'
 import { completionSteps } from './completionSteps.ts'
 import type { ReviewItem } from './pdfImport/buildLesson.ts'
 import { reviewKey } from './pdfImport/importRecord.ts'
@@ -35,6 +42,8 @@ export interface CourseAiDeps {
   /** Adds a grammar slug to the items' lessons and saves; false when the save failed */
   attach: (slug: string, items: ReviewItem[]) => Promise<boolean>
   markSeen: (items: ReviewItem[]) => void
+  /** Reads the import reviews again (the run adds some). */
+  refreshReviews: () => void
   reviews: ReviewItem[]
   seen: ReadonlySet<string>
   dictionary: ReturnType<typeof useDictionary>
@@ -46,17 +55,44 @@ export interface CourseAiDeps {
 }
 
 /** The course page's AI runs: notes for grammar points, pinyin fixes, blank filling and "AI completes the course". One at a time (`aiBusy`). */
-export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen, reviews, seen, dictionary, grammarNotes, setGrammarNotes, toast, onCourseSent }: CourseAiDeps) {
+// Review items of lessons the run supplemented, kept with the PDF imports' (see useImportReviews)
+const AI_RECORD = 'ai-complete'
+
+type Complete = {
+  plan: CompletionPlan
+  notes: ContentRow[]
+  estimate: number
+  pendingReviews: number
+  pendingNotes: number
+  limit: number | null
+  choice: PartsChoice
+  missing: Record<PartId | 'lecture', number>
+  phase: CompletePhase
+}
+
+export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen, refreshReviews, reviews, seen, dictionary, grammarNotes, setGrammarNotes, toast, onCourseSent }: CourseAiDeps) {
+  const store = useDictionaryStore()
   // The run lives here, not in the checks: hiding the last point unmounts that section
   const [aiGrammarProgress, setAiGrammarProgress] = useState<string | null>(null)
   const writing = aiGrammarProgress !== null
   const [pinyinRunning, setPinyinRunning] = useState(false)
   const [fillRunning, setFillRunning] = useState(false)
-  const [complete, setComplete] = useState<{ plan: CompletionPlan; notes: ContentRow[]; estimate: number; pendingReviews: number; limit: number | null; phase: CompletePhase } | null>(null)
+  const [complete, setComplete] = useState<Complete | null>(null)
+  const book = useRef<BookSource | null>(null)
+  const closeBook = () => {
+    void book.current?.close()
+    book.current = null
+  }
   const completing = complete?.phase.state === 'running'
   const stopComplete = useRef<AbortController | null>(null)
   // Leaving the page (in-app navigation) must not leave a hidden run saving and submitting
-  useEffect(() => () => stopComplete.current?.abort(), [])
+  useEffect(
+    () => () => {
+      stopComplete.current?.abort()
+      closeBook()
+    },
+    [], // eslint-disable-line react-hooks/exhaustive-deps -- unmount only
+  )
   const aiBusy = writing || pinyinRunning || fillRunning || completing
   const warnOnLeave = writing || completing
   useEffect(() => {
@@ -158,6 +194,11 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
   }
 
   const hanziOf = (itemId: Parameters<typeof getStudyItem>[1]) => getStudyItem(dictionary, itemId)?.entry.hanzi
+  // The reviews as saved now: the run adds some, and the hook's copy is from the last render
+  const freshPlan = (choice: PartsChoice) => {
+    const records = listRecords(rowRef.current.id)
+    return planCompletion(latest.current, records.flatMap((r) => r.review), new Set(records.flatMap((r) => r.seen)), hanziOf, choice)
+  }
   const openComplete = async () => {
     try {
       const plan = planCompletion(latest.current, reviews, seen, hanziOf)
@@ -166,19 +207,77 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
       const stored = loadReviews()
       const pendingNotes = notes.filter((n) => labelFor(n, stored).state === 'pending').length
       const estimate = estimateCalls(plan, pendingNotes)
-      setComplete({ plan, notes, estimate, pendingReviews: pendingNotes + plan.grammarPoints.length, limit, phase: { state: 'confirm' } })
+      const missing = {
+        ...Object.fromEntries(PART_IDS.map((part) => [part, plan.partLessons.filter((l) => l.need.includes(part)).length])),
+        lecture: plan.lectureLessons.length,
+      } as Record<PartId | 'lecture', number>
+      closeBook()
+      setComplete({ plan, notes, estimate, pendingReviews: pendingNotes + plan.grammarPoints.length, pendingNotes, limit, choice: ALL_PARTS, missing, phase: { state: 'confirm' } })
     } catch {
       toast.error(text.error)
     }
   }
+  const chooseParts = (choice: PartsChoice) =>
+    setComplete((c) => {
+      if (!c) return c
+      const plan = planCompletion(latest.current, reviews, seen, hanziOf, choice)
+      return { ...c, choice, plan, estimate: estimateCalls(plan, c.pendingNotes) }
+    })
+  const korean = () => courseLanguage(latest.current) === 'ko'
+  const chooseBook = async (file: File | null): Promise<BookInfo> => {
+    closeBook()
+    if (!file) return { fromBook: 0, composed: 0, scannedPages: 0, known: true }
+    try {
+      const source = await openBookSource(file, rowRef.current.id, korean() ? 'ko' : 'zh')
+      book.current = source
+      const lessons = complete?.plan.partLessons ?? []
+      const fromBook = lessons.filter((l) => source.ranges.has(l.lessonId)).length
+      return { fromBook, composed: lessons.length - fromBook, scannedPages: source.scanned ? source.unreadPages : 0, known: source.ranges.size > 0 }
+    } catch (error) {
+      console.error('Could not read the PDF', error)
+      return { error: text.pdfImport.unreadable }
+    }
+  }
+  const lessonWords = (lesson: LessonContent) => (korean() ? (lesson.vocab ?? []).map((w) => w.text) : lesson.words.flatMap((id) => hanziOf(id) ?? []))
+  const composeLesson = async (lesson: LessonContent, need: PartId[]) => {
+    const course = latest.current
+    const language = korean() ? 'ko' : 'zh'
+    const reply = await callCourseLesson(client, composeBrief(lesson, { level: course.level, need, words: lessonWords(lesson) }), lesson.title.vi, [], language, { compose: true })
+    const asked = { ...reply, title: { ...reply.title, vi: lesson.title.vi } }
+    return language === 'ko' ? assembleKoreanLesson(asked, lesson.id) : assembleLesson(asked, { id: lesson.id, store, annotate: await loadAnnotate() })
+  }
+  const buildFromBook = async (lesson: LessonContent, { from, to }: { from: number; to: number }) => {
+    const source = book.current!
+    const language = korean() ? 'ko' : 'zh'
+    return buildOneLesson(client, {
+      cleaned: await source.pagesFor(from, to), from, to, title: lesson.title.vi, grammar: [], id: lesson.id, store, language,
+      ...(language === 'zh' && { annotate: await loadAnnotate() }),
+      ...(source.koreanOnly && { koreanOnly: source.koreanOnly }),
+    })
+  }
+  const addReviews = (items: ReviewItem[]) => {
+    const contentId = rowRef.current.id
+    const own = listRecords(contentId).find((r) => r.fingerprint === AI_RECORD) ?? { fingerprint: AI_RECORD, outline: { chapters: [], skipped: [], pageCount: 0 }, built: {}, chapters: {}, review: [], seen: [] }
+    saveRecord(contentId, { ...own, review: [...own.review, ...items] })
+  }
+  const lectureFor = (lesson: LessonContent) => ({
+    title: lesson.title.vi,
+    brief: `Giảng từ mới và ngữ pháp của bài "${lesson.title.vi}"`,
+    words: lessonWords(lesson),
+    grammar: lesson.grammar.map((slug) => notesRef.current.find((n) => n.slug === slug)?.title || slug),
+    ...(korean() && { language: 'ko' as const }),
+  })
   const setPhase = (phase: CompletePhase) => setComplete((c) => c && { ...c, phase })
   const startComplete = async (plan: CompletionPlan, listed: ContentRow[], courseSource: string, noteSource: string) => {
     if (stopComplete.current) return // a second click before the re-render
     const controller = new AbortController()
     stopComplete.current = controller
     setPhase({ state: 'running', step: null, progress: null })
+    const choice = complete?.choice ?? ALL_PARTS
+    let current = plan
     const steps = completionSteps({
-      client, plan, signal: controller.signal, listed: new Set(listed.map((n) => n.id)), hanziOf, saveNow, applyAiFill, fixPinyin, writeNote, courseSource, noteSource,
+      client, plan: () => current, signal: controller.signal, listed: new Set(listed.map((n) => n.id)), hanziOf, saveNow, applyAiFill, fixPinyin, writeNote, courseSource, noteSource,
+      book: book.current, composeLesson, buildFromBook, addReviews, lectureFor,
       course: () => latest.current,
       courseRow: () => rowRef.current,
       onCourseSent,
@@ -188,8 +287,11 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
       signal: controller.signal,
       onStep: (step) => setPhase({ state: 'running', step, progress: null }),
       missingDialogue: plan.missingDialogue,
+      replan: () => (current = freshPlan(choice)),
     })
     stopComplete.current = null
+    closeBook()
+    refreshReviews()
     setPhase({ state: 'done', report })
   }
 
@@ -207,6 +309,11 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
     openComplete,
     startComplete,
     stopComplete: () => stopComplete.current?.abort(),
-    closeComplete: () => setComplete(null),
+    closeComplete: () => {
+      closeBook()
+      setComplete(null)
+    },
+    chooseParts,
+    chooseBook,
   }
 }

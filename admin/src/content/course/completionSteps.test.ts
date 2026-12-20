@@ -19,7 +19,12 @@ const course = {
 
 const deps = (client: StepDeps['client'], over: Partial<StepDeps> = {}): StepDeps => ({
   client,
-  plan: { blanks: [], pinyinItems: [], pinyinBatches: 0, grammarPoints: [], questionLessons: [], missingDialogue: [] } as CompletionPlan,
+  plan: () => ({ blanks: [], pinyinItems: [], pinyinBatches: 0, grammarPoints: [], questionLessons: [], missingDialogue: [], partLessons: [], lectureLessons: [] }),
+  book: null,
+  composeLesson: async () => { throw new Error('not expected') },
+  buildFromBook: async () => { throw new Error('not expected') },
+  addReviews: () => {},
+  lectureFor: () => ({ title: '', brief: 'b', words: [], grammar: [] }),
   signal: new AbortController().signal,
   course: () => course,
   courseRow: () => ({}) as ContentRow,
@@ -46,7 +51,7 @@ describe('completionSteps for a Korean course', () => {
     }) as never
     const turn = { sentences: [{ words: [{ text: '안녕' }], translation: { vi: 'Chào' } }] }
     const korean = { ...course, language: 'ko', chapters: [{ id: 'ch1', title: { vi: 'C' }, lessons: [{ id: 'l1', title: { vi: 'B' }, words: [], vocab: [{ text: '사과', meaning: { vi: '' } }], grammar: [], sentences: [], dialogue: { title: { words: [{ text: '인사' }], translation: { vi: 'x' } }, level: null, tags: [], paragraphs: [turn], questions: [], vocabulary: [] }, questions: [] }] }] } as unknown as CourseContent
-    const steps = completionSteps(deps(fake as never, { course: () => korean, plan: { blanks: [], pinyinItems: [], pinyinBatches: 0, grammarPoints: [], questionLessons: ['l1'], missingDialogue: [] } as unknown as CompletionPlan }))
+    const steps = completionSteps(deps(fake as never, { course: () => korean, plan: () => ({ blanks: [], pinyinItems: [], pinyinBatches: 0, grammarPoints: [], questionLessons: ['l1'], missingDialogue: [] }) as unknown as CompletionPlan }))
     await steps.fill()
     await steps.questions()
     expect(bodies.map((b) => [b.kind, b.language])).toEqual([['reading', 'ko'], ['questions', 'ko']])
@@ -153,25 +158,81 @@ describe('completionSteps review progress', () => {
 
 describe('completionSteps partial results', () => {
   it('attaches what was done to the error that stops a step', async () => {
-    const plan = { ...deps(createFakeSupabase()).plan, grammarPoints: [{ detail: 'A', items: [] }, { detail: 'B', items: [] }, { detail: 'C', items: [] }] } as CompletionPlan
+    const plan = { ...deps(createFakeSupabase()).plan(), grammarPoints: [{ detail: 'A', items: [] }, { detail: 'B', items: [] }, { detail: 'C', items: [] }] } as CompletionPlan
     let n = 0
     const writeNote = async () => {
       if (n++ === 0) return 'one'
       if (n === 2) throw new AiFillError('provider_error')
       throw new AiFillError('daily_limit')
     }
-    const error = await completionSteps(deps(createFakeSupabase(), { plan, writeNote })).grammar().catch((e) => e)
+    const error = await completionSteps(deps(createFakeSupabase(), { plan: () => plan, writeNote })).grammar().catch((e) => e)
     expect(error.code).toBe('daily_limit')
     expect(error.partial.done).toBe(1)
     expect(error.partial.failed.map((f: { name: string }) => f.name)).toEqual(['B'])
   })
 
   it('stops on a provider outside the allowed list instead of skipping the item', async () => {
-    const plan = { ...deps(createFakeSupabase()).plan, grammarPoints: [{ detail: 'A', items: [] }, { detail: 'B', items: [] }] } as CompletionPlan
+    const plan = { ...deps(createFakeSupabase()).plan(), grammarPoints: [{ detail: 'A', items: [] }, { detail: 'B', items: [] }] } as CompletionPlan
     const writeNote = async () => {
       throw new AiFillError('provider_not_allowed')
     }
-    const error = await completionSteps(deps(createFakeSupabase(), { plan, writeNote })).grammar().catch((e) => e)
+    const error = await completionSteps(deps(createFakeSupabase(), { plan: () => plan, writeNote })).grammar().catch((e) => e)
     expect(error.code).toBe('provider_not_allowed')
+  })
+})
+
+describe('completionSteps parts and lecture', () => {
+  const sentence = { words: [{ text: '好' }], translation: { vi: 'tốt' } }
+  const base = (over = {}) => ({ id: 'l1', title: { vi: 'B' }, words: [], grammar: [], sentences: [], dialogue: null, questions: [], ...over })
+  const withLesson = (lesson: object) => ({ ...course, chapters: [{ id: 'ch1', title: { vi: 'C' }, lessons: [lesson] }] }) as unknown as CourseContent
+  const partsPlan = (need: string[]) => ({ blanks: [], pinyinItems: [], pinyinBatches: 0, grammarPoints: [], questionLessons: [], missingDialogue: [], partLessons: [{ lessonId: 'l1', need }], lectureLessons: ['l1'] }) as unknown as CompletionPlan
+  const live = (start: CourseContent) => {
+    let now = start
+    return { course: () => now, saveNow: async (change: (c: CourseContent) => CourseContent) => void (now = change(now)) }
+  }
+
+  it('composes a lesson with no book, fills only what is still empty, and notes it', async () => {
+    const state = live(withLesson(base({ sentences: [sentence] })))
+    const composeLesson = vi.fn(async () => ({ lesson: base({ words: ['word:好'], sentences: [{ ...sentence, translation: { vi: 'khác' } }] }) as never, review: [{ lessonId: '', kind: 'missing_word' as const, detail: 'x' }, { lessonId: '', kind: 'unmatched_grammar' as const, detail: 'g' }] }))
+    const addReviews = vi.fn()
+    const steps = completionSteps(deps(createFakeSupabase() as never, { ...state, plan: () => partsPlan(['vocab', 'sentences']), book: null, composeLesson, addReviews }))
+    expect(await steps.parts()).toEqual({ done: 1, failed: [] })
+    const lesson = state.course().chapters[0]!.lessons[0]!
+    expect(lesson.words).toEqual(['word:好'])
+    expect(lesson.sentences[0]!.translation.vi).toBe('tốt')
+    expect(addReviews).toHaveBeenCalledWith([
+      { lessonId: 'l1', kind: 'missing_word', detail: 'x' },
+      { lessonId: 'l1', kind: 'ai_problem', detail: 'Bổ sung bởi AI (AI tự soạn, không theo sách): từ mới' },
+    ])
+  })
+
+  it('builds from the book when the lesson came from the chosen PDF', async () => {
+    const state = live(withLesson(base()))
+    const buildFromBook = vi.fn(async () => ({ lesson: base({ sentences: [sentence] }) as never, review: [] }))
+    const composeLesson = vi.fn()
+    const book = { ranges: new Map([['l1', { from: 3, to: 4 }]]) } as never
+    const addReviews = vi.fn()
+    await completionSteps(deps(createFakeSupabase() as never, { ...state, plan: () => partsPlan(['sentences']), book, buildFromBook, composeLesson, addReviews })).parts()
+    expect(buildFromBook).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1' }), { from: 3, to: 4 })
+    expect(composeLesson).not.toHaveBeenCalled()
+    expect(addReviews).toHaveBeenCalledWith([{ lessonId: 'l1', kind: 'ai_problem', detail: 'Bổ sung bởi AI (theo sách): câu mẫu' }])
+  })
+
+  it('stops the run on a stopping AI error', async () => {
+    const composeLesson = vi.fn(async () => { throw new AiFillError('daily_limit') })
+    const steps = completionSteps(deps(createFakeSupabase() as never, { ...live(withLesson(base())), plan: () => partsPlan(['vocab']), book: null, composeLesson, addReviews: vi.fn() }))
+    await expect(steps.parts()).rejects.toBeInstanceOf(AiFillError)
+  })
+
+  it('writes a lecture, unless the lesson got one meanwhile', async () => {
+    const fake = createFakeSupabase()
+    const state = live(withLesson(base()))
+    fake.functions.invoke = (async () => {
+      return { data: { blocks: [{ type: 'say', text: 'Chào', examples: [] }] }, error: null }
+    }) as never
+    const lectureFor = vi.fn(() => ({ title: 'B', brief: 'b', words: [], grammar: [] }))
+    expect(await completionSteps(deps(fake as never, { ...state, plan: () => partsPlan([]), lectureFor })).lecture()).toEqual({ done: 1, failed: [] })
+    expect(state.course().chapters[0]!.lessons[0]!.lecture).toEqual([{ type: 'say', text: { vi: 'Chào' }, examples: [] }])
+    expect(await completionSteps(deps(fake as never, { ...state, plan: () => partsPlan([]), lectureFor })).lecture()).toEqual({ done: 0, failed: [] })
   })
 })
