@@ -7,6 +7,7 @@ import { DEFAULT_SESSION_SIZE } from '../practice/session.ts'
 import type { ExerciseType } from '../practice/types.ts'
 import { HSK_LEVELS } from '../studySets/studySets.ts'
 import { isThemePreference, type ThemePreference } from './theme.ts'
+import { isLanguageCode, type LanguageCode } from '../../languages/index.ts'
 
 /** Session sizes that can be chosen in Settings. */
 export const SESSION_SIZE_OPTIONS = [5, 10, 20] as const
@@ -67,6 +68,8 @@ export interface Settings {
   meaningLanguage: MeaningLanguage
   /** Language of the app's interface texts; changing it reloads the page. */
   uiLanguage: UiLocale
+  /** The language being studied; unset follows the classes (see defaultStudyLanguage). */
+  studyLanguage?: LanguageCode
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -118,6 +121,7 @@ export function loadSettings(storage?: KeyValueStorage, languages: readonly stri
     meaningLanguage: saved.meaningLanguage === 'vi' || saved.meaningLanguage === 'en' ? saved.meaningLanguage : meaningLanguage,
     // Same browser-language default as the meaning language
     uiLanguage: saved.uiLanguage === 'vi' || saved.uiLanguage === 'en' ? saved.uiLanguage : meaningLanguage,
+    ...(isLanguageCode(saved.studyLanguage) && { studyLanguage: saved.studyLanguage }),
   }
 }
 

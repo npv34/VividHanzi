@@ -107,4 +107,12 @@ describe('uiLanguage', () => {
     expect(loadSettings(saved('en'), ['vi']).uiLanguage).toBe('en')
     expect(loadSettings(saved('fr'), ['vi']).uiLanguage).toBe('vi')
   })
+
+  it('keeps a known language being studied, and drops an unknown one', () => {
+    const storage = memoryStorage()
+    saveSettings({ ...DEFAULT_SETTINGS, studyLanguage: 'ko' }, storage)
+    expect(loadSettings(storage).studyLanguage).toBe('ko')
+    saveSettings({ ...DEFAULT_SETTINGS, studyLanguage: 'ja' as never }, storage)
+    expect('studyLanguage' in loadSettings(storage)).toBe(false)
+  })
 })

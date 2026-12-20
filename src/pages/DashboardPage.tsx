@@ -12,6 +12,7 @@ import { InsightCard } from '../features/insights/InsightCard.tsx'
 import { TodaysWord } from '../features/todaysWord/TodaysWord.tsx'
 import { t } from '../i18n/index.ts'
 import { useLanguagePack } from '../languages/LanguagePackContext.ts'
+import { StudyLanguageSwitch } from '../languages/StudyLanguageSwitch.tsx'
 
 /** Home: what to do today, one task per card. Statistics live in Profile, sets and exercise types in Study. */
 export function DashboardPage() {
@@ -25,7 +26,16 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader title={t('nav.dashboard')} inlineActions actions={hasStudied && <StreakChip days={streak} />} />
+      <PageHeader
+        title={t('nav.dashboard')}
+        inlineActions
+        actions={
+          <>
+            <StudyLanguageSwitch />
+            {hasStudied && <StreakChip days={streak} />}
+          </>
+        }
+      />
 
       <div className="flex flex-col gap-4 sm:gap-6">
         {hasInvite && (

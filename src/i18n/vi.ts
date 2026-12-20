@@ -14,6 +14,7 @@ export const vi: Record<MessageKey, string> = {
   'nav.settings': 'Cài đặt',
 
   'dashboard.startSession': 'Bắt đầu buổi học',
+  'studyLanguage.label': 'Ngôn ngữ đang học',
   'dashboard.today': 'Hôm nay',
   'insight.title': 'Nhận xét tuần này',
   'insight.loading': 'Đang chuẩn bị nhận xét tuần này…',

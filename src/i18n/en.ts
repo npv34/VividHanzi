@@ -15,6 +15,7 @@ export const en = {
   'nav.settings': 'Settings',
 
   'dashboard.startSession': 'Start session',
+  'studyLanguage.label': 'Studying',
   'dashboard.today': 'Today',
   'insight.title': "This week's note",
   'insight.loading': "Preparing this week's note…",

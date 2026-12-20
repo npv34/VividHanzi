@@ -6,7 +6,8 @@ import { splitCourse } from './lessonParts.ts'
 import { sortCourses } from './path.ts'
 
 /** The published courses (retired ones included, so they still open by URL); broken data is skipped. */
-export function usePublishedCourses(): { courses: { contentId: string; slug: string; course: CourseContent; retired: boolean }[]; status: PublishedContentState['status'] } {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- filtering by language comes with Task 4
+export function usePublishedCourses(_options: { anyLanguage?: boolean } = {}): { courses: { contentId: string; slug: string; course: CourseContent; retired: boolean }[]; status: PublishedContentState['status'] } {
   const { items, status } = usePublishedContent()
   const courses = useMemo(
     () =>
