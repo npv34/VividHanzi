@@ -14,7 +14,9 @@ export function SpeakButtons({ text, className = '', children }: { text: string;
     <div className={`flex flex-wrap justify-center gap-2 ${className}`}>
       {speaks && (
         <>
-          <SpeakButton text={text} className={BUTTON} label={t('lesson.listen')} />
+          <SpeakButton text={text} className={BUTTON} label={t('lesson.listen')}>
+            <span className="ml-1 text-base">{t('lesson.listenShort')}</span>
+          </SpeakButton>
           <SpeakButton text={text} rate={SLOW_RATE} slow className={BUTTON} label={t('lesson.listenSlow')}>
         <span className="ml-1 text-sm font-semibold">0.6×</span>
       </SpeakButton>

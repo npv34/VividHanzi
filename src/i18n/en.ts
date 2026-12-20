@@ -86,6 +86,7 @@ export const en = {
   'practice.continue': 'Continue',
   'practice.check': 'Check',
   'lesson.listen': 'Listen again',
+  'lesson.listenShort': 'Listen',
   'lesson.listenSlow': 'Listen slowly',
   'lesson.yourAnswer': 'Your answer',
   'lesson.wordBank': 'Word bank',
