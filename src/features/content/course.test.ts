@@ -252,8 +252,8 @@ describe('Korean courses', () => {
     const raw = JSON.parse(JSON.stringify(koCourse()))
     expect(parseCourseContent(raw)).toEqual(raw)
   })
-  it('accepts a complete Korean lesson, but holds it back until the learner app teaches Korean', () => {
-    expect(validateCourse(koCourse())).toEqual({ errors: ['Khoá tiếng Hàn chưa gửi duyệt được: app học viên chưa dạy tiếng Hàn'], warnings: [] })
+  it('accepts a complete Korean lesson', () => {
+    expect(validateCourse(koCourse())).toEqual({ errors: [], warnings: [] })
   })
   it('needs vocabulary or a lecture', () => {
     expect(errorsOf(koLesson({ vocab: [], sentences: [] })).some((e) => e.includes('chưa có từ mới nào'))).toBe(true)
@@ -278,7 +278,7 @@ describe('Korean courses', () => {
   })
   it('accepts a Korean dialogue', () => {
     const dialogue = { ...emptyReading(), title: { words: [{ text: '인사' }], translation: { vi: 'Chào hỏi' } }, paragraphs: [{ sentences: [{ words: [{ text: '안녕하세요', base: '사과' }], translation: { vi: 'Xin chào' } }] }] }
-    expect(errorsOf(koLesson({ dialogue }))).toEqual(['Khoá tiếng Hàn chưa gửi duyệt được: app học viên chưa dạy tiếng Hàn'])
+    expect(errorsOf(koLesson({ dialogue }))).toEqual([])
     const dangling = { ...dialogue, paragraphs: [{ sentences: [{ words: [{ text: '안녕', base: '배' }], translation: { vi: 'Chào' } }] }] }
     expect(errorsOf(koLesson({ dialogue: dangling }))).toContain('Chương 1 bài 1 hội thoại: "안녕" trỏ tới từ gốc "배" không có trong từ vựng')
   })
