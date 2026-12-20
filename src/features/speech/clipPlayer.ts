@@ -35,7 +35,7 @@ function toOverrides(rows: unknown[]): Map<string, string> {
   const map = new Map<string, string>()
   for (const row of rows) {
     const { lang, text, say } = (row ?? {}) as Record<string, unknown>
-    if ((lang === 'zh' || lang === 'vi') && typeof text === 'string' && typeof say === 'string') map.set(overrideId(lang, text), say)
+    if ((lang === 'zh' || lang === 'vi' || lang === 'ko') && typeof text === 'string' && typeof say === 'string') map.set(overrideId(lang, text), say)
   }
   return map
 }
@@ -79,8 +79,8 @@ export async function startClips(deps: { config: SupabaseConfig; fetchFn: typeof
 /** Whether files may be played at all: the feature is on and its settings are known. */
 export const clipsOn = (): boolean => base !== null && settings?.enabled === true
 
-/** Files for this language: on, and a voice is set for it (Korean has its own; settings saved before it have none). */
-export const clipsOnFor = (lang: Clip['lang']): boolean => clipsOn() && !!voiceFor(settings!, 'zh', lang)
+/** Files for this language. Chinese and Vietnamese as ever; Korean only once a Korean voice is set (settings saved before it have none). */
+export const clipsOnFor = (lang: Clip['lang']): boolean => clipsOn() && (lang !== 'ko' || !!voiceFor(settings!, 'zh', 'ko'))
 
 let audio: HTMLAudioElement | undefined
 function player(): HTMLAudioElement | undefined {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clipKey } from '../../../supabase/functions/tts/clipKey.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
-import { charStarts, clipsOn, playLines, startClips, stopClips } from './clipPlayer.ts'
+import { charStarts, clipsOn, clipsOnFor, playLines, startClips, stopClips } from './clipPlayer.ts'
 
 const config = { url: 'https://x.supabase.co', publishableKey: 'k' }
 const settings = { enabled: true, provider: 'elevenlabs', elevenlabs_model: 'm', voice_zh: 'zh1', voice_dialogue_female: 'f1', voice_dialogue_male: 'm1', voice_vi: 'vi1', slow_rate: 0.7, version: 1 }
@@ -136,6 +136,27 @@ describe('clip player', () => {
     files[fileUrl(fixed, 'mp3')] = 'mp3'
     playLines([{ clip: { lang: 'zh', text: '长', role: 'zh' }, slow: false }], () => {}, {}, () => {})
     await vi.waitFor(() => expect(FakeAudio.last.played).toHaveLength(1))
+  })
+
+  it('plays the Korean file made with a fixed reading', async () => {
+    const korean = { ...settings, voice_ko: 'ko1' }
+    await startClips({
+      config,
+      fetchFn: async (url) => new Response(JSON.stringify(String(url).includes('tts_overrides') ? [{ lang: 'ko', text: '사과', say: '사과요' }] : [korean])),
+      storage: memoryStorage(),
+    })
+    const fixed = (await clipKey(korean as never, { lang: 'ko', text: '사과', role: 'zh', slow: false, say: '사과요' }))!
+    files[fileUrl(fixed, 'mp3')] = 'mp3'
+    playLines([{ clip: { lang: 'ko', text: '사과', role: 'zh' }, slow: false }], () => {}, {}, () => {})
+    await vi.waitFor(() => expect(FakeAudio.last.played).toHaveLength(1))
+  })
+
+  it('keeps the Chinese and Vietnamese files on without a main voice set, Korean ones only with a Korean voice', async () => {
+    // A dialogue may have its voices with no main one: Chinese files played as before
+    await startClips({ config, fetchFn: async () => new Response(JSON.stringify([{ ...settings, voice_zh: null, voice_vi: null }])), storage: memoryStorage() })
+    expect(clipsOnFor('zh')).toBe(true)
+    expect(clipsOnFor('vi')).toBe(true)
+    expect(clipsOnFor('ko')).toBe(false)
   })
 
   it('reads timings only when they match the text', () => {

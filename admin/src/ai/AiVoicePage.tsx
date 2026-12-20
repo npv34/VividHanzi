@@ -225,7 +225,8 @@ function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClien
     }
   }
 
-  const blocked = !hasKey ? t.audioNeedKey : unsaved ? t.audioSaveFirst : status && status.noVoice > 0 ? t.audioNeedVoices : null
+  // Clips without a voice (Korean ones before Korean voices are chosen) wait; the others can still be made
+  const blocked = !hasKey ? t.audioNeedKey : unsaved ? t.audioSaveFirst : status && status.noVoice > 0 && status.missing.length === 0 ? t.audioNeedVoices : null
   return (
     <section className={box}>
       <h2 className="font-semibold">{t.audioTitle}</h2>
@@ -262,6 +263,7 @@ function LessonAudio({ client, saved, unsaved, hasKey }: { client: SupabaseClien
             )
           )}
           {blocked && !progress && <p className="text-sm text-ink-muted">{blocked}</p>}
+          {!blocked && status && status.noVoice > 0 && <p className="text-sm text-ink-muted">{t.audioSomeNoVoice(status.noVoice)}</p>}
           {message && (
             <p role="status" className="text-sm">
               {message}

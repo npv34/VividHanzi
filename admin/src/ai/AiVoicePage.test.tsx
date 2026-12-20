@@ -109,8 +109,15 @@ describe('lesson audio', () => {
 
   it('waits for every voice the content needs, saved', async () => {
     setup({ savedSettings: { ...voiced, voice_zh: null }, keys: elevenKey, published: [topic] })
-    expect(await screen.findByText('Chọn đủ bốn giọng rồi lưu trước.')).toBeInTheDocument()
+    expect(await screen.findByText('Chọn giọng cho các đoạn này rồi lưu trước.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Tạo âm thanh còn thiếu/ })).not.toBeInTheDocument()
+  })
+
+  it('makes the Chinese files without Korean voices, and says how many Korean ones wait', async () => {
+    const korean = { content_id: 'k1', kind: 'course', data: { title: { vi: 'Hàn' }, description: { vi: '' }, level: null, language: 'ko', chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [{ id: 'l', title: { vi: 'B' }, words: [], vocab: [{ text: '사과', meaning: { vi: 'táo' } }], grammar: [], sentences: [], dialogue: null, questions: [] }] }] } }
+    setup({ savedSettings: voiced, keys: elevenKey, published: [topic, korean] })
+    expect(await screen.findByRole('button', { name: 'Tạo âm thanh còn thiếu (2 đoạn)' })).toBeEnabled()
+    expect(screen.getByText('1 đoạn chưa có giọng (chọn giọng cho ngôn ngữ của nó để tạo).')).toBeInTheDocument()
   })
 
   it('waits for a key', async () => {
