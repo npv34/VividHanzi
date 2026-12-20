@@ -47,17 +47,18 @@ export function draftKoreanReading(input: { title: string; body: string }, vocab
 }
 
 /**
- * After the vocabulary changed: a base still in it stays (the teacher may have chosen it); a word without one,
- * or whose base left (retyped 사 → 사과, or removed), is linked again, or left without.
+ * A vocabulary word retyped from `before` to `after` (or added: `before` is empty): words pointing at it follow,
+ * and words with no base that start with it link to it. Other bases stay, even one the teacher cleared or picked
+ * by hand; an emptied word keeps its bases, so validation reports them.
  */
-export function linkBases(sentence: ReadingContentSentence, vocab: readonly LessonWord[]): ReadingContentSentence {
-  const kept = new Set(vocab.map((w) => w.text))
+export function followRename(sentence: ReadingContentSentence, before: string, after: string): ReadingContentSentence {
+  if (after === '') return sentence
   return {
     ...sentence,
     words: sentence.words.map((word) => {
-      if (word.base !== undefined && kept.has(word.base)) return word
-      const { base: _gone, ...rest } = word
-      return { ...rest, ...wordOf(word.text, vocab) }
+      if (before !== '' && word.base === before) return { ...word, base: after }
+      if (word.base === undefined && word.text.startsWith(after)) return { ...word, base: after }
+      return word
     }),
   }
 }

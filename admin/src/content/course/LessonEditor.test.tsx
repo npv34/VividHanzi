@@ -396,4 +396,27 @@ describe('LessonEditor, Korean course', () => {
     const l = await saved(user, fake)
     expect(l.lecture[0].examples).toEqual([{ zh: '사과', pinyin: '' }])
   })
+
+  it('offers no AI questions for a Korean dialogue', async () => {
+    const dialogue = { title: { words: [{ text: '인사' }], translation: { vi: 'Chào' } }, level: null, tags: [], paragraphs: [{ sentences: [{ words: [{ text: '안녕' }], translation: { vi: 'Chào' } }] }], questions: [], vocabulary: [] }
+    const { user } = await openKo({ dialogue })
+    await tab(user, /^Câu hỏi/)
+    expect(screen.queryByRole('button', { name: 'AI viết câu hỏi' })).not.toBeInTheDocument()
+  })
+
+  it('keeps a base the teacher cleared when a vocabulary meaning is edited', async () => {
+    const { user, fake } = await openKo({ vocab: [{ text: '이', meaning: { vi: 'này' } }], sentences: [{ words: [{ text: '이름' }], translation: { vi: 'tên' } }] })
+    await tab(user, /^Từ mới/)
+    await user.type(screen.getByLabelText('Từ 1: nghĩa tiếng Anh'), 'this')
+    const l = await saved(user, fake)
+    expect(l.sentences[0].words).toEqual([{ text: '이름' }])
+  })
+
+  it('follows a vocabulary word the teacher retypes, keeping a hand-picked base', async () => {
+    const { user, fake } = await openKo({ vocab: [{ text: '먹다', meaning: { vi: 'ăn' } }], sentences: [{ words: [{ text: '먹어요', base: '먹다' }], translation: { vi: 'ăn' } }] })
+    await tab(user, /^Từ mới/)
+    await user.type(screen.getByLabelText('Từ 1: từ'), '!')
+    const l = await saved(user, fake)
+    expect(l.sentences[0].words).toEqual([{ text: '먹어요', base: '먹다!' }])
+  })
 })

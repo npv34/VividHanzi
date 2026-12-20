@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LessonWord } from '../../../../src/features/content/course.ts'
-import { draftKoreanReading, draftKoreanSentence, linkBases } from './koreanDraft.ts'
+import { draftKoreanReading, draftKoreanSentence, followRename } from './koreanDraft.ts'
 
 const vocab: LessonWord[] = [
   { text: '사', meaning: { vi: 'bốn' } },
@@ -34,14 +34,16 @@ describe('draftKoreanReading', () => {
   })
 })
 
-describe('linkBases', () => {
-  it('relinks a word whose base left the vocabulary (a word retyped: 사 → 사과), or drops it', () => {
-    const sentence = { words: [{ text: '사과를', base: '사' }, { text: '배를', base: '배' }], translation: { vi: '' } }
-    expect(linkBases(sentence, [{ text: '사과', meaning: { vi: 'táo' } }]).words).toEqual([{ text: '사과를', base: '사과' }, { text: '배를' }])
+describe('followRename', () => {
+  const sentence = { words: [{ text: '사과를', base: '사' }, { text: '사과도' }, { text: '이름' }, { text: '배를', base: '배' }], translation: { vi: '' } }
+  it('moves the bases of a retyped word, and links words without a base that start with it', () => {
+    expect(followRename(sentence, '사', '사과').words).toEqual([{ text: '사과를', base: '사과' }, { text: '사과도', base: '사과' }, { text: '이름' }, { text: '배를', base: '배' }])
   })
-
-  it('links words that have no base and keeps the ones the teacher set', () => {
-    const sentence = { words: [{ text: '사과를' }, { text: '사과도', base: '사' }], translation: { vi: '' } }
-    expect(linkBases(sentence, vocab).words).toEqual([{ text: '사과를', base: '사과' }, { text: '사과도', base: '사' }])
+  it('links a new word (from empty) to words without a base, and leaves the others', () => {
+    expect(followRename(sentence, '', '이').words[2]).toEqual({ text: '이름', base: '이' })
+    expect(followRename(sentence, '', '이').words[3]).toEqual({ text: '배를', base: '배' })
+  })
+  it('keeps the bases when the word is emptied, so validation reports them', () => {
+    expect(followRename(sentence, '배', '').words[3]).toEqual({ text: '배를', base: '배' })
   })
 })

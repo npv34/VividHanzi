@@ -189,6 +189,8 @@ export function validateCourseLocated(content: CourseContent): { errors: CourseI
   const pack = getLanguagePack(courseLanguage(content))
   const { wordProblem } = pack
   const korean = pack.code !== 'zh'
+  // shortcut: the learner app does not teach Korean lessons yet (no vocab parts, Chinese voice); drop with step 3
+  if (korean) add('Khoá tiếng Hàn chưa gửi duyệt được: app học viên chưa dạy tiếng Hàn')
   if (noVi(content.title)) add('Thiếu tên khoá học tiếng Việt')
   if (content.chapters.length === 0) add('Cần ít nhất một chương')
   content.chapters.forEach((chapter, ci) => {

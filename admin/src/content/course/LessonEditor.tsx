@@ -2,10 +2,10 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import { isValidSlug } from '../../../../src/features/content/localized.ts'
-import { emptyReading, type ReadingContentWord } from '../../../../src/features/content/reading.ts'
+import { emptyReading, type ReadingContentSentence, type ReadingContentWord } from '../../../../src/features/content/reading.ts'
 import type { LessonContent, LessonWord } from '../../../../src/features/content/course.ts'
 import type { LanguageCode } from '../../../../src/languages/index.ts'
-import { draftKoreanReading, draftKoreanSentence, linkBases } from './koreanDraft.ts'
+import { draftKoreanReading, draftKoreanSentence, followRename } from './koreanDraft.ts'
 import { LessonVocab } from './LessonVocab.tsx'
 import type { TopicSetContent } from '../../../../src/features/content/topicSet.ts'
 import { useDictionary } from '../../../../src/features/dictionary/dictionaryContext.ts'
@@ -134,15 +134,22 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
   const vocab = lesson.vocab ?? []
   const bases = korean ? vocab.map((w) => w.text) : undefined
   const draftLine = korean ? (line: string) => draftKoreanSentence(line, vocab) : undefined
-  // A new or retyped vocabulary word links the sentence words still without a base
+  // One word typed at a time: sentence words follow it when its text changes (see followRename)
   const setVocab = (next: LessonWord[]) =>
-    patch((current) => ({
-      vocab: next,
-      sentences: current.sentences.map((s) => ({ ...s, ...linkBases(s, next) })),
-      ...(current.dialogue && {
-        dialogue: { ...current.dialogue, paragraphs: current.dialogue.paragraphs.map((p) => ({ ...p, sentences: p.sentences.map((s) => linkBases(s, next)) })) },
-      }),
-    }))
+    patch((current) => {
+      const before = current.vocab ?? []
+      const i = next.length === before.length ? next.findIndex((w, k) => w.text !== before[k]!.text) : -1
+      if (i < 0) return { vocab: next }
+      const follow = (s: ReadingContentSentence) => followRename(s, before[i]!.text, next[i]!.text)
+      const d = current.dialogue
+      return {
+        vocab: next,
+        sentences: current.sentences.map((s) => ({ ...s, ...follow(s) })),
+        ...(d && {
+          dialogue: { ...d, title: follow(d.title), paragraphs: d.paragraphs.map((p) => ({ ...p, ...(p.speaker && { speaker: follow(p.speaker) }), sentences: p.sentences.map(follow) })) },
+        }),
+      }
+    })
 
   const sameWord = (a: ReadingContentWord, b: ReadingContentWord) => a.text === b.text && a.pinyin === b.pinyin
   const addToVocabulary = (word: ReadingContentWord) => {
@@ -306,7 +313,7 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
           ) },
           { id: 'questions', label: `${text.course.lesson.questionsTab} (${lesson.questions.length})`, panel: (
             <>
-      <LessonQuestions questions={lesson.questions} dialogue={lesson.dialogue} onChange={(questions) => patch({ questions })} />
+      <LessonQuestions questions={lesson.questions} dialogue={lesson.dialogue} onChange={(questions) => patch({ questions })} allowAi={!korean} />
             </>
           ) },
           // Grammar notes are Chinese ones
