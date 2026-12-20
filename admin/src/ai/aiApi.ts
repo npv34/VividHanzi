@@ -105,8 +105,9 @@ export async function callCourseOutline(client: SupabaseClient, digest: string, 
   return outline
 }
 
-export async function callCourseLesson(client: SupabaseClient, text: string, title: string, grammar: GrammarChoice[], language: 'zh' | 'ko' = 'zh'): Promise<ImportLesson> {
-  const data = await invokeAiFill(client, { kind: 'course_lesson', text, title, grammar, ...(language !== 'zh' && { language }) })
+/** `compose`: no book pages; `text` says what the lesson has and what the AI writes (see the compose prompts). */
+export async function callCourseLesson(client: SupabaseClient, text: string, title: string, grammar: GrammarChoice[], language: 'zh' | 'ko' = 'zh', opts: { compose?: true } = {}): Promise<ImportLesson> {
+  const data = await invokeAiFill(client, { kind: 'course_lesson', text, title, grammar, ...(language !== 'zh' && { language }), ...(opts.compose && { compose: true }) })
   const lesson = typeof data === 'object' && data !== null ? (data as { lesson?: ImportLesson }).lesson : undefined
   if (typeof lesson !== 'object' || lesson === null) throw new AiFillError('provider_error')
   return lesson

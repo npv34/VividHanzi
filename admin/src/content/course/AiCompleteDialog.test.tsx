@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { text } from '../../text.ts'
 import type { ContentRow } from '../contentApi.ts'
-import type { CompletionPlan } from './aiComplete.ts'
+import { ALL_PARTS, type CompletionPlan } from './aiComplete.ts'
 import { AiCompleteDialog } from './AiCompleteDialog.tsx'
 
 afterEach(cleanup)
@@ -16,6 +16,8 @@ const plan: CompletionPlan = {
   grammarPoints: [{ detail: 'A', items: [] }],
   questionLessons: [],
   missingDialogue: [],
+  partLessons: [{ lessonId: 'l1', need: ['dialogue'] }],
+  lectureLessons: ['l1', 'l2'],
 }
 const note = { id: 'n1', kind: 'grammar', slug: 'ma-hoi', draft: { word: '吗', title: { vi: 'Câu hỏi 吗' } }, source: '' } as unknown as ContentRow
 const courseRow = { id: 'c1', kind: 'course', slug: 'k1', draft: { title: { vi: 'Khoá một' }, chapters: [] }, reviewNote: null } as unknown as ContentRow
@@ -33,6 +35,10 @@ const renderDialog = (over: Partial<Parameters<typeof AiCompleteDialog>[0]> = {}
       limit={50}
       source="Sách A"
       phase={{ state: 'confirm' }}
+      missing={{ vocab: 0, sentences: 1, dialogue: 1, lecture: 2 }}
+      choice={ALL_PARTS}
+      onChoice={() => {}}
+      onFile={async () => ({ bookLessons: [], scannedPages: 0, known: true })}
       onStart={onStart}
       onStop={() => {}}
       onClose={() => {}}
@@ -155,5 +161,54 @@ describe('AiCompleteDialog', () => {
   it('asks nothing about notes when there are none', () => {
     renderDialog()
     expect(screen.queryByRole('checkbox', { name: text.review.handled })).not.toBeInTheDocument()
+  })
+
+  it('lets the teacher untick a part, with how many lessons lack it', async () => {
+    const user = userEvent.setup()
+    const onChoice = vi.fn()
+    renderDialog({ onChoice })
+    expect(screen.queryByRole('checkbox', { name: t.part.vocab(0) })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: t.part.lecture(2) }))
+    expect(onChoice).toHaveBeenCalledWith({ parts: ['vocab', 'sentences', 'dialogue'], lecture: false })
+  })
+
+  it('says which lessons will come from the chosen PDF', async () => {
+    const user = userEvent.setup()
+    const onFile = vi.fn(async () => ({ bookLessons: ['l1', 'l2', 'l3'], scannedPages: 12, known: true }))
+    renderDialog({ onFile, plan: { ...plan, partLessons: ['l1', 'l2', 'l3', 'l4'].map((lessonId) => ({ lessonId, need: ['dialogue'] })) } as CompletionPlan })
+    const file = new File(['x'], 'book.pdf', { type: 'application/pdf' })
+    await user.upload(screen.getByLabelText(t.bookFile), file)
+    expect(onFile).toHaveBeenCalledWith(file)
+    expect(await screen.findByText(t.bookSplit(3, 1))).toBeInTheDocument()
+    expect(screen.getByText(t.bookScan(12))).toBeInTheDocument()
+  })
+
+  it('says when the PDF was not imported into the course on this computer', async () => {
+    const user = userEvent.setup()
+    renderDialog({ onFile: async () => ({ bookLessons: [], scannedPages: 0, known: false }) })
+    await user.upload(screen.getByLabelText(t.bookFile), new File(['x'], 'other.pdf', { type: 'application/pdf' }))
+    expect(await screen.findByText(t.bookUnknown)).toBeInTheDocument()
+  })
+
+  it('lists the two new steps while running', () => {
+    renderDialog({ phase: { state: 'running', step: 'parts', progress: [1, 1] } })
+    expect(screen.getByText(/Bổ sung phần thiếu/)).toBeInTheDocument()
+    expect(screen.getByText(/Bài giảng/)).toBeInTheDocument()
+  })
+
+  it('cannot start while the PDF is being read', async () => {
+    const user = userEvent.setup()
+    let done: (info: { bookLessons: string[]; scannedPages: number; known: boolean }) => void = () => {}
+    renderDialog({ onFile: () => new Promise((resolve) => (done = resolve)) })
+    await user.click(screen.getByRole('checkbox', { name: t.confirm }))
+    await user.upload(screen.getByLabelText(t.bookFile), new File(['x'], 'book.pdf', { type: 'application/pdf' }))
+    expect(screen.getByRole('button', { name: t.start })).toBeDisabled()
+    done({ bookLessons: [], scannedPages: 0, known: true })
+    expect(await screen.findByRole('button', { name: t.start })).toBeEnabled()
+  })
+
+  it('shows no parts box when no lesson lacks anything', () => {
+    renderDialog({ missing: { vocab: 0, sentences: 0, dialogue: 0, lecture: 0 } })
+    expect(screen.queryByRole('group', { name: t.partsLegend })).not.toBeInTheDocument()
   })
 })

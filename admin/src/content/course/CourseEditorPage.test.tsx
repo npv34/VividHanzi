@@ -871,8 +871,14 @@ describe('CourseEditorPage AI completes the course', () => {
     renderAdmin('/content/c1', fake)
     return Object.assign(fake, { content })
   }
+  // These runs are about the six older steps: no missing part or lecture is filled
+  const noParts = async (user: ReturnType<typeof userEvent.setup>) => {
+    const parts = await screen.findByRole('group', { name: t.partsLegend })
+    for (const box of within(parts).queryAllByRole('checkbox')) if ((box as HTMLInputElement).checked) await user.click(box)
+  }
   const go = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(await screen.findByRole('button', { name: t.button }))
+    await noParts(user)
     await user.click(await screen.findByRole('checkbox', { name: t.confirm }))
     await user.click(screen.getByRole('button', { name: t.start }))
   }
@@ -1006,6 +1012,33 @@ describe('CourseEditorPage AI completes the course', () => {
     fireEvent.click(startButton)
     expect(await screen.findByText(new RegExp(`✓ ${t.steps.submit}`))).toBeInTheDocument()
     expect(kinds.filter((k) => k === 'reading')).toHaveLength(1)
+  })
+
+  it('writes the sample sentences a Korean lesson lacks, keeps the rest, and notes it for the teacher', async () => {
+    const user = userEvent.setup()
+    const korean = { ...draft, language: 'ko', chapters: [{ id: 'ch1', title: { vi: 'Chương A' }, lessons: [{ ...lesson('l1', 'Hoa'), vocab: [{ text: '꽃', meaning: { vi: 'hoa' } }] }] }] }
+    const fake = start({ courseRow: { ...course, draft: korean } })
+    const bodies: Body[] = []
+    onInvoke(fake, (body) => {
+      bodies.push(body)
+      return body.kind === 'course_lesson'
+        ? { data: { lesson: { title: { vi: 'x' }, dialogueTitle: '', vocabulary: [], dialogue: [], sentences: [{ zh: '꽃이 예뻐요.', vi: 'Hoa đẹp.' }], grammar: [], grammarUnmatched: [], questions: [], problems: [] } } }
+        : answer(body)
+    })
+    await user.click(await screen.findByRole('button', { name: t.button }))
+    await noParts(user)
+    await user.click(screen.getByRole('checkbox', { name: t.part.sentences(1) }))
+    await user.click(screen.getByRole('checkbox', { name: t.confirm }))
+    await user.click(screen.getByRole('button', { name: t.start }))
+    expect(await screen.findByText(new RegExp(`✓ ${t.steps.parts}`))).toBeInTheDocument()
+    expect(bodies[0]).toMatchObject({ kind: 'course_lesson', compose: true, language: 'ko' })
+    const saved = rpcCalls(fake.calls, 'save_content').at(-1)!.args as { p_draft: { chapters: { lessons: { sentences: { words: unknown[] }[]; vocab: unknown[] }[] }[] } }
+    const l1 = saved.p_draft.chapters[0]!.lessons[0]!
+    expect(l1.sentences).toHaveLength(1)
+    // Linked to the words the lesson already had
+    expect(l1.sentences[0]!.words[0]).toEqual({ text: '꽃이', base: '꽃' })
+    expect(l1.vocab).toEqual([{ text: '꽃', meaning: { vi: 'hoa' } }])
+    expect(JSON.stringify(localStorage)).toContain('Bổ sung bởi AI (AI tự soạn, không theo sách): câu mẫu')
   })
 
   it('offers PDF import, AI completion and AI revision on a Korean course, and no preview yet', async () => {

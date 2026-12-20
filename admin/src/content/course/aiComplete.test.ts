@@ -43,10 +43,10 @@ describe('planCompletion', () => {
     expect(p.missingDialogue.map((m) => m.lessonId)).toEqual(['B'])
   })
   it('estimates calls by the formula', () => {
-    expect(estimateCalls(plan, 9)).toBe(chunkItems(plan.blanks).length + plan.pinyinBatches + 1 + 1 + 1)
+    expect(estimateCalls(plan, 9)).toBe(plan.partLessons.length + plan.lectureLessons.length + chunkItems(plan.blanks).length + plan.pinyinBatches + 1 + 1 + 1)
   })
   it('has nothing to do for a full course', () => {
-    const full = planCompletion(course(lesson('A', { dialogue: dialogue('x'), questions: [1, 2, 3, 4].map(question) })), [], new Set(), hanziOf)
+    const full = planCompletion(course(lesson('A', { dialogue: dialogue('x'), questions: [1, 2, 3, 4].map(question) })), [], new Set(), hanziOf, { parts: [], lecture: false })
     expect(full).toMatchObject({ blanks: [], pinyinItems: [], pinyinBatches: 0, grammarPoints: [], questionLessons: [], missingDialogue: [] })
     expect(estimateCalls(full, 25)).toBe(3)
   })
@@ -68,5 +68,21 @@ describe('questionsRequest', () => {
   })
   it('asks for the missing ones', () => {
     expect(questionsRequest(lesson('A', { dialogue: dialogue('x'), questions: [question(1)] }))).toMatchObject({ count: 3, existing: ['q1'] })
+  })
+})
+
+describe('planCompletion: missing parts and lectures', () => {
+  const lecture = [{ type: 'say', text: { vi: 'x' }, examples: [] }] as never
+  const c = course(lesson('A'), lesson('B', { words: ['w1' as never], sentences: [{ words: [word('好')], translation: { vi: 'tốt' } }] }), lesson('L', { lecture }))
+  it('lists what each lesson lacks, and the lessons with no lecture', () => {
+    const p = planCompletion(c, [], new Set(), hanziOf)
+    expect(p.partLessons).toEqual([{ lessonId: 'A', need: ['vocab', 'sentences', 'dialogue'] }, { lessonId: 'B', need: ['dialogue'] }])
+    expect(p.lectureLessons).toEqual(['A', 'B'])
+    expect(estimateCalls(p, 0)).toBe(estimateCalls({ ...p, partLessons: [], lectureLessons: [] }, 0) + 4)
+  })
+  it('keeps only the ticked parts', () => {
+    const p = planCompletion(c, [], new Set(), hanziOf, { parts: ['vocab'], lecture: false })
+    expect(p.partLessons).toEqual([{ lessonId: 'A', need: ['vocab'] }])
+    expect(p.lectureLessons).toEqual([])
   })
 })
