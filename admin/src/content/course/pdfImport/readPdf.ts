@@ -31,6 +31,8 @@ export async function readPdf(file: File): Promise<PdfBook> {
     })
     return { fileName: file.name, title: info.Title ?? '', author: info.Author ?? '', pages, bookmarks }
   } catch (e) {
+    // The dialog only says it could not open the file: the reason is kept here, for whoever looks into it
+    console.error('Could not read the PDF', e)
     throw new Error('unreadable_pdf', { cause: e })
   } finally {
     await task?.destroy()
