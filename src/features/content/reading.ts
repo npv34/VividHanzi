@@ -3,6 +3,7 @@ import { splitSyllables } from '../../lib/tones.ts'
 import type { Reading, ReadingParagraph, ReadingSentence, ReadingWord } from '../readings/types.ts'
 import { parseLocalizedText, pickLocalized } from './localized.ts'
 import type { ContentLanguage, LocalizedText } from './types.ts'
+import type { LanguagePack } from '../../languages/types.ts'
 
 const HAN = /\p{Script=Han}/u
 
@@ -10,6 +11,8 @@ export interface ReadingContentWord {
   text: string
   pinyin?: string
   meaning?: LocalizedText
+  /** Korean: the lesson vocabulary word this one is a form of (사과를 → 사과). */
+  base?: string
 }
 
 export interface ReadingContentSentence {
@@ -47,7 +50,7 @@ export function emptyReading(): ReadingContent {
   }
 }
 
-function parseWord(value: unknown): ReadingContentWord | null {
+export function parseWord(value: unknown): ReadingContentWord | null {
   if (!isRecord(value) || typeof value.text !== 'string') return null
   const word: ReadingContentWord = { text: value.text }
   if (value.pinyin !== undefined) {
@@ -59,6 +62,7 @@ function parseWord(value: unknown): ReadingContentWord | null {
     if (!meaning) return null
     word.meaning = meaning
   }
+  if (typeof value.base === 'string' && value.base !== '') word.base = value.base
   return word
 }
 
@@ -132,10 +136,17 @@ function isBlank(text: LocalizedText | undefined): boolean {
   return text === undefined || text.vi.trim() === ''
 }
 
-export function validateReading(content: ReadingContent): { errors: string[]; warnings: string[] } {
+/** Without a pack, or with the Chinese one, the reading is Chinese (readings are). */
+export function validateReading(content: ReadingContent, pack?: LanguagePack): { errors: string[]; warnings: string[] } {
   const errors: string[] = []
   const warnings: string[] = []
+  const other = pack && pack.code !== 'zh' ? pack : null
   const checkWord = (word: ReadingContentWord, vocabulary: boolean) => {
+    if (other) {
+      const problem = other.wordProblem(word)
+      if (problem) errors.push(problem)
+      return
+    }
     const problem = wordPinyinProblem(word)
     if (problem === 'missing') {
       errors.push(vocabulary ? `Từ mới "${word.text}" thiếu pinyin` : `"${word.text}" thiếu pinyin`)
@@ -144,7 +155,9 @@ export function validateReading(content: ReadingContent): { errors: string[]; wa
       errors.push(`"${word.text}" có ${hanzi} chữ Hán nhưng pinyin có ${splitSyllables(word.pinyin ?? '').length} âm tiết`)
     }
   }
-  if (!hasHan(content.title)) errors.push('Thiếu tiêu đề tiếng Trung')
+  if (other ? content.title.words.every((word) => word.text.trim() === '') : !hasHan(content.title)) {
+    errors.push(other ? 'Thiếu tiêu đề' : 'Thiếu tiêu đề tiếng Trung')
+  }
   if (isBlank(content.title.translation)) errors.push('Thiếu bản dịch tiếng Việt của tiêu đề')
   if (content.paragraphs.length === 0) errors.push('Cần ít nhất một đoạn')
   content.title.words.forEach((word) => checkWord(word, false))
