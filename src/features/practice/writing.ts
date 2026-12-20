@@ -18,9 +18,10 @@ export const WRITING_MIN_LEVEL = 1
 /** Misses on one stroke after which Hanzi Writer shows it as a hint. */
 export const AUTO_HINT_AFTER_MISSES = 3
 
-const HAN_ONLY = /^\p{Script=Han}+$/u
+// Chinese characters, or Hangul syllable blocks (their strokes are made in hangulStrokes.ts)
+const HAN_ONLY = /^[\p{Script=Han}\uac00-\ud7a3]+$/u
 
-/** Can this item be asked in writing? Only hanzi, at most 4, with a meaning to use as the prompt. */
+/** Can this item be asked in writing? Only hanzi or Hangul blocks, at most 4, with a meaning to use as the prompt. */
 export function isWritable(item: StudyItem): boolean {
   const { hanzi } = item.entry
   return HAN_ONLY.test(hanzi) && Array.from(hanzi).length <= MAX_WRITING_LENGTH && getMeaningLabel(item) !== ''
@@ -117,7 +118,7 @@ export function lessonWritingIds(group: LessonGroup): StudyItemId[] {
   })
 }
 
-const HAN_CHARACTER = /\p{Script=Han}/u
+const HAN_CHARACTER = /[\p{Script=Han}\uac00-\ud7a3]/u
 
 /**
  * Characters the user has been taught to write: the ones marked taught

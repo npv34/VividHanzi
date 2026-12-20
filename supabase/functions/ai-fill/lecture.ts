@@ -65,7 +65,7 @@ Khối lời giảng: {"type":"say","text":"…","examples":[{"zh":"…","pinyin
 - "examples": 0 đến 4 ví dụ; cần nhiều hơn thì tách thành hai khối. "zh" là từ hoặc câu tiếng Hàn viết bằng Hangul, không có chữ Hán, tối đa 40 ký tự. "pinyin" luôn để "". "meaning" là nghĩa tiếng Việt ngắn gọn.
 - "note": ví dụ nào cũng phải có, là lời giảng viên nói về ví dụ đó ngay sau khi đọc mẫu: 1 đến 3 câu tiếng Việt ngắn, không bao giờ quá 400 ký tự, giải thích nghĩa, cách dùng hoặc mẹo nhớ.
 - "repeat": true khi học viên nên đọc theo ví dụ đầu tiên; khi đó phải có ít nhất một ví dụ.
-- "strokes": luôn là false.
+- "strokes": true khi cần xem cách viết ví dụ đầu tiên (dạy chữ cái hoặc một khối âm tiết); khi đó "zh" của ví dụ đầu phải là đúng một chữ cái Hangul (như ㄱ, ㅏ) hoặc một khối âm tiết (như 가, 한).
 
 Khối câu đố: {"type":"ask","prompt":"…","options":["…","…"],"answer":0,"listen":"…","explain":"…"}
 - "prompt": câu đố bằng tiếng Việt. "options": 2 đến 4 lựa chọn ngắn, khác nhau, chỉ một lựa chọn đúng. "answer": chỉ số (bắt đầu từ 0) của lựa chọn đúng.
@@ -113,7 +113,8 @@ function parseBlock(raw: unknown, language: ContentLanguage): DraftBlock | null 
       text: say,
       examples,
       repeat: block.repeat === true && examples.length > 0,
-      strokes: !korean && block.strokes === true && hanCount(first) === 1 && Array.from(first).length === 1,
+      // One character to show the strokes of: a Chinese one, or a Hangul letter or block
+      strokes: block.strokes === true && Array.from(first).length === 1 && (korean ? hangulCount(first) === 1 : hanCount(first) === 1),
     }
   }
   if (block.type === 'ask') {

@@ -82,8 +82,10 @@ function blockErrors(block: LectureBlock, other: LanguagePack | null): string[] 
       if (problem === 'mismatch') errors.push(`${at} có ${hanCount(example.zh)} chữ Hán nhưng pinyin có ${splitSyllables(example.pinyin).length} âm tiết`)
     })
     if (block.repeat && block.examples.length === 0) errors.push('đọc theo cần ít nhất một ví dụ')
-    if (block.strokes && other) errors.push('cách viết chỉ có ở tiếng Trung')
-    else if (block.strokes && hanCount(block.examples[0]?.zh ?? '') !== 1) errors.push('cách viết cần ví dụ đầu đúng một chữ Hán')
+    const firstZh = block.examples[0]?.zh.trim() ?? ''
+    // Korean: one Hangul letter or block, whose strokes the app makes (hangulStrokes.ts)
+    if (block.strokes && other && !(Array.from(firstZh).length === 1 && /\p{Script=Hangul}/u.test(firstZh))) errors.push('cách viết cần ví dụ đầu đúng một chữ cái hoặc một khối Hangul')
+    else if (block.strokes && !other && hanCount(firstZh) !== 1) errors.push('cách viết cần ví dụ đầu đúng một chữ Hán')
   } else {
     const { question, listen } = block
     if (noVi(question.prompt) || question.options.some(noVi)) errors.push('câu đố thiếu nội dung tiếng Việt')

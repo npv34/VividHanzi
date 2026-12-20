@@ -41,6 +41,14 @@ describe('canWrite', () => {
     const idiom = word('一石二鸟')
     expect(canWrite(idiom, readRight(idiom, 3))).toBe(true)
   })
+
+  it('a Korean word too, block by block', () => {
+    const apple = word('사과', 'quả táo')
+    expect(canWrite(apple, readRight(apple, 1))).toBe(true)
+    expect(getCharactersToTeach(apple, createEmptyProgress())).toEqual(['사', '과'])
+    const spaced = word('안녕 하세요', 'chào')
+    expect(canWrite(spaced, readRight(spaced, 1))).toBe(false)
+  })
 })
 
 describe('isWritingDue', () => {

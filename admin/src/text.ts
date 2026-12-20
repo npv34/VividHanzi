@@ -480,7 +480,7 @@ export const text = {
         meaning: 'nghĩa',
         note: 'lời giảng',
         repeat: 'đọc theo ví dụ đầu',
-        strokes: 'hiện cách viết ví dụ đầu (một chữ Hán)',
+        strokes: 'hiện cách viết ví dụ đầu (một chữ Hán, chữ cái Hangul hoặc khối âm tiết)',
         prompt: 'câu đố',
         listen: (n: number) => `Khối ${n}: chữ Hán để nghe`,
         listenKo: (n: number) => `Khối ${n}: tiếng Hàn để nghe`,

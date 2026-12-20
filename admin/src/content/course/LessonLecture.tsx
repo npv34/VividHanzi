@@ -202,7 +202,7 @@ function SayFields({ n, block, annotate, korean, onChange }: { n: number; block:
         >
           {t.addExample}
         </Button>
-        {(korean ? (['repeat'] as const) : (['repeat', 'strokes'] as const)).map((flag) => (
+        {(['repeat', 'strokes'] as const).map((flag) => (
           <label key={flag} className="flex items-center gap-2">
             <input
               type="checkbox"

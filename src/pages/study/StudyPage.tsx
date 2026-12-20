@@ -20,7 +20,7 @@ import { useStudyProgress } from '../../languages/useStudyProgress.ts'
 /** Study: today's review first, then one thing to practise, then the sets and what else to learn. */
 export function StudyPage() {
   const progress = useStudyProgress()
-  const { features, exerciseTypes } = useLanguagePack()
+  const { code, features, exerciseTypes } = useLanguagePack()
   const { hasLearned, writingMistakes } = useReviewToday()
   const now = new Date()
 
@@ -43,7 +43,7 @@ export function StudyPage() {
         {hasLearned && (
           <Section title={t('study.practiseOne')}>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {features.has('writing') && <Tile to="/study/practice?focus=writing" symbol="写" label={t('practice.writingTitle')} />}
+              {features.has('writing') && <Tile to="/study/practice?focus=writing" symbol={code === 'ko' ? '쓰' : '写'} label={t('practice.writingTitle')} />}
               {features.has('writing') && writingMistakes > 0 && <Tile to="/study/practice?focus=writing-mistakes" symbol="错" label={t('study.writingMistakes')} count={writingMistakes} />}
               <Tile to="/study/practice?focus=difficult" symbol="难" label={t('study.difficult')} count={getDifficultItems(progress).length} />
               {exerciseTypes.includes('tone-choice') && <Tile to="/study/practice?type=tone-choice" symbol="声" label={t('exerciseType.tones')} />}
