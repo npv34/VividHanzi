@@ -107,6 +107,18 @@ describe('lesson audio', () => {
     expect(fake.calls).toContainEqual({ type: 'invoke', name: 'tts', args: { action: 'generate', clips: [{ lang: 'zh', text: '长', role: 'zh', slow: false, say: 'zhǎng' }] } })
   })
 
+  it('lists every Korean clip to listen to: no polyphone filter, a Korean example, labelled Korean', async () => {
+    const user = userEvent.setup()
+    const korean = { content_id: 'k1', kind: 'course', data: { title: { vi: 'Hàn' }, description: { vi: '' }, level: null, language: 'ko', chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [{ id: 'l', title: { vi: 'B' }, words: [], vocab: [{ text: '사과', meaning: { vi: 'táo' } }], grammar: [], sentences: [], dialogue: null, questions: [] }] }] } }
+    setup({ savedSettings: { ...voiced, voice_ko: 'ko1' }, keys: elevenKey, published: [korean] })
+    await user.click(await screen.findByText('Nghe lại và sửa cách đọc'))
+    expect(screen.queryByRole('checkbox', { name: text.tts.reviewPolyphones })).not.toBeInTheDocument()
+    expect(screen.getByText(text.tts.reviewHintKo)).toBeInTheDocument()
+    const row = screen.getByText('사과').closest('li')!
+    expect(row).toHaveTextContent('tiếng Hàn')
+    expect(within(row).getByText('사과')).toHaveAttribute('lang', 'ko')
+  })
+
   it('waits for every voice the content needs, saved', async () => {
     setup({ savedSettings: { ...voiced, voice_zh: null }, keys: elevenKey, published: [topic] })
     expect(await screen.findByText('Chọn giọng cho các đoạn này rồi lưu trước.')).toBeInTheDocument()

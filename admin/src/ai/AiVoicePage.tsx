@@ -290,17 +290,22 @@ function ReviewClips({ client, saved, clips, existing, overrides, onChanged }: {
   const [search, setSearch] = useState('')
   const [shown, setShown] = useState(REVIEW_PAGE)
   const player = useAudioPlayer()
-  const list = clips.filter((clip) => (!onlyPolyphones || hasPolyphone(clip) || overrides.has(overrideId(clip.lang, clip.text))) && (search.trim() === '' || clip.text.includes(search.trim())))
+  // Polyphonic characters are a Chinese matter: Korean content lists every clip
+  const chinese = clips.some((clip) => clip.lang === 'zh')
+  const korean = !chinese && clips.some((clip) => clip.lang === 'ko')
+  const list = clips.filter((clip) => (!chinese || !onlyPolyphones || hasPolyphone(clip) || overrides.has(overrideId(clip.lang, clip.text))) && (search.trim() === '' || clip.text.includes(search.trim())))
   return (
     <details className="mt-2 rounded-xl border border-line p-3">
       <summary className="cursor-pointer font-medium">{t.reviewTitle}</summary>
       <div className="mt-3 flex flex-col gap-3">
-        <p className="text-sm text-ink-muted">{t.reviewHint}</p>
+        <p className="text-sm text-ink-muted">{korean ? t.reviewHintKo : t.reviewHint}</p>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={onlyPolyphones} onChange={(event) => setOnlyPolyphones(event.target.checked)} />
-            {t.reviewPolyphones}
-          </label>
+          {chinese && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={onlyPolyphones} onChange={(event) => setOnlyPolyphones(event.target.checked)} />
+              {t.reviewPolyphones}
+            </label>
+          )}
           <input type="search" aria-label={t.reviewSearch} placeholder={t.reviewSearch} value={search} onChange={(event) => setSearch(event.target.value)} className={`${inputClasses} max-w-56`} />
         </div>
         <p className="text-sm text-ink-muted">{t.reviewCount(list.length)}</p>
@@ -363,11 +368,11 @@ function ReviewRow({ id, player, client, saved, clip, existing, say, onChanged }
       setBusy(false)
     }
   }
-  const role = { zh: t.roleZh, female: t.voiceFemaleShort, male: t.voiceMaleShort, vi: t.roleVi }[clip.role]
+  const role = clip.lang === 'ko' && clip.role === 'zh' ? t.roleKo : { zh: t.roleZh, female: t.voiceFemaleShort, male: t.voiceMaleShort, vi: t.roleVi }[clip.role]
   return (
     <li className={`flex flex-col gap-2 py-2 ${listening || trying ? 'rounded-lg bg-accent-soft px-2' : ''}`}>
       <div className="flex flex-wrap items-center gap-3">
-        <span lang={clip.lang === 'zh' ? 'zh-Hans' : 'vi'} className={clip.lang === 'zh' ? 'font-hanzi text-xl' : ''}>
+        <span lang={clip.lang === 'zh' ? 'zh-Hans' : clip.lang} className={clip.lang === 'zh' ? 'font-hanzi text-xl' : ''}>
           {clip.text}
         </span>
         {clip.lang === 'zh' && <span className="text-accent-strong">{toPinyin(clip.text)}</span>}
@@ -393,7 +398,7 @@ function ReviewRow({ id, player, client, saved, clip, existing, say, onChanged }
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-medium">
             {t.reviewSay}
-            <input value={value} onChange={(event) => setValue(event.target.value)} placeholder={t.reviewSayPlaceholder} className={inputClasses} />
+            <input value={value} onChange={(event) => setValue(event.target.value)} placeholder={clip.lang === 'ko' ? t.reviewSayPlaceholderKo : t.reviewSayPlaceholder} className={inputClasses} />
           </label>
           <Button variant="secondary" disabled={busy || value.trim() === ''} onClick={() => (trying ? player.stop() : void tryIt())}>
             {trying ? `■ ${t.previewing}` : `▶ ${t.preview}`}
