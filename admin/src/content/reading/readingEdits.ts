@@ -96,6 +96,7 @@ export function setWord(
   if (!word) return sentence
   const next: ReadingContentWord = { ...word, ...patch }
   if (next.pinyin === '' || next.pinyin === undefined) delete next.pinyin
+  if (next.base === '' || next.base === undefined) delete next.base
   if (next.meaning && next.meaning.vi === '' && !next.meaning.en) delete next.meaning
   return withWords(sentence, sentence.words.map((w, i) => (i === index ? next : w)))
 }

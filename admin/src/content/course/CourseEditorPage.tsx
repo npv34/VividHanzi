@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MoreMenu } from '../../components/MoreMenu.tsx'
 import { Button } from '../../../../src/components/ui/Button.tsx'
-import { emptyCourse, parseCourseContent, type CourseContent } from '../../../../src/features/content/course.ts'
+import { courseLanguage, emptyCourse, parseCourseContent, type CourseContent } from '../../../../src/features/content/course.ts'
 import { useDictionary, useLoadItems } from '../../../../src/features/dictionary/dictionaryContext.ts'
 import { getStudyItem } from '../../../../src/features/dictionary/studyItem.ts'
 import { useAdminAuth } from '../../auth/adminAuthContext.ts'
@@ -608,6 +608,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
           <div key={lesson.id} hidden={lesson.id !== selected?.id}>
             <LessonEditor
               lesson={lesson}
+              language={courseLanguage(content)}
               client={client}
               published={publishedIds.has(lesson.id)}
               onRebuild={canEdit && (row.status === 'draft' || row.status === 'changes_requested') && !building ? () => setRebuilding(lesson.id) : undefined}

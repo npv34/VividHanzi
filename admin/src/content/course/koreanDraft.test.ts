@@ -35,6 +35,11 @@ describe('draftKoreanReading', () => {
 })
 
 describe('linkBases', () => {
+  it('relinks a word whose base left the vocabulary (a word retyped: 사 → 사과), or drops it', () => {
+    const sentence = { words: [{ text: '사과를', base: '사' }, { text: '배를', base: '배' }], translation: { vi: '' } }
+    expect(linkBases(sentence, [{ text: '사과', meaning: { vi: 'táo' } }]).words).toEqual([{ text: '사과를', base: '사과' }, { text: '배를' }])
+  })
+
   it('links words that have no base and keeps the ones the teacher set', () => {
     const sentence = { words: [{ text: '사과를' }, { text: '사과도', base: '사' }], translation: { vi: '' } }
     expect(linkBases(sentence, vocab).words).toEqual([{ text: '사과를', base: '사과' }, { text: '사과도', base: '사' }])

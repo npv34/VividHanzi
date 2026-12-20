@@ -8,3 +8,8 @@ it('keeps the lecture, last, and omits it when unset', () => {
   const keys = Object.keys(ordered({ ...l, lecture }))
   expect(keys.at(-1)).toBe('lecture')
 })
+
+it('keeps a Korean lesson vocabulary, in the parser order', () => {
+  const l = { id: 'l', title: { vi: 'B' }, words: [], vocab: [{ text: '사과', meaning: { vi: 'táo' } }], grammar: [], sentences: [], dialogue: null, questions: [] }
+  expect(Object.keys(ordered(l))).toEqual(['id', 'title', 'words', 'vocab', 'grammar', 'sentences', 'dialogue', 'questions'])
+})

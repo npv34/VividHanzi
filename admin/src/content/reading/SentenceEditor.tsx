@@ -27,6 +27,8 @@ type Props = {
   actions?: React.ReactNode
   /** The translation fields are left out where the sentence has none to show (the speaker keeps them). */
   hideTranslation?: boolean
+  /** Korean: the lesson's vocabulary words, picked as a word's base in place of its pinyin. */
+  bases?: readonly string[]
 }
 
 /** One sentence as buttons for its words; choosing a word opens its fields. */
@@ -39,6 +41,7 @@ export function SentenceEditor({
   annotate,
   actions,
   hideTranslation,
+  bases,
 }: Props) {
   const id = useId()
   const { wordIndex } = useDictionaryStore()
@@ -64,7 +67,7 @@ export function SentenceEditor({
       <legend className="px-1 font-medium">{label}</legend>
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label={text.reading.sentence.words}>
         {sentence.words.map((current, index) => {
-          const problem = wordPinyinProblem(current) !== null
+          const problem = !bases && wordPinyinProblem(current) !== null
           return (
             <Button
               key={index}
@@ -82,17 +85,34 @@ export function SentenceEditor({
       {word && selected !== null && (
         <div className="flex flex-col gap-2 rounded-xl bg-paper p-3">
           <div className="grid gap-2 sm:grid-cols-3">
-            <div className="flex flex-col gap-1">
-              <label htmlFor={`${id}-pinyin`} className="text-sm font-medium">
-                {text.reading.sentence.pinyin}
-              </label>
-              <input
-                id={`${id}-pinyin`}
-                value={word.pinyin ?? ''}
-                onChange={(event) => patchWord(selected, { pinyin: event.target.value })}
-                className={inputClasses}
-              />
-            </div>
+            {bases ? (
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${id}-base`} className="text-sm font-medium">
+                  {text.reading.sentence.base}
+                </label>
+                <select id={`${id}-base`} value={word.base ?? ''} onChange={(event) => patchWord(selected, { base: event.target.value })} className={inputClasses}>
+                  <option value="">{text.reading.sentence.noBase}</option>
+                  {/* A base no longer in the vocabulary still shows as chosen, so the teacher sees it */}
+                  {[...new Set([...bases, ...(word.base ? [word.base] : [])])].map((base) => (
+                    <option key={base} value={base}>
+                      {base}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${id}-pinyin`} className="text-sm font-medium">
+                  {text.reading.sentence.pinyin}
+                </label>
+                <input
+                  id={`${id}-pinyin`}
+                  value={word.pinyin ?? ''}
+                  onChange={(event) => patchWord(selected, { pinyin: event.target.value })}
+                  className={inputClasses}
+                />
+              </div>
+            )}
             <div className="flex flex-col gap-1">
               <label htmlFor={`${id}-vi`} className="text-sm font-medium">
                 {text.reading.sentence.meaningVi}
@@ -117,7 +137,7 @@ export function SentenceEditor({
               />
             </div>
           </div>
-          {annotate && wordPinyinProblem(word) !== null && (
+          {!bases && annotate && wordPinyinProblem(word) !== null && (
             <div className="flex flex-wrap gap-2">
               {pinyinChoices(word.text, annotate).map((choice) => (
                 <Button key={choice} variant="secondary" onClick={() => patchWord(selected, { pinyin: choice })}>

@@ -35,13 +35,13 @@ const row = {
   updated_at: '2026-12-05T10:00:00.123456+00:00',
 }
 
-async function open(listError = false, lessonOverride: Record<string, unknown> = {}, functions: NonNullable<Parameters<typeof createFakeSupabase>[0]>['functions'] = {}) {
+async function open(listError = false, lessonOverride: Record<string, unknown> = {}, functions: NonNullable<Parameters<typeof createFakeSupabase>[0]>['functions'] = {}, courseOverride: Record<string, unknown> = {}) {
   const tableErrors: Record<string, { code: string; message: string }> = {}
   const user = userEvent.setup()
   const fake = createFakeSupabase({
     session: { userId: 'me', email: 'me@example.com' },
     role: 'teacher',
-    tables: { content: [{ ...row, draft: { ...draft, chapters: [{ ...draft.chapters[0], lessons: [{ ...lesson, ...lessonOverride }] }] } }], content_published: [], content_revisions: [] },
+    tables: { content: [{ ...row, draft: { ...draft, ...courseOverride, chapters: [{ ...draft.chapters[0], lessons: [{ ...lesson, ...lessonOverride }] }] } }], content_published: [], content_revisions: [] },
     tableErrors,
     functions,
     rpc: {
@@ -335,5 +335,65 @@ describe('LessonEditor', () => {
       expect(await screen.findByText('Đã hết lượt AI hôm nay.')).toBeInTheDocument()
       expect(screen.queryByLabelText('Câu hỏi 1 (tiếng Việt)')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('LessonEditor, Korean course', () => {
+  const apple = { text: '사과', meaning: { vi: 'quả táo' } }
+  const openKo = (lessonOverride: Record<string, unknown> = {}) => open(false, { vocab: [apple], ...lessonOverride }, {}, { language: 'ko' })
+
+  it('edits its own vocabulary instead of searching the dictionary, and has no grammar tab', async () => {
+    const { user } = await openKo()
+    expect(screen.getByRole('tab', { name: 'Từ mới (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /^Ngữ pháp/ })).not.toBeInTheDocument()
+    await tab(user, /^Từ mới/)
+    expect(screen.queryByRole('searchbox', { name: 'Tìm từ' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Từ 1: từ')).toHaveValue('사과')
+  })
+
+  it('drafts a Korean sentence linked to its vocabulary word, edited with a base instead of pinyin', async () => {
+    const { user, fake } = await openKo()
+    await tab(user, /^Câu mẫu/)
+    await user.type(screen.getByLabelText('Câu mẫu (mỗi câu một dòng, tiếng Hàn)'), '사과를 먹어요.')
+    await user.click(screen.getByRole('button', { name: 'Thêm câu' }))
+    await user.click(screen.getByRole('button', { name: '사과를' }))
+    expect(screen.getByLabelText('Từ gốc')).toHaveValue('사과')
+    expect(screen.queryByLabelText('Pinyin')).not.toBeInTheDocument()
+    const l = await saved(user, fake)
+    expect(l.sentences[0].words).toEqual([{ text: '사과를', base: '사과' }, { text: '먹어요' }, { text: '.' }])
+  })
+
+  it('links sentence words to a vocabulary word added later', async () => {
+    const { user, fake } = await openKo({ vocab: [], sentences: [{ words: [{ text: '사과를' }], translation: { vi: 'x' } }] })
+    await tab(user, /^Từ mới/)
+    await user.click(screen.getByRole('button', { name: 'Thêm từ' }))
+    await user.type(screen.getByLabelText('Từ 1: từ'), '사과')
+    const l = await saved(user, fake)
+    expect(l.sentences[0].words).toEqual([{ text: '사과를', base: '사과' }])
+  })
+
+  it('drafts a Korean dialogue from pasted text', async () => {
+    const { user, fake } = await openKo()
+    await tab(user, /^Hội thoại/)
+    await user.click(screen.getByRole('button', { name: 'Thêm hội thoại' }))
+    await user.type(screen.getByLabelText('Tiêu đề tiếng Hàn'), '인사')
+    await user.type(screen.getByLabelText('Văn bản tiếng Hàn'), '민수: 사과를 먹어요.')
+    await user.click(screen.getByRole('button', { name: 'Tạo bản nháp' }))
+    const l = await saved(user, fake)
+    expect(l.dialogue.paragraphs[0].speaker.words[0].text).toBe('민수')
+    expect(l.dialogue.paragraphs[0].sentences[0].words[0]).toEqual({ text: '사과를', base: '사과' })
+  })
+
+  it('writes lecture examples in Korean, with no pinyin or stroke order', async () => {
+    const { user, fake } = await openKo()
+    await tab(user, /^Bài giảng/)
+    await user.click(screen.getByRole('button', { name: 'Thêm lời giảng' }))
+    await user.click(screen.getByRole('button', { name: 'Thêm ví dụ' }))
+    await user.type(screen.getByLabelText('Khối 1, ví dụ 1: tiếng Hàn'), '사과')
+    expect(screen.queryByLabelText('Khối 1, ví dụ 1: pinyin')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Khối 1: .*viết/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'AI soạn bài giảng' })).not.toBeInTheDocument()
+    const l = await saved(user, fake)
+    expect(l.lecture[0].examples).toEqual([{ zh: '사과', pinyin: '' }])
   })
 })

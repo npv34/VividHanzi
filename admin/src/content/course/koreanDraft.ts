@@ -46,7 +46,18 @@ export function draftKoreanReading(input: { title: string; body: string }, vocab
   return { ...emptyReading(), title: draftKoreanSentence(input.title, vocab), paragraphs }
 }
 
-/** Links words that have no base yet (after the vocabulary changed); a base the teacher chose stays. */
+/**
+ * After the vocabulary changed: a base still in it stays (the teacher may have chosen it); a word without one,
+ * or whose base left (retyped 사 → 사과, or removed), is linked again, or left without.
+ */
 export function linkBases(sentence: ReadingContentSentence, vocab: readonly LessonWord[]): ReadingContentSentence {
-  return { ...sentence, words: sentence.words.map((word) => (word.base !== undefined ? word : { ...wordOf(word.text, vocab), ...word })) }
+  const kept = new Set(vocab.map((w) => w.text))
+  return {
+    ...sentence,
+    words: sentence.words.map((word) => {
+      if (word.base !== undefined && kept.has(word.base)) return word
+      const { base: _gone, ...rest } = word
+      return { ...rest, ...wordOf(word.text, vocab) }
+    }),
+  }
 }

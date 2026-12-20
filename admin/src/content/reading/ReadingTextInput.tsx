@@ -17,10 +17,12 @@ type Props = {
   paragraphCount: number
   /** Gets the drafted title, and the paragraphs unless the text is empty (then only the title is redrafted). */
   onDraft: (draft: Pick<ReadingContent, 'title'> & { paragraphs?: ReadingContent['paragraphs'] }) => void
+  /** Korean: drafts the text without the pinyin engine (and labels the boxes Korean). */
+  draft?: (input: { title: string; body: string }) => ReadingContent
 }
 
 /** Pasted Chinese text → an automatic draft of the reading (words and pinyin), for the teacher to correct. */
-export function ReadingTextInput({ title, body, onTitle, onBody, paragraphCount, onDraft }: Props) {
+export function ReadingTextInput({ title, body, onTitle, onBody, paragraphCount, onDraft, draft: draftOther }: Props) {
   const id = useId()
   const { wordIndex } = useDictionaryStore()
   const [busy, setBusy] = useState(false)
@@ -34,8 +36,7 @@ export function ReadingTextInput({ title, body, onTitle, onBody, paragraphCount,
     setFailed(false)
     try {
       // Loaded on demand (see loadAnnotate)
-      const annotate = await loadAnnotate()
-      const draft = draftReading({ title, body }, wordIndex, annotate)
+      const draft = draftOther ? draftOther({ title, body }) : draftReading({ title, body }, wordIndex, await loadAnnotate())
       onDraft(bodyEmpty ? { title: draft.title } : draft)
     } catch {
       setFailed(true)
@@ -48,13 +49,13 @@ export function ReadingTextInput({ title, body, onTitle, onBody, paragraphCount,
     <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-title`} className="font-medium">
-          {text.reading.titleZh}
+          {draftOther ? text.reading.titleKo : text.reading.titleZh}
         </label>
         <input id={`${id}-title`} value={title} onChange={(event) => onTitle(event.target.value)} className={inputClasses} />
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-body`} className="font-medium">
-          {text.reading.bodyZh}
+          {draftOther ? text.reading.bodyKo : text.reading.bodyZh}
         </label>
         <textarea
           id={`${id}-body`}

@@ -3,7 +3,10 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import { isValidSlug } from '../../../../src/features/content/localized.ts'
 import { emptyReading, type ReadingContentWord } from '../../../../src/features/content/reading.ts'
-import type { LessonContent } from '../../../../src/features/content/course.ts'
+import type { LessonContent, LessonWord } from '../../../../src/features/content/course.ts'
+import type { LanguageCode } from '../../../../src/languages/index.ts'
+import { draftKoreanReading, draftKoreanSentence, linkBases } from './koreanDraft.ts'
+import { LessonVocab } from './LessonVocab.tsx'
 import type { TopicSetContent } from '../../../../src/features/content/topicSet.ts'
 import { useDictionary } from '../../../../src/features/dictionary/dictionaryContext.ts'
 import { getStudyItem } from '../../../../src/features/dictionary/studyItem.ts'
@@ -38,6 +41,8 @@ type Props = {
   onRebuild?: () => void
   /** The lesson as it is when called. Given only while the course can be edited: the AI draft of the lecture needs it. */
   lessonNow?: () => LessonContent | undefined
+  /** The course's language: Korean lessons keep their own vocabulary and have no pinyin. */
+  language?: LanguageCode
 }
 
 const textOf = (el: Element) => Array.from(el.querySelectorAll('[role="group"] button'), (b) => b.textContent ?? '').join('')
@@ -51,7 +56,8 @@ function findTarget(root: HTMLElement, target: string): HTMLElement | null {
 }
 
 /** Everything of one lesson: title, lecture, words, grammar, example sentences, dialogue and questions. */
-export function LessonEditor({ lesson, onChange, client, published, focus, onRebuild, lessonNow }: Props) {
+export function LessonEditor({ lesson, onChange, client, published, focus, onRebuild, lessonNow, language = 'zh' }: Props) {
+  const korean = language !== 'zh'
   const id = useId()
   const root = useRef<HTMLElement>(null)
   const pending = useRef<string | null>(null)
@@ -125,6 +131,18 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
   }
   const { dialogue } = lesson
   const showInput = adding
+  const vocab = lesson.vocab ?? []
+  const bases = korean ? vocab.map((w) => w.text) : undefined
+  const draftLine = korean ? (line: string) => draftKoreanSentence(line, vocab) : undefined
+  // A new or retyped vocabulary word links the sentence words still without a base
+  const setVocab = (next: LessonWord[]) =>
+    patch((current) => ({
+      vocab: next,
+      sentences: current.sentences.map((s) => ({ ...s, ...linkBases(s, next) })),
+      ...(current.dialogue && {
+        dialogue: { ...current.dialogue, paragraphs: current.dialogue.paragraphs.map((p) => ({ ...p, sentences: p.sentences.map((s) => linkBases(s, next)) })) },
+      }),
+    }))
 
   const sameWord = (a: ReadingContentWord, b: ReadingContentWord) => a.text === b.text && a.pinyin === b.pinyin
   const addToVocabulary = (word: ReadingContentWord) => {
@@ -165,7 +183,7 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
           <Button variant="secondary" onClick={onRebuild}>{text.rebuildLesson.open}</Button>
         </div>
       )}
-      {engineFailed && (
+      {engineFailed && !korean && (
         <p role="alert" className="text-danger">
           {text.reading.engineError}
         </p>
@@ -182,9 +200,10 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
             <LessonLecture
               blocks={lesson.lecture ?? []}
               onChange={(blocks) => patch({ lecture: blocks.length > 0 ? blocks : undefined })}
-              annotate={annotate}
+              annotate={korean ? null : annotate}
+              korean={korean}
               aiDraft={
-                lessonNow && (
+                !korean && lessonNow && (
                   <LectureDraftDialog
                     client={client}
                     lesson={lesson}
@@ -197,7 +216,9 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
               }
             />
           ) },
-          { id: 'words', label: `${text.course.lesson.words} (${lesson.words.length})`, panel: (
+          { id: 'words', label: `${text.course.lesson.words} (${korean ? vocab.length : lesson.words.length})`, panel: korean ? (
+            <LessonVocab vocab={vocab} onChange={setVocab} />
+          ) : (
             <>
       <section aria-label={text.course.lesson.words} className="flex flex-col gap-3">
         <h3 className="text-lg font-semibold">{text.course.lesson.words}</h3>
@@ -208,7 +229,7 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
           ) },
           { id: 'sentences', label: `${text.course.lesson.sentences} (${lesson.sentences.length})`, panel: (
             <>
-      <LessonSentences sentences={lesson.sentences} onChange={(sentences) => patch({ sentences })} annotate={annotate} />
+      <LessonSentences sentences={lesson.sentences} onChange={(sentences) => patch({ sentences })} annotate={korean ? null : annotate} draftLine={draftLine} bases={bases} />
             </>
           ) },
           { id: 'dialogue', label: dialogue ? `${text.course.lesson.dialogue} ✓` : text.course.lesson.dialogue, panel: (
@@ -220,9 +241,11 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
           <ReadingParagraphs
             paragraphs={dialogue.paragraphs}
             onChange={(paragraphs) => patch((current) => (current.dialogue ? { dialogue: { ...current.dialogue, paragraphs } } : {}))}
-            annotate={annotate}
-            onAddToVocabulary={addToVocabulary}
-            isInVocabulary={(word) => dialogue.vocabulary.some((v) => sameWord(v, word))}
+            annotate={korean ? null : annotate}
+            draftLine={draftLine}
+            bases={bases}
+            // Korean words are learned from the lesson vocabulary, not the dialogue's own list
+            {...(!korean && { onAddToVocabulary: addToVocabulary, isInVocabulary: (word: ReadingContentWord) => dialogue.vocabulary.some((v) => sameWord(v, word)) })}
           />
         )}
         {dialogue && (
@@ -244,6 +267,7 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
             onTitle={setTitleZh}
             onBody={setBody}
             paragraphCount={dialogue?.paragraphs.length ?? 0}
+            {...(korean && { draft: (input: { title: string; body: string }) => draftKoreanReading(input, vocab) })}
             onDraft={(draft) => {
               // Applied to the lesson as it is now: the draft arrives after the engine has loaded
               patch((current) => {
@@ -285,7 +309,8 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
       <LessonQuestions questions={lesson.questions} dialogue={lesson.dialogue} onChange={(questions) => patch({ questions })} />
             </>
           ) },
-          { id: 'grammar', label: `${text.course.lesson.grammar} (${lesson.grammar.length})`, panel: (
+          // Grammar notes are Chinese ones
+          ...(korean ? [] : [{ id: 'grammar', label: `${text.course.lesson.grammar} (${lesson.grammar.length})`, panel: (
             <>
       <section aria-label={text.course.lesson.grammar} className="flex flex-col gap-1">
         <h3 className="text-lg font-semibold">{text.course.lesson.grammar}</h3>
@@ -340,7 +365,7 @@ export function LessonEditor({ lesson, onChange, client, published, focus, onReb
         {unknown.length > 0 && <p className="text-sm text-ink-muted">{text.course.lesson.grammarUnknown(unknown.join(', '))}</p>}
       </section>
             </>
-          ) },
+          ) }]),
         ]}
       />
     </section>
