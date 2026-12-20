@@ -21,6 +21,11 @@ const plan = (rowId: string, n: number, tooLong: string[] = [], where = ''): Row
 const ok = (id: string): ReviewResult => ({ id, ok: true, issues: [] })
 
 describe('planRow', () => {
+  it('leaves Korean courses out: the review prompt is written for Chinese', () => {
+    const korean = course([lesson('a', 'Chào', 1)])
+    expect(planRow({ ...korean, draft: { ...(korean.draft as object), language: 'ko' } })).toEqual({ rowId: 'c1', tooLong: [], units: [] })
+  })
+
   it('gives a course one unit for its own texts and one per lesson, named by title or Bài n', () => {
     const p = planRow(course([lesson('a', 'Chào'), lesson('b', '  '), lesson('c', 'Ăn')]))
     expect(p.units.map((u) => [u.id, u.kind, u.where])).toEqual([['c1#0', 'course', text.aiReview.courseInfo], ['c1#1', 'lesson', 'Chào'], ['c1#2', 'lesson', 'Bài 2'], ['c1#3', 'lesson', 'Ăn']])

@@ -403,6 +403,7 @@ export const text = {
     progress: (ready: number, lessons: number) => `${ready}/${lessons} bài sẵn sàng`,
     statusLabel: { error: 'Còn lỗi', review: 'Cần xem', ready: 'Sẵn sàng' },
     previewPickLesson: 'Chọn một bài để xem trước.',
+    previewLater: 'Xem trước khoá tiếng Hàn sẽ có ở bước sau.',
     lessonItem: (n: number, name: string) => `Bài ${n} · ${name}`,
     preview: 'Xem thử bài học',
     previewEmpty: 'Thêm từ mới hoặc bài giảng vào bài để xem thử.',
