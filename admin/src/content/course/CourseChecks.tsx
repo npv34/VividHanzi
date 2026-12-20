@@ -9,6 +9,7 @@ import type { LessonStatus } from './courseStatus.ts'
 import { reviewKey } from './pdfImport/importRecord.ts'
 import type { ReviewItem } from './pdfImport/buildLesson.ts'
 import { AiPinyinButton } from './AiPinyinButton.tsx'
+import { addMissingBases } from './missingBases.ts'
 import { pinyinTargets } from './reviewFixes.ts'
 
 const SHOWN = 5
@@ -34,6 +35,7 @@ export function CourseChecks({
   aiBusy,
   currentLessonId,
   onPick,
+  onAddMissingWords,
 }: {
   course: CourseContent
   issues: CourseIssue[]
@@ -57,7 +59,10 @@ export function CourseChecks({
   aiBusy: boolean
   currentLessonId?: string
   onPick: (selection: CourseSelection) => void
+  /** Adds to each Korean lesson's vocab the base words its sentences and dialogue point at but it lacks */
+  onAddMissingWords?: () => void
 }) {
+  const missingWords = addMissingBases(course).added
   const [all, setAll] = useState(false)
   const [allGrammar, setAllGrammar] = useState(false)
   const [picked, setPicked] = useState<Record<string, string>>({})
@@ -109,6 +114,14 @@ export function CourseChecks({
       ) : (
         <div className="flex flex-col gap-3">
           <h3 className="font-medium text-danger">{t.errorsTitle(issues.length)}</h3>
+          {onAddMissingWords && missingWords > 0 && (
+            <div className="flex flex-col gap-1">
+              <Button variant="secondary" disabled={aiBusy} onClick={onAddMissingWords}>
+                {t.addMissingWords(missingWords)}
+              </Button>
+              <p className="text-sm text-ink-muted">{t.addMissingWordsHint}</p>
+            </div>
+          )}
           {withErrors.map((group) => (
             <div key={group.key}>
               <h4 className="text-sm font-medium text-ink-muted">{group.title}</h4>

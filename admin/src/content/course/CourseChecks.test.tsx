@@ -165,4 +165,20 @@ describe('CourseChecks', () => {
     expect(screen.getByText(text.topicSet.valid)).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
+
+  it('offers to add the base words a Korean lesson points at but lacks', async () => {
+    const user = userEvent.setup()
+    const said = { words: [{ text: '주말에', base: '주말' }, { text: '옷을', base: '옷' }], translation: { vi: 'x' } }
+    const korean = { ...course, language: 'ko', chapters: [{ id: 'ch1', title: { vi: 'A' }, lessons: [{ ...lesson('l1', 'Một'), vocab: [], sentences: [said] }] }] } as unknown as CourseContent
+    const onAddMissingWords = vi.fn()
+    const issues = [{ message: 'x', chapterId: 'ch1', lessonId: 'l1' }]
+    renderChecks(<CourseChecks {...props({ course: korean, issues, onAddMissingWords })} />)
+    await user.click(screen.getByRole('button', { name: text.course.checks.addMissingWords(2) }))
+    expect(onAddMissingWords).toHaveBeenCalled()
+  })
+
+  it('offers nothing when every base word is in the vocab', () => {
+    renderChecks(<CourseChecks {...props({ onAddMissingWords: vi.fn() })} />)
+    expect(screen.queryByRole('button', { name: /từ gốc còn thiếu/ })).not.toBeInTheDocument()
+  })
 })

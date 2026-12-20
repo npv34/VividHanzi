@@ -64,3 +64,16 @@ describe('composeBrief and addedNote', () => {
     expect(addedNote(['sentences'], true)).toBe('Bổ sung bởi AI (theo sách): câu mẫu')
   })
 })
+
+describe('mergeMissing for Korean', () => {
+  it('adds the words the new dialogue points at, with the meanings the AI gave', () => {
+    const now = { id: 'l1', title: { vi: 'B' }, words: [], vocab: [{ text: '영화', meaning: { vi: 'phim' } }], grammar: [], sentences: [], dialogue: null, questions: [] } as LessonContent
+    const said = { words: [{ text: '주말에', base: '주말' }, { text: '공원에서', base: '공원' }, { text: '영화를', base: '영화' }], translation: { vi: 'x' } }
+    const made = { ...now, vocab: [{ text: '주말', meaning: { vi: 'cuối tuần' } }], dialogue: { ...dialogue, paragraphs: [{ sentences: [said] }] } } as LessonContent
+    expect(mergeMissing(now, made, ['dialogue']).lesson.vocab).toEqual([
+      { text: '영화', meaning: { vi: 'phim' } },
+      { text: '주말', meaning: { vi: 'cuối tuần' } },
+      { text: '공원', meaning: { vi: '' } },
+    ])
+  })
+})

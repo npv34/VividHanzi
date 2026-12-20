@@ -299,6 +299,9 @@ export const text = {
     },
     checks: {
       errorsTitle: (n: number) => `Lỗi chặn gửi duyệt · ${n} chỗ`,
+      addMissingWords: (n: number) => `Thêm ${n} từ gốc còn thiếu vào Từ mới`,
+      addMissingWordsHint: 'Câu mẫu và hội thoại trỏ tới các từ này nhưng bài chưa có. Sau khi thêm, bấm "AI hoàn thiện nội dung" để điền nghĩa.',
+      addedMissingWords: (n: number) => `Đã thêm ${n} từ vào Từ mới. Bấm "AI hoàn thiện nội dung" để điền nghĩa.`,
       courseGroup: 'Khoá học',
       chapterGroup: (n: number, name: string) => `Chương ${n} · ${name}`,
       reviewTitle: (n: number) => `Cần xem (từ PDF) · ${n}`,
