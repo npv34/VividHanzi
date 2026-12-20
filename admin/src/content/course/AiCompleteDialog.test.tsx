@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { text } from '../../text.ts'
@@ -210,5 +210,27 @@ describe('AiCompleteDialog', () => {
   it('shows no parts box when no lesson lacks anything', () => {
     renderDialog({ missing: { vocab: 0, sentences: 0, dialogue: 0, lecture: 0 } })
     expect(screen.queryByRole('group', { name: t.partsLegend })).not.toBeInTheDocument()
+  })
+
+  it('shows the chosen file, and can take it away again', async () => {
+    const user = userEvent.setup()
+    const onFile = vi.fn(async (file: File | null) => (file ? { bookLessons: ['l1'], scannedPages: 0, known: true } : { bookLessons: [], scannedPages: 0, known: true }))
+    renderDialog({ onFile })
+    await user.upload(screen.getByLabelText(t.bookFile), new File(['x'], 'giao-trinh.pdf', { type: 'application/pdf' }))
+    expect(await screen.findByText('giao-trinh.pdf')).toBeInTheDocument()
+    expect(screen.queryByLabelText(t.bookFile)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t.bookRemove }))
+    expect(onFile).toHaveBeenLastCalledWith(null)
+    expect(screen.getByLabelText(t.bookFile)).toBeInTheDocument()
+    expect(screen.getByText(t.bookHint)).toBeInTheDocument()
+  })
+
+  it('takes a PDF dropped on the box', async () => {
+    const onFile = vi.fn(async () => ({ bookLessons: [], scannedPages: 0, known: true }))
+    renderDialog({ onFile })
+    const file = new File(['x'], 'keo-tha.pdf', { type: 'application/pdf' })
+    fireEvent.drop(screen.getByText(t.bookDrop), { dataTransfer: { files: [file] } })
+    expect(onFile).toHaveBeenCalledWith(file)
+    expect(await screen.findByText('keo-tha.pdf')).toBeInTheDocument()
   })
 })

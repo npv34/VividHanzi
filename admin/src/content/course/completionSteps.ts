@@ -97,26 +97,32 @@ export function completionSteps(d: StepDeps): CompletionSteps {
           const lesson = lessonNow(lessonId)
           if (!lesson) continue
           const range = d.book?.ranges.get(lessonId)
-          try {
-            const made = range ? await d.buildFromBook(lesson, range) : await d.composeLesson(lesson, need)
+          // Merged into the lesson as it is at save time: whatever the teacher filled meanwhile stays
+          const merge = async (made: { lesson: LessonContent; review: ReviewItem[] }, parts: PartId[], fromBook: boolean) => {
             let added: PartId[] = []
-            // Merged into the lesson as it is at save time: whatever the teacher filled meanwhile stays
             await d.saveNow((course) => {
               const now = course.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId)
               if (!now) return course
-              const merged = mergeMissing(now, made.lesson, need)
+              const merged = mergeMissing(now, made.lesson, parts)
               added = merged.added
               return added.length > 0 ? updateLesson(course, merged.lesson) : course
             })
+            if (added.length === 0) return added
+            // Only notes about what was merged: grammar never is, and words only when they were added
+            const kept = made.review
+              .filter((item) => item.kind !== 'unmatched_grammar' && (item.kind !== 'missing_word' || added.includes('vocab')))
+              .map((item) => ({ ...item, lessonId }))
+            d.addReviews([...kept, { lessonId, kind: 'ai_problem', detail: addedNote(added, fromBook) }])
+            return added
+          }
+          try {
+            let added = range ? await merge(await d.buildFromBook(lesson, range), need, true) : []
+            // What the book lacks (a grammar book has no dialogue), or a lesson not from the book: the AI writes it
+            const rest = need.filter((part) => !added.includes(part))
+            const latest = lessonNow(lessonId)
+            if (rest.length > 0 && latest) added = [...added, ...(await merge(await d.composeLesson(latest, rest), rest, false))]
             if (added.length === 0) r.failed.push({ name: lesson.title.vi, reason: text.course.complete.nothingAdded })
-            else {
-              // Only notes about what was merged: grammar never is, and words only when they were added
-              const kept = made.review
-                .filter((item) => item.kind !== 'unmatched_grammar' && (item.kind !== 'missing_word' || added.includes('vocab')))
-                .map((item) => ({ ...item, lessonId }))
-              d.addReviews([...kept, { lessonId, kind: 'ai_problem', detail: addedNote(added, range !== undefined) }])
-              r.done++
-            }
+            else r.done++
           } catch (error) {
             skipOrThrow(error, r.failed, lesson.title.vi)
           }

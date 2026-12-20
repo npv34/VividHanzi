@@ -256,4 +256,21 @@ describe('completionSteps parts and lecture', () => {
     const r = await completionSteps(deps(fake as never, { ...live(withLesson(base())), plan: () => partsPlan([]), lectureFor: () => ({ title: 'B', brief: 'b', words: [], grammar: [] }) })).lecture()
     expect(r).toEqual({ done: 0, failed: [{ name: 'B', reason: text.course.complete.nothingAdded }] })
   })
+
+  it('writes what the book lacks: a grammar book has no dialogue, so the AI composes it', async () => {
+    const state = live(withLesson(base()))
+    const dialogue = { title: sentence, level: null, tags: [], paragraphs: [{ sentences: [sentence] }], questions: [], vocabulary: [] }
+    const buildFromBook = vi.fn(async () => ({ lesson: base({ sentences: [sentence] }) as never, review: [] }))
+    const composeLesson = vi.fn(async () => ({ lesson: base({ dialogue }) as never, review: [] }))
+    const addReviews = vi.fn()
+    const book = { ranges: new Map([['l1', { from: 3, to: 4 }]]) } as never
+    const r = await completionSteps(deps(createFakeSupabase() as never, { ...state, plan: () => partsPlan(['sentences', 'dialogue']), book, buildFromBook, composeLesson, addReviews })).parts()
+    expect(r).toEqual({ done: 1, failed: [] })
+    expect(composeLesson).toHaveBeenCalledWith(expect.objectContaining({ sentences: [sentence] }), ['dialogue'])
+    expect(state.course().chapters[0]!.lessons[0]!.dialogue).toEqual(dialogue)
+    expect(addReviews.mock.calls.flatMap((c) => c[0]).map((i: { detail: string }) => i.detail)).toEqual([
+      'Bổ sung bởi AI (theo sách): câu mẫu',
+      'Bổ sung bởi AI (AI tự soạn, không theo sách): hội thoại',
+    ])
+  })
 })

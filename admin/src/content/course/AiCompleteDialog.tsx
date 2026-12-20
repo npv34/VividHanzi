@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '../../../../src/components/ui/Button.tsx'
+import { buttonClasses } from '../../../../src/components/ui/buttonStyles.ts'
 import { chunkItems } from '../../ai/aiFill.ts'
 import { Dialog } from '../../components/Dialog.tsx'
 import { text } from '../../text.ts'
@@ -65,10 +66,16 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
   const countOf = (s: StepId) => t.counts[s](amount[s] ?? (s === 'review' ? pendingReviews : notes.length))
 
   const [book, setBook] = useState<BookInfo | 'reading' | null>(null)
+  const [fileName, setFileName] = useState('')
+  const [dragging, setDragging] = useState(false)
+  // A file taken away (or another picked) while it is still being read must not come back
+  const pickCount = useRef(0)
   const chooseFile = async (file: File | null) => {
+    const pick = ++pickCount.current
+    setFileName(file?.name ?? '')
     setBook(file ? 'reading' : null)
     const info = await onFile(file)
-    if (file) setBook(info)
+    if (file && pick === pickCount.current) setBook(info)
   }
   // Counted against the plan as ticked now
   const fromBook = (ids: string[]) => plan.partLessons.filter((l) => ids.includes(l.lessonId)).length
@@ -164,26 +171,52 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
           </fieldset>
           )}
           {plan.partLessons.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <label htmlFor={`${id}-book`} className="text-sm font-medium">
-                {t.bookFile}
-              </label>
-              <input id={`${id}-book`} type="file" accept="application/pdf" onChange={(e) => void chooseFile(e.target.files?.[0] ?? null)} />
-              <p className="text-sm text-muted" role="status">
-                {book === null
-                  ? t.bookHint
-                  : book === 'reading'
-                    ? t.bookReading
-                    : 'error' in book
-                      ? book.error
-                      : (
-                          <>
-                            <span>{book.known ? t.bookSplit(fromBook(book.bookLessons), plan.partLessons.length - fromBook(book.bookLessons)) : t.bookUnknown}</span>
-                            {book.scannedPages > 0 && <span> {t.bookScan(book.scannedPages)}</span>}
-                          </>
-                        )}
-              </p>
-            </div>
+            <section className="flex flex-col gap-2">
+              <h3 className="text-sm font-medium">{t.bookTitle}</h3>
+              {book === null ? (
+                <label
+                  className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-5 text-center hover:border-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent ${dragging ? 'border-accent bg-accent/5' : 'border-line bg-paper'}`}
+                  onDragOver={(event) => {
+                    event.preventDefault()
+                    setDragging(true)
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(event) => {
+                    event.preventDefault()
+                    setDragging(false)
+                    const file = event.dataTransfer.files[0]
+                    if (file) void chooseFile(file)
+                  }}
+                >
+                  <span className="text-sm">{t.bookDrop}</span>
+                  <span className={buttonClasses('secondary')}>{t.bookChoose}</span>
+                  <span className="text-sm text-ink-muted">{t.bookHint}</span>
+                  <input type="file" accept="application/pdf" aria-label={t.bookFile} className="sr-only" onChange={(e) => void chooseFile(e.target.files?.[0] ?? null)} />
+                </label>
+              ) : (
+                <div className="flex items-start justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3">
+                  <div className="flex min-w-0 flex-col gap-1 text-sm">
+                    <span className="truncate font-medium">{fileName}</span>
+                    <span role="status" className={book !== 'reading' && 'error' in book ? 'text-danger' : 'text-ink-muted'}>
+                      {book === 'reading' ? (
+                        t.bookReading
+                      ) : 'error' in book ? (
+                        book.error
+                      ) : (
+                        <>
+                          {book.known && <span aria-hidden="true">✓ </span>}
+                          <span>{book.known ? t.bookSplit(fromBook(book.bookLessons), plan.partLessons.length - fromBook(book.bookLessons)) : t.bookUnknown}</span>
+                          {book.scannedPages > 0 && <span> {t.bookScan(book.scannedPages)}</span>}
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <Button variant="secondary" onClick={() => void chooseFile(null)}>
+                    {t.bookRemove}
+                  </Button>
+                </div>
+              )}
+            </section>
           )}
           <p>{ORDER.filter(needed).map(countOf).join(' · ')}</p>
           <p>
