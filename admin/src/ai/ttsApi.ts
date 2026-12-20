@@ -14,13 +14,16 @@ export type TtsSettings = {
   voice_dialogue_female: string | null
   voice_dialogue_male: string | null
   voice_vi: string | null
+  voice_ko: string | null
+  voice_ko_dialogue_female: string | null
+  voice_ko_dialogue_male: string | null
   slow_rate: number
   monthly_char_limit: number
 }
 export type KeyStatus = { provider: ProviderId; last4: string; updated_at: string }
 export type TtsErrorCode = 'no_key' | 'no_voice' | 'bad_key' | 'missing_permission' | 'free_tier_blocked' | 'quota_exceeded' | 'provider_limit' | 'monthly_limit' | 'provider_error' | 'network'
 
-const COLUMNS = 'enabled, provider, azure_region, elevenlabs_model, voice_zh, voice_dialogue_female, voice_dialogue_male, voice_vi, slow_rate, monthly_char_limit'
+const COLUMNS = 'enabled, provider, azure_region, elevenlabs_model, voice_zh, voice_dialogue_female, voice_dialogue_male, voice_vi, voice_ko, voice_ko_dialogue_female, voice_ko_dialogue_male, slow_rate, monthly_char_limit'
 
 export async function getTtsSettings(client: SupabaseClient): Promise<TtsSettings> {
   const { data, error } = await client.from('tts_settings').select(COLUMNS).single()
@@ -92,7 +95,7 @@ export async function checkElevenLabs(client: SupabaseClient): Promise<{ results
   return { results: Array.isArray(data?.results) ? (data.results as CheckResult[]) : [], plan: (data?.plan as Plan | null) ?? null }
 }
 
-export type Override = { lang: 'zh' | 'vi'; text: string; say: string }
+export type Override = { lang: 'zh' | 'vi' | 'ko'; text: string; say: string }
 
 export async function listOverrides(client: SupabaseClient): Promise<Override[]> {
   const { data, error } = await client.from('tts_overrides').select('lang, text, say')
@@ -105,7 +108,7 @@ export async function saveOverride(client: SupabaseClient, override: Override): 
   if (error) throw toAdminApiError(error)
 }
 
-export async function deleteOverride(client: SupabaseClient, lang: 'zh' | 'vi', text: string): Promise<void> {
+export async function deleteOverride(client: SupabaseClient, lang: 'zh' | 'vi' | 'ko', text: string): Promise<void> {
   const { error } = await client.from('tts_overrides').delete().eq('lang', lang).eq('text', text)
   if (error) throw toAdminApiError(error)
 }
@@ -118,7 +121,7 @@ export async function listModels(client: SupabaseClient): Promise<Model[]> {
 }
 
 /** An object URL of the preview's mp3; the caller revokes it. */
-export async function previewVoice(client: SupabaseClient, request: { provider: ProviderId; voice: string; lang: 'zh' | 'vi'; text: string; rate?: number }): Promise<string> {
+export async function previewVoice(client: SupabaseClient, request: { provider: ProviderId; voice: string; lang: 'zh' | 'vi' | 'ko'; text: string; rate?: number }): Promise<string> {
   const data = (await invokeTts(client, { action: 'preview', ...request })) as { audio?: unknown } | null
   if (typeof data?.audio !== 'string') throw new TtsError('provider_error')
   const bytes = Uint8Array.from(atob(data.audio), (c) => c.charCodeAt(0))

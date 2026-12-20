@@ -331,7 +331,7 @@ function ReviewRow({ id, player, client, saved, clip, existing, say, onChanged }
   const listening = player.playing === id
   const trying = player.playing === `${id}:try`
   const tryIt = async () => {
-    const voice = voiceFor(saved, clip.role)
+    const voice = voiceFor(saved, clip.role, clip.lang)
     if (!voice || value.trim() === '') return
     setBusy(true)
     try {
@@ -552,7 +552,7 @@ function Voices({ client, form, setForm, hasKey }: { client: SupabaseClient; for
   }, [client, form.provider, hasKey])
   useEffect(() => () => audio.current?.pause(), [])
 
-  const preview = async (field: (typeof VOICE_FIELDS)[number]['key'], voice: string, lang: 'zh' | 'vi') => {
+  const preview = async (field: (typeof VOICE_FIELDS)[number]['key'], voice: string, lang: 'zh' | 'vi' | 'ko') => {
     audio.current?.pause()
     setPlaying(field)
     try {

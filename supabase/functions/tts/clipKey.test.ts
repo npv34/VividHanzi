@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { CLIPS_PER_CALL, clipKey, overrideId, parseClips, withOverride, type VoiceSettings } from './clipKey.ts'
+import { CLIPS_PER_CALL, clipKey, overrideId, parseClips, voiceFor, withOverride, type VoiceSettings } from './clipKey.ts'
 
-const settings: VoiceSettings = { provider: 'elevenlabs', elevenlabs_model: 'eleven_multilingual_v2', voice_zh: 'zh1', voice_dialogue_female: 'f1', voice_dialogue_male: 'm1', voice_vi: 'vi1', slow_rate: '0.70' }
+const settings: VoiceSettings = { provider: 'elevenlabs', elevenlabs_model: 'eleven_multilingual_v2', voice_zh: 'zh1', voice_dialogue_female: 'f1', voice_dialogue_male: 'm1', voice_vi: 'vi1', voice_ko: 'ko1', voice_ko_dialogue_female: 'kf1', voice_ko_dialogue_male: 'km1', slow_rate: '0.70' }
 const clip = { lang: 'zh', text: '你好', role: 'zh', slow: false } as const
 
 describe('clipKey', () => {
@@ -45,4 +45,25 @@ describe('parseClips', () => {
       expect(parseClips(bad)).toBeNull()
     }
   })
+
+describe('Korean clips', () => {
+  it('keep the files already made: Chinese and Vietnamese names do not change', async () => {
+    expect(await clipKey(settings, { lang: 'zh', text: '你好', role: 'female', slow: false })).toBe('d9f0f891401102529fb986e837ef32e0')
+    expect(await clipKey(settings, { lang: 'vi', text: 'xin chào', role: 'vi', slow: true })).toBe('6698bfb5678e1bf8c2b746afd06d3f09')
+  })
+  it('are read by the Korean voices', () => {
+    expect(voiceFor(settings, 'zh', 'ko')).toBe('ko1')
+    expect(voiceFor(settings, 'female', 'ko')).toBe('kf1')
+    expect(voiceFor(settings, 'male', 'ko')).toBe('km1')
+    expect(voiceFor(settings, 'male')).toBe('m1')
+  })
+  it('have no file without a Korean voice', async () => {
+    expect(await clipKey({ ...settings, voice_ko: null }, { lang: 'ko', text: '사과', role: 'zh', slow: false })).toBeNull()
+    expect(await clipKey(settings, { lang: 'ko', text: '사과', role: 'zh', slow: false })).toMatch(/^[0-9a-f]{32}$/)
+  })
+  it('come through the function', () => {
+    expect(parseClips([{ lang: 'ko', text: '사과', role: 'zh', slow: false }])).toHaveLength(1)
+    expect(overrideId('ko', ' 사과 ')).toBe('ko|사과')
+  })
+})
 })
