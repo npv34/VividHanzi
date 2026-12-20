@@ -62,7 +62,7 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
     setRecord(next)
     saveRecord(contentId, next)
   }
-  const builder = useLessonBuilder({ client, recordRef, commit, onSourceSuggestion, onLessonBuilt, language })
+  const builder = useLessonBuilder({ client, recordRef, commit, onSourceSuggestion, onLessonBuilt, language, file })
 
   const pick = (chosen: File | undefined, from: HTMLElement) => {
     if (!chosen) return
