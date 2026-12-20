@@ -385,7 +385,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
   const messages = (
     <>
       <ReviewNote row={row} />
-      {chinese && row.reviewNote && canEdit && (
+      {row.reviewNote && canEdit && (
         <div>
           <Button variant="secondary" disabled={busy || building || aiBusy} onClick={() => setRevising(true)}>
             {text.course.revise.button}

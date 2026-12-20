@@ -1,4 +1,5 @@
-import type { CourseContent, LessonContent, LessonQuestion, LessonSentence } from '../../../../src/features/content/course.ts'
+import { courseLanguage, type CourseContent, type LessonContent, type LessonQuestion, type LessonSentence } from '../../../../src/features/content/course.ts'
+import { draftKoreanSentence } from './koreanDraft.ts'
 import { wordPinyinProblem, type ReadingContentSentence, type ReadingContentWord } from '../../../../src/features/content/reading.ts'
 import type { StudyItemId } from '../../../../src/features/dictionary/studyItem.ts'
 import { REVISE_LIMITS, reviseSize, type ReviseField, type ReviseReply, type ReviseRequest } from '../../../../supabase/functions/ai-fill/revise.ts'
@@ -83,10 +84,13 @@ function places(lesson: LessonContent): { key: string; name: string; sentence: R
 export function lessonFields(lesson: LessonContent): { fields: ReviseField[]; tooLong: string[] } {
   const all: ReviseField[] = [{ id: 'title', kind: 'vi', label: t.title, value: lesson.title.vi }]
   for (const id of lesson.words) all.push({ id: `m:${id}`, kind: 'vi', label: t.meaning(bare(id)), value: lesson.meanings?.[id]?.vi ?? '' })
+  // A Korean lesson (it has its own vocabulary): its meanings, and its sentences without a word split
+  const korean = lesson.vocab !== undefined
+  for (const word of lesson.vocab ?? []) if (word.text.trim() !== '') all.push({ id: `v:${word.text}`, kind: 'vi', label: t.meaning(word.text), value: word.meaning.vi })
   for (const { key, name, sentence } of places(lesson)) {
     all.push({ id: `${key}:zh`, kind: 'zh', label: t.zh(name), value: textOf(sentence) })
     // "|" and "=" are the split's own marks
-    if (!sentence.words.some((w) => /[|=]/.test(w.text + (w.meaning?.vi ?? '')))) all.push({ id: `${key}:words`, kind: 'words', label: t.words(name), value: splitOf(sentence) })
+    if (!korean && !sentence.words.some((w) => /[|=]/.test(w.text + (w.meaning?.vi ?? '')))) all.push({ id: `${key}:words`, kind: 'words', label: t.words(name), value: splitOf(sentence) })
     all.push({ id: `${key}:vi`, kind: 'vi', label: t.vi(name), value: sentence.translation.vi })
   }
   lesson.questions.forEach((q, i) => {
@@ -163,7 +167,7 @@ export function planRevise(course: CourseContent, note: string, chosen: Readonly
       else batch.push(field)
     }
     batches.forEach((batch, i) =>
-      calls.push({ lessonId: lesson.id, lesson: lesson.title.vi.slice(0, REVISE_LIMITS.lesson), note: sent, ...(batches.length > 1 && { part: `${i + 1}/${batches.length}`, ...(context.length > 0 && { context }) }), fields: batch }),
+      calls.push({ lessonId: lesson.id, ...(courseLanguage(course) === 'ko' && { language: 'ko' as const }), lesson: lesson.title.vi.slice(0, REVISE_LIMITS.lesson), note: sent, ...(batches.length > 1 && { part: `${i + 1}/${batches.length}`, ...(context.length > 0 && { context }) }), fields: batch }),
     )
   }
   return { calls, notSent: [...notSent], tooLong }
@@ -312,7 +316,8 @@ function keepKnown(words: ReadingContentWord[], old: readonly ReadingContentWord
     if (!first) return word
     const pinyin = word.pinyin ?? (before.every((w) => w.pinyin === first.pinyin) ? first.pinyin : undefined)
     const meaning = before.every((w) => same(w.meaning, first.meaning)) ? first.meaning : undefined
-    return { text: word.text, ...(pinyin && { pinyin }), ...(meaning && { meaning }) }
+    // A Korean word keeps the base the new split linked it to
+    return { text: word.text, ...(word.base && { base: word.base }), ...(pinyin && { pinyin }), ...(meaning && { meaning }) }
   })
 }
 
@@ -343,8 +348,15 @@ function applyQuestion(question: LessonQuestion, accepted: Proposal[]): { questi
 }
 
 /** The lesson with one proposal applied (not for questions, see applyQuestion). */
-function applyOne(lesson: LessonContent, p: Proposal, build: BuildSentence): LessonContent {
+function applyOne(lesson: LessonContent, p: Proposal, chineseBuild: BuildSentence): LessonContent {
   if (p.fieldId === 'title') return { ...lesson, title: { ...lesson.title, vi: p.to } }
+  if (p.fieldId.startsWith('v:')) {
+    const word = p.fieldId.slice(2)
+    return { ...lesson, vocab: (lesson.vocab ?? []).map((w) => (w.text === word ? { ...w, meaning: { ...w.meaning, vi: p.to } } : w)) }
+  }
+  // A Korean sentence is split by its spaces and linked to the vocabulary, not drafted with pinyin
+  const vocab = lesson.vocab
+  const build: BuildSentence = vocab ? (text) => draftKoreanSentence(text, vocab) : chineseBuild
   if (p.fieldId.startsWith('m:')) {
     const id = p.fieldId.slice(2) as StudyItemId
     return { ...lesson, meanings: { ...lesson.meanings, [id]: { ...lesson.meanings?.[id], vi: p.to } } }

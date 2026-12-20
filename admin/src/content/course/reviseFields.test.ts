@@ -296,4 +296,38 @@ describe('toProposals and applyChanges', () => {
     expect(next.chapters[0]!.lessons[0]).toMatchObject({ title: { vi: 'Đã sửa tay' }, sentences: [{ translation: { vi: 'Mới' } }] })
     expect(applyChanges(course(), proposals, build)).toMatchObject({ applied: [], skipped: proposals })
   })
+
+describe('Korean lessons', () => {
+  const koLesson: LessonContent = {
+    id: 'k1', title: { vi: 'Chào' }, words: [], vocab: [{ text: '사과', meaning: { vi: 'táo' } }], grammar: [],
+    sentences: [{ words: [{ text: '사과를', base: '사과' }, { text: ' ' }, { text: '먹어요' }, { text: '.' }], translation: { vi: 'Ăn táo.' } }],
+    dialogue: null, questions: [],
+  }
+  const koCourse: CourseContent = { title: { vi: 'K' }, description: { vi: '' }, level: null, language: 'ko', chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [koLesson] }] }
+
+  it('offer the vocabulary meanings and the Korean sentence, and no word split', () => {
+    const ids = lessonFields(koLesson).fields.map((f) => f.id)
+    expect(ids).toContain('v:사과')
+    expect(ids).toContain('s0:zh')
+    expect(ids.some((id) => id.endsWith(':words'))).toBe(false)
+    expect(lessonFields(koLesson).fields.find((f) => f.id === 's0:zh')!.value).toBe('사과를 먹어요.')
+  })
+
+  it('are asked in Korean terms', () => {
+    const { calls } = planRevise(koCourse, 'Chào: sai nghĩa', new Set(['k1']))
+    expect(calls[0]).toMatchObject({ language: 'ko' })
+  })
+
+  it('apply a new meaning, and rebuild a Korean sentence with its spaces and bases', () => {
+    const proposals: Proposal[] = [
+      { lessonId: 'k1', fieldId: 'v:사과', kind: 'vi', from: 'táo', to: 'quả táo', why: '', lines: [1] } as Proposal,
+      { lessonId: 'k1', fieldId: 's0:zh', kind: 'zh', from: '사과를 먹어요.', to: '사과를 좋아해요.', why: '', lines: [1] } as Proposal,
+    ]
+    const { course } = applyChanges(koCourse, proposals, () => { throw new Error('no Chinese build for Korean') })
+    const lesson = course.chapters[0]!.lessons[0]!
+    expect(lesson.vocab).toEqual([{ text: '사과', meaning: { vi: 'quả táo' } }])
+    expect(lesson.sentences[0]!.words).toEqual([{ text: '사과를', base: '사과' }, { text: ' ' }, { text: '좋아해요' }, { text: '.' }])
+    expect(lesson.sentences[0]!.translation).toEqual({ vi: 'Ăn táo.' })
+  })
+})
 })

@@ -1008,14 +1008,14 @@ describe('CourseEditorPage AI completes the course', () => {
     expect(kinds.filter((k) => k === 'reading')).toHaveLength(1)
   })
 
-  it('offers PDF import and AI completion on a Korean course, no AI revision yet, and no preview', async () => {
+  it('offers PDF import, AI completion and AI revision on a Korean course, and no preview yet', async () => {
     const user = userEvent.setup()
     const koDraft = { ...liveDraft, language: 'ko' }
     setup('/content/c1', { row: { ...baseRow, draft: koDraft, status: 'changes_requested', review_note: 'Câu 1 dịch sai' } as Row })
     await screen.findByRole('button', { name: text.topicSet.save })
     expect(screen.getByRole('button', { name: text.pdfImport.open })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: text.course.complete.button })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: text.course.revise.button })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.course.revise.button })).toBeInTheDocument()
     // AI translation works for Korean (step 4b-1)
     expect(screen.getByRole('button', { name: text.ai.fillButton })).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: text.editor.preview }))

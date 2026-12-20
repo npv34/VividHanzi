@@ -1,4 +1,5 @@
 /** Plain TypeScript (no Deno APIs) so that vitest can test it. AI proposes single changes to a lesson from the reviewer's note. */
+import { parseLanguage } from './request.ts'
 import { extractJson, type ChatRequest } from './provider.ts'
 import { IMPORT_MAX_TOKENS } from './courseImport.ts'
 import { contentOf, text, withJsonMode } from './reviewFixes.ts'
@@ -22,6 +23,8 @@ export interface ReviseRequest {
   /** The whole dialogue, "speaker: text", to read only: sent with a part. */
   context?: string[]
   fields: ReviseField[]
+  /** A Korean lesson (no pinyin, no word split); unset is Chinese. */
+  language?: 'ko'
 }
 /** What became of a line of the note that led to no change. `ok`: the content is right as it is. */
 export type LineStatus = 'ok' | 'manual' | 'not_here'
@@ -42,6 +45,9 @@ const areLines = (v: unknown, max: number): v is string[] => Array.isArray(v) &&
 
 export function parseReviseRequest(body: unknown): ({ ok: true; kind: 'course_revise' } & ReviseRequest) | { ok: false; status: 400; error: 'bad_request' } {
   const { lesson, note, part, context, fields } = (body ?? {}) as Record<string, unknown>
+  const language = parseLanguage((body as { language?: unknown } | null)?.language)
+  if (!language) return bad
+  const korean = language.language === 'ko'
   if (!fits(lesson, REVISE_LIMITS.lesson) || !areLines(note, REVISE_LIMITS.note) || note.length === 0 || note.some((line) => line.trim() === '')) return bad
   if (part !== undefined && !fits(part, 20)) return bad
   if (context !== undefined && !areLines(context, REVISE_LIMITS.context)) return bad
@@ -51,14 +57,15 @@ export function parseReviseRequest(body: unknown): ({ ok: true; kind: 'course_re
   for (const raw of fields) {
     const { id, kind, label, value, options } = (raw ?? {}) as Record<string, unknown>
     if (!fits(id, REVISE_LIMITS.id) || id === '' || ids.has(id)) return bad
-    if (typeof kind !== 'string' || !KINDS.includes(kind)) return bad
+    // A Korean lesson has no word split to send
+    if (typeof kind !== 'string' || !KINDS.includes(kind) || (korean && kind === 'words')) return bad
     if (!fits(label, REVISE_LIMITS.label) || !fits(value, REVISE_LIMITS.value)) return bad
     if (kind === 'answer' && !(Array.isArray(options) && options.every((o) => fits(o, REVISE_LIMITS.value)))) return bad
     ids.add(id)
     out.push({ id, kind: kind as ReviseKind, label, value, ...(kind === 'answer' && { options: options as string[] }) })
   }
   if (reviseSize(out) > REVISE_LIMITS.total) return bad
-  return { ok: true, kind: 'course_revise', lesson, note, ...(part !== undefined && { part }), ...(context !== undefined && { context }), fields: out }
+  return { ok: true, kind: 'course_revise', lesson, note, ...(part !== undefined && { part }), ...(context !== undefined && { context }), fields: out, ...(korean && { language: 'ko' as const }) }
 }
 
 /** What the fields count for against `REVISE_LIMITS.total`. */
@@ -82,12 +89,16 @@ Với mỗi dòng ghi chú không dẫn tới thay đổi nào, thêm một mụ
 "why" viết tiếng Việt, một câu ngắn.
 Chỉ trả về JSON đúng dạng {"changes":[{"line":1,"id":"…","value":"…","why":"…"}],"lines":[{"line":2,"status":"ok","why":"…"}]}, không thêm chữ nào khác. Không có gì cần sửa thì "changes" là [].`
 
-export function buildReviseRequest({ lesson, note, part, context, fields }: ReviseRequest, model: string, opts: { jsonMode?: boolean } = {}): ChatRequest {
+const KO_REVISE_PROMPT = REVISE_PROMPT.replace('một bài học tiếng Trung', 'một bài học tiếng Hàn')
+  .replace('- "zh": cả câu chữ Hán giản thể hoàn chỉnh, không pinyin. Chỉ sửa ô này khi chính chữ Hán sai.', '- "zh": cả câu tiếng Hàn hoàn chỉnh viết bằng Hangul, giữ dấu cách đúng chính tả. Chỉ sửa ô này khi chính câu tiếng Hàn sai.')
+  .replace(/- "words": [^\n]*\n/, '')
+
+export function buildReviseRequest({ lesson, note, part, context, fields, language }: ReviseRequest, model: string, opts: { jsonMode?: boolean } = {}): ChatRequest {
   return withJsonMode(
     {
       model,
       messages: [
-        { role: 'system' as const, content: REVISE_PROMPT },
+        { role: 'system' as const, content: language === 'ko' ? KO_REVISE_PROMPT : REVISE_PROMPT },
         { role: 'user' as const, content: JSON.stringify({ lesson, note: note.map((text, i) => ({ line: i + 1, text })), part, context, fields }) },
       ],
       max_tokens: IMPORT_MAX_TOKENS,
