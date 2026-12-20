@@ -57,7 +57,7 @@ Gói `zh` **gom lại code đang có, không viết lại**. Bước đầu ch�
 - **Tách từ trong câu tiếng Hàn:** tách theo dấu cách. Mỗi cụm (ví dụ 사과를) có thể gắn với một từ gốc trong `vocab` (사과). AI gắn sẵn khi import, giáo viên sửa được. Chạm vào cụm thì hiện nghĩa của từ gốc. Bài điền chỗ trống hoạt động trên cả cụm. *(Quyết định của người viết.)*
 
 ### Mã từ và tiến độ
-- `StudyItemId` có thêm dạng `ko:${string}`, và mã lấy theo chữ: `ko:사과`. Cùng một từ xuất hiện ở nhiều khóa thì dùng chung một tiến độ, giống `word:你好` bên tiếng Trung.
+- **Mã tiến độ của từ tiếng Hàn là `word:사과`** (chủ dự án chốt ngày 20/12, thay cho `ko:사과`). Từ vựng tiếng Hàn được đưa vào từ điển như một từ, nên bài học, ôn tập và tiến độ dùng lại được nguyên. Ngôn ngữ của một từ xác định theo chữ: có Hangul là tiếng Hàn.
 - Tiến độ tiếng Hàn nằm chung trong `ProgressData.items`. Thống kê và danh sách đến hạn ôn thì lọc theo ngôn ngữ dựa vào tiền tố của mã.
 - Chuỗi ngày học (streak) và hoạt động hằng ngày dùng chung cho cả hai ngôn ngữ.
 - Muốn hiển thị một từ tiếng Hàn, app tra mã đó trong `vocab` của các khóa đã xuất bản, kể cả khóa đã gỡ (`retired`, vốn vẫn mở được). *(Quyết định của người viết.)*
@@ -92,7 +92,7 @@ Gói `zh` **gom lại code đang có, không viết lại**. Bước đầu ch�
 ## Thứ tự làm
 1. **Khung gói ngôn ngữ và gói `zh`.** Không đổi hành vi, test hiện có vẫn xanh.
 2. **Mô hình dữ liệu tiếng Hàn và admin.** Gồm `language`, `vocab`, mã `ko:`, trình soạn và quy tắc kiểm tra.
-3. **App học viên.** Gồm `studyLanguage`, nút đổi ngôn ngữ, lọc khóa và ôn tập theo ngôn ngữ, các dạng bài tiếng Hàn và TTS ko-KR.
+3. **App học viên.** Bước này mở chặn gửi duyệt khóa tiếng Hàn, và học viên nghe bằng giọng của máy cho đến bước 4 (chủ dự án chốt ngày 20/12). Gồm `studyLanguage`, nút đổi ngôn ngữ, lọc khóa và ôn tập theo ngôn ngữ, các dạng bài tiếng Hàn và TTS ko-KR.
 4. **AI và import PDF cho tiếng Hàn.**
 
 ## Để người làm tự quyết

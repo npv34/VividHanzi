@@ -14,12 +14,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-20-multi-language-design.md`
 
-**Khác bản thiết kế, cần chủ dự án biết:**
-- **Mã tiến độ của từ tiếng Hàn là `word:사과`, không phải `ko:사과`.**
-  - Lý do: nhờ dùng mã kiểu từ điển, bước này không phải sửa khoảng 50 file đang đọc `item.kind` và `entry.hanzi`.
-  - Mã này cũng không thay đổi về sau, giống `ko:` trong bản thiết kế. Từ vẫn tách theo ngôn ngữ được nhờ chữ Hangul.
-- **Giọng đọc tiếng Hàn ở bước này là giọng của thiết bị (ko-KR).** Giọng cloud cùng trang Giọng đọc trong admin thuộc bước 4.
-  - Task 6 mở chặn gửi duyệt. Nếu chủ dự án muốn chờ có giọng cloud mới cho học viên học thì bỏ Task 6, chuyển nó sang cuối bước 4.
+**Chủ dự án chốt ngày 20/12:** mã tiến độ là `word:사과`, và Task 6 làm ngay ở bước này. Học viên nghe tiếng Hàn bằng giọng của máy cho đến bước 4.
 
 **Ngoài phạm vi:**
 - Giọng cloud tiếng Hàn, import PDF và các tính năng AI cho tiếng Hàn: bước 4.
