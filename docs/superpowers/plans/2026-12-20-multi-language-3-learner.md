@@ -159,6 +159,8 @@
   - `usePublishedCourses({ anyLanguage: true })` trả mọi khóa.
 - Modify: `src/pages/courses/LessonPage.tsx`, `src/pages/courses/CourseGate.tsx`, `src/features/classes/useClassCourses.ts`: dùng `{ anyLanguage: true }`. Thẻ lớp vẫn hiện khóa của mọi ngôn ngữ.
 - Modify: `src/pages/courses/CourseGate.tsx`: mở một khóa khác ngôn ngữ đang học thì gọi `useStudyLanguage().set(courseLanguage(course))`.
+- Modify: `src/i18n/vi.ts`, `src/i18n/en.ts` (`courses.level`, `courses.summary`): đổi `HSK {level}` thành `{exam} {level}`. Truyền vào đó `getLanguagePack(courseLanguage(course)).levelName` ở `CoursesPage.tsx:62` và `CoursePage.tsx:57-59`. Nhờ vậy khóa tiếng Hàn ghi "TOPIK 1".
+- Khóa nhập môn (`intro`) tính theo từng ngôn ngữ: `pickCourseAfterIntro` và gợi ý khóa nhập môn trên trang chủ chỉ xét khóa của ngôn ngữ đang học. Danh sách khóa đã lọc sẵn, nên chỉ cần kiểm tra lại bằng test.
 - Test: `src/features/courses/usePublishedCourses.test.ts` (tạo mới nếu chưa có), `src/pages/courses/CoursesPage.test.tsx`, `src/pages/courses/CourseGate.test.tsx` (hoặc file test hiện có của trang khóa)
 
 **Interfaces:**
@@ -169,6 +171,8 @@
   - Đã xuất bản một khóa tiếng Trung "HSK 1" và một khóa tiếng Hàn "Hàn 1":
     - trang Khóa học khi đang học tiếng Hàn chỉ có "Hàn 1";
     - khi đang học tiếng Trung chỉ có "HSK 1".
+  - Trang Khóa học khi đang học tiếng Hàn ghi "TOPIK 1" cho khóa có `level: 1`; khóa tiếng Trung vẫn ghi "HSK 1".
+  - Có khóa nhập môn tiếng Trung và khóa nhập môn tiếng Hàn: học viên mới đang học tiếng Hàn chỉ được gợi ý khóa nhập môn tiếng Hàn.
   - Đang học tiếng Trung, mở `/courses/han1` thì trang khóa "Hàn 1" hiện ra, và cài đặt đã lưu có `studyLanguage: 'ko'`.
   - Học bài 1 của "Hàn 1": phần Từ vựng 1 giới thiệu 사과 với nghĩa "quả táo". Trả lời đúng một câu thì tiến độ có mục `word:사과`.
 - [ ] **Step 2: Run** `npx vitest run src/features/courses src/pages/courses`. Expected: FAIL.
