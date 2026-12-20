@@ -1,3 +1,4 @@
+import { zhPack } from '../../languages/zh.ts'
 import type { StudyItem } from '../dictionary/studyItem.ts'
 import type { RandomFn } from '../../lib/random.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
@@ -34,16 +35,7 @@ export const flashcardDefinition: ExerciseDefinition<FlashcardExercise> = {
  * Every exercise type, in the order Settings and Home list them. Writing has
  * no definition: sessions add it on their own when an item's writing is due.
  */
-export const EXERCISE_TYPES: readonly ExerciseType[] = [
-  'flashcard',
-  'meaning-choice',
-  'hanzi-choice',
-  'pinyin-choice',
-  'tone-choice',
-  'match-pinyin',
-  'match-meaning',
-  'writing',
-]
+export const EXERCISE_TYPES: readonly ExerciseType[] = zhPack.exerciseTypes
 
 /** Available exercise types. Adding a new one = adding its definition here. */
 export const EXERCISE_DEFINITIONS: readonly ExerciseDefinition[] = [
