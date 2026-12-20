@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { koPack } from '../../languages/ko.ts'
 import { lectureErrors, parseLecture, type AskBlock, type LectureBlock, type SayBlock } from './lecture.ts'
 
 const say = (extra: Partial<SayBlock> = {}): SayBlock => ({ type: 'say', text: { vi: 'Lời giảng' }, examples: [], ...extra })
@@ -75,5 +76,20 @@ describe('lectureErrors', () => {
   it('flags listen without Han or over 40', () => {
     expect(first(ask({ listen: 'abc' }))).toHaveLength(1)
     expect(first(ask({ listen: '你'.repeat(41) }))).toHaveLength(1)
+  })
+})
+
+describe('lectureErrors for Korean', () => {
+  it('takes Hangul examples and listening without pinyin', () => {
+    expect(lectureErrors([say({ examples: [{ zh: '사과', pinyin: '' }] }), ask({ listen: '사과' })], koPack)).toEqual([])
+  })
+  it('still wants an example sentence and refuses hanja', () => {
+    expect(lectureErrors([say({ examples: [{ zh: ' ', pinyin: '' }, { zh: '學校', pinyin: '' }] })], koPack)).toEqual([
+      'khối 1: ví dụ 1 thiếu câu ví dụ',
+      'khối 1: ví dụ 2: "學校" có chữ Hán; khoá tiếng Hàn viết bằng Hangul',
+    ])
+  })
+  it('keeps the Chinese checks without a pack', () => {
+    expect(lectureErrors([say({ examples: [{ zh: '사과', pinyin: '' }] })])).toEqual(['khối 1: ví dụ 1 thiếu chữ Hán'])
   })
 })

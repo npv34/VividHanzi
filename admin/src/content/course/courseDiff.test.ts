@@ -94,4 +94,9 @@ describe('courseKind', () => {
   })
 
   it('has an empty course', () => expect(courseKind.empty()).toEqual(emptyCourse()))
+
+  it('labels a change of language, but not unset to Chinese', () => {
+    expect(diffCourse(base, { ...base, language: 'ko' })).toContain('Đổi ngôn ngữ khoá học')
+    expect(diffCourse(base, { ...base, language: 'zh' })).toEqual([])
+  })
 })

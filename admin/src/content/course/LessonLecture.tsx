@@ -33,10 +33,12 @@ type Props = {
   annotate: Annotate | null
   /** The "AI drafts it" button, next to the ones that add a block. */
   aiDraft?: ReactNode
+  /** Korean examples: no pinyin, no stroke order. */
+  korean?: boolean
 }
 
 /** The lecture of the lesson: talks with their examples, and quizzes, in the order the learner meets them. */
-export function LessonLecture({ blocks, onChange, annotate, aiDraft }: Props) {
+export function LessonLecture({ blocks, onChange, annotate, aiDraft, korean }: Props) {
   // Stable keys, parallel to `blocks`: the focus follows a moved block
   const [keys, setKeys] = useState<string[]>([])
   // Kept in step with `blocks` while rendering (React's "adjust state on a prop change")
@@ -60,7 +62,7 @@ export function LessonLecture({ blocks, onChange, annotate, aiDraft }: Props) {
         <fieldset key={keys[i] ?? i} className="flex flex-col gap-3 rounded-xl border border-line p-3">
           <legend className="px-1 font-medium">{t.block(i + 1, block.type)}</legend>
           {block.type === 'say' ? (
-            <SayFields n={i + 1} block={block} annotate={annotate} onChange={(next) => change(i, next)} />
+            <SayFields n={i + 1} block={block} annotate={annotate} korean={korean} onChange={(next) => change(i, next)} />
           ) : (
             <AskFields n={i + 1} block={block} onChange={(next) => change(i, next)} />
           )}
@@ -132,7 +134,7 @@ function LocalizedFields({ at, name, value, onChange, multiline = false }: Local
   )
 }
 
-function SayFields({ n, block, annotate, onChange }: { n: number; block: SayBlock; annotate: Annotate | null; onChange: (block: SayBlock) => void }) {
+function SayFields({ n, block, annotate, korean, onChange }: { n: number; block: SayBlock; annotate: Annotate | null; korean?: boolean; onChange: (block: SayBlock) => void }) {
   const { wordIndex } = useDictionaryStore()
   const { examples } = block
   const change = (index: number, changes: Partial<LectureExample>) =>
@@ -150,25 +152,27 @@ function SayFields({ n, block, annotate, onChange }: { n: number; block: SayBloc
         <div key={e} className="flex flex-col gap-2 rounded-xl border border-line p-3">
           <div className="flex flex-wrap gap-2">
             <input
-              aria-label={`${t.exampleAt(n, e + 1)}: ${t.zh}`}
-              placeholder={t.zh}
-              lang="zh"
+              aria-label={`${t.exampleAt(n, e + 1)}: ${korean ? t.ko : t.zh}`}
+              placeholder={korean ? t.ko : t.zh}
+              lang={korean ? 'ko' : 'zh'}
               value={example.zh}
               onChange={(event) => {
                 const zh = event.target.value
                 // Pinyin that is not the engine's own was written by the teacher: kept
                 const own = example.pinyin !== '' && example.pinyin !== read(example.zh)
-                change(e, { zh, ...(annotate && !own && { pinyin: read(zh) }) })
+                change(e, { zh, ...(annotate && !korean && !own && { pinyin: read(zh) }) })
               }}
               className={inputClasses}
             />
-            <input
-              aria-label={`${t.exampleAt(n, e + 1)}: ${t.pinyin}`}
-              placeholder={t.pinyin}
-              value={example.pinyin}
-              onChange={(event) => change(e, { pinyin: event.target.value })}
-              className={inputClasses}
-            />
+            {!korean && (
+              <input
+                aria-label={`${t.exampleAt(n, e + 1)}: ${t.pinyin}`}
+                placeholder={t.pinyin}
+                value={example.pinyin}
+                onChange={(event) => change(e, { pinyin: event.target.value })}
+                className={inputClasses}
+              />
+            )}
           </div>
           <LocalizedFields
             at={t.exampleAt(n, e + 1)}
@@ -198,7 +202,7 @@ function SayFields({ n, block, annotate, onChange }: { n: number; block: SayBloc
         >
           {t.addExample}
         </Button>
-        {(['repeat', 'strokes'] as const).map((flag) => (
+        {(korean ? (['repeat'] as const) : (['repeat', 'strokes'] as const)).map((flag) => (
           <label key={flag} className="flex items-center gap-2">
             <input
               type="checkbox"

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import type { LessonSentence } from '../../../../src/features/content/course.ts'
+import type { ReadingContentSentence } from '../../../../src/features/content/reading.ts'
 import { useDictionaryStore } from '../../../../src/features/dictionary/dictionaryContext.ts'
 import { text } from '../../text.ts'
 import { draftSentence, type Annotate } from '../reading/readingDraft.ts'
@@ -9,16 +10,23 @@ import { SentenceEditor } from '../reading/SentenceEditor.tsx'
 const inputClasses = 'rounded-xl border border-line bg-surface px-3 py-2'
 // Same rule as the learner's fill-in-the-blank: a word of Han characters only
 const HAN_WORD = /^\p{Script=Han}+$/u
+const LETTER = /\p{L}/u
 let keyCount = 0
 
 type Props = {
   sentences: LessonSentence[]
   onChange: (sentences: LessonSentence[]) => void
   annotate: Annotate | null
+  /** Korean: drafts each line without the pinyin engine. */
+  draftLine?: (line: string) => ReadingContentSentence
+  /** Korean: the lesson's vocabulary words, offered as each word's base. */
+  bases?: readonly string[]
 }
 
 /** Example sentences: one per line of the box, then each is edited like a reading sentence, with its blank. */
-export function LessonSentences({ sentences, onChange, annotate }: Props) {
+export function LessonSentences({ sentences, onChange, annotate, draftLine, bases }: Props) {
+  // A Korean blank can be any word with letters; a Chinese one needs hanzi
+  const blankable = (word: string) => (bases ? LETTER : HAN_WORD).test(word)
   const { wordIndex } = useDictionaryStore()
   const [lines, setLines] = useState('')
   // Stable keys, parallel to `sentences`: a deleted sentence must not hand its open panel to the next one
@@ -31,12 +39,13 @@ export function LessonSentences({ sentences, onChange, annotate }: Props) {
   }
 
   const add = () => {
-    if (!annotate) return
+    const draft = draftLine ?? (annotate && ((line: string) => draftSentence(line, wordIndex, annotate)))
+    if (!draft) return
     const drafted = lines
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => line !== '')
-      .map((line) => draftSentence(line, wordIndex, annotate))
+      .map(draft)
     onChange([...sentences, ...drafted])
     setLines('')
   }
@@ -47,11 +56,11 @@ export function LessonSentences({ sentences, onChange, annotate }: Props) {
     <section aria-label={text.course.lesson.sentences} className="flex flex-col gap-3">
       <h3 className="text-lg font-semibold">{text.course.lesson.sentences}</h3>
       <label className="flex flex-col gap-1 font-medium">
-        {text.course.lesson.sentenceLines}
+        {bases ? text.course.lesson.sentenceLinesKo : text.course.lesson.sentenceLines}
         <textarea value={lines} onChange={(event) => setLines(event.target.value)} rows={3} className={inputClasses} />
       </label>
       <div>
-        <Button variant="secondary" disabled={!annotate || lines.trim() === ''} onClick={add}>
+        <Button variant="secondary" disabled={(!annotate && !draftLine) || lines.trim() === ''} onClick={add}>
           {text.course.lesson.addSentences}
         </Button>
       </div>
@@ -61,6 +70,7 @@ export function LessonSentences({ sentences, onChange, annotate }: Props) {
           label={text.course.lesson.sentence(i + 1)}
           sentence={sentence}
           annotate={annotate}
+          bases={bases}
           // Merging or splitting words shifts the indexes: the blank would point at the wrong word
           onChange={(next) => {
             const { blank, ...rest } = sentence
@@ -70,7 +80,7 @@ export function LessonSentences({ sentences, onChange, annotate }: Props) {
               translation: next.translation,
               ...(blank !== undefined &&
                 next.words.length === rest.words.length &&
-                HAN_WORD.test(next.words[blank]?.text ?? '') && { blank }),
+                blankable(next.words[blank]?.text ?? '') && { blank }),
             })
           }}
           actions={
@@ -86,7 +96,7 @@ export function LessonSentences({ sentences, onChange, annotate }: Props) {
               >
                 <option value="">{text.course.lesson.noBlank}</option>
                 {sentence.words.map((word, w) =>
-                  HAN_WORD.test(word.text) ? (
+                  blankable(word.text) ? (
                     <option key={w} value={w}>
                       {word.text}
                     </option>

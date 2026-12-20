@@ -1,5 +1,5 @@
 import type { LessonContent, LessonQuestion, LessonSentence } from '../../../src/features/content/course.ts'
-import { parseCourseContent } from '../../../src/features/content/course.ts'
+import { courseLanguage, parseCourseContent } from '../../../src/features/content/course.ts'
 import type { LectureBlock } from '../../../src/features/content/lecture.ts'
 import { isRecord } from '../../../src/lib/guards.ts'
 import { parseReadingContent, type ReadingContent, type ReadingContentSentence, type ReadingContentWord } from '../../../src/features/content/reading.ts'
@@ -143,7 +143,8 @@ function lessonPieces(l: LessonContent, where: string): Piece[] {
 
 function coursePieces(row: ContentRow): Piece[] {
   const c = parseCourseContent(row.draft)
-  if (!c) return []
+  // The review prompt is written for Chinese
+  if (!c || courseLanguage(c) !== 'zh') return []
   const chapters = c.chapters.map((ch) => ({ title: ch.title.vi, lessons: ch.lessons.map((l) => l.title.vi) }))
   return [
     { where: text.aiReview.courseInfo, kind: 'course', content: JSON.stringify({ title: c.title.vi, description: c.description.vi, chapters }) },

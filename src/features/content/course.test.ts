@@ -225,10 +225,66 @@ describe('course language', () => {
     expect(parseCourseContent(JSON.parse(JSON.stringify(zh)))).toEqual(zh)
   })
   it('skips a course in a language this app does not know', () => {
-    expect(parseCourseContent({ ...JSON.parse(JSON.stringify(course())), language: 'ko' })).toBeNull()
+    expect(parseCourseContent({ ...JSON.parse(JSON.stringify(course())), language: 'ja' })).toBeNull()
   })
   it('still reports Chinese pinyin problems word for word', () => {
     const bad = lesson('l1', { sentences: [{ words: [{ text: '你好', pinyin: 'nǐ' }], translation: { vi: 'Xin chào.' } }] })
     expect(validateCourse(course(bad)).errors.some((e) => e.includes('"你好" có 2 chữ Hán nhưng pinyin có 1 âm tiết'))).toBe(true)
+  })
+})
+
+describe('Korean courses', () => {
+  const koLesson = (extra: Partial<LessonContent> = {}): LessonContent => ({
+    id: 'k1',
+    title: { vi: 'Bài' },
+    words: [],
+    vocab: [{ text: '사과', meaning: { vi: 'quả táo' } }],
+    grammar: [],
+    sentences: [{ words: [{ text: '사과를', base: '사과' }, { text: '먹어요' }, { text: '.' }], translation: { vi: 'Ăn táo.' } }],
+    dialogue: null,
+    questions: [],
+    ...extra,
+  })
+  const koCourse = (l: LessonContent = koLesson()): CourseContent => ({ ...course(l), language: 'ko' })
+  const errorsOf = (l: LessonContent) => validateCourse(koCourse(l)).errors
+
+  it('keeps vocabulary and word bases through a round trip', () => {
+    const raw = JSON.parse(JSON.stringify(koCourse()))
+    expect(parseCourseContent(raw)).toEqual(raw)
+  })
+  it('accepts a complete Korean lesson, but holds it back until the learner app teaches Korean', () => {
+    expect(validateCourse(koCourse())).toEqual({ errors: ['Khoá tiếng Hàn chưa gửi duyệt được: app học viên chưa dạy tiếng Hàn'], warnings: [] })
+  })
+  it('needs vocabulary or a lecture', () => {
+    expect(errorsOf(koLesson({ vocab: [], sentences: [] })).some((e) => e.includes('chưa có từ mới nào'))).toBe(true)
+  })
+  it('reports a vocabulary word with no Vietnamese meaning', () => {
+    expect(errorsOf(koLesson({ vocab: [{ text: '사과', meaning: { vi: ' ' } }] }))).toContain('Chương 1 bài 1: từ "사과" thiếu nghĩa tiếng Việt')
+  })
+  it('reports a repeated vocabulary word', () => {
+    const vocab = [{ text: '사과', meaning: { vi: 'táo' } }, { text: '사과', meaning: { vi: 'xin lỗi' } }]
+    expect(errorsOf(koLesson({ vocab }))).toContain('Chương 1 bài 1: từ "사과" bị lặp')
+  })
+  it('reports a word pointing at a base that is not in the vocabulary', () => {
+    const sentences = [{ words: [{ text: '사과를', base: '배' }], translation: { vi: 'x' } }]
+    expect(errorsOf(koLesson({ sentences }))).toContain('Chương 1 bài 1 câu mẫu 1: "사과를" trỏ tới từ gốc "배" không có trong từ vựng')
+  })
+  it('reports Chinese characters in a Korean sentence', () => {
+    const sentences = [{ words: [{ text: '學校' }], translation: { vi: 'x' } }]
+    expect(errorsOf(koLesson({ sentences })).some((e) => e.includes('có chữ Hán'))).toBe(true)
+  })
+  it('accepts a Korean dialogue', () => {
+    const dialogue = { ...emptyReading(), title: { words: [{ text: '인사' }], translation: { vi: 'Chào hỏi' } }, paragraphs: [{ sentences: [{ words: [{ text: '안녕하세요', base: '사과' }], translation: { vi: 'Xin chào' } }] }] }
+    expect(errorsOf(koLesson({ dialogue }))).toEqual(['Khoá tiếng Hàn chưa gửi duyệt được: app học viên chưa dạy tiếng Hàn'])
+    const dangling = { ...dialogue, paragraphs: [{ sentences: [{ words: [{ text: '안녕', base: '배' }], translation: { vi: 'Chào' } }] }] }
+    expect(errorsOf(koLesson({ dialogue: dangling }))).toContain('Chương 1 bài 1 hội thoại: "안녕" trỏ tới từ gốc "배" không có trong từ vựng')
+  })
+  it('still asks Chinese words for pinyin', () => {
+    const bad = lesson('l1', { sentences: [{ words: [{ text: '你好' }], translation: { vi: 'Xin chào.' } }] })
+    expect(validateCourse(course(bad)).errors.some((e) => e.includes('thiếu pinyin'))).toBe(true)
+  })
+  it('makes an empty course in a given language', () => {
+    expect(emptyCourse('ko').language).toBe('ko')
+    expect('language' in emptyCourse()).toBe(false)
   })
 })

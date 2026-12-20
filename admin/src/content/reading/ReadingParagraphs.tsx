@@ -14,18 +14,34 @@ type Props = {
   paragraphs: ReadingContentParagraph[]
   onChange: (paragraphs: ReadingContentParagraph[]) => void
   annotate: Annotate | null
-  onAddToVocabulary: (word: ReadingContentWord) => void
-  isInVocabulary: (word: ReadingContentWord) => boolean
+  onAddToVocabulary?: (word: ReadingContentWord) => void
+  isInVocabulary?: (word: ReadingContentWord) => boolean
+  /** Korean: drafts a typed sentence without the pinyin engine. */
+  draftLine?: (line: string) => ReadingContentSentence
+  /** Korean: the lesson's vocabulary words, offered as each word's base. */
+  bases?: readonly string[]
 }
 
 const inputClasses = 'w-full rounded-xl border border-line bg-surface px-3 py-2'
 
-function AddSentence({ number, annotate, onAdd }: { number: number; annotate: Annotate | null; onAdd: (sentence: ReadingContentSentence) => void }) {
+function AddSentence({
+  number,
+  annotate,
+  draftLine,
+  onAdd,
+}: {
+  number: number
+  annotate: Annotate | null
+  draftLine?: (line: string) => ReadingContentSentence
+  onAdd: (sentence: ReadingContentSentence) => void
+}) {
   const { wordIndex } = useDictionaryStore()
   const [chinese, setChinese] = useState('')
   const add = () => {
-    if (!annotate || chinese.trim() === '') return
-    onAdd(draftSentence(chinese.trim(), wordIndex, annotate))
+    if (chinese.trim() === '') return
+    if (draftLine) onAdd(draftLine(chinese.trim()))
+    else if (annotate) onAdd(draftSentence(chinese.trim(), wordIndex, annotate))
+    else return
     setChinese('')
   }
   return (
@@ -36,7 +52,7 @@ function AddSentence({ number, annotate, onAdd }: { number: number; annotate: An
         onChange={(event) => setChinese(event.target.value)}
         className={`${inputClasses} max-w-sm`}
       />
-      <Button variant="secondary" disabled={!annotate || chinese.trim() === ''} onClick={add}>
+      <Button variant="secondary" disabled={(!annotate && !draftLine) || chinese.trim() === ''} onClick={add}>
         {text.reading.paragraphs.addSentence}
       </Button>
     </div>
@@ -44,10 +60,10 @@ function AddSentence({ number, annotate, onAdd }: { number: number; annotate: An
 }
 
 /** The paragraphs of the reading: the speaker and each sentence, with their words and translations. */
-export function ReadingParagraphs({ paragraphs, onChange, annotate, onAddToVocabulary, isInVocabulary }: Props) {
+export function ReadingParagraphs({ paragraphs, onChange, annotate, onAddToVocabulary, isInVocabulary, draftLine, bases }: Props) {
   const change = (index: number, paragraph: ReadingContentParagraph) =>
     onChange(paragraphs.map((current, i) => (i === index ? paragraph : current)))
-  const shared = { annotate, onAddToVocabulary, isInVocabulary }
+  const shared = { annotate, onAddToVocabulary, isInVocabulary, bases }
 
   // The last sentence of a paragraph takes the paragraph with it (and its speaker)
   const removeSentence = (index: number, s: number) => {
@@ -99,6 +115,7 @@ export function ReadingParagraphs({ paragraphs, onChange, annotate, onAddToVocab
           <AddSentence
             number={p + 1}
             annotate={annotate}
+            draftLine={draftLine}
             onAdd={(sentence) => change(p, { ...paragraph, sentences: [...paragraph.sentences, sentence] })}
           />
         </div>

@@ -4,6 +4,7 @@ import { Button } from '../../../../src/components/ui/Button.tsx'
 import { PageHeader } from '../../../../src/components/ui/PageHeader.tsx'
 import { emptyCourse } from '../../../../src/features/content/course.ts'
 import { isValidSlug } from '../../../../src/features/content/localized.ts'
+import { getLanguagePack, LANGUAGE_CODES, type LanguageCode } from '../../../../src/languages/index.ts'
 import { useAdminAuth } from '../../auth/adminAuthContext.ts'
 import { AdminApiError } from '../../lib/apiError.ts'
 import { text } from '../../text.ts'
@@ -18,6 +19,7 @@ export function NewCoursePage() {
   const navigate = useNavigate()
   const id = useId()
   const [slug, setSlug] = useState('')
+  const [language, setLanguage] = useState<LanguageCode>('zh')
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
 
@@ -29,7 +31,7 @@ export function NewCoursePage() {
     setBusy(true)
     setFailure(null)
     try {
-      const row = await createContent(client, 'course', slug, emptyCourse(), '')
+      const row = await createContent(client, 'course', slug, emptyCourse(language), '')
       navigate(`/content/${row.id}`)
     } catch (error) {
       setFailure(error instanceof AdminApiError && error.kind === 'duplicate' ? text.topicSet.slugTaken : text.error)
@@ -62,6 +64,16 @@ export function NewCoursePage() {
         <p id={`${id}-slug-hint`} className={`text-sm ${invalid ? 'text-danger' : 'text-ink-muted'}`}>
           {invalid ? text.topicSet.slugInvalid : text.topicSet.slugHint}
         </p>
+        <fieldset className="flex flex-col gap-1">
+          <legend className="font-medium">{text.courseLanguage}</legend>
+          <p className="text-sm text-ink-muted">{text.courseLanguageHint}</p>
+          {LANGUAGE_CODES.map((code) => (
+            <label key={code} className="flex items-center gap-2">
+              <input type="radio" name={`${id}-language`} value={code} checked={language === code} onChange={() => setLanguage(code)} />
+              {getLanguagePack(code).name.vi}
+            </label>
+          ))}
+        </fieldset>
         {failure && (
           <p role="alert" className="text-danger">
             {failure}

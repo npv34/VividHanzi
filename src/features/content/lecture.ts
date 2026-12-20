@@ -4,6 +4,7 @@ import { parseLocalizedText, pickLocalized } from './localized.ts'
 import { hasDuplicateOptions, parseQuestion, type LessonQuestion } from './question.ts'
 import { wordPinyinProblem } from './reading.ts'
 import type { LocalizedText } from './types.ts'
+import type { LanguagePack } from '../../languages/types.ts'
 
 const HAN = /\p{Script=Han}/u
 const hanCount = (text: string) => Array.from(text).filter((character) => HAN.test(character)).length
@@ -61,7 +62,7 @@ export function parseLecture(value: unknown): LectureBlock[] | undefined {
 const longest = (text: LocalizedText | undefined) => Math.max(text?.vi.length ?? 0, text?.en?.length ?? 0)
 const noVi = (text: LocalizedText | undefined) => text === undefined || text.vi.trim() === ''
 
-function blockErrors(block: LectureBlock): string[] {
+function blockErrors(block: LectureBlock, other: LanguagePack | null): string[] {
   const errors: string[] = []
   if (block.type === 'say') {
     if (noVi(block.text)) errors.push('thiếu lời giảng tiếng Việt')
@@ -69,26 +70,34 @@ function blockErrors(block: LectureBlock): string[] {
     if (block.examples.length > LECTURE_LIMITS.examples) errors.push(`quá ${LECTURE_LIMITS.examples} ví dụ`)
     block.examples.forEach((example, i) => {
       const at = `ví dụ ${i + 1}`
-      if (hanCount(example.zh) === 0) errors.push(`${at} thiếu chữ Hán`)
+      if (other) {
+        if (example.zh.trim() === '') errors.push(`${at} thiếu câu ví dụ`)
+        const problem = other.wordProblem({ text: example.zh })
+        if (problem) errors.push(`${at}: ${problem}`)
+      } else if (hanCount(example.zh) === 0) errors.push(`${at} thiếu chữ Hán`)
       if (example.zh.length > LECTURE_LIMITS.zh) errors.push(`${at} quá ${LECTURE_LIMITS.zh} ký tự`)
       if (longest(example.note) > LECTURE_LIMITS.note) errors.push(`${at} có lời giảng quá ${LECTURE_LIMITS.note} ký tự`)
-      const problem = wordPinyinProblem({ text: example.zh, pinyin: example.pinyin })
+      const problem = other ? null : wordPinyinProblem({ text: example.zh, pinyin: example.pinyin })
       if (problem === 'missing') errors.push(`${at} thiếu pinyin`)
       if (problem === 'mismatch') errors.push(`${at} có ${hanCount(example.zh)} chữ Hán nhưng pinyin có ${splitSyllables(example.pinyin).length} âm tiết`)
     })
     if (block.repeat && block.examples.length === 0) errors.push('đọc theo cần ít nhất một ví dụ')
-    if (block.strokes && hanCount(block.examples[0]?.zh ?? '') !== 1) errors.push('cách viết cần ví dụ đầu đúng một chữ Hán')
+    if (block.strokes && other) errors.push('cách viết chỉ có ở tiếng Trung')
+    else if (block.strokes && hanCount(block.examples[0]?.zh ?? '') !== 1) errors.push('cách viết cần ví dụ đầu đúng một chữ Hán')
   } else {
     const { question, listen } = block
     if (noVi(question.prompt) || question.options.some(noVi)) errors.push('câu đố thiếu nội dung tiếng Việt')
     if (hasDuplicateOptions(question)) errors.push('hai lựa chọn trùng nhau')
-    if (listen !== undefined && (hanCount(listen) === 0 || listen.length > LECTURE_LIMITS.zh)) errors.push(`phần nghe cần chữ Hán, tối đa ${LECTURE_LIMITS.zh} ký tự`)
+    if (listen !== undefined && other && (listen.trim() === '' || listen.length > LECTURE_LIMITS.zh)) errors.push(`phần nghe cần nội dung, tối đa ${LECTURE_LIMITS.zh} ký tự`)
+    if (listen !== undefined && !other && (hanCount(listen) === 0 || listen.length > LECTURE_LIMITS.zh)) errors.push(`phần nghe cần chữ Hán, tối đa ${LECTURE_LIMITS.zh} ký tự`)
   }
   return errors
 }
 
-export function lectureErrors(blocks: readonly LectureBlock[]): string[] {
+/** Without a pack, or with the Chinese one, the examples are Chinese with pinyin. */
+export function lectureErrors(blocks: readonly LectureBlock[], pack?: LanguagePack): string[] {
+  const other = pack && pack.code !== 'zh' ? pack : null
   const errors = blocks.length > LECTURE_LIMITS.blocks ? [`quá ${LECTURE_LIMITS.blocks} khối`] : []
-  blocks.forEach((block, i) => errors.push(...blockErrors(block).map((error) => `khối ${i + 1}: ${error}`)))
+  blocks.forEach((block, i) => errors.push(...blockErrors(block, other).map((error) => `khối ${i + 1}: ${error}`)))
   return errors
 }

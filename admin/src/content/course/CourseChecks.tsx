@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import type { CourseContent, CourseIssue } from '../../../../src/features/content/course.ts'
+import { courseLanguage, type CourseContent, type CourseIssue } from '../../../../src/features/content/course.ts'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import { text } from '../../text.ts'
 import { ValidationList } from '../ValidationList.tsx'
@@ -124,7 +124,7 @@ export function CourseChecks({
       )}
       {warnings.length > 0 && <ValidationList errors={[]} warnings={warnings} />}
       {/* Outside the block below: marking the last item seen must not unmount it mid-run */}
-      <AiPinyinButton n={pinyinCount} disabled={aiBusy} run={(onProgress) => onAiPinyin(pinyinItems, onProgress)} />
+      {courseLanguage(course) === 'zh' && <AiPinyinButton n={pinyinCount} disabled={aiBusy} run={(onProgress) => onAiPinyin(pinyinItems, onProgress)} />}
       {items.length > 0 && (
         <div>
           <h3 className="font-medium text-status-review-ink">{t.reviewTitle(items.length)}</h3>

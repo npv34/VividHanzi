@@ -1,4 +1,4 @@
-import type { CourseContent, LessonContent } from '../../../../src/features/content/course.ts'
+import { courseLanguage, type CourseContent, type LessonContent } from '../../../../src/features/content/course.ts'
 import type { LocalizedText } from '../../../../src/features/content/types.ts'
 
 const vi = (t: LocalizedText) => t.vi.trim()
@@ -25,6 +25,7 @@ export function diffCourse(published: CourseContent | null, draft: CourseContent
   if (published.level !== draft.level) changes.push('Cấp độ đổi')
   if (!published.intro !== !draft.intro) changes.push('Đổi đánh dấu khoá nhập môn')
   if (published.requires !== draft.requires) changes.push('Đổi khoá phải học xong trước')
+  if (courseLanguage(published) !== courseLanguage(draft)) changes.push('Đổi ngôn ngữ khoá học')
 
   const oldChapters = new Map(published.chapters.map((c) => [c.id, c]))
   const newChapters = new Map(draft.chapters.map((c) => [c.id, c]))

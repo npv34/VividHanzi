@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MoreMenu } from '../../components/MoreMenu.tsx'
 import { Button } from '../../../../src/components/ui/Button.tsx'
-import { emptyCourse, parseCourseContent, type CourseContent } from '../../../../src/features/content/course.ts'
+import { courseLanguage, emptyCourse, parseCourseContent, type CourseContent } from '../../../../src/features/content/course.ts'
 import { useDictionary, useLoadItems } from '../../../../src/features/dictionary/dictionaryContext.ts'
 import { getStudyItem } from '../../../../src/features/dictionary/studyItem.ts'
 import { useAdminAuth } from '../../auth/adminAuthContext.ts'
@@ -141,6 +141,8 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
   const dictionary = useDictionary()
   const [row, setRow] = useState(initialRow)
   const [content, setContent] = useState<CourseContent>(() => parseCourseContent(initialRow.draft) ?? emptyCourse())
+  // PDF import, the AI tools and the preview are built for Chinese (Korean gets them in a later step)
+  const chinese = courseLanguage(content) === 'zh'
   const [chosen, setChosen] = useState<CourseSelection>({ type: 'course' })
   // The word or sentence of the review item last opened from the checks, for its lesson's editor
   const [reviewFocus, setReviewFocus] = useState<{ lessonId: string; text: string; n: number } | null>(null)
@@ -339,7 +341,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
           {text.course.progress(ready, lessons)}
         </label>
       )}
-      {canEdit && (row.status === 'draft' || row.status === 'changes_requested') && (
+      {chinese && canEdit && (row.status === 'draft' || row.status === 'changes_requested') && (
         <Button variant="secondary" onClick={() => {
             setImporting(true)
             setImportUsed(true)
@@ -350,9 +352,11 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
       <Button variant="secondary" disabled={!canEdit || busy || building} onClick={() => void run(false)}>
         {text.topicSet.save}
       </Button>
-      <Button variant="secondary" disabled={!canEdit || aiBusy || busy || building} onClick={() => void openComplete()}>
-        {text.course.complete.button}
-      </Button>
+      {chinese && (
+        <Button variant="secondary" disabled={!canEdit || aiBusy || busy || building} onClick={() => void openComplete()}>
+          {text.course.complete.button}
+        </Button>
+      )}
       <Button variant="primary" disabled={!canEdit || !canSubmit || building || rebuilding !== null} onClick={() => void run(true)}>
         {text.topicSet.submit}
       </Button>
@@ -375,7 +379,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
   const messages = (
     <>
       <ReviewNote row={row} />
-      {row.reviewNote && canEdit && (
+      {chinese && row.reviewNote && canEdit && (
         <div>
           <Button variant="secondary" disabled={busy || building || aiBusy} onClick={() => setRevising(true)}>
             {text.course.revise.button}
@@ -436,13 +440,13 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
           {text.topicSet.entriesUnavailable}
         </p>
       )}
-      <AiFillButton
+      {chinese && <AiFillButton
         kind="reading"
         blanks={courseBlanks(content, (itemId) => getStudyItem(dictionary, itemId)?.entry.hanzi)}
         onResults={applyAiFill}
         disabled={!canEdit || writing || pinyinRunning}
         onRunningChange={setFillRunning}
-      />
+      />}
       <SourceFields source={source} confirmed={sourceConfirmed} onSourceChange={setSource} onConfirmedChange={setSourceConfirmed} />
     </>
   )
@@ -504,7 +508,9 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
     </div>
   )
 
-  const preview = selected ? (
+  const preview = !chinese ? (
+    <p className="text-ink-muted">{text.course.previewLater}</p>
+  ) : selected ? (
     <LessonPreview key={selected.id} lesson={selected} />
   ) : (
     <p className="text-ink-muted">{text.course.previewPickLesson}</p>
@@ -608,9 +614,10 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
           <div key={lesson.id} hidden={lesson.id !== selected?.id}>
             <LessonEditor
               lesson={lesson}
+              language={courseLanguage(content)}
               client={client}
               published={publishedIds.has(lesson.id)}
-              onRebuild={canEdit && (row.status === 'draft' || row.status === 'changes_requested') && !building ? () => setRebuilding(lesson.id) : undefined}
+              onRebuild={chinese && canEdit && (row.status === 'draft' || row.status === 'changes_requested') && !building ? () => setRebuilding(lesson.id) : undefined}
               focus={reviewFocus?.lessonId === lesson.id ? reviewFocus : undefined}
               lessonNow={canEdit ? () => latest.current.chapters.flatMap((c) => c.lessons).find((l) => l.id === lesson.id) : undefined}
               onChange={(update) =>

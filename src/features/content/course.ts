@@ -4,7 +4,7 @@ import type { StudyItemId } from '../dictionary/studyItem.ts'
 import { parseLecture, lectureErrors, type LectureBlock } from './lecture.ts'
 import { isValidSlug, parseLocalizedText } from './localized.ts'
 import { hasDuplicateOptions, parseQuestion, type LessonQuestion } from './question.ts'
-import { parseReadingContent, validateReading, type ReadingContent, type ReadingContentWord } from './reading.ts'
+import { parseReadingContent, parseWord, validateReading, type ReadingContent, type ReadingContentWord } from './reading.ts'
 import type { LocalizedText } from './types.ts'
 
 export { hasDuplicateOptions, type LessonQuestion }
@@ -16,10 +16,20 @@ export interface LessonSentence {
   blank?: number
 }
 
+/** A Korean lesson's own vocabulary word (Chinese lessons point at the dictionary instead). */
+export interface LessonWord {
+  text: string
+  meaning: LocalizedText
+  example?: string
+  hanja?: string
+}
+
 export interface LessonContent {
   id: string
   title: LocalizedText
   words: StudyItemId[]
+  /** Korean lessons only. */
+  vocab?: LessonWord[]
   meanings?: Partial<Record<StudyItemId, LocalizedText>>
   grammar: string[]
   sentences: LessonSentence[]
@@ -48,8 +58,8 @@ export interface CourseContent {
 
 export const courseLanguage = (course: CourseContent): LanguageCode => course.language ?? 'zh'
 
-export function emptyCourse(): CourseContent {
-  return { title: { vi: '' }, description: { vi: '' }, level: null, chapters: [] }
+export function emptyCourse(language?: LanguageCode): CourseContent {
+  return { title: { vi: '' }, description: { vi: '' }, level: null, chapters: [], ...(language && { language }) }
 }
 
 /** Chapters and lessons share one id space: pass the union of both when generating an id. */
@@ -65,21 +75,6 @@ function isStudyItemId(value: unknown): value is StudyItemId {
   return typeof value === 'string' && (value.startsWith('word:') || value.startsWith('char:'))
 }
 
-function parseWord(value: unknown): ReadingContentWord | null {
-  if (!isRecord(value) || typeof value.text !== 'string') return null
-  const word: ReadingContentWord = { text: value.text }
-  if (value.pinyin !== undefined) {
-    if (typeof value.pinyin !== 'string') return null
-    if (value.pinyin !== '') word.pinyin = value.pinyin
-  }
-  if (value.meaning !== undefined) {
-    const meaning = parseLocalizedText(value.meaning)
-    if (!meaning) return null
-    word.meaning = meaning
-  }
-  return word
-}
-
 function parseSentence(value: unknown): LessonSentence | null {
   if (!isRecord(value) || !Array.isArray(value.words)) return null
   const translation = parseLocalizedText(value.translation)
@@ -90,6 +85,15 @@ function parseSentence(value: unknown): LessonSentence | null {
   const hasBlank =
     words.length === value.words.length && typeof blank === 'number' && Number.isInteger(blank) && blank >= 0 && blank < words.length
   return { words, translation, ...(hasBlank && { blank }) }
+}
+
+function parseLessonWord(value: unknown): LessonWord | null {
+  if (!isRecord(value) || typeof value.text !== 'string' || value.text.trim() === '') return null
+  // A word with no meaning stays, so the teacher sees the error rather than losing the word
+  const word: LessonWord = { text: value.text, meaning: parseLocalizedText(value.meaning) ?? { vi: '' } }
+  if (typeof value.example === 'string' && value.example !== '') word.example = value.example
+  if (typeof value.hanja === 'string' && value.hanja !== '') word.hanja = value.hanja
+  return word
 }
 
 function parseLesson(value: unknown): LessonContent | null {
@@ -115,6 +119,7 @@ function parseLesson(value: unknown): LessonContent | null {
     title,
     words: [...new Set(list(value.words).filter(isStudyItemId))],
     ...(hasMeanings && { meanings }),
+    ...(Array.isArray(value.vocab) && { vocab: value.vocab.map(parseLessonWord).filter((w): w is LessonWord => w !== null) }),
     grammar: list(value.grammar).filter((slug): slug is string => typeof slug === 'string' && isValidSlug(slug)),
     sentences: list(value.sentences).map(parseSentence).filter((s): s is LessonSentence => s !== null),
     dialogue,
@@ -181,7 +186,11 @@ export function validateCourseLocated(content: CourseContent): { errors: CourseI
     errors.push({ message, ...(chapterId && { chapterId }), ...(lessonId && { lessonId }) })
   }
   let noMeaning = 0
-  const { wordProblem } = getLanguagePack(courseLanguage(content))
+  const pack = getLanguagePack(courseLanguage(content))
+  const { wordProblem } = pack
+  const korean = pack.code !== 'zh'
+  // shortcut: the learner app does not teach Korean lessons yet (no vocab parts, Chinese voice); drop with step 3
+  if (korean) add('Khoá tiếng Hàn chưa gửi duyệt được: app học viên chưa dạy tiếng Hàn')
   if (noVi(content.title)) add('Thiếu tên khoá học tiếng Việt')
   if (content.chapters.length === 0) add('Cần ít nhất một chương')
   content.chapters.forEach((chapter, ci) => {
@@ -192,14 +201,23 @@ export function validateCourseLocated(content: CourseContent): { errors: CourseI
       const at = `Chương ${c} bài ${li + 1}`
       const push = (message: string) => add(message, chapter.id, lesson.id)
       if (noVi(lesson.title)) push(`${at} thiếu tên tiếng Việt`)
-      if (lesson.words.length === 0 && !lesson.lecture) push(`${at} chưa có từ mới nào`)
-      noMeaning += new Set(lesson.words.filter((id) => noVi(lesson.meanings?.[id]))).size
-      for (const error of lectureErrors(lesson.lecture ?? [])) push(`${at} bài giảng ${error}`)
+      const vocab = lesson.vocab ?? []
+      if ((korean ? vocab.length : lesson.words.length) === 0 && !lesson.lecture) push(`${at} chưa có từ mới nào`)
+      if (korean) {
+        const seen = new Set<string>()
+        for (const word of vocab) {
+          if (noVi(word.meaning)) push(`${at}: từ "${word.text}" thiếu nghĩa tiếng Việt`)
+          if (seen.has(word.text)) push(`${at}: từ "${word.text}" bị lặp`)
+          seen.add(word.text)
+        }
+      } else noMeaning += new Set(lesson.words.filter((id) => noVi(lesson.meanings?.[id]))).size
+      const baseError = (word: ReadingContentWord) =>
+        korean && word.base !== undefined && !vocab.some((w) => w.text === word.base) ? `"${word.text}" trỏ tới từ gốc "${word.base}" không có trong từ vựng` : null
+      for (const error of lectureErrors(lesson.lecture ?? [], pack)) push(`${at} bài giảng ${error}`)
       lesson.sentences.forEach((sentence, si) => {
         if (noVi(sentence.translation)) push(`${at} câu mẫu ${si + 1} thiếu bản dịch tiếng Việt`)
         for (const word of sentence.words) {
-          const problem = wordProblem(word)
-          if (problem) push(`${at} câu mẫu ${si + 1}: ${problem}`)
+          for (const problem of [wordProblem(word), baseError(word)]) if (problem) push(`${at} câu mẫu ${si + 1}: ${problem}`)
         }
       })
       lesson.questions.forEach((question, qi) => {
@@ -209,7 +227,13 @@ export function validateCourseLocated(content: CourseContent): { errors: CourseI
       // The learner app shows them after the dialogue, and drops them without one
       if (lesson.questions.length > 0 && !lesson.dialogue) push(`${at} có câu hỏi đọc hiểu nhưng chưa có hội thoại`)
       if (lesson.dialogue) {
-        for (const error of validateReading(lesson.dialogue).errors) push(`${at} hội thoại: ${error}`)
+        const { dialogue } = lesson
+        for (const error of validateReading(dialogue, pack).errors) push(`${at} hội thoại: ${error}`)
+        const words = [...dialogue.title.words, ...dialogue.paragraphs.flatMap((p) => [...(p.speaker?.words ?? []), ...p.sentences.flatMap((x) => x.words)])]
+        for (const word of words) {
+          const problem = baseError(word)
+          if (problem) push(`${at} hội thoại: ${problem}`)
+        }
       }
     })
   })

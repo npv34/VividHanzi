@@ -1007,4 +1007,25 @@ describe('CourseEditorPage AI completes the course', () => {
     expect(await screen.findByText(new RegExp(`✓ ${t.steps.submit}`))).toBeInTheDocument()
     expect(kinds.filter((k) => k === 'reading')).toHaveLength(1)
   })
+
+  it('offers no PDF import, AI completion or AI revision on a Korean course, and no preview yet', async () => {
+    const user = userEvent.setup()
+    const koDraft = { ...liveDraft, language: 'ko' }
+    setup('/content/c1', { row: { ...baseRow, draft: koDraft, status: 'changes_requested', review_note: 'Câu 1 dịch sai' } as Row })
+    await screen.findByRole('button', { name: text.topicSet.save })
+    expect(screen.queryByRole('button', { name: text.pdfImport.open })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: text.course.complete.button })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: text.course.revise.button })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: text.ai.fillButton })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: text.editor.preview }))
+    expect(screen.getByText(text.course.previewLater)).toBeVisible()
+  })
+
+  it('keeps them on a Chinese course', async () => {
+    setup('/content/c1', { row: { ...baseRow, draft: liveDraft, status: 'changes_requested', review_note: 'Câu 1 dịch sai' } as Row })
+    expect(await screen.findByRole('button', { name: text.pdfImport.open })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.course.complete.button })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.course.revise.button })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.ai.fillButton })).toBeInTheDocument()
+  })
 })
