@@ -3,15 +3,24 @@ import { createScorer, type Scorer } from 'pronunciada'
 import wasmUrl from 'pronunciada/pronunciada-module.wasm?url'
 import { MODEL_FILES } from './modelFiles.ts'
 
+// One language at a time (each needs about 300 MB while scoring): another one replaces it
 let loaded: Promise<Scorer> | null = null
+let loadedLang: string | null = null
 
 self.onmessage = async (e: MessageEvent) => {
   const m = e.data
   if (m.type === 'load') {
+    const lang: string = m.lang ?? 'zh'
+    if (loaded && loadedLang !== lang) {
+      const old = loaded
+      loaded = null
+      void old.then((scorer) => scorer.free(), () => {})
+    }
+    loadedLang = lang
     loaded ??= createScorer({
-      lang: 'zh',
+      lang,
       model: MODEL_FILES + 'model.onnx',
-      bundle: MODEL_FILES + 'pronunciada-zh.bin',
+      bundle: MODEL_FILES + `pronunciada-${lang}.bin`,
       onProgress: ({ url, loaded, total }) => self.postMessage({ type: 'progress', url, loaded, total }),
       locateFile: () => wasmUrl,
     })

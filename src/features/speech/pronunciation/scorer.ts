@@ -5,14 +5,18 @@ export { MODEL_FILES } from './modelFiles.ts'
 export type ScorerState =
   | { status: 'idle' }
   | { status: 'downloading'; loaded: number; total: number }
-  | { status: 'ready' }
+  | { status: 'ready'; lang: ScorerLanguage }
   | { status: 'failed'; reason: 'download' | 'memory' | 'unsupported' }
+/** The languages the scorer is loaded for, one at a time (Pronunciada's language bundles). */
+export type ScorerLanguage = 'zh' | 'ko'
 export interface ScoredSyllable { text: string; tone_expected: number; tone_heard: number; tone_prob: number }
-export interface ScoreResult { prob: number; words: { text: string; omitted: boolean; syllables: ScoredSyllable[] }[] }
+/** `score` (0-10) of a word: Korean is judged by words, Chinese by the tones of its syllables. */
+export interface ScoreResult { prob: number; words: { text: string; omitted: boolean; score?: number; syllables: ScoredSyllable[] }[] }
 export interface ScorerClient {
   getState(): ScorerState
   subscribe(listener: () => void): () => void
-  load(): Promise<void>
+  /** Loads the scorer for `lang` (Chinese unless said), in place of another language's. */
+  load(lang?: ScorerLanguage): Promise<void>
   score(recording: Blob, target: PronunciationTarget): Promise<ScoreResult>
 }
 export interface WorkerLike {
@@ -53,6 +57,7 @@ export function createScorerClient(deps: {
   const progress = new Map<string, { loaded: number; total: number }>()
   const pending = new Map<number, { resolve: (r: ScoreResult) => void; reject: (e: Error) => void }>()
   let nextId = 0
+  let loadingLang: ScorerLanguage = 'zh'
 
   const finishLoad = (s: ScorerState) => {
     storage.removeItem(LOADING)
@@ -70,7 +75,7 @@ export function createScorerClient(deps: {
       let total = 0
       progress.forEach((p) => { loaded += p.loaded; total += p.total })
       set({ status: 'downloading', loaded, total })
-    } else if (m.type === 'ready') finishLoad({ status: 'ready' })
+    } else if (m.type === 'ready') finishLoad({ status: 'ready', lang: loadingLang })
     else if (m.type === 'loadError') finishLoad({ status: 'failed', reason: m.reason === 'memory' ? 'memory' : 'download' })
     else if (m.type === 'result') {
       pending.get(m.id)?.resolve(m.result)
@@ -90,15 +95,17 @@ export function createScorerClient(deps: {
     else set({ status: 'failed', reason: 'memory' })
   }
 
-  return {
+  const client: ScorerClient = {
     getState: () => state,
     subscribe(l) {
       listeners.add(l)
       return () => void listeners.delete(l)
     },
-    load() {
-      if (loading) return loading.promise
-      if (state.status === 'ready' || state.status === 'failed' && state.reason === 'unsupported') return Promise.resolve()
+    load(lang = 'zh') {
+      // A load of another language waits for the one going on, then loads this one
+      if (loading) return loadingLang === lang ? loading.promise : loading.promise.then(() => client.load(lang))
+      if ((state.status === 'ready' && state.lang === lang) || (state.status === 'failed' && state.reason === 'unsupported')) return Promise.resolve()
+      loadingLang = lang
       let done!: () => void
       const promise = new Promise<void>((r) => { done = r })
       loading = { promise, done }
@@ -110,7 +117,7 @@ export function createScorerClient(deps: {
       worker ??= deps.makeWorker()
       worker.onmessage = (e) => onMessage(e.data)
       worker.onerror = onError
-      worker.postMessage({ type: 'load' })
+      worker.postMessage({ type: 'load', lang })
       return promise
     },
     async score(recording, target) {
@@ -124,6 +131,7 @@ export function createScorerClient(deps: {
       })
     },
   }
+  return client
 }
 
 async function decode(blob: Blob): Promise<Float32Array> {

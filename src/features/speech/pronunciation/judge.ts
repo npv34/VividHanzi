@@ -36,3 +36,19 @@ export function judgeTones(result: ScoreResult, sentence: LessonSentence, mode: 
       : undefined
   return { status: syllables.some(wrong) ? 'mistakes' : 'good', chars, score: Math.round(result.prob * 100) }
 }
+
+/**
+ * A Korean word counts as unclear below this `score` (0-10). Shortcut: set from six synthetic recordings
+ * (words said right scored 9-10, the sentence's prob was the clear signal); tune with learners' voices.
+ */
+export const KOREAN_WORD_UNCLEAR_BELOW = 7
+
+export interface WordVerdict { word: string; ok: boolean }
+/** Korean has no tones: the verdict is by word. */
+export type KoreanVerdict = { status: 'unclear' | 'good' | 'mistakes'; words?: WordVerdict[]; score?: number }
+
+export function judgeKorean(result: ScoreResult): KoreanVerdict {
+  if (result.prob < SENTENCE_UNCLEAR_BELOW || result.words.some((w) => w.omitted)) return { status: 'unclear' }
+  const words = result.words.map((w) => ({ word: w.text, ok: (w.score ?? 10) >= KOREAN_WORD_UNCLEAR_BELOW }))
+  return { status: words.every((w) => w.ok) ? 'good' : 'mistakes', words, score: Math.round(result.prob * 100) }
+}

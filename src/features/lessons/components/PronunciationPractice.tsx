@@ -5,8 +5,10 @@ import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { useFeedbackSound } from '../../sounds/useFeedbackSound.ts'
 import { MicIcon, StopIcon } from '../../speech/icons.tsx'
-import { judgeTones, type ToneVerdict } from '../../speech/pronunciation/judge.ts'
-import { scorer, wasInstalled } from '../../speech/pronunciation/scorer.ts'
+import { judgeKorean, judgeTones, type KoreanVerdict, type ToneVerdict } from '../../speech/pronunciation/judge.ts'
+import { koreanSentenceTarget } from '../../speech/pronunciation/koreanTarget.ts'
+import { HANGUL } from '../../../languages/script.ts'
+import { scorer, wasInstalled, type ScorerLanguage } from '../../speech/pronunciation/scorer.ts'
 import { sentenceTarget } from '../../speech/pronunciation/target.ts'
 import { toneTip } from '../../speech/pronunciation/tips.ts'
 import { useScorer } from '../../speech/pronunciation/useScorer.ts'
@@ -14,7 +16,12 @@ import { SpeakButton } from '../../speech/SpeakButton.tsx'
 import { MAX_RECORD_MS, type useVoiceRecording } from '../../speech/useVoiceRecording.ts'
 
 type Recording = ReturnType<typeof useVoiceRecording>
-type Outcome = { recording: Blob; verdict: ToneVerdict | 'error' }
+type Verdict = ToneVerdict | KoreanVerdict
+type Outcome = { recording: Blob; verdict: Verdict | 'error' }
+
+/** The language a sentence is said in, and its scoring target (null when it cannot be scored). */
+const languageOf = (sentence: LessonSentence): ScorerLanguage => (HANGUL.test(sentence.words.map((w) => w.text).join('')) ? 'ko' : 'zh')
+const targetOf = (sentence: LessonSentence) => (languageOf(sentence) === 'ko' ? koreanSentenceTarget(sentence) : sentenceTarget(sentence))
 
 const ROUND = 'flex size-20 items-center justify-center rounded-full disabled:opacity-60'
 const PLAY = 'flex size-11 items-center justify-center rounded-full border border-line bg-surface hover:bg-accent-soft'
@@ -34,8 +41,10 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
   const [stoppingFor, setStoppingFor] = useState<Blob | 'none'>()
   // "Later" / "Say it again" put the result away until the next recording
   const [dismissedFor, setDismissedFor] = useState<Blob>()
-  const target = sentenceTarget(sentence)
-  const ready = scorerState.status === 'ready'
+  const lang = languageOf(sentence)
+  const target = targetOf(sentence)
+  // The checker of this sentence's language: another one loaded is not ready for it
+  const ready = scorerState.status === 'ready' && scorerState.lang === lang
   const micRef = useRef<HTMLButtonElement>(null)
   // Putting the result away removes the focused button: focus goes back to the microphone
   const wantFocus = useRef(false)
@@ -48,17 +57,18 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
   const { blob, phase } = rec
 
   useEffect(() => {
-    if (target && wasInstalled(localStorage) && scorer.getState().status === 'idle') void scorer.load().catch(() => {})
-  }, [target])
+    const now = scorer.getState()
+    if (target && wasInstalled(localStorage) && (now.status === 'idle' || (now.status === 'ready' && now.lang !== lang))) void scorer.load(lang).catch(() => {})
+  }, [target, lang])
 
   useEffect(() => {
-    const target = sentenceTarget(sentence)
+    const target = targetOf(sentence)
     if (!ready || !blob || !target) return
     // A newer recording, or leaving, makes this result stale
     let stale = false
     scorer
       .score(blob, target)
-      .then((result) => (stale ? undefined : judgeTones(result, sentence, word ? 'word' : 'sentence')))
+      .then((result) => (stale ? undefined : languageOf(sentence) === 'ko' ? judgeKorean(result) : judgeTones(result, sentence, word ? 'word' : 'sentence')))
       .catch(() => (stale ? undefined : ('error' as const)))
       .then((verdict) => {
         if (verdict) setOutcome({ recording: blob, verdict })
@@ -166,7 +176,7 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
         </p>
       )}
       {/* On a word card the download offer only comes once the learner has tried */}
-      {target && (blob || !word) && <ScorerStatus />}
+      {target && (blob || !word) && <ScorerStatus lang={lang} />}
     </div>
   )
 }
@@ -179,9 +189,11 @@ function scorerText(state: ReturnType<typeof useScorer>): string {
   return ''
 }
 
-function verdictTitle(verdict: ToneVerdict | 'error', word: boolean): string {
+const isKorean = (verdict: Verdict): verdict is KoreanVerdict => 'words' in verdict
+
+function verdictTitle(verdict: Verdict | 'error', word: boolean): string {
   if (verdict === 'error') return t('lesson.speak.scoreError')
-  if (verdict.status === 'good') return t('lesson.speak.correctTitle')
+  if (verdict.status === 'good') return t(isKorean(verdict) ? 'lesson.speak.correct' : 'lesson.speak.correctTitle')
   if (verdict.status === 'unclear') return t(word ? 'lesson.speak.unclearWord' : 'lesson.speak.unclear')
   return t('lesson.speak.almost')
 }
@@ -190,15 +202,19 @@ const heardLine = (c: NonNullable<ToneVerdict['chars']>[number]) =>
   t('lesson.speak.heardAs', { char: c.char, pinyin: c.pinyin, heard: tone(c.heard) }) + (c.written !== undefined && c.written !== (c.expected || 5) ? ` (${t('lesson.speak.toneChange')})` : '')
 
 /** The verdict as one announcement: title, then what was heard for each wrong character. */
-function resultText(verdict: ToneVerdict | 'error', word: boolean): string {
+function resultText(verdict: Verdict | 'error', word: boolean): string {
+  if (verdict !== 'error' && isKorean(verdict)) {
+    const unclear = verdict.status === 'mistakes' ? (verdict.words?.filter((w) => !w.ok) ?? []) : []
+    return [verdictTitle(verdict, word), ...unclear.map((w) => t('lesson.speak.wordUnclear', { word: w.word }))].join('. ')
+  }
   const wrong = verdict !== 'error' && verdict.status === 'mistakes' ? (verdict.chars?.filter((c) => !c.ok) ?? []) : []
   return [verdictTitle(verdict, word), ...wrong.map(heardLine)].join('. ')
 }
 
 /** Download offer, progress, or failure of the on-device checker; nothing once it is ready. */
-function ScorerStatus() {
+function ScorerStatus({ lang }: { lang: ScorerLanguage }) {
   const state = useScorer()
-  const retry = () => void scorer.load().catch(() => {})
+  const retry = () => void scorer.load(lang).catch(() => {})
   if (state.status === 'idle')
     return (
       <div className="flex flex-col items-center gap-2 text-sm">
@@ -234,12 +250,16 @@ function ScorerStatus() {
   return null
 }
 
-function Result({ verdict, word, text, ownVoice, onDismiss }: { verdict: ToneVerdict | 'error'; word: boolean; text: string; ownVoice?: ReactNode; onDismiss: () => void }) {
+function Result({ verdict, word, text, ownVoice, onDismiss }: { verdict: Verdict | 'error'; word: boolean; text: string; ownVoice?: ReactNode; onDismiss: () => void }) {
   const good = verdict !== 'error' && verdict.status === 'good'
-  const wrong = verdict !== 'error' && verdict.status === 'mistakes' ? (verdict.chars?.filter((c) => !c.ok) ?? []) : []
+  const korean = verdict !== 'error' && isKorean(verdict) ? verdict : undefined
+  const tones = verdict !== 'error' && !isKorean(verdict) ? verdict : undefined
+  const wrong = tones?.status === 'mistakes' ? (tones.chars?.filter((c) => !c.ok) ?? []) : []
   const title = verdictTitle(verdict, word)
   const first = wrong[0]
-  const chars = verdict !== 'error' && verdict.status !== 'unclear' ? verdict.chars : undefined
+  const chars = tones && tones.status !== 'unclear' ? tones.chars : undefined
+  const words = korean && korean.status !== 'unclear' ? korean.words : undefined
+  const unclearWords = korean?.status === 'mistakes' ? (korean.words?.filter((w) => !w.ok) ?? []) : []
   const score = verdict !== 'error' ? verdict.score : undefined
   return (
     <div className={`flex w-full flex-col gap-3 rounded-2xl border p-4 text-left ${good ? 'border-success/40 bg-success/10' : 'border-danger/40 bg-danger/10'}`}>
@@ -273,7 +293,34 @@ function Result({ verdict, word, text, ownVoice, onDismiss }: { verdict: ToneVer
           ))}
         </ul>
       )}
-      {verdict !== 'error' && verdict.status === 'mistakes' && (
+      {words && (
+        <ul className="flex flex-wrap justify-center gap-2">
+          {words.map((w, i) => (
+            <li key={i} aria-label={`${w.word} ${t(w.ok ? 'lesson.speak.charOk' : 'lesson.speak.wordWrong')}`} className="flex items-center gap-1 rounded-xl border border-line bg-surface px-3 py-1 text-xl">
+              <span aria-hidden="true">{w.word}</span>
+              <span aria-hidden="true" className={`text-base ${w.ok ? 'text-success' : 'text-danger'}`}>
+                {w.ok ? '✓' : '✗'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {korean?.status === 'mistakes' && (
+        <>
+          {unclearWords.map((w, i) => (
+            <div key={i} className="flex items-center gap-2 text-sm">
+              <p className="flex-1">{t('lesson.speak.wordUnclear', { word: w.word })}</p>
+              <SpeakButton
+                text={w.word}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-surface hover:bg-accent-soft"
+                label={t('lesson.speak.listenChar', { char: w.word })}
+              />
+            </div>
+          ))}
+          <p className="text-sm font-medium">{t('lesson.speak.target', { tip: t('lesson.speak.koreanTarget') })}</p>
+        </>
+      )}
+      {tones?.status === 'mistakes' && (
         <>
           {wrong.map((c, i) => (
             <div key={i} className="flex items-center gap-2 text-sm">

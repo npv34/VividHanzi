@@ -55,7 +55,7 @@ describe('scorer client', () => {
     const listener = vi.fn()
     client.subscribe(listener)
     const p = client.load()
-    expect(worker.posted).toEqual([{ type: 'load' }])
+    expect(worker.posted).toEqual([{ type: 'load', lang: 'zh' }])
     expect(storage.getItem('hanzivocab.pronunciation.loading')).toBe('1')
     worker.emit({ type: 'progress', url: 'a', loaded: 10, total: 100 })
     worker.emit({ type: 'progress', url: 'b', loaded: 5, total: 50 })
@@ -63,7 +63,7 @@ describe('scorer client', () => {
     expect(client.getState()).toEqual({ status: 'downloading', loaded: 25, total: 150 })
     worker.emit({ type: 'ready' })
     await p
-    expect(client.getState()).toEqual({ status: 'ready' })
+    expect(client.getState()).toEqual({ status: 'ready', lang: 'zh' })
     expect(storage.getItem('hanzivocab.pronunciation.loading')).toBeNull()
     expect(wasInstalled(storage)).toBe(true)
     expect(listener).toHaveBeenCalled()
@@ -82,7 +82,7 @@ describe('scorer client', () => {
     expect(worker.posted.filter((m) => m.type === 'load')).toHaveLength(2)
     worker.emit({ type: 'ready' })
     await p2
-    expect(client.getState()).toEqual({ status: 'ready' })
+    expect(client.getState()).toEqual({ status: 'ready', lang: 'zh' })
   })
 
   it('a loadError with reason memory gives failed/memory', async () => {
@@ -113,7 +113,7 @@ describe('scorer client', () => {
     expect(client.getState()).toEqual({ status: 'failed', reason: 'memory' })
     expect(worker.posted).toEqual([])
     void client.load()
-    expect(worker.posted).toEqual([{ type: 'load' }])
+    expect(worker.posted).toEqual([{ type: 'load', lang: 'zh' }])
   })
 
   it('score() resolves with the matching id\'s result and rejects on scoreError, on decode failure and when not ready', async () => {
@@ -163,5 +163,22 @@ describe('scorer client', () => {
   it('starts failed/unsupported without WebAssembly', () => {
     vi.stubGlobal('WebAssembly', undefined)
     expect(setup().client.getState()).toEqual({ status: 'failed', reason: 'unsupported' })
+  })
+
+  it('loads the language asked for, and another language in place of the one loaded', async () => {
+    const s = setup()
+    const ko = s.client.load('ko')
+    expect(s.worker.posted).toEqual([{ type: 'load', lang: 'ko' }])
+    s.worker.emit({ type: 'ready' })
+    await ko
+    expect(s.client.getState()).toEqual({ status: 'ready', lang: 'ko' })
+    await s.client.load('ko')
+    expect(s.worker.posted).toHaveLength(1)
+    const zh = s.client.load('zh')
+    expect(s.client.getState()).toEqual({ status: 'downloading', loaded: 0, total: 0 })
+    expect(s.worker.posted.at(-1)).toEqual({ type: 'load', lang: 'zh' })
+    s.worker.emit({ type: 'ready' })
+    await zh
+    expect(s.client.getState()).toEqual({ status: 'ready', lang: 'zh' })
   })
 })
