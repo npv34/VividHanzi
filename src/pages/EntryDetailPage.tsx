@@ -1,4 +1,4 @@
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { Button } from '../components/ui/Button.tsx'
 import { Card } from '../components/ui/Card.tsx'
 import { PageHeader } from '../components/ui/PageHeader.tsx'
@@ -21,6 +21,7 @@ import { t } from '../i18n/index.ts'
 import { getEntryPath } from '../features/dictionary/entryPaths.ts'
 import { describeEntry } from '../features/dictionary/entryDescription.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
+import { HANGUL } from '../languages/script.ts'
 
 /**
  * Entry page for a character (/characters/好) or a word (/vocabulary/你好).
@@ -29,6 +30,8 @@ import { NotFoundPage } from './NotFoundPage.tsx'
 export function EntryDetailPage({ kind }: { kind: StudyItem['kind'] }) {
   const { id = '' } = useParams()
   const itemId: StudyItemId = kind === 'character' ? `char:${id}` : `word:${id}`
+  // A Korean word has no dictionary entry (its meaning lives in its lesson)
+  if (HANGUL.test(id)) return <Navigate to="/" replace />
   return (
     <LoadEntries itemIds={[itemId]}>
       <Entry itemId={itemId} />

@@ -20,14 +20,16 @@ export function CourseGate({ children, loading = <Loading label={t('lesson.loadi
   const { courses, status } = usePublishedCourses({ anyLanguage: true })
   const { lockOf, isLoading } = useCourseLocks()
   const { meaningLanguage } = useSettings().settings
-  const course = courses.find((c) => c.slug === courseSlug)?.course
+  const entry = courses.find((c) => c.slug === courseSlug)
+  const course = entry?.course
   const first = lockOf(courseSlug)
   const waiting = isLoading(courseSlug)
   const [openedSlug, setOpenedSlug] = useState<string | null>(null)
   const open = openedSlug === courseSlug || (!first && !waiting)
   if (course && open && openedSlug !== courseSlug) setOpenedSlug(courseSlug)
-  // A course of the other language, opened by link: study that language, so Home and the lists follow
-  const language = course && courseLanguage(course)
+  // A course of the other language, opened by link: study that language, so Home and the lists follow.
+  // Not for a locked or retired one: the learner is only looking
+  const language = course && open && !entry.retired && courseLanguage(course)
   const study = useStudyLanguage()
   useEffect(() => {
     if (language && language !== study.code) study.set(language)

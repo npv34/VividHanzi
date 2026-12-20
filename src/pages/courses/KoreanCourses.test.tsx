@@ -15,7 +15,7 @@ const chinese = {
   level: 1,
   chapters: [{ id: 'c1', title: { vi: 'Chương' }, lessons: [{ id: 'l1', title: { vi: 'Bài l1' }, words: [], grammar: [], sentences: [], dialogue: emptyReading(), questions }] }],
 }
-const korean = {
+const korean: Record<string, unknown> = {
   title: { vi: 'Hàn 1' },
   description: { vi: '' },
   level: 1,
@@ -28,9 +28,11 @@ const korean = {
     },
   ],
 }
+// han2 needs han1 finished first: locked for a new learner
+const lockedKorean = { ...korean, title: { vi: 'Hàn 2' }, requires: 'han1' }
 const fetchFn = createFakeFetch([
-  [/select=content_id,kind/, jsonResponse([{ content_id: 'a', kind: 'course', slug: 'hsk1', version: 1 }, { content_id: 'b', kind: 'course', slug: 'han1', version: 1 }])],
-  [/select=content_id,data/, jsonResponse([{ content_id: 'a', data: chinese }, { content_id: 'b', data: korean }])],
+  [/select=content_id,kind/, jsonResponse([{ content_id: 'a', kind: 'course', slug: 'hsk1', version: 1 }, { content_id: 'b', kind: 'course', slug: 'han1', version: 1 }, { content_id: 'c', kind: 'course', slug: 'han2', version: 1 }])],
+  [/select=content_id,data/, jsonResponse([{ content_id: 'a', data: chinese }, { content_id: 'b', data: korean }, { content_id: 'c', data: lockedKorean }])],
 ]).fetch
 
 function open(path: string, studyLanguage?: 'zh' | 'ko') {
@@ -44,7 +46,7 @@ describe('Korean courses for learners', () => {
   it('lists only Korean courses while studying Korean, with a TOPIK level', async () => {
     open('/courses', 'ko')
     expect(await screen.findByText('Hàn 1')).toBeInTheDocument()
-    expect(screen.getByText('TOPIK 1')).toBeInTheDocument()
+    expect(screen.getAllByText('TOPIK 1').length).toBeGreaterThan(0)
     expect(screen.queryByText('Khoá HSK 1')).not.toBeInTheDocument()
   })
 
@@ -65,5 +67,17 @@ describe('Korean courses for learners', () => {
     open('/courses/han1/lessons/k1~v1', 'ko')
     expect((await screen.findAllByText('사과')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('quả táo').length).toBeGreaterThan(0)
+  })
+
+  it('keeps the language when the course opened by link is locked', async () => {
+    const storage = open('/courses/han2', 'zh')
+    // The locked page names the course to finish first
+    expect((await screen.findAllByText(/Hàn 1/)).length).toBeGreaterThan(0)
+    expect(loadSettings(storage).studyLanguage).toBe('zh')
+  })
+
+  it('sends a Korean word\'s dictionary page back Home', async () => {
+    open('/vocabulary/사과', 'ko')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument()
   })
 })
