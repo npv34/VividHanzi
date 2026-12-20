@@ -35,7 +35,7 @@ export function courseToFinishFirst<T extends Option>(slug: string, courses: rea
  * What the learner has done or was given can be unknown for good (failed load, no session): then nothing is locked.
  */
 export function useCourseLocks() {
-  const { courses } = usePublishedCourses()
+  const { courses } = usePublishedCourses({ anyLanguage: true })
   const { progress } = useCourseProgress()
   const { classes, error, loading } = useMyClasses()
   const account = useAccount()

@@ -29,6 +29,6 @@ export function classCourses(classes: MyClass[], published: { contentId: string;
 /** The learner's class courses; empty when signed out, loading or failed. */
 export function useClassCourses(): ClassCourse[] {
   const { classes } = useMyClasses()
-  const { courses } = usePublishedCourses()
+  const { courses } = usePublishedCourses({ anyLanguage: true })
   return useMemo(() => classCourses(classes, courses), [classes, courses])
 }

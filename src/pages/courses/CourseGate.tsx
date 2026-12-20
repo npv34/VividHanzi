@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { Loading } from '../../components/ui/Loading.tsx'
-import type { CourseContent } from '../../features/content/course.ts'
+import { courseLanguage, type CourseContent } from '../../features/content/course.ts'
+import { useStudyLanguage } from '../../languages/studyLanguage.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { LockedCourse } from '../../features/courses/components/LockedCourse.tsx'
 import { useCourseLocks } from '../../features/courses/courseLock.ts'
@@ -16,7 +17,7 @@ const WAIT_MS = 10_000
 /** Renders `children` for the course in the URL; locked, loading or not found otherwise. Once shown they stay: a lock never interrupts a lesson. */
 export function CourseGate({ children, loading = <Loading label={t('lesson.loading')} shape="lesson" /> }: { children: (slug: string, course: CourseContent) => ReactNode; loading?: ReactNode }) {
   const { courseSlug = '' } = useParams()
-  const { courses, status } = usePublishedCourses()
+  const { courses, status } = usePublishedCourses({ anyLanguage: true })
   const { lockOf, isLoading } = useCourseLocks()
   const { meaningLanguage } = useSettings().settings
   const course = courses.find((c) => c.slug === courseSlug)?.course
@@ -25,6 +26,12 @@ export function CourseGate({ children, loading = <Loading label={t('lesson.loadi
   const [openedSlug, setOpenedSlug] = useState<string | null>(null)
   const open = openedSlug === courseSlug || (!first && !waiting)
   if (course && open && openedSlug !== courseSlug) setOpenedSlug(courseSlug)
+  // A course of the other language, opened by link: study that language, so Home and the lists follow
+  const language = course && courseLanguage(course)
+  const study = useStudyLanguage()
+  useEffect(() => {
+    if (language && language !== study.code) study.set(language)
+  }, [language, study])
   useEffect(() => {
     if (!waiting) return
     const timer = setTimeout(() => setOpenedSlug(courseSlug), WAIT_MS)

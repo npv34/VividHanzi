@@ -1,14 +1,16 @@
 import { useMemo } from 'react'
 import { usePublishedContent, type PublishedContentState } from '../content/contentContext.ts'
 import { asStudyCourse } from '../../languages/koreanWords.ts'
-import { parseCourseContent, type CourseContent } from '../content/course.ts'
+import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
+import { courseLanguage, parseCourseContent, type CourseContent } from '../content/course.ts'
 import { splitCourse } from './lessonParts.ts'
 import { sortCourses } from './path.ts'
 
 /** The published courses (retired ones included, so they still open by URL); broken data is skipped. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- filtering by language comes with Task 4
-export function usePublishedCourses(_options: { anyLanguage?: boolean } = {}): { courses: { contentId: string; slug: string; course: CourseContent; retired: boolean }[]; status: PublishedContentState['status'] } {
+/** Only those of the language being studied, unless `anyLanguage` (a course opened by URL, a class, a lock). */
+export function usePublishedCourses({ anyLanguage = false }: { anyLanguage?: boolean } = {}): { courses: { contentId: string; slug: string; course: CourseContent; retired: boolean }[]; status: PublishedContentState['status'] } {
   const { items, status } = usePublishedContent()
+  const { code } = useLanguagePack()
   const courses = useMemo(
     () =>
       sortCourses(
@@ -21,5 +23,6 @@ export function usePublishedCourses(_options: { anyLanguage?: boolean } = {}): {
       ),
     [items],
   )
-  return { courses, status }
+  const shown = useMemo(() => (anyLanguage ? courses : courses.filter((c) => courseLanguage(c.course) === code)), [anyLanguage, courses, code])
+  return { courses: shown, status }
 }

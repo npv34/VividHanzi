@@ -4,7 +4,8 @@ import { Loading } from '../../components/ui/Loading.tsx'
 import { Card } from '../../components/ui/Card.tsx'
 import { PageHeader } from '../../components/ui/PageHeader.tsx'
 import { useClassCourses } from '../../features/classes/useClassCourses.ts'
-import type { CourseContent } from '../../features/content/course.ts'
+import { courseLanguage, type CourseContent } from '../../features/content/course.ts'
+import { getLanguagePack } from '../../languages/index.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { CourseProgressLine } from '../../features/courses/components/CourseProgressLine.tsx'
 import { LessonRow } from '../../features/courses/components/LessonRow.tsx'
@@ -59,7 +60,7 @@ export function CoursesPage() {
 
 /** "Class: A · HSK 1": who gave the course, and its level. */
 function CourseMeta({ course, classNames }: { course: CourseContent; classNames?: string[] }) {
-  const parts = [classNames && t('courses.fromClass', { names: classNames.join(', ') }), course.level !== null && t('courses.level', { level: course.level })].filter(Boolean)
+  const parts = [classNames && t('courses.fromClass', { names: classNames.join(', ') }), course.level !== null && t('courses.level', { level: course.level, exam: getLanguagePack(courseLanguage(course)).levelName })].filter(Boolean)
   return parts.length > 0 ? <p className="text-sm font-medium text-accent-strong">{parts.join(' · ')}</p> : null
 }
 
