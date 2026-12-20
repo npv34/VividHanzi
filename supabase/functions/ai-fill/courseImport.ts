@@ -1,11 +1,12 @@
 /** Plain TypeScript (no Deno APIs) so that vitest can test it. */
 import { extractJson, type ChatRequest } from './provider.ts'
+import { parseLanguage, type ContentLanguage } from './request.ts'
 
 export type OutlineLesson = { title: string; from: number; to: number }
 export type OutlineChapter = { title: string; lessons: OutlineLesson[] }
 export type ImportOutline = { chapters: OutlineChapter[]; skipped: OutlineLesson[] }
 export type CourseOutlineRequest =
-  | { ok: true; kind: 'course_outline'; digest: string; pageCount: number }
+  | { ok: true; kind: 'course_outline'; digest: string; pageCount: number; language?: ContentLanguage }
   | { ok: false; status: 400; error: 'bad_request' }
 
 export const OUTLINE_LIMITS = { digest: 40000, pages: 2000, title: 200 }
@@ -13,9 +14,11 @@ export const OUTLINE_LIMITS = { digest: 40000, pages: 2000, title: 200 }
 export function parseCourseOutlineRequest(body: unknown): CourseOutlineRequest {
   const bad = { ok: false, status: 400, error: 'bad_request' } as const
   const { digest, pageCount } = (body ?? {}) as { digest?: unknown; pageCount?: unknown }
+  const language = parseLanguage((body as { language?: unknown } | null)?.language)
+  if (!language) return bad
   if (typeof digest !== 'string' || digest.trim() === '' || digest.length > OUTLINE_LIMITS.digest) return bad
   if (!Number.isInteger(pageCount) || (pageCount as number) < 1 || (pageCount as number) > OUTLINE_LIMITS.pages) return bad
-  return { ok: true, kind: 'course_outline', digest, pageCount: pageCount as number }
+  return { ok: true, kind: 'course_outline', digest, pageCount: pageCount as number, ...language }
 }
 
 const SYSTEM_PROMPT = `Bạn là trợ lý giúp giáo viên chia một giáo trình tiếng Trung (PDF) thành khoá học.
@@ -31,11 +34,12 @@ Chỉ trả về JSON đúng dạng {"chapters":[{"title":"…","lessons":[{"tit
 /** A whole lesson (vocabulary, 20+ dialogue turns with translations) does not fit in 4000 tokens. */
 export const IMPORT_MAX_TOKENS = 8000
 
-export function buildOutlineRequest(digest: string, pageCount: number, model: string, opts: { jsonMode?: boolean } = {}): ChatRequest {
+export function buildOutlineRequest(digest: string, pageCount: number, model: string, opts: { jsonMode?: boolean } = {}, language: ContentLanguage = 'zh'): ChatRequest {
   const request = {
     model,
     messages: [
-      { role: 'system' as const, content: SYSTEM_PROMPT },
+      // A Korean textbook: the same rules (a pronunciation primer is not a lesson either)
+      { role: 'system' as const, content: language === 'ko' ? SYSTEM_PROMPT.replace('giáo trình tiếng Trung', 'giáo trình tiếng Hàn') : SYSTEM_PROMPT },
       { role: 'user' as const, content: `Sách có ${pageCount} trang.\n${digest}` },
     ],
     max_tokens: IMPORT_MAX_TOKENS,
@@ -85,12 +89,14 @@ export type ImportLesson = {
 }
 export const LESSON_LIMITS = { text: 40000, title: 200, grammar: 200, vocabulary: 80, dialogue: 120, sentences: 8, questions: 6, zh: 300, vi: 500 }
 export type CourseLessonRequest =
-  | { ok: true; kind: 'course_lesson'; text: string; title: string; grammar: GrammarChoice[] }
+  | { ok: true; kind: 'course_lesson'; text: string; title: string; grammar: GrammarChoice[]; language?: ContentLanguage }
   | { ok: false; status: 400; error: 'bad_request' }
 
 export function parseCourseLessonRequest(body: unknown): CourseLessonRequest {
   const bad = { ok: false, status: 400, error: 'bad_request' } as const
   const { text, title, grammar } = (body ?? {}) as { text?: unknown; title?: unknown; grammar?: unknown }
+  const language = parseLanguage((body as { language?: unknown } | null)?.language)
+  if (!language) return bad
   if (typeof text !== 'string' || text.trim() === '' || typeof title !== 'string' || !Array.isArray(grammar)) return bad
   let total = text.length + title.length
   for (const g of grammar) {
@@ -99,7 +105,7 @@ export function parseCourseLessonRequest(body: unknown): CourseLessonRequest {
     total += slug.length + gTitle.length
   }
   if (total > LESSON_LIMITS.text) return bad
-  return { ok: true, kind: 'course_lesson', text, title, grammar: grammar as GrammarChoice[] }
+  return { ok: true, kind: 'course_lesson', text, title, grammar: grammar as GrammarChoice[], ...language }
 }
 
 const LESSON_PROMPT = `Bạn là trợ lý giúp giáo viên dựng một bài học tiếng Trung từ chữ đã trích của các trang giáo trình (PDF).
@@ -114,8 +120,19 @@ Không gửi pinyin.
 Phần nào không tìm thấy thì để mảng rỗng và ghi lý do vào "problems" (mảng chuỗi tiếng Việt). Mỗi lý do là một câu ngắn cho giáo viên, chỉ nói điều giáo viên cần kiểm tra trong bài (ví dụ "Sách không có câu mẫu riêng cho bài này"); không nhắc tên trường JSON (như dialogueTitle, vocabulary), không kể lại yêu cầu và không ghi những điều bình thường (như thiếu tên hội thoại hay thiếu pinyin).
 Chỉ trả về JSON đúng dạng {"title":{"vi":"…","en":"…"},"dialogueTitle":"…","vocabulary":[{"zh":"…","vi":"…"}],"dialogue":[{"speaker":"…","zh":"…","vi":"…"}],"sentences":[{"zh":"…","vi":"…"}],"grammar":["slug"],"grammarUnmatched":["…"],"questions":[{"prompt":"…","options":["…","…"],"answer":0}],"problems":["…"]}, không thêm chữ nào khác.`
 
+const KO_LESSON_PROMPT = `Bạn là trợ lý giúp giáo viên dựng một bài học tiếng Hàn từ chữ đã trích của các trang giáo trình (PDF).
+Mỗi trang mở đầu bằng [pN]. Chỉ lấy hội thoại, từ mới và câu mẫu có trong chữ của trang; không bịa thêm. Tiếng Hàn viết bằng Hangul, giữ dấu cách như trong sách; không lấy chữ Hán (Hán-Hàn) hay phiên âm Latin.
+"vocabulary": đúng các từ trong bảng từ vựng của sách, mỗi từ có "zh" (từ tiếng Hàn) và "vi" (nghĩa tiếng Việt ngắn, tối đa 5 từ).
+"dialogue": giữ đúng thứ tự; mỗi lượt có "speaker" như trong sách, "zh" (câu tiếng Hàn) và "vi" (bản dịch tiếng Việt ngắn gọn, tự nhiên). "dialogueTitle" là tên hội thoại bằng tiếng Hàn, để "" nếu không có hội thoại.
+"sentences": 3 đến 6 câu mẫu tiếng Hàn lấy từ hội thoại hoặc ví dụ trong sách, mỗi câu có "zh" và "vi" (bản dịch ngắn gọn, tự nhiên).
+"grammar": luôn để []. Điểm ngữ pháp của bài ghi vào "grammarUnmatched" (chuỗi tiếng Việt ngắn).
+"questions": 2 đến 4 câu hỏi đọc hiểu bằng tiếng Việt về hội thoại, mỗi câu có "prompt", 2 đến 4 "options" và "answer" là chỉ số bắt đầu từ 0. Không có hội thoại thì để mảng rỗng.
+"title": {"vi": tên bài tiếng Việt, "en": tên tiếng Anh nếu có}.
+Phần nào không tìm thấy thì để mảng rỗng và ghi lý do vào "problems" (mảng chuỗi tiếng Việt). Mỗi lý do là một câu ngắn cho giáo viên, chỉ nói điều giáo viên cần kiểm tra trong bài; không nhắc tên trường JSON, không kể lại yêu cầu và không ghi những điều bình thường.
+Chỉ trả về JSON đúng dạng {"title":{"vi":"…","en":"…"},"dialogueTitle":"…","vocabulary":[{"zh":"…","vi":"…"}],"dialogue":[{"speaker":"…","zh":"…","vi":"…"}],"sentences":[{"zh":"…","vi":"…"}],"grammar":[],"grammarUnmatched":["…"],"questions":[{"prompt":"…","options":["…","…"],"answer":0}],"problems":["…"]}, không thêm chữ nào khác.`
+
 export function buildLessonRequest(
-  req: { text: string; title: string; grammar: GrammarChoice[] },
+  req: { text: string; title: string; grammar: GrammarChoice[]; language?: ContentLanguage },
   model: string,
   opts: { jsonMode?: boolean } = {},
 ): ChatRequest {
@@ -123,7 +140,7 @@ export function buildLessonRequest(
   const request = {
     model,
     messages: [
-      { role: 'system' as const, content: LESSON_PROMPT },
+      { role: 'system' as const, content: req.language === 'ko' ? KO_LESSON_PROMPT : LESSON_PROMPT },
       { role: 'user' as const, content: `Tên bài: ${req.title}\n\nDanh sách ghi chú ngữ pháp (slug: tên):\n${grammarList || '(trống)'}\n\nChữ của các trang:\n${req.text}` },
     ],
     max_tokens: IMPORT_MAX_TOKENS,
@@ -132,9 +149,10 @@ export function buildLessonRequest(
 }
 
 const HAN = /\p{Script=Han}/u
+const HANGUL = /\p{Script=Hangul}/u
 
 /** Keeps the usable parts; anything broken is dropped rather than failing the whole lesson. */
-export function parseLessonReply(body: unknown, allowedSlugs: ReadonlySet<string>): ImportLesson | null {
+export function parseLessonReply(body: unknown, allowedSlugs: ReadonlySet<string>, language: ContentLanguage = 'zh'): ImportLesson | null {
   const content = (body as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content
   if (typeof content !== 'string') return null
   const p = extractJson(content) as Record<string, unknown> | null
@@ -144,7 +162,8 @@ export function parseLessonReply(body: unknown, allowedSlugs: ReadonlySet<string
   const rows = (v: unknown) => (Array.isArray(v) ? v.map((r) => (r ?? {}) as Record<string, unknown>) : [])
   const strings = (v: unknown, max: number) => (Array.isArray(v) ? v.map((s) => str(s, max)).filter(Boolean) : [])
   const zhVi = (r: Record<string, unknown>) => ({ zh: str(r.zh, LESSON_LIMITS.zh), vi: str(r.vi, LESSON_LIMITS.vi) })
-  const hasHan = (r: { zh: string }) => HAN.test(r.zh)
+  // A Korean lesson keeps its Hangul lines; a line with hanzi in it still comes, for validation to point out
+  const hasHan = (r: { zh: string }) => (language === 'ko' ? HANGUL : HAN).test(r.zh)
 
   const vocabulary = rows(p.vocabulary).map(zhVi).filter(hasHan).slice(0, LESSON_LIMITS.vocabulary)
   const dialogue = rows(p.dialogue)

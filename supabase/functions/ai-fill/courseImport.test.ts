@@ -156,4 +156,29 @@ describe('parseLessonReply', () => {
   it('reads a reply wrapped in a json fence', () => {
     expect(parseLessonReply(wrap('```json\n' + JSON.stringify(full) + '\n```'), allowed)?.title.vi).toBe('Chào hỏi')
   })
+
+describe('Korean textbooks', () => {
+  const reply = (body: object) => ({ choices: [{ message: { content: JSON.stringify(body) } }] })
+  it('outline and lesson asked in Korean terms; as before without a language', () => {
+    const outline = parseCourseOutlineRequest({ digest: '[p1] 제1과', pageCount: 3, language: 'ko' })
+    expect(outline).toMatchObject({ ok: true, language: 'ko' })
+    expect(buildOutlineRequest('d', 3, 'm', {}, 'ko').messages[0].content).toContain('giáo trình tiếng Hàn')
+    expect(buildOutlineRequest('d', 3, 'm').messages[0].content).toContain('giáo trình tiếng Trung')
+    const lesson = parseCourseLessonRequest({ text: '[p1] 사과', title: 'Bài', grammar: [], language: 'ko' })
+    expect(lesson).toMatchObject({ ok: true, language: 'ko' })
+    const prompt = buildLessonRequest({ text: 't', title: 'B', grammar: [], language: 'ko' }, 'm').messages[0].content
+    expect(prompt).toContain('bài học tiếng Hàn')
+    expect(prompt).not.toContain('giản thể')
+    expect(buildLessonRequest({ text: 't', title: 'B', grammar: [] }, 'm').messages[0].content).toContain('bài học tiếng Trung')
+    expect(parseCourseLessonRequest({ text: 't', title: 'B', grammar: [], language: 'ja' })).toMatchObject({ ok: false })
+  })
+  it('keeps the Hangul lines of a Korean lesson', () => {
+    const body = reply({ title: { vi: 'Chào hỏi' }, dialogueTitle: '인사', vocabulary: [{ zh: '사과', vi: 'quả táo' }, { zh: '你好', vi: 'x' }], dialogue: [{ speaker: '민수', zh: '안녕하세요.', vi: 'Xin chào.' }], sentences: [{ zh: '사과를 먹어요.', vi: 'Ăn táo.' }], grammar: [], grammarUnmatched: [], questions: [], problems: [] })
+    const lesson = parseLessonReply(body, new Set(), 'ko')!
+    expect(lesson.vocabulary).toEqual([{ zh: '사과', vi: 'quả táo' }])
+    expect(lesson.dialogue).toEqual([{ speaker: '민수', zh: '안녕하세요.', vi: 'Xin chào.' }])
+    expect(lesson.sentences).toEqual([{ zh: '사과를 먹어요.', vi: 'Ăn táo.' }])
+    expect(lesson.dialogueTitle).toBe('인사')
+  })
+})
 })
