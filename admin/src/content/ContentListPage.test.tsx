@@ -259,4 +259,25 @@ describe('ContentListPage', () => {
     await user.clear(screen.getByRole('searchbox'))
     expect(screen.getByText('1–20 trong 45')).toBeInTheDocument()
   })
+
+  it('names a course\'s language and filters courses by it', async () => {
+    const user = userEvent.setup()
+    const course = (id: string, vi: string, language?: string) => ({
+      ...base,
+      kind: 'course',
+      id,
+      slug: id,
+      draft: { title: { vi }, description: { vi: '' }, level: null, chapters: [], ...(language && { language }) },
+      status: 'draft',
+      author_id: 'u1',
+      updated_at: '2026-12-05T10:00:00.5+00:00',
+    })
+    setup('teacher', { tables: { content: [course('k1', 'Hàn 1', 'ko'), course('z1', 'HSK 1')] } }, '/content?kind=course')
+    const korean = (await screen.findByRole('link', { name: 'Hàn 1' })).closest('tr')!
+    expect(within(korean).getByText('Khoá học · Tiếng Hàn')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: 'HSK 1' }).closest('tr')!).getByText('Khoá học · Tiếng Trung')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Ngôn ngữ'), 'zh')
+    expect(screen.queryByRole('link', { name: 'Hàn 1' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'HSK 1' })).toBeInTheDocument()
+  })
 })

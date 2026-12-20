@@ -21,6 +21,14 @@ import { CreateMenu } from './CreateMenu.tsx'
 import { ReviewProgressDialog } from './ReviewProgressDialog.tsx'
 import { SendBackDialog } from './SendBackDialog.tsx'
 import { StatusBadge } from './StatusBadge.tsx'
+import { isRecord } from '../../../src/lib/guards.ts'
+import { getLanguagePack, isLanguageCode, LANGUAGE_CODES, type LanguageCode } from '../../../src/languages/index.ts'
+
+/** A course draft's language; unset (and unreadable) is Chinese, like courseLanguage. */
+const rowLanguage = (row: ContentRow): LanguageCode => {
+  const language = isRecord(row.draft) ? row.draft.language : undefined
+  return isLanguageCode(language) ? language : 'zh'
+}
 
 const STATUSES: ContentStatus[] = ['draft', 'in_review', 'changes_requested', 'published', 'archived']
 /** A run of more calls than this asks first. */
@@ -68,6 +76,7 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
   const status = fixedStatus ?? asStatus(params.get('status'))
   const kind = fixedKind ?? asKind(params.get('kind'))
   const author = params.get('author') ?? ''
+  const language = params.get('language') ?? ''
   const [search, setSearch] = useState('')
   const key = `${kind ?? ''}|${status ?? ''}`
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -114,6 +123,7 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
   const rows = (current?.rows ?? []).filter(
     (row) =>
       (author === '' || row.authorId === author) &&
+      (language === '' || row.kind !== 'course' || rowLanguage(row) === language) &&
       (query === '' || fold(contentTitle(row.kind, row.draft)).includes(query) || fold(row.slug).includes(query)),
   )
   const paged = usePages(rows)
@@ -129,13 +139,14 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
     return qs ? `${pathname}?${qs}` : pathname
   }
 
-  const setAuthor = (value: string) => {
+  const setParam = (name: string, value: string) => {
     const next = new URLSearchParams(params)
-    if (value) next.set('author', value)
-    else next.delete('author')
+    if (value) next.set(name, value)
+    else next.delete(name)
     next.delete('page')
     setParams(next, { replace: true })
   }
+  const setAuthor = (value: string) => setParam('author', value)
 
   // Grammar page: drafts the user may send for review. Review queue: every row, to publish
   const publish = status === 'in_review' && !!fixedStatus
@@ -267,6 +278,26 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
             {author !== '' && current && !current.names.has(author) && <option value={author}>{author}</option>}
           </select>
         </div>
+        {kind === 'course' && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-language`} className="text-sm font-medium">
+              {text.contentLanguage}
+            </label>
+            <select
+              id={`${id}-language`}
+              value={language}
+              onChange={(event) => setParam('language', event.target.value)}
+              className="rounded-xl border border-line bg-surface px-3 py-2"
+            >
+              <option value="">{text.contentAllLanguages}</option>
+              {LANGUAGE_CODES.map((code) => (
+                <option key={code} value={code}>
+                  {getLanguagePack(code).name.vi}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
       {!current && !loadFailed && (
         <p role="status" className="text-ink-muted">
@@ -346,7 +377,10 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
                     <span className="block text-sm text-ink-muted">{row.slug}</span>
                     {labels.has(row.id) && <ReviewBadge label={labels.get(row.id)!} onSendBack={(issues) => setSendingBack({ row, issues })} />}
                   </td>
-                  <td className="px-4 py-2">{text.kindNames[row.kind]}</td>
+                  <td className="px-4 py-2">
+                    {text.kindNames[row.kind]}
+                    {row.kind === 'course' && ` · ${getLanguagePack(rowLanguage(row)).name.vi}`}
+                  </td>
                   <td className="px-4 py-2">
                     <StatusBadge status={row.status} />
                   </td>
