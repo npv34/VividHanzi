@@ -1,0 +1,52 @@
+import type { LessonWord } from '../../../../src/features/content/course.ts'
+import { emptyReading, type ReadingContent, type ReadingContentSentence, type ReadingContentWord } from '../../../../src/features/content/reading.ts'
+
+const SPEAKER_LINE = /^([^\s:：]{1,10})[:：]\s*(.+)$/u
+const SENTENCE_BREAK = /(?<=[.!?…])\s+/u
+// Punctuation at either end of a space-separated chunk: 먹어요. → 먹어요 + .
+const CHUNK = /^([.,!?…"'“”‘’()]*)(.*?)([.,!?…"'“”‘’()]*)$/su
+
+/** The longest vocabulary word the chunk starts with: 사과를 → 사과, not 사. */
+function baseOf(text: string, vocab: readonly LessonWord[]): string | undefined {
+  let best: string | undefined
+  for (const { text: word } of vocab) {
+    if (text.startsWith(word) && word.length > (best?.length ?? 0)) best = word
+  }
+  return best
+}
+
+function wordOf(text: string, vocab: readonly LessonWord[]): ReadingContentWord {
+  const base = baseOf(text, vocab)
+  return base ? { text, base } : { text }
+}
+
+/** One line of Korean → words split on spaces, each linked to its vocabulary word, for the teacher to correct. */
+export function draftKoreanSentence(line: string, vocab: readonly LessonWord[]): ReadingContentSentence {
+  const words: ReadingContentWord[] = []
+  for (const chunk of line.trim().split(/\s+/u).filter(Boolean)) {
+    const [, before = '', core = '', after = ''] = CHUNK.exec(chunk) ?? []
+    if (before) words.push({ text: before })
+    if (core) words.push(wordOf(core, vocab))
+    if (after) words.push({ text: after })
+  }
+  return { words, translation: { vi: '' } }
+}
+
+/** Pasted Korean dialogue → a draft reading: a paragraph per line, "민수: …" making its speaker. */
+export function draftKoreanReading(input: { title: string; body: string }, vocab: readonly LessonWord[]): ReadingContent {
+  const paragraphs = input.body
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const speaker = SPEAKER_LINE.exec(line)
+      const sentences = (speaker ? speaker[2]! : line).split(SENTENCE_BREAK).map((s) => draftKoreanSentence(s, vocab))
+      return speaker ? { speaker: draftKoreanSentence(speaker[1]!, vocab), sentences } : { sentences }
+    })
+  return { ...emptyReading(), title: draftKoreanSentence(input.title, vocab), paragraphs }
+}
+
+/** Links words that have no base yet (after the vocabulary changed); a base the teacher chose stays. */
+export function linkBases(sentence: ReadingContentSentence, vocab: readonly LessonWord[]): ReadingContentSentence {
+  return { ...sentence, words: sentence.words.map((word) => (word.base !== undefined ? word : { ...wordOf(word.text, vocab), ...word })) }
+}
