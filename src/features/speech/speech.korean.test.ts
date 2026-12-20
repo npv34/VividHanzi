@@ -57,8 +57,11 @@ describe('Korean speech', () => {
     expect(heard(fake).some((u) => u.voice?.lang === 'ko-KR' && u.text === '안녕하세요')).toBe(true)
   })
 
-  it('can speak with only a Korean voice', () => {
+  it('can speak Korean only with a Korean voice, files and Chinese voices aside', () => {
+    install([voice('zh-CN')])
+    expect(canSpeak('ko')).toBe(false)
+    expect(canSpeak('zh')).toBe(true)
     install([voice('ko-KR')])
-    expect(canSpeak()).toBe(true)
+    expect(canSpeak('ko')).toBe(true)
   })
 })

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useDictionaryStore } from '../features/dictionary/dictionaryContext.ts'
+import { useDictionary, useDictionaryStore } from '../features/dictionary/dictionaryContext.ts'
 import { hskStudyItems, hskWordItems } from '../features/dictionary/hskDictionary.ts'
 import type { StudyItem } from '../features/dictionary/studyItem.ts'
 import { useProgress } from '../features/progress/progressContext.ts'
@@ -22,9 +22,12 @@ export function useStudyProgress(): ProgressData {
 export function useLanguageWords(): { words: readonly StudyItem[]; distractors: readonly StudyItem[] } {
   const { code } = useLanguagePack()
   const store = useDictionaryStore()
+  // The snapshot: Korean words arrive with the published content
+  const dictionary = useDictionary()
   return useMemo(() => {
     if (code === 'zh') return { words: hskWordItems, distractors: hskStudyItems }
     const korean = store.getItems().filter((item) => item.kind === 'word' && HANGUL.test(item.entry.hanzi))
     return { words: korean, distractors: korean }
-  }, [code, store])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot changes when Korean words arrive; getItems reads it
+  }, [code, store, dictionary])
 }

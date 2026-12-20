@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 import { subscribeClips } from './clipPlayer.ts'
 import { canSpeak, canSpeakVietnamese, isSpeechStuck, subscribeSpeechStuck } from './speech.ts'
 
@@ -15,9 +16,10 @@ function subscribe(onChange: () => void): () => void {
   }
 }
 
-/** Whether the device has a Chinese voice, updated when the browser's voices arrive. */
+/** Whether the language being studied can be heard (see canSpeak), updated when the browser's voices arrive. */
 export function useCanSpeak(): boolean {
-  return useSyncExternalStore(subscribe, canSpeak, () => false)
+  const { code } = useLanguagePack()
+  return useSyncExternalStore(subscribe, () => canSpeak(code), () => false)
 }
 
 /** Like useCanSpeak, for a Vietnamese voice. */

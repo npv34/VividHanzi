@@ -55,9 +55,10 @@ function current(): SpeechSynthesis | undefined {
   return s;
 }
 
-/** A Chinese or Korean voice on the device, or the pre-generated files. */
-export function canSpeak(): boolean {
-  return clipsOn() || (current() !== undefined && (pickChineseVoice(voices) !== undefined || pickKoreanVoice(voices) !== undefined));
+/** Chinese: a Chinese voice on the device, or the pre-generated files. Korean: a Korean voice (it has no files yet). */
+export function canSpeak(language: 'zh' | 'ko' = 'zh'): boolean {
+  if (language === 'ko') return current() !== undefined && pickKoreanVoice(voices) !== undefined;
+  return clipsOn() || (current() !== undefined && pickChineseVoice(voices) !== undefined);
 }
 
 const vietnameseVoice = () => voices.find((v) => /^vi([-_]|$)/i.test(v.lang));

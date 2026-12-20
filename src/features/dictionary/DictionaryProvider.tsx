@@ -1,4 +1,4 @@
-import { use, useMemo, useState, type ReactNode } from 'react'
+import { use, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { koreanStudyWords } from '../../languages/koreanWords.ts'
 import { ContentContext } from '../content/contentContext.ts'
 import { parseCourseContent } from '../content/course.ts'
@@ -32,5 +32,7 @@ export function DictionaryProvider({ children, loadChunk }: DictionaryProviderPr
   )
   // Korean lesson vocabulary joins the dictionary before anything below renders (see addWords; a word in twice is skipped)
   store.addWords(korean)
+  // Readers that don't render with this provider (memoized, or mounted before the content) hear of it here
+  useEffect(() => store.notify(), [store, korean])
   return <DictionaryStoreContext value={store}>{children}</DictionaryStoreContext>
 }

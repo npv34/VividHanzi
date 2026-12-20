@@ -16,6 +16,7 @@ import { LessonStepView } from './components/LessonStepView.tsx'
 import { FrameLoading, WaitForVoices } from './LessonPlayer.tsx'
 import { MIN_QUIZ_QUESTIONS, quizSteps, type LessonStep } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
+import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 
 type QuizResult = { correct: number; graded: number }
 type Progress = { pos: { chunk: number; index: number; correct: number }; results: QuizResult[]; done: boolean }
@@ -81,6 +82,7 @@ function QuizSession(props: QuizPlayerProps & { meanings: MeaningResolver }) {
 
 function QuizBody({ chunks, stopAfter, onDone, onExit, meanings }: QuizPlayerProps & { meanings: MeaningResolver }) {
   const dictionary = useDictionary()
+  const { code } = useLanguagePack()
   const grammarNotes = useGrammarNotes()
   const [parts] = useState<LessonStep[][]>(() => {
     const pool = listStudyItems(dictionary)
@@ -88,7 +90,7 @@ function QuizBody({ chunks, stopAfter, onDone, onExit, meanings }: QuizPlayerPro
     return chunks.map(({ lesson, count }) =>
       quizSteps(
         lesson,
-        { items: (id) => getStudyItem(dictionary, id), grammar: (slug) => grammarNotes.find((n) => n.id === slug), pool, canSpeak: canSpeak(), random, meanings },
+        { items: (id) => getStudyItem(dictionary, id), grammar: (slug) => grammarNotes.find((n) => n.id === slug), pool, canSpeak: canSpeak(code), random, meanings },
         count,
       ),
     )

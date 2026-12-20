@@ -370,7 +370,7 @@ function QuickReview() {
     const current = progressInLanguage(all, lang.code)
     const items = (id: StudyItemId) => getStudyItem(dictionary, id)
     const learned = (Object.keys(current.items) as StudyItemId[]).flatMap((id) => items(id) ?? [])
-    const deps = { courses, items, pool: lang.distractors, learned, canSpeak: canSpeak(), random: Math.random }
+    const deps = { courses, items, pool: lang.distractors, learned, canSpeak: canSpeak(lang.code), random: Math.random }
     const rebuilt = new Map<string, LessonStep>()
     const { questions, words } = selectQuickReview(current, new Date(), {
       questionWord: wordOfQuestion,

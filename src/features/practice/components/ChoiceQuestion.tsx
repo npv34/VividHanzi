@@ -14,6 +14,7 @@ import { AnswerFeedback, CheckBar, OptionButton } from './ChoiceParts.tsx'
 import { useCheckedChoice } from './useCheckedChoice.ts'
 import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
+import { textLanguage } from '../../../languages/script.ts'
 
 const QUESTIONS: Record<ChoiceExerciseType, MessageKey> = {
   'meaning-choice': 'practice.choice.meaningQuestion',
@@ -48,7 +49,7 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
   const hearFirst = type === 'meaning-choice'
   const hanzi = item.entry.hanzi
   useEffect(() => {
-    if ((hearFirst || isAnswered) && autoSpeak && canSpeak()) speak(hanzi)
+    if ((hearFirst || isAnswered) && autoSpeak && canSpeak(textLanguage(hanzi))) speak(hanzi)
   }, [hearFirst, isAnswered, autoSpeak, hanzi])
   const label = (option: StudyItem) =>
     type === 'hanzi-choice' ? option.entry.hanzi : type === 'pinyin-choice' ? getPinyinLabel(option) : meaningText(option, meaningSource, meanings, language)

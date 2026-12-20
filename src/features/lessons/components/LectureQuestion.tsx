@@ -9,6 +9,7 @@ import { canSpeak, speak } from '../../speech/speech.ts'
 import { AnswerOptions } from './AnswerOptions.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
+import { textLanguage } from '../../../languages/script.ts'
 
 /** A quiz inside a lecture: sometimes something to hear first, and the teacher's explanation after the answer. */
 export function LectureQuestion({ block, onAnswer }: { block: AskBlock; onAnswer: (correct: boolean) => void }) {
@@ -17,7 +18,7 @@ export function LectureQuestion({ block, onAnswer }: { block: AskBlock; onAnswer
   const { question, listen, explain } = block
   // What there is to hear is the question itself, so it does not depend on the voice button
   useEffect(() => {
-    if (listen && canSpeak()) speak(listen)
+    if (listen && canSpeak(textLanguage(listen))) speak(listen)
   }, [listen])
   const correct = selected === question.answer
   const options = question.options.map((option) => pickLocalized(option, meaningLanguage))

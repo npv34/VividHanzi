@@ -40,6 +40,8 @@ export interface DictionaryStore {
    * called while rendering, above the readers: it calls no subscriber, they read the new snapshot as they render.
    */
   addWords: (words: readonly Word[]) => void
+  /** Tells the readers the snapshot changed (after addWords, outside rendering). */
+  notify: () => void
 }
 
 const HAN = /\p{Script=Han}/u
@@ -151,6 +153,9 @@ export function createDictionaryStore(base: Dictionary, loadChunk: LoadChunk): D
         added.push(word)
       }
       snapshot = { characters, words }
+    },
+    notify: () => {
+      for (const listener of listeners) listener()
     },
   }
 }
