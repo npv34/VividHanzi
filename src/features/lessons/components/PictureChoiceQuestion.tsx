@@ -13,6 +13,7 @@ import type { LessonExercise } from '../types.ts'
 import { AnswerOptions } from './AnswerOptions.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
+import { textLanguage } from '../../../languages/script.ts'
 
 type Props = {
   exercise: Extract<LessonExercise, { type: 'picture-choice' }>
@@ -25,7 +26,7 @@ export function PictureChoiceQuestion({ exercise, onAnswer }: Props) {
   const meanings = useMeaning()
   const { item, options } = exercise
   useEffect(() => {
-    if (canSpeak()) speak(item.entry.hanzi)
+    if (canSpeak(textLanguage(item.entry.hanzi))) speak(item.entry.hanzi)
   }, [item])
   const correct = selected !== undefined && isChoiceCorrect(exercise, selected)
 

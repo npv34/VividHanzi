@@ -189,8 +189,6 @@ export function validateCourseLocated(content: CourseContent): { errors: CourseI
   const pack = getLanguagePack(courseLanguage(content))
   const { wordProblem } = pack
   const korean = pack.code !== 'zh'
-  // shortcut: the learner app does not teach Korean lessons yet (no vocab parts, Chinese voice); drop with step 3
-  if (korean) add('Khoá tiếng Hàn chưa gửi duyệt được: app học viên chưa dạy tiếng Hàn')
   if (noVi(content.title)) add('Thiếu tên khoá học tiếng Việt')
   if (content.chapters.length === 0) add('Cần ít nhất một chương')
   content.chapters.forEach((chapter, ci) => {
@@ -207,6 +205,8 @@ export function validateCourseLocated(content: CourseContent): { errors: CourseI
         const seen = new Set<string>()
         for (const word of vocab) {
           if (noVi(word.meaning)) push(`${at}: từ "${word.text}" thiếu nghĩa tiếng Việt`)
+          // The learner app tells a Korean word by its Hangul (see languages/koreanWords.ts)
+          if (!/\p{Script=Hangul}/u.test(word.text)) push(`${at}: từ "${word.text}" không có chữ Hàn`)
           if (seen.has(word.text)) push(`${at}: từ "${word.text}" bị lặp`)
           seen.add(word.text)
         }

@@ -19,6 +19,7 @@ import { toneTip } from '../../speech/pronunciation/tips.ts'
 import { PronunciationPractice } from './PronunciationPractice.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { useOwnVoice } from './useOwnVoice.tsx'
+import { textLanguage } from '../../../languages/script.ts'
 
 /** A new word: big hanzi, pinyin, meaning, and (for a single character) its strokes. Reads itself once; the learner may read it back and get a tone check. */
 export function IntroStep({ item, onContinue }: { item: StudyItem; onContinue: () => void }) {
@@ -32,7 +33,7 @@ export function IntroStep({ item, onContinue }: { item: StudyItem; onContinue: (
     [entry],
   )
   useEffect(() => {
-    if (autoSpeak && canSpeak()) speak(entry.hanzi)
+    if (autoSpeak && canSpeak(textLanguage(entry.hanzi))) speak(entry.hanzi)
   }, [autoSpeak, entry.hanzi])
   // The tip follows the tone of the first syllable; none when it can't be read
   const firstTone = getSyllableTone(sentence.words[0]?.pinyin?.trim().split(/\s+/)[0] ?? '')

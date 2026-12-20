@@ -7,7 +7,7 @@ import { focusSkill } from '../practice/adaptive.ts'
 import { getWritingMistakeIds, hanziOfId } from '../practice/writing.ts'
 import { getMistakesToReview } from '../progress/mistakes.ts'
 import { isDue, isExcluded } from '../progress/progress.ts'
-import { useProgress } from '../progress/progressContext.ts'
+import { useStudyProgress } from '../../languages/useStudyProgress.ts'
 import { useSettings } from '../settings/settingsContext.ts'
 import { useCanSpeak } from '../speech/useCanSpeak.ts'
 import { usePublishedCourses } from './usePublishedCourses.ts'
@@ -19,7 +19,8 @@ const MAX_FOCUS = 2
 export function useReviewToday() {
   const { courses } = usePublishedCourses()
   const { settings } = useSettings()
-  const { progress } = useProgress()
+  // The language being studied only: its words, its mistakes
+  const progress = useStudyProgress()
   const speaks = useCanSpeak()
   const dictionary = useDictionary()
   const { hasText } = useDictionaryStore()

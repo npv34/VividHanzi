@@ -28,7 +28,7 @@ export function LessonPage() {
 function LessonPartPage({ loading }: { loading: ReactNode }) {
   const { courseSlug = '', lessonId = '' } = useParams()
   const navigate = useNavigate()
-  const { courses, status } = usePublishedCourses()
+  const { courses, status } = usePublishedCourses({ anyLanguage: true })
   const { meaningLanguage } = useSettings().settings
   const { progress } = useCourseProgress()
   const fromClasses = useClassCourses()

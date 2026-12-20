@@ -5,14 +5,15 @@ import { WORD_IMAGES } from '../../data/wordImages.ts'
 import type { LessonSentence } from '../content/course.ts'
 import type { LessonExercise } from './types.ts'
 
-const HAN = /\p{Script=Han}/u
+import { STUDY_TEXT, STUDY_WORD } from '../../languages/script.ts'
+
 const MIN_TILES = 2
 const MAX_TILES = 12
 const MAX_EXTRA_TILES = 2
 
-/** Words of the sentence that are written with hanzi (punctuation is not a tile). */
+/** Words of the sentence written in hanzi or Hangul (punctuation is not a tile). */
 function hanTexts(sentence: LessonSentence): string[] {
-  return sentence.words.map((word) => word.text).filter((text) => HAN.test(text))
+  return sentence.words.map((word) => word.text).filter((text) => STUDY_TEXT.test(text))
 }
 
 /** Hear a word, pick its hanzi. Distractors follow the hanzi-choice rules. */
@@ -62,7 +63,7 @@ export function buildSentenceOrder(
   for (const text of shuffle(extraTiles, random)) {
     if (extras.length === MAX_EXTRA_TILES) break
     // An overlapping tile ("你好" vs 你 + 好) would give a second way to spell the sentence.
-    if (!HAN.test(text) || taken.has(text) || joined.includes(text) || real.some((tile) => text.includes(tile))) continue
+    if (!STUDY_TEXT.test(text) || taken.has(text) || joined.includes(text) || real.some((tile) => text.includes(tile))) continue
     taken.add(text)
     extras.push(text)
   }
@@ -84,8 +85,8 @@ export function buildFillBlank(
 ): LessonExercise | null {
   const answer = sentence.blank === undefined ? undefined : sentence.words[sentence.blank]?.text
   // A blank like 嗯， would differ from the distractors only by punctuation.
-  if (!answer || !/^\p{Script=Han}+$/u.test(answer)) return null
-  const distractors = [...new Set(shuffle(candidateWords, random).filter((text) => text !== answer && HAN.test(text)))]
+  if (!answer || !STUDY_WORD.test(answer)) return null
+  const distractors = [...new Set(shuffle(candidateWords, random).filter((text) => text !== answer && STUDY_TEXT.test(text)))]
   if (distractors.length < CHOICE_OPTION_COUNT - 1) return null
   const options = shuffle([answer, ...distractors.slice(0, CHOICE_OPTION_COUNT - 1)], random)
   return { type: 'fill-blank', sentence, options, answer }

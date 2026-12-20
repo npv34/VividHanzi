@@ -4,7 +4,7 @@ import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 import { NAVIGATION_ITEMS, type NavigationItem } from '../navigation.ts'
 
 // Whole class names, so Tailwind sees them
-const COLUMNS: Record<number, string> = { 4: 'grid-cols-4', 5: 'grid-cols-5' }
+const COLUMNS: Record<number, string> = { 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' }
 
 /**
  * A single list of links that changes shape with the screen width:
@@ -34,7 +34,7 @@ export function MainNavigation() {
       </Link>
 
       {/* On mobile each link is exactly 3.5rem tall (--mobile-nav-height in index.css) */}
-      <ul className={`grid ${COLUMNS[items.length]} md:flex md:flex-col md:gap-1`}>
+      <ul className={`grid ${COLUMNS[items.length] ?? 'grid-cols-5'} md:flex md:flex-col md:gap-1`}>
         {items.map((item) => {
           const active = isActive(item)
           return (

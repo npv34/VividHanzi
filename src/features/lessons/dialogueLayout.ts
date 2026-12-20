@@ -1,6 +1,8 @@
 import type { ReadingContent, ReadingContentSentence } from '../content/reading.ts'
 
-const HAN = /\p{Script=Han}/u
+import { STUDY_TEXT } from '../../languages/script.ts'
+
+const HAN = STUDY_TEXT
 
 /** One line of the dialogue as a chat bubble. */
 export interface DialogueTurn {

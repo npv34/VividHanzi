@@ -23,7 +23,7 @@ export function InsightCard() {
   const { insight, pending } = useWeeklyInsight()
   const inClass = useMyClasses().classes.some((c) => c.status === 'member')
   const { isOpen } = useCourseLocks()
-  const courses = usePublishedCourses().courses.filter((c) => isOpen(c.slug))
+  const courses = usePublishedCourses({ anyLanguage: true }).courses.filter((c) => isOpen(c.slug))
   const { progress } = useCourseProgress()
   if (!insight) {
     return pending ? (

@@ -6,6 +6,7 @@ import { ContentProvider } from '../features/content/ContentProvider.tsx'
 import { CourseProgressProvider } from '../features/courses/CourseProgressProvider.tsx'
 import { CustomSetsProvider } from '../features/customSets/CustomSetsProvider.tsx'
 import { DictionaryProvider } from '../features/dictionary/DictionaryProvider.tsx'
+import { StudyLanguageProvider } from '../languages/StudyLanguageProvider.tsx'
 import type { LoadChunk } from '../features/dictionary/dictionaryStore.ts'
 import type { DictionaryCache } from '../features/dictionary/runtime/dictionaryCache.ts'
 import { RuntimeSourcesProvider } from '../features/dictionary/runtime/RuntimeSourcesProvider.tsx'
@@ -36,6 +37,7 @@ export function AppProviders({ children, storage, loadChunk, cache, fetchFn, con
           <AccountProvider storage={storage}>
             {(userStorage) => (
               <SettingsProvider storage={userStorage}>
+                <StudyLanguageProvider>
                 <ProgressProvider storage={userStorage}>
                   <MyStudiesProvider storage={userStorage}>
                     <CustomSetsProvider storage={userStorage}>
@@ -43,6 +45,7 @@ export function AppProviders({ children, storage, loadChunk, cache, fetchFn, con
                     </CustomSetsProvider>
                   </MyStudiesProvider>
                 </ProgressProvider>
+                </StudyLanguageProvider>
               </SettingsProvider>
             )}
           </AccountProvider>

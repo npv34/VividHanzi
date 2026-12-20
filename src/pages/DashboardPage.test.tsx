@@ -210,4 +210,23 @@ describe('DashboardPage', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: "Today's Word" })).not.toBeInTheDocument()
   })
+
+  it('lets a learner switch language only when courses come in both', async () => {
+    const lesson = { id: 'l1', title: { vi: 'Bài' }, words: [], grammar: [], sentences: [], dialogue: emptyReading(), questions: [] }
+    const data = (title: string, language?: string) => ({ title: { vi: title }, description: { vi: '' }, level: 1, ...(language && { language }), chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [lesson] }] })
+    const both = createFakeFetch([
+      [/select=content_id,kind/, jsonResponse([{ content_id: 'a', kind: 'course', slug: 'hsk1', version: 1 }, { content_id: 'b', kind: 'course', slug: 'han1', version: 1 }])],
+      [/select=content_id,data/, jsonResponse([{ content_id: 'a', data: data('HSK 1') }, { content_id: 'b', data: data('Hàn 1', 'ko') }])],
+    ]).fetch
+    renderWithProviders(<DashboardPage />, { contentConfig, fetchFn: both })
+    const group = await screen.findByRole('group', { name: 'Studying' })
+    expect(within(group).getByRole('button', { name: 'Chinese' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(group).getByRole('button', { name: 'Korean' })).toBeInTheDocument()
+  })
+
+  it('has no language switch with Chinese courses only', async () => {
+    renderWithProviders(<DashboardPage />, { contentConfig, fetchFn: oneCourseFetch() })
+    await screen.findByRole('button', { name: 'Start the first lesson' })
+    expect(screen.queryByRole('group', { name: 'Studying' })).not.toBeInTheDocument()
+  })
 })

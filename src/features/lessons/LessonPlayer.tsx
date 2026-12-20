@@ -25,6 +25,8 @@ import { keyOfStep } from './questions.ts'
 import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState } from './session.ts'
 import { buildLessonSteps, type LessonSection } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
+import type { LanguageCode } from '../../languages/index.ts'
+import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 
 const SECTION_LABELS: Record<LessonSection, MessageKey> = {
   lecture: 'lesson.section.lecture',
@@ -75,7 +77,7 @@ function LessonSession(props: LessonPlayerProps & { meanings: MeaningResolver; o
   )
 }
 
-const voicesSettled = () => canSpeak() || !('speechSynthesis' in globalThis)
+const voicesSettled = (code: LanguageCode) => canSpeak(code) || !('speechSynthesis' in globalThis)
 
 /** The full-screen frame with the outline of a step, so a lesson opens in the frame it plays in. */
 export function FrameLoading({ label, onExit }: { label: string; onExit: () => void }) {
@@ -88,14 +90,15 @@ export function FrameLoading({ label, onExit }: { label: string; onExit: () => v
 
 /** Steps depend on whether the device can speak, so wait (briefly) until that is known. */
 export function WaitForVoices({ children, loading = t('lesson.loading'), onExit }: { children: ReactNode; loading?: string; onExit: () => void }) {
-  const [ready, setReady] = useState(voicesSettled)
+  const { code } = useLanguagePack()
+  const [ready, setReady] = useState(() => voicesSettled(code))
   useEffect(() => {
     if (ready) return
     const synth = globalThis.speechSynthesis
     // Phones list their voices in batches, the first often without a Chinese one, and iOS Safari
     // may fire no event at all: wait for a Chinese voice itself, checking on events and by polling
     const check = () => {
-      if (voicesSettled()) setReady(true)
+      if (voicesSettled(code)) setReady(true)
     }
     synth.addEventListener('voiceschanged', check)
     const poll = window.setInterval(check, VOICES_POLL_MS)
@@ -107,7 +110,7 @@ export function WaitForVoices({ children, loading = t('lesson.loading'), onExit 
       window.clearInterval(poll)
       window.clearTimeout(timer)
     }
-  }, [ready])
+  }, [ready, code])
   if (!ready) {
     return <FrameLoading label={loading} onExit={onExit} />
   }
@@ -126,6 +129,7 @@ function LessonSessionBody({
   onRetry,
 }: LessonPlayerProps & { meanings: MeaningResolver; onRetry: () => void }) {
   const dictionary = useDictionary()
+  const { code: language } = useLanguagePack()
   const grammarNotes = useGrammarNotes()
   const { progress: courseProgress, setCurrent, markLessonDone, clearCurrent } = useCourseProgress()
   const { recordResult, recordStudy, recordQuestion, introduceItem } = useProgress()
@@ -137,7 +141,8 @@ function LessonSessionBody({
 
   // Built once: resumes the saved position when the lesson comes out the same, else starts over
   const [setup] = useState(() => {
-    const speaks = canSpeak()
+    // Listening steps only with a voice for the lesson's language
+    const speaks = canSpeak(language)
     const pool = listStudyItems(dictionary)
     const build = (seed: number) => {
       const steps = buildLessonSteps(lesson, {

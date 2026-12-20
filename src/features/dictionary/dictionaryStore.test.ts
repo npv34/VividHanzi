@@ -87,4 +87,19 @@ describe('createDictionaryStore', () => {
     expect(store.wordIndex.find('企鹅')[0]?.entry).toEqual(qieWord)
     expect(store.wordIndex.longest()).toBe(2)
   })
+
+  it('takes in words from outside the dictionary (Korean lesson vocabulary), never over an existing one', () => {
+    const store = createDictionaryStore(base, createChunkLoader())
+    const heard: number[] = []
+    store.subscribe(() => heard.push(1))
+    const apple = { id: '사과', hanzi: '사과', pinyin: '', meanings: { en: ['apple'] } }
+    const thanks = { id: '谢谢', hanzi: '谢谢', pinyin: '', meanings: { en: ['overwritten'] } }
+    store.addWords([apple, thanks])
+    expect(getStudyItem(store.getSnapshot(), 'word:사과')?.entry.hanzi).toBe('사과')
+    expect(store.getItems().some((item) => item.entry.id === '사과')).toBe(true)
+    expect(store.wordIndex.find('사과')).toHaveLength(1)
+    expect(getStudyItem(store.getSnapshot(), 'word:谢谢')?.entry.meanings.en).not.toEqual(['overwritten'])
+    // Called while rendering: subscribers read the new snapshot as they render, so none is called
+    expect(heard).toEqual([])
+  })
 })

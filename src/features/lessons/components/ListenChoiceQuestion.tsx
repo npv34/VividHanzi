@@ -12,6 +12,7 @@ import { SpeakButtons } from './SpeakButtons.tsx'
 import { canSpeak, speak } from '../../speech/speech.ts'
 import { isChoiceCorrect } from '../exercises.ts'
 import type { LessonExercise } from '../types.ts'
+import { textLanguage } from '../../../languages/script.ts'
 
 type Props = {
   exercise: Extract<LessonExercise, { type: 'listen-choice' }>
@@ -24,7 +25,7 @@ export function ListenChoiceQuestion({ exercise, onAnswer }: Props) {
   const meanings = useMeaning()
   const { item, options } = exercise
   useEffect(() => {
-    if (canSpeak()) speak(item.entry.hanzi)
+    if (canSpeak(textLanguage(item.entry.hanzi))) speak(item.entry.hanzi)
   }, [item])
   const correct = selected !== undefined && isChoiceCorrect(exercise, selected)
 

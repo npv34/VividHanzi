@@ -26,6 +26,8 @@ import { getLongestStreak } from '../features/progress/streak.ts'
 import type { ProgressData } from '../features/progress/types.ts'
 import { formatPercent, formatShortDay, t, type MessageKey } from '../i18n/index.ts'
 import { fromDateKey } from '../lib/dates.ts'
+import { useLanguagePack } from '../languages/LanguagePackContext.ts'
+import { useLanguageWords, useStudyProgress } from '../languages/useStudyProgress.ts'
 
 /** Days in the answers chart. */
 const RECENT_DAYS = 30
@@ -42,6 +44,8 @@ const MAX_DIFFICULT_SHOWN = 10
 
 export function ProgressPage() {
   const { progress } = useProgress()
+  // Answers and activity count both languages; words, skills and difficult ones are the language being studied
+  const studied = useStudyProgress()
   const totals = getAnswerTotals(progress.activity)
 
   return (
@@ -52,7 +56,7 @@ export function ProgressPage() {
           <ButtonLink to="/study/practice">{t('dashboard.startSession')}</ButtonLink>
         </Card>
       ) : (
-        <Statistics progress={progress} totals={totals} now={new Date()} />
+        <Statistics progress={studied} totals={totals} now={new Date()} />
       )}
     </>
   )
@@ -62,10 +66,15 @@ type StatisticsProps = { progress: ProgressData; totals: AnswerTotals; now: Date
 
 function Statistics({ progress, totals, now }: StatisticsProps) {
   const { dailyGoal } = useSettings().settings
-  const byKind = [
-    { label: t('dashboard.characters'), summary: summarizeCharacters(hskCharacterItems, hskWordItems, progress, now) },
-    { label: t('dashboard.words'), summary: summarizeItems(hskWordItems, progress, now) },
-  ]
+  const { features } = useLanguagePack()
+  const { words } = useLanguageWords()
+  // HSK counts are Chinese; Korean counts the words of its published courses
+  const byKind = features.has('hskStats')
+    ? [
+        { label: t('dashboard.characters'), summary: summarizeCharacters(hskCharacterItems, hskWordItems, progress, now) },
+        { label: t('dashboard.words'), summary: summarizeItems(hskWordItems, progress, now) },
+      ]
+    : [{ label: t('dashboard.words'), summary: summarizeItems(words, progress, now) }]
   const writing = summarizeWriting(progress)
   const dictionary = useDictionary()
   const difficult = getDifficultItems(progress)

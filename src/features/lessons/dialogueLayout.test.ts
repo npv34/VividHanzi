@@ -47,3 +47,11 @@ describe('wordAt', () => {
     expect(wordAt([{ text: '𠮷' }, { text: '好' }], 2)).toBe(1)
   })
 })
+
+describe('wordAt in Korean', () => {
+  it('finds a Hangul word, not the punctuation', () => {
+    const words = [{ text: '사과를' }, { text: '먹어요' }, { text: '.' }]
+    expect(wordAt(words, 4)).toBe(1)
+    expect(wordAt(words, 6)).toBe(-1)
+  })
+})

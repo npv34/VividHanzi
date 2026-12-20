@@ -29,7 +29,7 @@ export function useWeeklyInsight(): { insight?: WeeklyInsight; pending: boolean 
   const userId = user?.id
   const { progress } = useProgress()
   const { progress: courseProgress } = useCourseProgress()
-  const { courses: published, status } = usePublishedCourses()
+  const { courses: published, status } = usePublishedCourses({ anyLanguage: true })
   const { isOpen } = useCourseLocks()
   const courses = published.filter((c) => isOpen(c.slug))
   const dictionary = useDictionary()

@@ -1,6 +1,7 @@
 import type { Dictionary } from './dictionary.ts'
 import { CHUNK_COUNT, getChunkIndex, getChunksFor, type DictionaryChunk } from './fullDictionary.ts'
 import type { WordIndex } from './segmentation.ts'
+import type { Word } from './types.ts'
 import { getStudyItem, listStudyItems, type StudyItem, type StudyItemId } from './studyItem.ts'
 
 export type LoadChunk = (index: number) => Promise<DictionaryChunk>
@@ -34,6 +35,13 @@ export interface DictionaryStore {
   loadText: (text: string) => Promise<void>
   /** The loaded entries by hanzi, to split sentences into words (see segmentation.ts). */
   wordIndex: WordIndex
+  /**
+   * Adds words from outside the dictionary (Korean lesson vocabulary); an id already there is kept. Meant to be
+   * called while rendering, above the readers: it calls no subscriber, they read the new snapshot as they render.
+   */
+  addWords: (words: readonly Word[]) => void
+  /** Tells the readers the snapshot changed (after addWords, outside rendering). */
+  notify: () => void
 }
 
 const HAN = /\p{Script=Han}/u
@@ -94,6 +102,9 @@ export function createDictionaryStore(base: Dictionary, loadChunk: LoadChunk): D
     return request
   }
 
+  // Added words (Korean vocabulary): listed after the loaded chunks
+  const added: Word[] = []
+
   const loadChunks = async (indexes: Iterable<number>) => {
     await Promise.all([...new Set(indexes)].map(load))
   }
@@ -115,6 +126,7 @@ export function createDictionaryStore(base: Dictionary, loadChunk: LoadChunk): D
             ...baseItems,
             ...chunks.flatMap((chunk) => chunk.characters.map((entry): StudyItem => ({ kind: 'character', entry }))),
             ...chunks.flatMap((chunk) => chunk.words.map((entry): StudyItem => ({ kind: 'word', entry }))),
+            ...added.map((entry): StudyItem => ({ kind: 'word', entry })),
           ],
         }
       }
@@ -122,15 +134,28 @@ export function createDictionaryStore(base: Dictionary, loadChunk: LoadChunk): D
     },
     hasItems: (itemIds) => itemIds.every((itemId) => getStudyItem(snapshot, itemId) !== undefined),
     isComplete: () => loaded.size === CHUNK_COUNT,
-    // HSK items need nothing; for the rest, their chunk and those of their characters
+    // Items already there (HSK, added words) need nothing; for the rest, their chunk and those of their characters
     loadItems: (itemIds) =>
-      loadChunks(itemIds.filter((itemId) => !getStudyItem(base, itemId)).flatMap(getChunksFor)),
+      loadChunks(itemIds.filter((itemId) => !getStudyItem(snapshot, itemId)).flatMap(getChunksFor)),
     loadAll: () => loadChunks(Array.from({ length: CHUNK_COUNT }, (_, index) => index)),
     hasText: (text) => getChunksOfText(text).every((index) => loaded.has(index)),
     loadText: (text) => loadChunks(getChunksOfText(text)),
     wordIndex: {
       find: (hanzi) => byHanzi.get(hanzi) ?? [],
       longest: () => longestHanzi,
+    },
+    addWords: (list) => {
+      const fresh = list.filter((word) => !words.has(word.id))
+      if (fresh.length === 0) return
+      for (const word of fresh) {
+        words.set(word.id, word)
+        addToIndex({ kind: 'word', entry: word })
+        added.push(word)
+      }
+      snapshot = { characters, words }
+    },
+    notify: () => {
+      for (const listener of listeners) listener()
     },
   }
 }

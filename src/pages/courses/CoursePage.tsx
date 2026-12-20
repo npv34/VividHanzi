@@ -3,7 +3,9 @@ import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { Loading } from '../../components/ui/Loading.tsx'
 import { ProgressBar } from '../../components/ui/ProgressBar.tsx'
+import { courseLanguage } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
+import { getLanguagePack } from '../../languages/index.ts'
 import { courseProgress, groupParts, isGroupDone, partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { continueLesson, courseLessons, groupStatus, placementChunks, withLegacyParts } from '../../features/courses/path.ts'
@@ -56,7 +58,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
             <p className="text-sm text-ink-muted">
               {course.level === null
                 ? t('courses.summaryNoLevel', { lessons: total, chapters: course.chapters.length })
-                : t('courses.summary', { level: course.level, lessons: total, chapters: course.chapters.length })}
+                : t('courses.summary', { level: course.level, exam: getLanguagePack(courseLanguage(course)).levelName, lessons: total, chapters: course.chapters.length })}
             </p>
             {description && <p className="mt-1 text-sm text-ink-muted">{description}</p>}
           </div>

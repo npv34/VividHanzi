@@ -10,6 +10,7 @@ import type { LessonExercise } from '../types.ts'
 import { CheckBar } from '../../practice/components/ChoiceParts.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
+import { textLanguage } from '../../../languages/script.ts'
 
 type Props = {
   exercise: Extract<LessonExercise, { type: 'sentence-order' }>
@@ -29,7 +30,7 @@ export function SentenceOrderQuestion({ exercise, onAnswer }: Props) {
   const translation = pickLocalized(sentence.translation, meaningLanguage)
   const correct = isSentenceOrderCorrect(exercise, picked.map((index) => tiles[index]!))
   useEffect(() => {
-    if (listen && canSpeak()) speak(full)
+    if (listen && canSpeak(textLanguage(full))) speak(full)
   }, [listen, full])
 
   return (
@@ -58,7 +59,7 @@ export function SentenceOrderQuestion({ exercise, onAnswer }: Props) {
                 onClick={() => {
                   setPicked([...picked, tileIndex])
                   // Each piece is heard as it is placed, as in a real sentence; one piece gives no order away
-                  if (canSpeak()) speak(tile)
+                  if (canSpeak(textLanguage(tile))) speak(tile)
                 }}
               >
                 <HanziText>{tile}</HanziText>
