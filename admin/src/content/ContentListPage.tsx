@@ -123,7 +123,8 @@ export function ContentListPage({ kind: fixedKind, status: fixedStatus, title = 
   const rows = (current?.rows ?? []).filter(
     (row) =>
       (author === '' || row.authorId === author) &&
-      (language === '' || row.kind !== 'course' || rowLanguage(row) === language) &&
+      // The language filter is the course list's own: switching to all kinds drops it
+      (language === '' || kind !== 'course' || row.kind !== 'course' || rowLanguage(row) === language) &&
       (query === '' || fold(contentTitle(row.kind, row.draft)).includes(query) || fold(row.slug).includes(query)),
   )
   const paged = usePages(rows)

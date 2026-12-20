@@ -1,7 +1,8 @@
 import type { LessonWord } from '../../../../src/features/content/course.ts'
 import { emptyReading, type ReadingContent, type ReadingContentSentence, type ReadingContentWord } from '../../../../src/features/content/reading.ts'
 
-const SPEAKER_LINE = /^([^\s:：]{1,10})[:：]\s*(.+)$/u
+// A speaker's name, not a time (3:30에 만나요): it starts with no digit
+const SPEAKER_LINE = /^([^\s:：\d][^\s:：]{0,9})[:：]\s*(.+)$/u
 const SENTENCE_BREAK = /(?<=[.!?…])\s+/u
 // Punctuation at either end of a space-separated chunk: 먹어요. → 먹어요 + .
 const CHUNK = /^([.,!?…"'“”‘’()]*)(.*?)([.,!?…"'“”‘’()]*)$/su

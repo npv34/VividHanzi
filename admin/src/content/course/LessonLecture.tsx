@@ -64,7 +64,7 @@ export function LessonLecture({ blocks, onChange, annotate, aiDraft, korean }: P
           {block.type === 'say' ? (
             <SayFields n={i + 1} block={block} annotate={annotate} korean={korean} onChange={(next) => change(i, next)} />
           ) : (
-            <AskFields n={i + 1} block={block} onChange={(next) => change(i, next)} />
+            <AskFields n={i + 1} block={block} korean={korean} onChange={(next) => change(i, next)} />
           )}
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" aria-label={t.moveUp(i + 1)} disabled={i === 0} onClick={() => move(i, -1)}>
@@ -218,7 +218,7 @@ function SayFields({ n, block, annotate, korean, onChange }: { n: number; block:
   )
 }
 
-function AskFields({ n, block, onChange }: { n: number; block: AskBlock; onChange: (block: AskBlock) => void }) {
+function AskFields({ n, block, korean, onChange }: { n: number; block: AskBlock; korean?: boolean; onChange: (block: AskBlock) => void }) {
   const { question } = block
   const { options, answer } = question
   const change = (changes: Partial<AskBlock['question']>) => onChange({ ...block, question: { ...question, ...changes } })
@@ -227,9 +227,9 @@ function AskFields({ n, block, onChange }: { n: number; block: AskBlock; onChang
     <>
       <LocalizedFields at={t.at(n)} name={t.prompt} value={question.prompt} onChange={(prompt) => change({ prompt })} />
       <input
-        aria-label={t.listen(n)}
-        placeholder={t.listenPlaceholder}
-        lang="zh"
+        aria-label={korean ? t.listenKo(n) : t.listen(n)}
+        placeholder={korean ? t.listenPlaceholderKo : t.listenPlaceholder}
+        lang={korean ? 'ko' : 'zh'}
         value={block.listen ?? ''}
         onChange={(event) => onChange(patched(block, { listen: event.target.value || undefined }))}
         className={inputClasses}

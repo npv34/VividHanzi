@@ -30,6 +30,9 @@ describe('draftKoreanReading', () => {
     expect(reading.paragraphs[0]!.sentences).toHaveLength(2)
     expect(reading.paragraphs[0]!.sentences[1]!.words.at(-1)?.text).toBe('!')
   })
+  it('does not take a time for a speaker', () => {
+    expect(draftKoreanReading({ title: '', body: '3:30에 만나요.' }, []).paragraphs[0]!.speaker).toBeUndefined()
+  })
   it('leaves a line with no speaker without one', () => {
     expect(draftKoreanReading({ title: '', body: '좋아요.' }, []).paragraphs[0]!.speaker).toBeUndefined()
   })

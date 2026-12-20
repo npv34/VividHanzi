@@ -280,4 +280,10 @@ describe('ContentListPage', () => {
     expect(screen.queryByRole('link', { name: 'Hàn 1' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'HSK 1' })).toBeInTheDocument()
   })
+
+  it('drops the language filter once all kinds are listed', async () => {
+    const course = { ...base, kind: 'course', id: 'k1', slug: 'k1', draft: { title: { vi: 'Hàn 1' }, description: { vi: '' }, level: null, chapters: [], language: 'ko' }, status: 'draft', author_id: 'u1', updated_at: '2026-12-05T10:00:00.5+00:00' }
+    setup('teacher', { tables: { content: [...content, course] } }, '/content?language=zh')
+    expect(await screen.findByRole('link', { name: 'Hàn 1' })).toBeInTheDocument()
+  })
 })
