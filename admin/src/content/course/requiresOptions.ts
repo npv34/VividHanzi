@@ -1,7 +1,11 @@
+import type { LanguageCode } from '../../../../src/languages/index.ts'
+
 export interface CourseChoice {
   slug: string
   title: string
   requires?: string | undefined
+  /** Unset for a saved choice that is no longer listed. */
+  language?: LanguageCode
 }
 
 /** Courses that may come before `slug`: not itself, nor one that already needs it. A saved choice that is gone stays listed, by its slug. */

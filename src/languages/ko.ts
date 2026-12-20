@@ -5,6 +5,7 @@ const HAN = /\p{Script=Han}/u
 export const koPack: LanguagePack = {
   code: 'ko',
   name: { vi: 'Tiếng Hàn', en: 'Korean' },
+  levelName: 'TOPIK',
   exerciseTypes: ['flashcard', 'meaning-choice', 'hanzi-choice', 'match-meaning'],
   features: new Set(),
   // Latin and digits are ordinary in Korean text (KTX를, 3시); hanja in a sentence is not

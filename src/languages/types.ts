@@ -11,6 +11,8 @@ export type LanguageFeature = 'dictionary' | 'todaysWord' | 'writing' | 'reading
 export interface LanguagePack {
   code: LanguageCode
   name: LocalizedText
+  /** The exam a course level counts in: HSK 1, TOPIK 1. */
+  levelName: string
   /** Exercise types it offers, in the order Settings and Home list them. */
   exerciseTypes: readonly ExerciseType[]
   features: ReadonlySet<LanguageFeature>

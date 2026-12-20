@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Button } from '../../../../src/components/ui/Button.tsx'
-import type { CourseContent, LessonContent } from '../../../../src/features/content/course.ts'
+import { courseLanguage, type CourseContent, type LessonContent } from '../../../../src/features/content/course.ts'
+import { getLanguagePack } from '../../../../src/languages/index.ts'
 import { text } from '../../text.ts'
 import { courseSummary, type LessonState, type LessonStatus } from './courseStatus.ts'
 
@@ -60,7 +61,7 @@ export function CourseOverview({ course, source, statuses, infoForm, onOpenLesso
               {course.title.en && <span className="text-ink-muted"> · {course.title.en}</span>}
             </p>
             <p className="truncate text-sm text-ink-muted">
-              {t.level}: {course.level ? text.course.level(course.level) : text.course.noLevel} · {t.source}:{' '}
+              {t.level}: {course.level ? text.course.level(course.level, getLanguagePack(courseLanguage(course)).levelName) : text.course.noLevel} · {t.source}:{' '}
               {source || text.course.noLevel}
             </p>
           </div>
@@ -76,7 +77,7 @@ export function CourseOverview({ course, source, statuses, infoForm, onOpenLesso
       </div>
 
       {course.chapters.length === 0 ? (
-        <p className="text-ink-muted">{t.empty}</p>
+        <p className="text-ink-muted">{courseLanguage(course) === 'zh' ? t.empty : t.emptyNoPdf}</p>
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">

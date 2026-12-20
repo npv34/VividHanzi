@@ -204,7 +204,7 @@ export const text = {
     conflict: 'Có người vừa sửa nội dung này. Tải lại trang rồi thử lại.',
   },
   course: {
-    level: (level: number) => `HSK ${level}`,
+    level: (level: number, exam = 'HSK') => `${exam} ${level}`,
     wordCount: (count: number) => `${count} từ`,
     lectureCount: (count: number) => `${count} khối bài giảng`,
     intro: 'Khoá nhập môn cho người mới',
@@ -231,7 +231,7 @@ export const text = {
     titleEn: 'Tên khoá học (tiếng Anh)',
     descriptionVi: 'Mô tả (tiếng Việt)',
     descriptionEn: 'Mô tả (tiếng Anh)',
-    levelLabel: 'Cấp HSK',
+    levelLabel: (exam: string) => `Cấp ${exam}`,
     noLevel: '—',
     chapters: 'Chương và bài',
     chapterTitleVi: (n: number) => `Tên chương ${n} (tiếng Việt)`,
@@ -258,6 +258,7 @@ export const text = {
       noMatch: 'Không có bài nào khớp bộ lọc.',
       chapter: (n: number) => `Chương ${n}`,
       empty: 'Khoá chưa có chương nào. Thêm chương ở cột bên trái, hoặc bấm "Nhập từ PDF".',
+      emptyNoPdf: 'Khoá chưa có chương nào. Thêm chương ở cột bên trái.',
       stats: {
         lessons: (lessons: number, chapters: number) => `${lessons} bài · ${chapters} chương`,
         ready: (n: number) => `${n} bài sẵn sàng`,

@@ -1028,4 +1028,31 @@ describe('CourseEditorPage AI completes the course', () => {
     expect(screen.getByRole('button', { name: text.course.revise.button })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: text.ai.fillButton })).toBeInTheDocument()
   })
+
+  // The info form starts open on a course with no title
+  const openInfo = async (user: ReturnType<typeof userEvent.setup>) => {
+    const edit = screen.queryByRole('button', { name: 'Sửa thông tin' })
+    if (edit) await user.click(edit)
+  }
+
+  it('speaks of TOPIK, not HSK or PDF import, on a Korean course, and only offers Korean courses to finish first', async () => {
+    const user = userEvent.setup()
+    const other = (id: string, title: string, language?: string) => ({ ...baseRow, id, slug: id, draft: { ...liveDraft, title: { vi: title }, ...(language && { language }) } })
+    setup('/content/c1', { row: { ...baseRow, draft: { ...emptyDraft, title: { vi: 'Nhập môn tiếng Hàn' }, language: 'ko' } }, others: [other('hsk2', 'Khoá HSK'), other('han2', 'Hàn hai', 'ko')] })
+    expect(await screen.findByText('Khoá chưa có chương nào. Thêm chương ở cột bên trái.')).toBeInTheDocument()
+    await openInfo(user)
+    const level = screen.getByRole('combobox', { name: 'Cấp TOPIK' })
+    expect(within(level).getByRole('option', { name: 'TOPIK 1' })).toBeInTheDocument()
+    const select = screen.getByRole('combobox', { name: 'Phải học xong khoá nào trước?' })
+    await within(select).findByRole('option', { name: 'Hàn hai' })
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Không cần', 'Hàn hai'])
+  })
+
+  it('keeps HSK and the PDF hint on a Chinese course', async () => {
+    const user = userEvent.setup()
+    setup('/content/c1', { row: { ...baseRow, draft: emptyDraft } })
+    expect(await screen.findByText('Khoá chưa có chương nào. Thêm chương ở cột bên trái, hoặc bấm "Nhập từ PDF".')).toBeInTheDocument()
+    await openInfo(user)
+    expect(within(screen.getByRole('combobox', { name: 'Cấp HSK' })).getByRole('option', { name: 'HSK 1' })).toBeInTheDocument()
+  })
 })
