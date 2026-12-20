@@ -168,6 +168,10 @@ describe('Korean textbooks', () => {
     expect(lesson).toMatchObject({ ok: true, language: 'ko' })
     const prompt = buildLessonRequest({ text: 't', title: 'B', grammar: [], language: 'ko' }, 'm').messages[0].content
     expect(prompt).toContain('bài học tiếng Hàn')
+    // A grammar book has no word list: the AI picks the new words from the examples, and says so
+    expect(prompt).toContain('Nếu bài không có bảng từ vựng')
+    expect(prompt).toContain('5 đến 10 từ mới')
+    expect(prompt).toContain('Sách không có bảng từ vựng cho bài này: từ mới do AI chọn từ câu ví dụ')
     expect(prompt).not.toContain('giản thể')
     expect(buildLessonRequest({ text: 't', title: 'B', grammar: [] }, 'm').messages[0].content).toContain('bài học tiếng Trung')
     expect(parseCourseLessonRequest({ text: 't', title: 'B', grammar: [], language: 'ja' })).toMatchObject({ ok: false })
