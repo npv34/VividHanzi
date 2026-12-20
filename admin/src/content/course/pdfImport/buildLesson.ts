@@ -6,6 +6,8 @@ import { segmentSentence } from '../../../../../src/features/dictionary/segmenta
 import { getStudyItemId, type StudyItemId } from '../../../../../src/features/dictionary/studyItem.ts'
 import type { GrammarChoice, ImportLesson } from '../../../../../supabase/functions/ai-fill/courseImport.ts'
 import { draftSentence, type Annotate } from '../../reading/readingDraft.ts'
+import type { LessonWord } from '../../../../../src/features/content/course.ts'
+import { draftKoreanSentence } from '../koreanDraft.ts'
 
 export type ReviewItem = {
   lessonId: string
@@ -137,6 +139,48 @@ export async function assembleLesson(
       questions: dialogue
         ? reply.questions.map((q) => ({ prompt: { vi: q.prompt }, options: q.options.map((vi) => ({ vi })), answer: q.answer }))
         : [],
+    },
+    review,
+  }
+}
+
+/**
+ * A Korean lesson from the AI's reply: its own vocabulary (no dictionary, no pinyin), and sentences split by
+ * spaces with each word linked to its vocabulary word. A grammar point is a note for the teacher: the grammar
+ * notes are Chinese ones.
+ */
+export function assembleKoreanLesson(reply: ImportLesson, id: string): { lesson: LessonContent; review: ReviewItem[] } {
+  const review: ReviewItem[] = []
+  const flag = (detail: string) => review.push({ lessonId: id, kind: 'ai_problem', detail })
+  const vocab: LessonWord[] = []
+  for (const { zh, vi } of reply.vocabulary) {
+    const text = zh.trim()
+    if (vocab.some((w) => w.text === text)) flag(`Từ "${text}" lặp lại trong bảng từ vựng: giữ nghĩa đầu`)
+    else vocab.push({ text, meaning: { vi } })
+  }
+  const sentence = (zh: string, vi: string) => ({ ...draftKoreanSentence(zh, vocab), translation: { vi } })
+  const dialogue = reply.dialogue.length
+    ? {
+        ...emptyReading(),
+        title: { ...draftKoreanSentence(reply.dialogueTitle.trim() || '대화', vocab), translation: { vi: reply.title.vi } },
+        paragraphs: reply.dialogue.map((turn) => ({
+          ...(turn.speaker.trim() && { speaker: draftKoreanSentence(turn.speaker, vocab) }),
+          sentences: [sentence(turn.zh, turn.vi)],
+        })),
+      }
+    : null
+  reply.grammarUnmatched.forEach((g) => flag(`Ngữ pháp của bài: ${g}`))
+  reply.problems.forEach(flag)
+  return {
+    lesson: {
+      id,
+      title: reply.title,
+      words: [],
+      vocab,
+      grammar: [],
+      sentences: reply.sentences.map((s) => sentence(s.zh, s.vi)),
+      dialogue,
+      questions: dialogue ? reply.questions.map((q) => ({ prompt: { vi: q.prompt }, options: q.options.map((vi) => ({ vi })), answer: q.answer })) : [],
     },
     review,
   }

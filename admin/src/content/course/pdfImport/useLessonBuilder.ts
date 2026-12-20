@@ -6,7 +6,7 @@ import { AiFillError, callCourseLesson } from '../../../ai/aiApi.ts'
 import { contentTitle, listContent } from '../../contentApi.ts'
 import { text } from '../../../text.ts'
 import { useAnnotate } from '../../reading/pinyinEngine.ts'
-import { assembleLesson, grammarCatalog, lessonText } from './buildLesson.ts'
+import { assembleKoreanLesson, assembleLesson, grammarCatalog, lessonText } from './buildLesson.ts'
 import { appendImported, type ImportRecord } from './importRecord.ts'
 import { selectedLessons, type DraftOutline } from './outlineEdits.ts'
 import { cleanPages, type PdfBook } from './pdfPages.ts'
@@ -37,26 +37,31 @@ export async function loadGrammarCatalog(client: SupabaseClient) {
 }
 
 type Built = Awaited<ReturnType<typeof assembleLesson>>
+type Annotate = NonNullable<ReturnType<typeof useAnnotate>['annotate']>
 
 /** One AI call turning pages `from`..`to` into a lesson called `title` (the title the teacher sees wins). */
 export async function buildOneLesson(
   client: SupabaseClient,
-  { cleaned, from, to, title, grammar, id, store, annotate }: {
+  { cleaned, from, to, title, grammar, id, store, annotate, language = 'zh' }: {
     cleaned: ReturnType<typeof cleanPages>
     from: number
     to: number
     title: string
     grammar: ReturnType<typeof grammarCatalog>
     id: string
-    store: ReturnType<typeof useDictionaryStore>
-    annotate: NonNullable<ReturnType<typeof useAnnotate>['annotate']>
+    /** Chinese only: Korean needs neither the dictionary nor the pinyin engine. */
+    store?: ReturnType<typeof useDictionaryStore>
+    annotate?: Annotate | null
+    language?: 'zh' | 'ko'
   },
 ): Promise<Built> {
   const source = lessonText(cleaned, from, to)
-  const asked = await callCourseLesson(client, source.text, title, grammar)
+  const korean = language === 'ko'
+  // Grammar notes are Chinese: a Korean lesson is offered none
+  const asked = korean ? await callCourseLesson(client, source.text, title, [], 'ko') : await callCourseLesson(client, source.text, title, grammar)
   // The dialogue title translation follows the title
   const reply = { ...asked, title: { ...asked.title, vi: title.trim() || asked.title.vi } }
-  const made = await assembleLesson(reply, { id, store, annotate })
+  const made = korean ? assembleKoreanLesson(reply, id) : await assembleLesson(reply, { id, store: store!, annotate: annotate! })
   return source.truncated ? { ...made, review: [...made.review, { lessonId: id, kind: 'truncated', detail: title }] } : made
 }
 
@@ -66,10 +71,11 @@ type Deps = {
   commit: (record: ImportRecord) => void
   onSourceSuggestion: (source: string) => void
   onLessonBuilt: (append: (course: CourseContent) => CourseContent) => Promise<void>
+  language?: 'zh' | 'ko'
 }
 
 /** Builds the selected, not yet built lessons one after another, saving each through onLessonBuilt. */
-export function useLessonBuilder({ client, recordRef, commit, onSourceSuggestion, onLessonBuilt }: Deps) {
+export function useLessonBuilder({ client, recordRef, commit, onSourceSuggestion, onLessonBuilt, language = 'zh' }: Deps) {
   const store = useDictionaryStore()
   const { annotate } = useAnnotate()
   const [status, setStatus] = useState<BuildStatus>(idle)
@@ -87,7 +93,7 @@ export function useLessonBuilder({ client, recordRef, commit, onSourceSuggestion
   const build = async (book: PdfBook, draft: DraftOutline) => {
     const first = recordRef.current
     if (!first || runningRef.current) return
-    if (!annotate) return setStatus({ ...idle, message: text.pdfImport.noPinyin })
+    if (!annotate && language === 'zh') return setStatus({ ...idle, message: text.pdfImport.noPinyin })
     runningRef.current = true
     stopRef.current = false
     const todo = selectedLessons(draft).filter(({ lesson }) => !(lesson.key in first.built))
@@ -108,7 +114,7 @@ export function useLessonBuilder({ client, recordRef, commit, onSourceSuggestion
       show({ index: i, title: lesson.title })
       let made: Built
       try {
-        made = await buildOneLesson(client, { cleaned, from: lesson.from, to: lesson.to, title: lesson.title, grammar, id: '', store, annotate })
+        made = await buildOneLesson(client, { cleaned, from: lesson.from, to: lesson.to, title: lesson.title, grammar, id: '', store, annotate, language })
       } catch (error) {
         const code = error instanceof AiFillError ? error.code : 'other'
         if (STOPPING.includes(code)) {
