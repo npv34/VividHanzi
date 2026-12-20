@@ -52,6 +52,8 @@ export interface Settings {
   lectureVoice?: boolean
   /** A short sound when an answer is shown right or wrong, and when a lesson or session ends. */
   soundEffects: boolean
+  /** Where voices come from: the files made in the cloud (unset), or the browser's own voices. */
+  voiceSource?: 'cloud' | 'device'
   /**
    * Exercise types that can come up in Study sessions, always at least one.
    * Next to other types, writing only comes up when an item's writing is
@@ -113,6 +115,7 @@ export function loadSettings(storage?: KeyValueStorage, languages: readonly stri
     autoSpeak: typeof saved.autoSpeak === 'boolean' ? saved.autoSpeak : DEFAULT_SETTINGS.autoSpeak,
     ...(typeof saved.lectureVoice === 'boolean' && { lectureVoice: saved.lectureVoice }),
     soundEffects: typeof saved.soundEffects === 'boolean' ? saved.soundEffects : DEFAULT_SETTINGS.soundEffects,
+    ...((saved.voiceSource === 'cloud' || saved.voiceSource === 'device') && { voiceSource: saved.voiceSource }),
     exerciseTypes: loadExerciseTypes(saved),
     penSize: PEN_SIZES.find((size) => size === saved.penSize) ?? DEFAULT_SETTINGS.penSize,
     penColor: PEN_COLORS.find((color) => color === saved.penColor) ?? DEFAULT_SETTINGS.penColor,

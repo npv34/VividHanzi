@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clipKey } from '../../../supabase/functions/tts/clipKey.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
-import { charStarts, clipsOn, clipsOnFor, playLines, startClips, stopClips } from './clipPlayer.ts'
+import { charStarts, clipsAvailable, clipsOn, clipsOnFor, playLines, setVoiceSource, startClips, stopClips, subscribeClips } from './clipPlayer.ts'
 
 const config = { url: 'https://x.supabase.co', publishableKey: 'k' }
 const settings = { enabled: true, provider: 'elevenlabs', elevenlabs_model: 'm', voice_zh: 'zh1', voice_dialogue_female: 'f1', voice_dialogue_male: 'm1', voice_vi: 'vi1', slow_rate: 0.7, version: 1 }
@@ -63,6 +63,17 @@ const keyOf = (text: string, role: 'zh' | 'female' | 'male' | 'vi' = 'zh', lang:
 
 describe('clip player', () => {
   it('is on once the settings say so', () => expect(clipsOn()).toBe(true))
+
+  it('is off for a learner who chose the browser voice, though the files are there', () => {
+    const changed = vi.fn()
+    const off = subscribeClips(changed)
+    setVoiceSource('device')
+    expect([clipsOn(), clipsOnFor('zh'), clipsAvailable()]).toEqual([false, false, true])
+    expect(changed).toHaveBeenCalled()
+    setVoiceSource('cloud')
+    expect(clipsOn()).toBe(true)
+    off()
+  })
 
   it('plays the file of each line, slowly at the slow speed, and says which line and word it is at', async () => {
     const key = (await keyOf('你好'))!

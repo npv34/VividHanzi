@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { KeyValueStorage } from '../../lib/storage.ts'
+import { setVoiceSource } from '../speech/clipPlayer.ts'
 import { loadSettings, saveSettings } from './settings.ts'
 import { SettingsContext, type SettingsContextValue } from './settingsContext.ts'
 import { applyTheme, resolveTheme, subscribeToSystemTheme, systemPrefersDark } from './theme.ts'
@@ -18,6 +19,10 @@ export function SettingsProvider({ children, storage }: SettingsProviderProps) {
   useEffect(() => {
     saveSettings(settings, storage)
   }, [settings, storage])
+
+  // The voices follow the learner's choice: the cloud files or the browser's own
+  const voiceSource = settings.voiceSource ?? 'cloud'
+  useLayoutEffect(() => setVoiceSource(voiceSource), [voiceSource])
 
   // A layout effect rather than a normal one: that way the theme is already set
   // when the children's effects (like stroke order) read the page colors

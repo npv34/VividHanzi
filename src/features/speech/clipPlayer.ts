@@ -76,8 +76,19 @@ export async function startClips(deps: { config: SupabaseConfig; fetchFn: typeof
   }
 }
 
-/** Whether files may be played at all: the feature is on and its settings are known. */
-export const clipsOn = (): boolean => base !== null && settings?.enabled === true
+/** The learner's choice (Settings): the cloud files, or the browser's voices. */
+let source: 'cloud' | 'device' = 'cloud'
+export function setVoiceSource(next: 'cloud' | 'device'): void {
+  if (next === source) return
+  source = next
+  listeners.forEach((fn) => fn())
+}
+
+/** The files can be played: the feature is on and its settings are known, whatever the learner chose. */
+export const clipsAvailable = (): boolean => base !== null && settings?.enabled === true
+
+/** Whether files are played: available, and the learner did not choose the browser's voices. */
+export const clipsOn = (): boolean => clipsAvailable() && source === 'cloud'
 
 /** Files for this language. Chinese and Vietnamese as ever; Korean only once a Korean voice is set (settings saved before it have none). */
 export const clipsOnFor = (lang: Clip['lang']): boolean => clipsOn() && (lang !== 'ko' || !!voiceFor(settings!, 'zh', 'ko'))

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '../../components/ui/Button.tsx'
 import { CheckboxRow } from '../../components/ui/CheckboxRow.tsx'
+import { clipsAvailable, subscribeClips } from '../../features/speech/clipPlayer.ts'
 import { useAccount } from '../../features/account/accountContext.ts'
 import { ExportData } from '../../features/export/components/ExportData.tsx'
 import { ToneLegend } from '../../features/dictionary/components/ToneLegend.tsx'
@@ -102,9 +103,38 @@ export function ToneSettings() {
 export function SoundSettings() {
   return (
     <div className="flex flex-col gap-4">
+      <VoiceSourceSetting />
       <ToggleSetting setting="autoSpeak" label={t('settings.autoSpeak')} hint={t('settings.autoSpeakHint')} />
       <ToggleSetting setting="soundEffects" label={t('settings.soundEffects')} hint={t('settings.soundEffectsHint')} />
     </div>
+  )
+}
+
+/** Cloud files or the browser's voices; only when the cloud voices are turned on (admin › Giọng đọc). */
+function VoiceSourceSetting() {
+  const { settings, updateSettings } = useSettings()
+  const available = useSyncExternalStore(subscribeClips, clipsAvailable, () => false)
+  if (!available) return null
+  const value = settings.voiceSource ?? 'cloud'
+  const options = [
+    { id: 'cloud', label: t('settings.voiceCloud'), hint: t('settings.voiceCloudHint') },
+    { id: 'device', label: t('settings.voiceDevice'), hint: t('settings.voiceDeviceHint') },
+  ] as const
+  return (
+    <fieldset>
+      <legend className="mb-2 text-ink-muted">{t('settings.voice')}</legend>
+      <div className="flex flex-col gap-2">
+        {options.map((option) => (
+          <label key={option.id} className="flex min-h-11 items-start gap-3">
+            <input type="radio" name="voiceSource" className="mt-1" checked={value === option.id} onChange={() => updateSettings({ voiceSource: option.id })} />
+            <span>
+              {option.label}
+              <span className="block text-sm text-ink-muted">{option.hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
