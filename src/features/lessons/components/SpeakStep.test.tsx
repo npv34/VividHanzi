@@ -82,7 +82,6 @@ describe('SpeakStep', () => {
     expect(await screen.findByText('Listening… tap to stop')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(await screen.findByRole('button', { name: 'Play my voice' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Model, then me' })).toBeInTheDocument()
     expect(screen.queryByText('Listening… tap to stop')).not.toBeInTheDocument()
     expect(recorder.startRecording).toHaveBeenCalledWith(15_000)
   })
@@ -141,22 +140,18 @@ describe('SpeakStep', () => {
     await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce())
   })
 
-  it('plays the learner after the model only when the model was read to the end', async () => {
+  it('has no "model, then me" button: the result shows the model and my voice apart', async () => {
     const user = userEvent.setup()
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: 'Record' }))
     await user.click(await screen.findByRole('button', { name: 'Stop' }))
+    expect(screen.queryByRole('button', { name: 'Model, then me' })).not.toBeInTheDocument()
+  })
 
-    await user.click(await screen.findByRole('button', { name: 'Model, then me' }))
-    const cut = voice.speakLines.mock.calls.at(-1)![1] as (completed: boolean) => void
-    cut(false)
-    await vi.waitFor(() => expect(FakeAudio.plays).toHaveLength(1)) // only the silent unlock
-    expect(FakeAudio.plays[0]!.muted).toBe(true)
-
-    await user.click(screen.getByRole('button', { name: 'Model, then me' }))
-    const read = voice.speakLines.mock.calls.at(-1)![1] as (completed: boolean) => void
-    read(true)
-    await vi.waitFor(() => expect(FakeAudio.plays).toHaveLength(3))
-    expect(FakeAudio.plays[2]!.muted).toBe(false)
+  it('names the tones under the pinyin, and hides them with it', async () => {
+    renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
+    expect(screen.getAllByText(/^Tone \d$|^Neutral tone$/).length).toBeGreaterThan(0)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Hide pinyin' }))
+    expect(screen.queryAllByText(/^Tone \d$|^Neutral tone$/)).toHaveLength(0)
   })
 })
