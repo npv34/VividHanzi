@@ -1,6 +1,10 @@
 import { Link, useLocation } from 'react-router'
 import { t } from '../../i18n/index.ts'
+import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 import { NAVIGATION_ITEMS, type NavigationItem } from '../navigation.ts'
+
+// Whole class names, so Tailwind sees them
+const COLUMNS: Record<number, string> = { 4: 'grid-cols-4', 5: 'grid-cols-5' }
 
 /**
  * A single list of links that changes shape with the screen width:
@@ -9,6 +13,8 @@ import { NAVIGATION_ITEMS, type NavigationItem } from '../navigation.ts'
  */
 export function MainNavigation() {
   const { pathname } = useLocation()
+  const { features } = useLanguagePack()
+  const items = NAVIGATION_ITEMS.filter((item) => !item.feature || features.has(item.feature))
   // Not NavLink: it cannot mark an item active for extra prefixes (Study on /readings)
   const isActive = (item: NavigationItem) =>
     [item.path, ...(item.activePrefixes ?? [])].some((p) =>
@@ -28,8 +34,8 @@ export function MainNavigation() {
       </Link>
 
       {/* On mobile each link is exactly 3.5rem tall (--mobile-nav-height in index.css) */}
-      <ul className="grid grid-cols-5 md:flex md:flex-col md:gap-1">
-        {NAVIGATION_ITEMS.map((item) => {
+      <ul className={`grid ${COLUMNS[items.length]} md:flex md:flex-col md:gap-1`}>
+        {items.map((item) => {
           const active = isActive(item)
           return (
             <li key={item.path}>

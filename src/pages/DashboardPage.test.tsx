@@ -13,6 +13,8 @@ import { loadSettings } from '../features/settings/settings.ts'
 import type { ProgressData } from '../features/progress/types.ts'
 import { memoryStorage } from '../test/memoryStorage.ts'
 import { renderWithProviders } from '../test/renderWithProviders.tsx'
+import { getLanguagePack, type LanguageFeature } from '../languages/index.ts'
+import { LanguagePackContext } from '../languages/LanguagePackContext.ts'
 import { DashboardPage } from './DashboardPage.tsx'
 
 function renderDashboard(progress: ProgressData = createEmptyProgress()) {
@@ -198,5 +200,14 @@ describe('DashboardPage', () => {
     expect(await screen.findByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2')
     expect(screen.queryByRole('button', { name: 'Start the first lesson' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /placement test/ })).not.toBeInTheDocument()
+  })
+
+  it("leaves Today's Word out for a language without it", async () => {
+    const pack = { ...getLanguagePack('zh'), features: new Set<LanguageFeature>(['dictionary']) }
+    const storage = memoryStorage()
+    saveProgress(createEmptyProgress(), storage)
+    renderWithProviders(<LanguagePackContext value={pack}><DashboardPage /></LanguagePackContext>, { storage })
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: "Today's Word" })).not.toBeInTheDocument()
   })
 })

@@ -1,13 +1,11 @@
 import { isRecord } from '../../lib/guards.ts'
-import { splitSyllables } from '../../lib/tones.ts'
+import { getLanguagePack, isLanguageCode, type LanguageCode } from '../../languages/index.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
 import { parseLecture, lectureErrors, type LectureBlock } from './lecture.ts'
 import { isValidSlug, parseLocalizedText } from './localized.ts'
 import { hasDuplicateOptions, parseQuestion, type LessonQuestion } from './question.ts'
-import { parseReadingContent, validateReading, wordPinyinProblem, type ReadingContent, type ReadingContentWord } from './reading.ts'
+import { parseReadingContent, validateReading, type ReadingContent, type ReadingContentWord } from './reading.ts'
 import type { LocalizedText } from './types.ts'
-
-const HAN = /\p{Script=Han}/u
 
 export { hasDuplicateOptions, type LessonQuestion }
 
@@ -44,7 +42,11 @@ export interface CourseContent {
   intro?: true
   /** Slug of the course to finish first (see courses/courseLock.ts). */
   requires?: string
+  /** The language it teaches; unset is Chinese (courses made before there was a choice). */
+  language?: LanguageCode
 }
+
+export const courseLanguage = (course: CourseContent): LanguageCode => course.language ?? 'zh'
 
 export function emptyCourse(): CourseContent {
   return { title: { vi: '' }, description: { vi: '' }, level: null, chapters: [] }
@@ -139,6 +141,8 @@ function parseChapter(value: unknown, ids: Set<string>): CourseChapter | null {
 /** Structure only: never rejects content for a missing `vi`. Malformed or duplicate chapters, lessons and questions are dropped. */
 export function parseCourseContent(data: unknown): CourseContent | null {
   if (!isRecord(data) || !Array.isArray(data.chapters)) return null
+  // A language this app does not know: skip the course rather than show it as Chinese
+  if (data.language !== undefined && !isLanguageCode(data.language)) return null
   const title = parseLocalizedText(data.title)
   if (!title) return null
   const ids = new Set<string>()
@@ -155,21 +159,12 @@ export function parseCourseContent(data: unknown): CourseContent | null {
     chapters,
     ...(data.intro === true && { intro: true as const }),
     ...(typeof data.requires === 'string' && isValidSlug(data.requires) && { requires: data.requires }),
+    ...(isLanguageCode(data.language) && { language: data.language }),
   }
 }
 
 function noVi(text: LocalizedText | undefined): boolean {
   return text === undefined || text.vi.trim() === ''
-}
-
-function pinyinError(word: ReadingContentWord): string | null {
-  const problem = wordPinyinProblem(word)
-  if (problem === 'missing') return `"${word.text}" thiếu pinyin`
-  if (problem === 'mismatch') {
-    const hanzi = Array.from(word.text).filter((character) => HAN.test(character)).length
-    return `"${word.text}" có ${hanzi} chữ Hán nhưng pinyin có ${splitSyllables(word.pinyin ?? '').length} âm tiết`
-  }
-  return null
 }
 
 /** A validation error and, when it belongs to one, its chapter and lesson (so the editor can point at them). */
@@ -186,6 +181,7 @@ export function validateCourseLocated(content: CourseContent): { errors: CourseI
     errors.push({ message, ...(chapterId && { chapterId }), ...(lessonId && { lessonId }) })
   }
   let noMeaning = 0
+  const { wordProblem } = getLanguagePack(courseLanguage(content))
   if (noVi(content.title)) add('Thiếu tên khoá học tiếng Việt')
   if (content.chapters.length === 0) add('Cần ít nhất một chương')
   content.chapters.forEach((chapter, ci) => {
@@ -202,7 +198,7 @@ export function validateCourseLocated(content: CourseContent): { errors: CourseI
       lesson.sentences.forEach((sentence, si) => {
         if (noVi(sentence.translation)) push(`${at} câu mẫu ${si + 1} thiếu bản dịch tiếng Việt`)
         for (const word of sentence.words) {
-          const problem = pinyinError(word)
+          const problem = wordProblem(word)
           if (problem) push(`${at} câu mẫu ${si + 1}: ${problem}`)
         }
       })
