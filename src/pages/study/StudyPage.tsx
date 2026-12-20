@@ -14,10 +14,13 @@ import { getSetProgress } from '../../features/studySets/setProgress.ts'
 import { getStudySet } from '../../features/studySets/studySets.ts'
 import { useStudySets } from '../../features/studySets/useStudySets.ts'
 import { t } from '../../i18n/index.ts'
+import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
+import { useStudyProgress } from '../../languages/useStudyProgress.ts'
 
 /** Study: today's review first, then one thing to practise, then the sets and what else to learn. */
 export function StudyPage() {
-  const { progress } = useProgress()
+  const progress = useStudyProgress()
+  const { features, exerciseTypes } = useLanguagePack()
   const { hasLearned, writingMistakes } = useReviewToday()
   const now = new Date()
 
@@ -40,25 +43,28 @@ export function StudyPage() {
         {hasLearned && (
           <Section title={t('study.practiseOne')}>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              <Tile to="/study/practice?focus=writing" symbol="写" label={t('practice.writingTitle')} />
-              {writingMistakes > 0 && <Tile to="/study/practice?focus=writing-mistakes" symbol="错" label={t('study.writingMistakes')} count={writingMistakes} />}
+              {features.has('writing') && <Tile to="/study/practice?focus=writing" symbol="写" label={t('practice.writingTitle')} />}
+              {features.has('writing') && writingMistakes > 0 && <Tile to="/study/practice?focus=writing-mistakes" symbol="错" label={t('study.writingMistakes')} count={writingMistakes} />}
               <Tile to="/study/practice?focus=difficult" symbol="难" label={t('study.difficult')} count={getDifficultItems(progress).length} />
-              <Tile to="/study/practice?type=tone-choice" symbol="声" label={t('exerciseType.tones')} />
+              {exerciseTypes.includes('tone-choice') && <Tile to="/study/practice?type=tone-choice" symbol="声" label={t('exerciseType.tones')} />}
               <Tile to="/study/practice?type=flashcard" symbol="卡" label={t('exerciseType.flashcard')} />
             </ul>
           </Section>
         )}
 
-        <MySets now={now} />
+        {/* Sets, topics and readings are Chinese */}
+        {features.has('dictionary') && <MySets now={now} />}
 
-        <Section title={t('study.learnMore')}>
-          <LinkRows>
-            <LinkRow to="/study/hsk" title={t('study.hskTitle')} />
-            <LinkRow to="/study/topics" title={t('study.topics')} />
-            <LinkRow to="/study/custom" title={t('study.custom')} />
-            <LinkRow to="/readings" title={t('nav.readings')} />
-          </LinkRows>
-        </Section>
+        {features.has('dictionary') && (
+          <Section title={t('study.learnMore')}>
+            <LinkRows>
+              <LinkRow to="/study/hsk" title={t('study.hskTitle')} />
+              <LinkRow to="/study/topics" title={t('study.topics')} />
+              <LinkRow to="/study/custom" title={t('study.custom')} />
+              <LinkRow to="/readings" title={t('nav.readings')} />
+            </LinkRows>
+          </Section>
+        )}
       </div>
     </>
   )

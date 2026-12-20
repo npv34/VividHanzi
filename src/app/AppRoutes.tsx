@@ -25,22 +25,24 @@ import { SetListPage } from '../pages/study/SetListPage.tsx'
 import { StudyLayout } from '../pages/study/StudyLayout.tsx'
 import { StudyPage } from '../pages/study/StudyPage.tsx'
 import { AppLayout } from './layout/AppLayout.tsx'
+import { FeatureRoute } from './FeatureRoute.tsx'
 
 /**
  * The app's route map. It is kept separate from <App> so tests can
  * exercise it with a MemoryRouter instead of the browser router.
  */
 export function AppRoutes() {
+  // Chinese-only pages (see FeatureRoute) send a Korean learner Home
   return (
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="study" element={<StudyPage />} />
         <Route element={<StudyLayout />}>
-          <Route path="study/hsk" element={<SetListPage type="hsk" />} />
-          <Route path="study/topics" element={<SetListPage type="topic" />} />
-          <Route path="study/custom" element={<CustomSetListPage />} />
-          <Route path="readings" element={<ReadingsPage />} />
+          <Route path="study/hsk" element={<FeatureRoute feature="hskStats"><SetListPage type="hsk" /></FeatureRoute>} />
+          <Route path="study/topics" element={<FeatureRoute feature="topicSets"><SetListPage type="topic" /></FeatureRoute>} />
+          <Route path="study/custom" element={<FeatureRoute feature="dictionary"><CustomSetListPage /></FeatureRoute>} />
+          <Route path="readings" element={<FeatureRoute feature="readings"><ReadingsPage /></FeatureRoute>} />
         </Route>
         <Route path="study/custom/new" element={<CreateCustomSetPage />} />
         <Route path="study/custom/import" element={<ImportCustomSetPage />} />
@@ -51,7 +53,7 @@ export function AppRoutes() {
         <Route path="courses/:courseSlug/placement" element={<PlacementPage />} />
         <Route path="courses/:courseSlug/lessons/:lessonId" element={<LessonPage />} />
         <Route path="courses/:courseSlug/lessons/:lessonId/test" element={<TestOutPage />} />
-        <Route path="dictionary" element={<DictionaryPage />} />
+        <Route path="dictionary" element={<FeatureRoute feature="dictionary"><DictionaryPage /></FeatureRoute>} />
         <Route path="vocabulary/:id" element={<EntryDetailPage kind="word" />} />
         <Route path="characters/:id" element={<EntryDetailPage kind="character" />} />
         <Route path="profile" element={<ProfileLayout />}>
@@ -61,7 +63,7 @@ export function AppRoutes() {
         <Route path="streak" element={<StreakPage />} />
         <Route path="settings" element={<SettingsListPage />} />
         <Route path="settings/:section" element={<SettingsSectionPage />} />
-        <Route path="readings/:readingId" element={<ReadingPage />} />
+        <Route path="readings/:readingId" element={<FeatureRoute feature="readings"><ReadingPage /></FeatureRoute>} />
         {/* Old URLs: they still work */}
         <Route path="practice" element={<Navigate to="/study/practice" replace />} />
         <Route path="progress" element={<Navigate to="/profile/stats" replace />} />

@@ -9,14 +9,13 @@ import { CustomNotesView } from '../features/customSets/components/CustomNotesVi
 import { useCustomSet } from '../features/customSets/customSetsContext.ts'
 import { LoadEntries } from '../features/dictionary/components/LoadEntries.tsx'
 import { useDictionary, useLoadItems } from '../features/dictionary/dictionaryContext.ts'
-import { hskStudyItems, hskWordItems } from '../features/dictionary/hskDictionary.ts'
 import { getStudyItem, getStudyItemId, type StudyItem, type StudyItemId } from '../features/dictionary/studyItem.ts'
 import { useMyStudies } from '../features/myStudies/myStudiesContext.ts'
 import { LearnSession } from '../features/practice/components/LearnSession.tsx'
 import { PracticeSession } from '../features/practice/components/PracticeSession.tsx'
 import { SessionStart } from '../features/practice/components/SessionStart.tsx'
 import { EXERCISE_DEFINITIONS, getDefinitions, type ExerciseDefinition } from '../features/practice/exerciseDefinitions.ts'
-import { EXERCISE_TYPE_LABELS } from '../features/practice/exerciseLabels.ts'
+import { exerciseLabel } from '../features/practice/exerciseLabels.ts'
 import { MeaningResolverContext } from '../features/meanings/meaningContext.ts'
 import type { MeaningResolver } from '../features/meanings/resolveMeaning.ts'
 import { findGroup } from '../features/courses/path.ts'
@@ -29,7 +28,7 @@ import { ReviewSession, type ReviewStep } from '../features/lessons/ReviewSessio
 import type { LessonStep } from '../features/lessons/steps.ts'
 import { createSessionExercises } from '../features/practice/session.ts'
 import { reviewCandidates, selectQuickReview } from '../features/practice/quickReview.ts'
-import type { Exercise } from '../features/practice/types.ts'
+import type { Exercise, ExerciseType } from '../features/practice/types.ts'
 import { getWritingMistakeIds, isWritable, lessonWritingIds, selectWritingItems, WRITING_MIN_LEVEL } from '../features/practice/writing.ts'
 import { useProgress } from '../features/progress/progressContext.ts'
 import { getMistakesToReview } from '../features/progress/mistakes.ts'
@@ -48,6 +47,9 @@ import { canSpeak } from '../features/speech/speech.ts'
 import { shuffle } from '../lib/random.ts'
 import { t } from '../i18n/index.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
+import { useLanguagePack } from '../languages/LanguagePackContext.ts'
+import { exerciseTypesFor, progressInLanguage } from '../languages/practice.ts'
+import { useLanguageWords, useStudyProgress } from '../languages/useStudyProgress.ts'
 
 let nextSessionId = 0
 
@@ -92,17 +94,28 @@ function useExitSession() {
  * of the pool that can be written (none if nothing is known well enough to
  * read yet). `poolSize` tells an empty pool apart from nothing to write.
  */
-function createPracticeSession(pool: readonly StudyItem[], progress: ProgressData, settings: Settings, meanings: MeaningResolver, size: number = settings.sessionSize) {
+/** The exercise types and wrong answers of the language being studied (see useSessionLanguage). */
+type SessionLanguage = { types: ExerciseType[]; distractors: readonly StudyItem[] }
+
+/** Practice of the language being studied: its words, the progress of its words, its exercise types. */
+function useSessionLanguage() {
+  const pack = useLanguagePack()
+  const { settings } = useSettings()
+  const { words, distractors } = useLanguageWords()
+  return { code: pack.code, words, types: exerciseTypesFor(pack, settings.exerciseTypes), distractors }
+}
+
+function createPracticeSession(pool: readonly StudyItem[], progress: ProgressData, settings: Settings, meanings: MeaningResolver, lang: SessionLanguage, size: number = settings.sessionSize) {
   nextSessionId += 1
-  const exercises: Exercise[] = isWritingOnly(settings.exerciseTypes)
+  const exercises: Exercise[] = isWritingOnly(lang.types)
     ? selectWritingItems(pool, progress, new Date(), size).map((item) => ({ type: 'writing', item }))
     : // Wrong answers come from the whole dictionary, even if the set is small
       createSessionExercises(pool, {
         progress,
         size,
-        distractorPool: hskStudyItems,
-        definitions: getDefinitions(settings.exerciseTypes),
-        writing: settings.exerciseTypes.includes('writing'),
+        distractorPool: lang.distractors,
+        definitions: getDefinitions(lang.types),
+        writing: lang.types.includes('writing'),
         meanings,
       })
   return { id: nextSessionId, exercises, poolSize: pool.length, meanings }
@@ -174,7 +187,8 @@ function Practice() {
   const { settings } = useSettings()
   // Each session fixes the meaning language when it is created (see useMeaningResolverFactory)
   const newMeanings = useMeaningResolverFactory(null)
-  const createSession = () => createPracticeSession(hskWordItems, progress, settings, newMeanings())
+  const lang = useSessionLanguage()
+  const createSession = () => createPracticeSession(lang.words, progressInLanguage(progress, lang.code), settings, newMeanings(), lang)
   // useState with a function: the session is created once on entering, not on every render.
   // It uses the progress at that moment; answers do not change the ongoing session.
   const [session, setSession] = useState(createSession)
@@ -223,13 +237,13 @@ function Practice() {
  * out; otherwise the usual priorities apply (see selectSessionItems).
  */
 function TypePractice({ definition }: { definition: ExerciseDefinition }) {
-  const { progress } = useProgress()
+  const progress = useStudyProgress()
   const [itemIds] = useState(() =>
     Object.values(progress.items)
       .filter((item) => item !== undefined)
       .map((item) => item.itemId),
   )
-  const name = t(EXERCISE_TYPE_LABELS[definition.type])
+  const name = t(exerciseLabel(definition.type, useLanguagePack().code))
 
   return (
     <>
@@ -245,6 +259,7 @@ function TypePractice({ definition }: { definition: ExerciseDefinition }) {
 }
 
 function TypeSession({ itemIds, definition }: { itemIds: readonly StudyItemId[]; definition: ExerciseDefinition }) {
+  const lang = useSessionLanguage()
   const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { progress, recordResult } = useProgress()
@@ -255,11 +270,11 @@ function TypeSession({ itemIds, definition }: { itemIds: readonly StudyItemId[];
     const meanings = newMeanings()
     const pool = itemIds
       .flatMap((itemId) => getStudyItem(dictionary, itemId) ?? [])
-      .filter((item) => definition.canBuild(item, hskStudyItems))
+      .filter((item) => definition.canBuild(item, lang.distractors))
     const exercises = createSessionExercises(pool, {
       progress: current,
       size: sessionSize,
-      distractorPool: hskStudyItems,
+      distractorPool: lang.distractors,
       definitions: [definition],
       meanings,
     })
@@ -297,7 +312,7 @@ function TypeSession({ itemIds, definition }: { itemIds: readonly StudyItemId[];
  * item that stops being difficult during the session stays until it ends.
  */
 function DifficultPractice() {
-  const { progress } = useProgress()
+  const progress = useStudyProgress()
   const [itemIds] = useState(() => getDifficultItems(progress).map((item) => item.itemId))
 
   return (
@@ -323,7 +338,7 @@ function DifficultPractice() {
 
 /** Home's daily quick review: lesson questions from the book of mistakes and learned words (see selectQuickReview). */
 function QuickReviewPractice() {
-  const { progress } = useProgress()
+  const progress = useStudyProgress()
   const exitSession = useExitSession()
   // Follows the answers: "again" finds the entries of the next words loaded
   const itemIds = useMemo(() => reviewCandidates(progress, new Date(), wordOfQuestion), [progress])
@@ -349,10 +364,13 @@ function QuickReview() {
   const { progress } = useProgress()
   const { settings } = useSettings()
   const newMeanings = useMeaningResolverFactory(null)
-  const createSession = (current: ProgressData) => {
+  const lang = useSessionLanguage()
+  const createSession = (all: ProgressData) => {
+    // Review picks from the language being studied; the answers go into the whole progress
+    const current = progressInLanguage(all, lang.code)
     const items = (id: StudyItemId) => getStudyItem(dictionary, id)
     const learned = (Object.keys(current.items) as StudyItemId[]).flatMap((id) => items(id) ?? [])
-    const deps = { courses, items, pool: hskStudyItems, learned, canSpeak: canSpeak(), random: Math.random }
+    const deps = { courses, items, pool: lang.distractors, learned, canSpeak: canSpeak(), random: Math.random }
     const rebuilt = new Map<string, LessonStep>()
     const { questions, words } = selectQuickReview(current, new Date(), {
       questionWord: wordOfQuestion,
@@ -363,7 +381,7 @@ function QuickReview() {
         return step !== null
       },
     })
-    const { exercises, ...session } = createPracticeSession(words.flatMap((id) => items(id) ?? []), current, settings, newMeanings(), words.length)
+    const { exercises, ...session } = createPracticeSession(words.flatMap((id) => items(id) ?? []), current, settings, newMeanings(), lang, words.length)
     const steps = shuffle<ReviewStep>([
       ...exercises.map((exercise) => ({ step: { kind: 'practice' as const, exercise, section: 'check' as const } })),
       ...questions.map((question) => ({ step: rebuilt.get(question)!, question })),
@@ -407,6 +425,7 @@ function QuickReview() {
 
 /** A session over a fixed list of items, or `empty` when none of them can be practiced. */
 function FocusSession({ itemIds, empty }: { itemIds: readonly StudyItemId[]; empty: ReactNode }) {
+  const lang = useSessionLanguage()
   const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { progress, recordResult } = useProgress()
@@ -414,7 +433,7 @@ function FocusSession({ itemIds, empty }: { itemIds: readonly StudyItemId[]; emp
   const newMeanings = useMeaningResolverFactory(null)
   const createSession = (current: ProgressData) => {
     const pool = itemIds.flatMap((itemId) => getStudyItem(dictionary, itemId) ?? [])
-    return createPracticeSession(pool, current, settings, newMeanings())
+    return createPracticeSession(pool, current, settings, newMeanings(), lang)
   }
   const [session, setSession] = useState(() => createSession(progress))
   // Opened to review: straight to the first question. The types are in Settings
@@ -570,6 +589,7 @@ function useMarkSetStudied(set: StudySet) {
  * item never slips in.
  */
 function StudyPractice({ set, reviewAll }: { set: StudySet; reviewAll: boolean }) {
+  const lang = useSessionLanguage()
   const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { progress, recordResult } = useProgress()
@@ -580,7 +600,7 @@ function StudyPractice({ set, reviewAll }: { set: StudySet; reviewAll: boolean }
   const createSession = (current: ProgressData) => {
     const { due, upToDate } = getReviewItems(set, dictionary, current, new Date())
     const pool = reviewAll ? [...due, ...upToDate] : due
-    return { ...createPracticeSession(pool, current, settings, newMeanings()), learnedCount: due.length + upToDate.length }
+    return { ...createPracticeSession(pool, current, settings, newMeanings(), lang), learnedCount: due.length + upToDate.length }
   }
   const [session, setSession] = useState(() => createSession(progress))
   const [started, setStarted] = useState(false)
