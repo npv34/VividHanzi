@@ -188,3 +188,18 @@ describe('Korean textbooks', () => {
   })
 })
 })
+
+describe('course_lesson in compose mode', () => {
+  it('keeps compose only when it is true', () => {
+    expect(parseCourseLessonRequest({ text: 't', title: 'B', grammar: [], compose: true })).toMatchObject({ ok: true, compose: true })
+    expect(parseCourseLessonRequest({ text: 't', title: 'B', grammar: [], compose: 'yes' })).not.toHaveProperty('compose')
+  })
+
+  it('asks the AI to write the missing parts from what the lesson has, in Chinese and in Korean', () => {
+    for (const language of ['zh', 'ko'] as const) {
+      const r = buildLessonRequest({ text: 'Cần soạn: hội thoại', title: 'B', grammar: [], language, compose: true }, 'm')
+      expect(r.messages[0].content).toContain('tự soạn')
+      expect(r.messages[1].content).toContain('Những gì bài đã có:\nCần soạn: hội thoại')
+    }
+  })
+})
