@@ -58,4 +58,10 @@ describe('judgeTones for a single word', () => {
   it('counts a different heard tone at 0.4 or more as right', () => {
     expect(judgeTones(result(0.9, 0.4), sentence, 'word').status).toBe('good')
   })
+
+  it('gives the sentence a score from 0 to 100, none when unclear', () => {
+    expect(judgeTones(result(0.1, 0.1, 0.956), sentence).score).toBe(96)
+    expect(judgeTones(result(0.1, 0.03, 0.81), sentence).score).toBe(81)
+    expect(judgeTones(result(0.1, 0.1, 0.4), sentence).score).toBeUndefined()
+  })
 })
