@@ -235,4 +235,25 @@ describe('completionSteps parts and lecture', () => {
     expect(state.course().chapters[0]!.lessons[0]!.lecture).toEqual([{ type: 'say', text: { vi: 'Chào' }, examples: [] }])
     expect(await completionSteps(deps(fake as never, { ...state, plan: () => partsPlan([]), lectureFor })).lecture()).toEqual({ done: 0, failed: [] })
   })
+
+  it('keeps the missing-word notes only when the words were added', async () => {
+    const state = live(withLesson(base()))
+    const composeLesson = vi.fn(async () => ({ lesson: base({ words: ['word:好'], sentences: [sentence] }) as never, review: [{ lessonId: '', kind: 'missing_word' as const, detail: 'x' }, { lessonId: '', kind: 'uncertain_pinyin' as const, detail: 'y' }] }))
+    const addReviews = vi.fn()
+    await completionSteps(deps(createFakeSupabase() as never, { ...state, plan: () => partsPlan(['sentences']), book: null, composeLesson, addReviews })).parts()
+    expect(addReviews.mock.calls[0]![0].map((r: { kind: string }) => r.kind)).toEqual(['uncertain_pinyin', 'ai_problem'])
+  })
+
+  it('reports a lesson the AI gave nothing for', async () => {
+    const composeLesson = vi.fn(async () => ({ lesson: base() as never, review: [] }))
+    const r = await completionSteps(deps(createFakeSupabase() as never, { ...live(withLesson(base())), plan: () => partsPlan(['dialogue']), book: null, composeLesson, addReviews: vi.fn() })).parts()
+    expect(r).toEqual({ done: 0, failed: [{ name: 'B', reason: text.course.complete.nothingAdded }] })
+  })
+
+  it('reports an empty lecture', async () => {
+    const fake = createFakeSupabase()
+    fake.functions.invoke = (async () => ({ data: { blocks: [] }, error: null })) as never
+    const r = await completionSteps(deps(fake as never, { ...live(withLesson(base())), plan: () => partsPlan([]), lectureFor: () => ({ title: 'B', brief: 'b', words: [], grammar: [] }) })).lecture()
+    expect(r).toEqual({ done: 0, failed: [{ name: 'B', reason: text.course.complete.nothingAdded }] })
+  })
 })

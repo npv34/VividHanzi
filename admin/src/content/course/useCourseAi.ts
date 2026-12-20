@@ -79,7 +79,10 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
   const [fillRunning, setFillRunning] = useState(false)
   const [complete, setComplete] = useState<Complete | null>(null)
   const book = useRef<BookSource | null>(null)
+  // Only the latest pick counts: a file still being read when another is picked or the dialog closes is closed on arrival
+  const bookPick = useRef(0)
   const closeBook = () => {
+    bookPick.current++
     void book.current?.close()
     book.current = null
   }
@@ -226,13 +229,16 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
   const korean = () => courseLanguage(latest.current) === 'ko'
   const chooseBook = async (file: File | null): Promise<BookInfo> => {
     closeBook()
-    if (!file) return { fromBook: 0, composed: 0, scannedPages: 0, known: true }
+    const pick = bookPick.current
+    if (!file) return { bookLessons: [], scannedPages: 0, known: true }
     try {
       const source = await openBookSource(file, rowRef.current.id, korean() ? 'ko' : 'zh')
+      if (pick !== bookPick.current) {
+        void source.close()
+        return { error: text.pdfImport.unreadable }
+      }
       book.current = source
-      const lessons = complete?.plan.partLessons ?? []
-      const fromBook = lessons.filter((l) => source.ranges.has(l.lessonId)).length
-      return { fromBook, composed: lessons.length - fromBook, scannedPages: source.scanned ? source.unreadPages : 0, known: source.ranges.size > 0 }
+      return { bookLessons: [...source.ranges.keys()], scannedPages: source.scanned ? source.unreadPages : 0, known: source.ranges.size > 0 }
     } catch (error) {
       console.error('Could not read the PDF', error)
       return { error: text.pdfImport.unreadable }
@@ -243,7 +249,9 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
     const course = latest.current
     const language = korean() ? 'ko' : 'zh'
     const reply = await callCourseLesson(client, composeBrief(lesson, { level: course.level, need, words: lessonWords(lesson) }), lesson.title.vi, [], language, { compose: true })
-    const asked = { ...reply, title: { ...reply.title, vi: lesson.title.vi } }
+    // A Korean sentence is linked to the lesson's words: those it has count too when the AI wrote none
+    const vocabulary = language === 'ko' && reply.vocabulary.length === 0 ? (lesson.vocab ?? []).map((w) => ({ zh: w.text, vi: w.meaning.vi })) : reply.vocabulary
+    const asked = { ...reply, vocabulary, title: { ...reply.title, vi: lesson.title.vi } }
     return language === 'ko' ? assembleKoreanLesson(asked, lesson.id) : assembleLesson(asked, { id: lesson.id, store, annotate: await loadAnnotate() })
   }
   const buildFromBook = async (lesson: LessonContent, { from, to }: { from: number; to: number }) => {

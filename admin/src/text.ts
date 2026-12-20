@@ -362,6 +362,8 @@ export const text = {
       bookSplit: (fromBook: number, composed: number) => `${fromBook} bài lấy từ sách, ${composed} bài AI tự soạn.`,
       bookUnknown: 'File này chưa được nhập vào khoá trên máy này: mọi bài sẽ do AI tự soạn.',
       bookScan: (pages: number) => `Bản scan: cần nhận dạng thêm ${pages} trang (không tính lượt AI).`,
+      nothingAdded: 'AI không trả về phần cần bổ sung',
+      estimateGrows: 'Phần được bổ sung còn cần điền nghĩa, pinyin và câu hỏi, nên số lượt thực tế có thể cao hơn.',
       estimate: (n: number) => `Ước tính ~${n} lượt AI.`,
       limitNote: (limit: number) => `Giới hạn: ${limit} lượt/người/ngày, đổi ở Cấu hình AI › Lượt dùng`,
       overLimit: 'Ước tính vượt giới hạn hôm nay: lượt chạy sẽ dừng giữa chừng và chạy tiếp được vào ngày mai.',

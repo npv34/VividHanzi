@@ -108,9 +108,12 @@ export function completionSteps(d: StepDeps): CompletionSteps {
               added = merged.added
               return added.length > 0 ? updateLesson(course, merged.lesson) : course
             })
-            if (added.length > 0) {
-              // Grammar is not merged, so neither are its review items
-              const kept = made.review.filter((item) => item.kind !== 'unmatched_grammar').map((item) => ({ ...item, lessonId }))
+            if (added.length === 0) r.failed.push({ name: lesson.title.vi, reason: text.course.complete.nothingAdded })
+            else {
+              // Only notes about what was merged: grammar never is, and words only when they were added
+              const kept = made.review
+                .filter((item) => item.kind !== 'unmatched_grammar' && (item.kind !== 'missing_word' || added.includes('vocab')))
+                .map((item) => ({ ...item, lessonId }))
               d.addReviews([...kept, { lessonId, kind: 'ai_problem', detail: addedNote(added, range !== undefined) }])
               r.done++
             }
@@ -129,6 +132,7 @@ export function completionSteps(d: StepDeps): CompletionSteps {
           if (lesson && !lesson.lecture?.length) {
             try {
               const blocks = toLectureBlocks(await callLecture(client, lectureRequest(d.lectureFor(lesson))))
+              if (blocks.length === 0) r.failed.push({ name: lesson.title.vi, reason: text.course.complete.nothingAdded })
               let saved = false
               await d.saveNow((course) => {
                 const now = course.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId)

@@ -15,7 +15,7 @@ export type CompletePhase =
   | { state: 'done'; report: CompletionReport }
 
 /** What the chosen PDF gives: lessons from the book, lessons the AI writes, pages still to recognise. */
-export type BookInfo = { fromBook: number; composed: number; scannedPages: number; known: boolean } | { error: string }
+export type BookInfo = { bookLessons: string[]; scannedPages: number; known: boolean } | { error: string }
 
 type Props = {
   course: ContentRow
@@ -70,6 +70,8 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
     const info = await onFile(file)
     if (file) setBook(info)
   }
+  // Counted against the plan as ticked now
+  const fromBook = (ids: string[]) => plan.partLessons.filter((l) => ids.includes(l.lessonId)).length
   const togglePart = (part: PartId, on: boolean) => onChoice({ ...choice, parts: PART_IDS.filter((p) => (p === part ? on : choice.parts.includes(p))) })
 
   const running = phase.state === 'running'
@@ -144,6 +146,7 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
         </div>
       ) : (
         <div className="flex flex-col gap-3">
+          {Object.values(missing).some((n) => n > 0) && (
           <fieldset className="flex flex-col gap-1">
             <legend className="text-sm font-medium">{t.partsLegend}</legend>
             {PART_IDS.filter((part) => missing[part] > 0).map((part) => (
@@ -159,6 +162,7 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
               </label>
             )}
           </fieldset>
+          )}
           {plan.partLessons.length > 0 && (
             <div className="flex flex-col gap-1">
               <label htmlFor={`${id}-book`} className="text-sm font-medium">
@@ -174,7 +178,7 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
                       ? book.error
                       : (
                           <>
-                            <span>{book.known ? t.bookSplit(book.fromBook, book.composed) : t.bookUnknown}</span>
+                            <span>{book.known ? t.bookSplit(fromBook(book.bookLessons), plan.partLessons.length - fromBook(book.bookLessons)) : t.bookUnknown}</span>
                             {book.scannedPages > 0 && <span> {t.bookScan(book.scannedPages)}</span>}
                           </>
                         )}
@@ -185,6 +189,7 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
           <p>
             {t.estimate(estimate)}
             {limit !== null && ` ${t.limitNote(limit)}.`}
+            {plan.partLessons.length > 0 && ` ${t.estimateGrows}`}
           </p>
           {limit !== null && estimate > limit && <p className="text-danger">{t.overLimit}</p>}
           <details>
@@ -218,7 +223,7 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
             </Button>
             <Button
               variant="primary"
-              disabled={!confirmed || courseSource.trim() === '' || (!handled && toHandle.some((row) => row.reviewNote))}
+              disabled={!confirmed || book === 'reading' || courseSource.trim() === '' || (!handled && toHandle.some((row) => row.reviewNote))}
               onClick={() => onStart(courseSource.trim(), noteSource.trim() || text.bulk.defaultSource)}
             >
               {t.start}

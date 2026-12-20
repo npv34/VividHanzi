@@ -1022,7 +1022,7 @@ describe('CourseEditorPage AI completes the course', () => {
     onInvoke(fake, (body) => {
       bodies.push(body)
       return body.kind === 'course_lesson'
-        ? { data: { lesson: { title: { vi: 'x' }, dialogueTitle: '', vocabulary: [{ zh: '나무', vi: 'cây' }], dialogue: [], sentences: [{ zh: '꽃이 예뻐요.', vi: 'Hoa đẹp.' }], grammar: [], grammarUnmatched: [], questions: [], problems: [] } } }
+        ? { data: { lesson: { title: { vi: 'x' }, dialogueTitle: '', vocabulary: [], dialogue: [], sentences: [{ zh: '꽃이 예뻐요.', vi: 'Hoa đẹp.' }], grammar: [], grammarUnmatched: [], questions: [], problems: [] } } }
         : answer(body)
     })
     await user.click(await screen.findByRole('button', { name: t.button }))
@@ -1032,9 +1032,11 @@ describe('CourseEditorPage AI completes the course', () => {
     await user.click(screen.getByRole('button', { name: t.start }))
     expect(await screen.findByText(new RegExp(`✓ ${t.steps.parts}`))).toBeInTheDocument()
     expect(bodies[0]).toMatchObject({ kind: 'course_lesson', compose: true, language: 'ko' })
-    const saved = rpcCalls(fake.calls, 'save_content').at(-1)!.args as { p_draft: { chapters: { lessons: { sentences: unknown[]; vocab: unknown[] }[] }[] } }
+    const saved = rpcCalls(fake.calls, 'save_content').at(-1)!.args as { p_draft: { chapters: { lessons: { sentences: { words: unknown[] }[]; vocab: unknown[] }[] }[] } }
     const l1 = saved.p_draft.chapters[0]!.lessons[0]!
     expect(l1.sentences).toHaveLength(1)
+    // Linked to the words the lesson already had
+    expect(l1.sentences[0]!.words[0]).toEqual({ text: '꽃이', base: '꽃' })
     expect(l1.vocab).toEqual([{ text: '꽃', meaning: { vi: 'hoa' } }])
     expect(JSON.stringify(localStorage)).toContain('Bổ sung bởi AI (AI tự soạn, không theo sách): câu mẫu')
   })

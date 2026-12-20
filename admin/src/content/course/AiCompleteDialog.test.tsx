@@ -38,7 +38,7 @@ const renderDialog = (over: Partial<Parameters<typeof AiCompleteDialog>[0]> = {}
       missing={{ vocab: 0, sentences: 1, dialogue: 1, lecture: 2 }}
       choice={ALL_PARTS}
       onChoice={() => {}}
-      onFile={async () => ({ fromBook: 0, composed: 0, scannedPages: 0, known: true })}
+      onFile={async () => ({ bookLessons: [], scannedPages: 0, known: true })}
       onStart={onStart}
       onStop={() => {}}
       onClose={() => {}}
@@ -174,8 +174,8 @@ describe('AiCompleteDialog', () => {
 
   it('says which lessons will come from the chosen PDF', async () => {
     const user = userEvent.setup()
-    const onFile = vi.fn(async () => ({ fromBook: 3, composed: 1, scannedPages: 12, known: true }))
-    renderDialog({ onFile })
+    const onFile = vi.fn(async () => ({ bookLessons: ['l1', 'l2', 'l3'], scannedPages: 12, known: true }))
+    renderDialog({ onFile, plan: { ...plan, partLessons: ['l1', 'l2', 'l3', 'l4'].map((lessonId) => ({ lessonId, need: ['dialogue'] })) } as CompletionPlan })
     const file = new File(['x'], 'book.pdf', { type: 'application/pdf' })
     await user.upload(screen.getByLabelText(t.bookFile), file)
     expect(onFile).toHaveBeenCalledWith(file)
@@ -185,7 +185,7 @@ describe('AiCompleteDialog', () => {
 
   it('says when the PDF was not imported into the course on this computer', async () => {
     const user = userEvent.setup()
-    renderDialog({ onFile: async () => ({ fromBook: 0, composed: 2, scannedPages: 0, known: false }) })
+    renderDialog({ onFile: async () => ({ bookLessons: [], scannedPages: 0, known: false }) })
     await user.upload(screen.getByLabelText(t.bookFile), new File(['x'], 'other.pdf', { type: 'application/pdf' }))
     expect(await screen.findByText(t.bookUnknown)).toBeInTheDocument()
   })
@@ -194,5 +194,21 @@ describe('AiCompleteDialog', () => {
     renderDialog({ phase: { state: 'running', step: 'parts', progress: [1, 1] } })
     expect(screen.getByText(/Bổ sung phần thiếu/)).toBeInTheDocument()
     expect(screen.getByText(/Bài giảng/)).toBeInTheDocument()
+  })
+
+  it('cannot start while the PDF is being read', async () => {
+    const user = userEvent.setup()
+    let done: (info: { bookLessons: string[]; scannedPages: number; known: boolean }) => void = () => {}
+    renderDialog({ onFile: () => new Promise((resolve) => (done = resolve)) })
+    await user.click(screen.getByRole('checkbox', { name: t.confirm }))
+    await user.upload(screen.getByLabelText(t.bookFile), new File(['x'], 'book.pdf', { type: 'application/pdf' }))
+    expect(screen.getByRole('button', { name: t.start })).toBeDisabled()
+    done({ bookLessons: [], scannedPages: 0, known: true })
+    expect(await screen.findByRole('button', { name: t.start })).toBeEnabled()
+  })
+
+  it('shows no parts box when no lesson lacks anything', () => {
+    renderDialog({ missing: { vocab: 0, sentences: 0, dialogue: 0, lecture: 0 } })
+    expect(screen.queryByRole('group', { name: t.partsLegend })).not.toBeInTheDocument()
   })
 })
