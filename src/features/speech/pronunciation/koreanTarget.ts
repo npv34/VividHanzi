@@ -424,10 +424,17 @@ export function referenceFromHangul(text: string): PronunciationTarget {
 }
 
 const HANGUL_SYLLABLE = /[\uac00-\ud7a3]/u
+const WORDLIKE_END = /[\p{L}\p{N}]$/u
+const WORDLIKE_START = /^[\p{L}\p{N}]/u
+
+/** The sentence as said: words stored without the space between them (older content) get it back. */
+export function koreanSentenceText(sentence: LessonSentence): string {
+  return sentence.words.reduce((text, { text: word }) => text + (WORDLIKE_END.test(text) && WORDLIKE_START.test(word) ? ' ' : '') + word, '')
+}
 
 /** The target of a Korean lesson sentence, or null when it has no Hangul to read. */
 export function koreanSentenceTarget(sentence: LessonSentence): PronunciationTarget | null {
-  const text = sentence.words.map((w) => w.text).join('')
+  const text = koreanSentenceText(sentence)
   if (!HANGUL_SYLLABLE.test(text)) return null
   try {
     const target = referenceFromHangul(text)

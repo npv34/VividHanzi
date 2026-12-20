@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { ProgressBar } from '../../../components/ui/ProgressBar.tsx'
 import { t } from '../../../i18n/index.ts'
@@ -42,7 +42,7 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
   // "Later" / "Say it again" put the result away until the next recording
   const [dismissedFor, setDismissedFor] = useState<Blob>()
   const lang = languageOf(sentence)
-  const target = targetOf(sentence)
+  const target = useMemo(() => targetOf(sentence), [sentence])
   // The checker of this sentence's language: another one loaded is not ready for it
   const ready = scorerState.status === 'ready' && scorerState.lang === lang
   const micRef = useRef<HTMLButtonElement>(null)
@@ -57,8 +57,9 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
   const { blob, phase } = rec
 
   useEffect(() => {
-    const now = scorer.getState()
-    if (target && wasInstalled(localStorage) && (now.status === 'idle' || (now.status === 'ready' && now.lang !== lang))) void scorer.load(lang).catch(() => {})
+    // Only when none is loaded: swapping a loaded checker for another language waits for a recording,
+    // or two practices of different languages on a page would swap it back and forth
+    if (target && wasInstalled(localStorage) && scorer.getState().status === 'idle') void scorer.load(lang).catch(() => {})
   }, [target, lang])
 
   useEffect(() => {
@@ -94,6 +95,8 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
     // A new try starts from ready: a blocked microphone must not bring the old verdict back
     if (blob) setDismissedFor(blob)
     wantFocus.current = true
+    const now = scorer.getState()
+    if (target && wasInstalled(localStorage) && now.status === 'ready' && now.lang !== lang) void scorer.load(lang).catch(() => {})
     void rec.record()
   }
   const dismiss = () => {

@@ -254,8 +254,18 @@ describe('PronunciationPractice', () => {
     const korean: LessonSentence = { words: [{ text: '주말에', base: '주말' }, { text: ' ' }, { text: '영화를' }, { text: ' ' }, { text: '봐요' }, { text: '.' }], translation: { vi: '' } }
     const word = (text: string, score: number) => ({ text, omitted: false, score, syllables: [] })
 
-    it('loads the Korean checker in place of the Chinese one', () => {
+    it('loads the Korean checker in place of the Chinese one when the learner records, not before', async () => {
       fake.installed = true
+      const r = rec('idle')
+      render(<PronunciationPractice sentence={korean} rec={r} />)
+      expect(fake.load).not.toHaveBeenCalled()
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Record' }))
+      expect(fake.load).toHaveBeenCalledWith('ko')
+    })
+
+    it('loads the Korean checker by itself when none is loaded yet', () => {
+      fake.installed = true
+      fake.state = { status: 'idle' }
       render(<PronunciationPractice sentence={korean} rec={rec('idle')} />)
       expect(fake.load).toHaveBeenCalledWith('ko')
     })

@@ -13,6 +13,9 @@ describe('koreanSentenceTarget', () => {
   it('reads the sentence as written, spaces included', () => {
     expect(koreanSentenceTarget(sentence('저는', ' ', '학생이에요', '.'))).toEqual(referenceFromHangul('저는 학생이에요.'))
   })
+  it('puts back the space between words a sentence stores without one', () => {
+    expect(koreanSentenceTarget(sentence('사과를', '먹어요', '.'))).toEqual(referenceFromHangul('사과를 먹어요.'))
+  })
   it('has none for a sentence with no Hangul', () => {
     expect(koreanSentenceTarget(sentence('你好'))).toBeNull()
     expect(koreanSentenceTarget(sentence('!'))).toBeNull()
