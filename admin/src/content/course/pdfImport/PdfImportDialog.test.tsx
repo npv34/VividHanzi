@@ -25,6 +25,13 @@ vi.mock('./buildLesson.ts', async (original) => ({
     review: [],
   }),
 }))
+// OCR: each page reads as one line of its own
+const ocrClosed = vi.fn()
+vi.mock('./ocr.ts', async (original) => ({
+  ...(await original<typeof import('./ocr.ts')>()),
+  ocrConcurrency: () => 1,
+  openOcr: async () => ({ pageLines: async (n: number) => [`Trang ${n} sau OCR ${WORDS[(n - 1) % WORDS.length]}`], close: ocrClosed }),
+}))
 vi.mock('../../contentApi.ts', async (original) => ({ ...(await original<typeof import('../../contentApi.ts')>()), listContent: async () => [] }))
 
 import { PdfImportDialog } from './PdfImportDialog.tsx'
@@ -118,13 +125,36 @@ describe('PdfImportDialog', () => {
     expect(readPdf).toHaveBeenCalledWith(file)
   })
 
-  it('stops on a scanned PDF without calling AI', async () => {
+  it('offers to read a scanned PDF, reads it in the browser, then outlines it from the recognised text', async () => {
     const user = userEvent.setup()
     readPdf.mockResolvedValue(book(Array.from({ length: 10 }, (_, i) => (i === 0 ? textPage(1) : []))))
     renderDialog()
     await choose(user)
-    expect(await screen.findByText('PDF này không có lớp chữ (có thể là bản scan).')).toBeInTheDocument()
+    expect(await screen.findByText('PDF này là bản scan (không có lớp chữ). Hệ thống có thể nhận dạng chữ ngay trong trình duyệt.')).toBeInTheDocument()
     expect(callCourseOutline).not.toHaveBeenCalled()
+    const steps = screen.getByRole('list', { name: 'Các bước nhập PDF' })
+    expect(steps).toHaveTextContent('Đọc file PDF')
+    expect(steps).toHaveTextContent('10 trang · bản scan')
+    await user.click(screen.getByRole('button', { name: 'Nhận dạng chữ' }))
+    await screen.findByRole('checkbox', { name: 'Bài một' })
+    expect(steps).toHaveTextContent('Đã nhận dạng 10 trang')
+    expect(callCourseOutline.mock.calls[0]![1]).toContain('Trang 2 sau OCR')
+    expect(ocrClosed).toHaveBeenCalled()
+  })
+
+  it('shows each step and what it gave', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    await choose(user)
+    await screen.findByRole('checkbox', { name: 'Bài một' })
+    const steps = screen.getByRole('list', { name: 'Các bước nhập PDF' })
+    expect(steps).toHaveTextContent('Đọc file PDF')
+    expect(steps).toHaveTextContent('20 trang')
+    expect(steps).toHaveTextContent('Dựng dàn ý bằng AI')
+    expect(steps).toHaveTextContent('1 chương · 2 bài')
+    expect(steps).toHaveTextContent('Dựng bài')
+    expect(steps).toHaveTextContent('Chọn bài rồi bấm Dựng')
+    expect(steps).not.toHaveTextContent('Nhận dạng chữ')
   })
 
   it('warns about image pages but goes on', async () => {
