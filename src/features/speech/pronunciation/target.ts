@@ -17,15 +17,17 @@ export interface TargetPhone {
   ipa: string
   nucleus: boolean
   alts: [string, number][]
-  tense: null
+  /** Korean only: a tense (true) or lax (false) obstruent. */
+  tense: boolean | null
   length: null
 }
 
 export interface TargetSyllable {
   text: string
   stress: null
-  tone: number
-  tone_lexical: number
+  /** Chinese only. */
+  tone: number | null
+  tone_lexical: number | null
   tone_alts: number[]
   phones: TargetPhone[]
 }
@@ -40,7 +42,7 @@ export interface TargetWord {
 export interface PronunciationTarget {
   format: 'pronunciada-target'
   version: 1
-  lang: 'zh'
+  lang: 'zh' | 'ko'
   text: string
   warnings: string[]
   words: TargetWord[]

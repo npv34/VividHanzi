@@ -23,6 +23,8 @@ import { useNarration } from './useNarration.ts'
 import { useOwnVoice } from './useOwnVoice.tsx'
 
 const HAN = /\p{Script=Han}/gu
+// The syllables said: a Han character or a Hangul block
+const SAID = /[\p{Script=Han}\p{Script=Hangul}]/gu
 /** Longer examples are judged as a sentence: the word threshold is too strict for them. */
 const MAX_WORD_LENGTH = 4
 
@@ -165,7 +167,7 @@ function Spoken({ text, part, segment, word }: SpokenProps) {
 function Repeat({ example, own }: { example: LectureExample; own: ReturnType<typeof useOwnVoice> }) {
   const { zh, pinyin } = example
   const sentence = useMemo<LessonSentence>(() => ({ words: [{ text: zh, pinyin }], translation: { vi: '' } }), [zh, pinyin])
-  return <PronunciationPractice word={(zh.match(HAN)?.length ?? 0) <= MAX_WORD_LENGTH} sentence={sentence} rec={own.rec} ownVoice={own.ownVoice} />
+  return <PronunciationPractice word={(zh.match(SAID)?.length ?? 0) <= MAX_WORD_LENGTH} sentence={sentence} rec={own.rec} ownVoice={own.ownVoice} />
 }
 
 function Strokes({ zh }: { zh: string }) {

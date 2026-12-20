@@ -14,5 +14,5 @@ it('re-renders on state changes', async () => {
   act(() => void scorer.load())
   expect(result.current).toEqual({ status: 'downloading', loaded: 0, total: 0 })
   act(() => worker.onmessage?.({ data: { type: 'ready' } }))
-  expect(result.current).toEqual({ status: 'ready' })
+  expect(result.current).toEqual({ status: 'ready', lang: 'zh' })
 })

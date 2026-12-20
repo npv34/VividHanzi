@@ -9,7 +9,7 @@ import { PronunciationPractice } from './PronunciationPractice.tsx'
 
 const fake = vi.hoisted(() => {
   const listeners = new Set<() => void>()
-  return { state: { status: 'ready' } as ScorerState, listeners, load: vi.fn(async () => {}), score: vi.fn(), installed: false }
+  return { state: { status: 'ready', lang: 'zh' } as ScorerState, listeners, load: vi.fn(async () => {}), score: vi.fn(), installed: false }
 })
 vi.mock('../../speech/pronunciation/scorer.ts', () => ({
   scorer: {
@@ -39,7 +39,7 @@ const rec = (phase: RecordPhase, blob?: Blob) => ({ phase, micBlocked: false, bl
 const own = <button type="button">mine</button>
 
 beforeEach(() => {
-  fake.state = { status: 'ready' }
+  fake.state = { status: 'ready', lang: 'zh' }
   fake.installed = false
   fake.score.mockReset()
   fake.load.mockClear()
@@ -248,5 +248,44 @@ describe('PronunciationPractice', () => {
     render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Later' }))
     expect(screen.getByRole('button', { name: 'Record' })).toHaveFocus()
+  })
+
+  describe('a Korean sentence', () => {
+    const korean: LessonSentence = { words: [{ text: '주말에', base: '주말' }, { text: ' ' }, { text: '영화를' }, { text: ' ' }, { text: '봐요' }, { text: '.' }], translation: { vi: '' } }
+    const word = (text: string, score: number) => ({ text, omitted: false, score, syllables: [] })
+
+    it('loads the Korean checker in place of the Chinese one when the learner records, not before', async () => {
+      fake.installed = true
+      const r = rec('idle')
+      render(<PronunciationPractice sentence={korean} rec={r} />)
+      expect(fake.load).not.toHaveBeenCalled()
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Record' }))
+      expect(fake.load).toHaveBeenCalledWith('ko')
+    })
+
+    it('loads the Korean checker by itself when none is loaded yet', () => {
+      fake.installed = true
+      fake.state = { status: 'idle' }
+      render(<PronunciationPractice sentence={korean} rec={rec('idle')} />)
+      expect(fake.load).toHaveBeenCalledWith('ko')
+    })
+
+    it('is scored as Korean and shows each word, the unclear ones to say again', async () => {
+      fake.state = { status: 'ready', lang: 'ko' }
+      fake.score.mockResolvedValue({ prob: 0.76, words: [word('주말에', 4), word('영화를', 10), word('봐요', 9)] })
+      render(<PronunciationPractice sentence={korean} rec={rec('idle', new Blob(['a']))} ownVoice={own} />)
+      expect((await screen.findAllByText('Almost — try again!')).length).toBeGreaterThan(0)
+      expect(fake.score.mock.calls[0]![1]).toMatchObject({ lang: 'ko', text: '주말에 영화를 봐요.' })
+      expect(screen.getByRole('listitem', { name: '주말에 not clear' })).toBeInTheDocument()
+      expect(screen.getByRole('listitem', { name: '영화를 right' })).toBeInTheDocument()
+      expect(screen.getByText('76%')).toBeInTheDocument()
+      expect(screen.getByText('"주말에" was not clear')).toBeInTheDocument()
+      expect(screen.getByText('Target: Listen to the model, then say each syllable slowly and clearly.')).toBeInTheDocument()
+    })
+
+    it('waits for the Korean checker while the Chinese one is loaded', () => {
+      render(<PronunciationPractice sentence={korean} rec={rec('idle', new Blob(['a']))} />)
+      expect(fake.score).not.toHaveBeenCalled()
+    })
   })
 })

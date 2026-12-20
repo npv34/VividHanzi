@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LessonSentence } from '../../content/course.ts'
-import { judgeTones } from './judge.ts'
+import { judgeKorean, judgeTones } from './judge.ts'
 import type { ScoreResult } from './scorer.ts'
 
 const sentence: LessonSentence = {
@@ -63,5 +63,21 @@ describe('judgeTones for a single word', () => {
     expect(judgeTones(result(0.1, 0.1, 0.956), sentence).score).toBe(96)
     expect(judgeTones(result(0.1, 0.03, 0.81), sentence).score).toBe(81)
     expect(judgeTones(result(0.1, 0.1, 0.4), sentence).score).toBeUndefined()
+  })
+})
+
+describe('judgeKorean', () => {
+  const word = (text: string, score: number, omitted = false) => ({ text, omitted, score, syllables: [] })
+  it('is unclear when the sentence was not heard, or a word left out', () => {
+    expect(judgeKorean({ prob: 0.09, words: [word('저는', 7), word('학생이에요', 8)] })).toEqual({ status: 'unclear' })
+    expect(judgeKorean({ prob: 0.8, words: [word('저는', 0, true), word('학생이에요', 9)] })).toEqual({ status: 'unclear' })
+  })
+  it('is good with every word clear, and marks a word below 7 out of 10', () => {
+    expect(judgeKorean({ prob: 0.99, words: [word('안녕하세요', 10)] })).toEqual({ status: 'good', words: [{ word: '안녕하세요', ok: true }], score: 99 })
+    expect(judgeKorean({ prob: 0.76, words: [word('주말에', 6), word('봐요', 10)] })).toEqual({
+      status: 'mistakes',
+      words: [{ word: '주말에', ok: false }, { word: '봐요', ok: true }],
+      score: 76,
+    })
   })
 })
