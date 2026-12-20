@@ -9,6 +9,13 @@ import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
 import { AppRoutes } from '../../app/AppRoutes.tsx'
 
+const clips = vi.hoisted(() => ({ available: true, source: vi.fn() }))
+vi.mock('../../features/speech/clipPlayer.ts', async (original) => ({
+  ...(await original<typeof import('../../features/speech/clipPlayer.ts')>()),
+  clipsAvailable: () => clips.available,
+  setVoiceSource: clips.source,
+}))
+
 describe('settings sections', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -193,5 +200,24 @@ describe('settings sections', () => {
     }
     expect(within(types).getByRole('checkbox', { name: /^Writing/ })).toBeDisabled()
     expect(loadSettings(storage).exerciseTypes).toEqual(['writing'])
+  })
+
+  it('lets the learner hear the browser voices instead of the cloud ones', async () => {
+    const user = userEvent.setup()
+    const storage = memoryStorage()
+    clips.available = true
+    renderWithProviders(<AppRoutes />, { path: '/settings/sound', storage })
+    const group = screen.getByRole('group', { name: 'Voice' })
+    expect(within(group).getByRole('radio', { name: /High-quality voice/ })).toBeChecked()
+    await user.click(within(group).getByRole('radio', { name: /Browser voice/ }))
+    expect(loadSettings(storage).voiceSource).toBe('device')
+    expect(clips.source).toHaveBeenLastCalledWith('device')
+  })
+
+  it('has no voice choice when the cloud voices are off', () => {
+    clips.available = false
+    renderWithProviders(<AppRoutes />, { path: '/settings/sound', storage: memoryStorage() })
+    expect(screen.queryByRole('group', { name: 'Voice' })).not.toBeInTheDocument()
+    clips.available = true
   })
 })

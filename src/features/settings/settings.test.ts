@@ -116,3 +116,13 @@ describe('uiLanguage', () => {
     expect('studyLanguage' in loadSettings(storage)).toBe(false)
   })
 })
+
+describe('voiceSource', () => {
+  const load = (saved: object) => loadSettings(memoryStorage({ 'hanzivocab.settings': JSON.stringify({ version: 1, ...saved }) }))
+  it('keeps the browser voice when chosen, and is unset otherwise (the cloud voice)', () => {
+    expect(load({ voiceSource: 'device' }).voiceSource).toBe('device')
+    expect(load({ voiceSource: 'cloud' }).voiceSource).toBe('cloud')
+    expect('voiceSource' in load({})).toBe(false)
+    expect('voiceSource' in load({ voiceSource: 'robot' })).toBe(false)
+  })
+})

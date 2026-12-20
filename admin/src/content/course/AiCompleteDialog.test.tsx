@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { text } from '../../text.ts'
@@ -204,7 +204,8 @@ describe('AiCompleteDialog', () => {
     await user.upload(screen.getByLabelText(t.bookFile), new File(['x'], 'book.pdf', { type: 'application/pdf' }))
     expect(screen.getByRole('button', { name: t.start })).toBeDisabled()
     done({ bookLessons: [], scannedPages: 0, known: true })
-    expect(await screen.findByRole('button', { name: t.start })).toBeEnabled()
+    // Enabled once the read is in: wait for it, the button is there all along
+    await waitFor(() => expect(screen.getByRole('button', { name: t.start })).toBeEnabled())
   })
 
   it('shows no parts box when no lesson lacks anything', () => {
