@@ -34,6 +34,12 @@ beforeEach(() => {
 })
 
 describe('DialogueStep', () => {
+  it('offers no pinyin for a Korean dialogue', () => {
+    const korean = { ...content, title: line([word('대화')], 'Hội thoại'), paragraphs: [{ speaker: line([word('민수')], 'Minsu'), sentences: [line([word('안녕하세요')], 'Xin chào')] }] }
+    renderWithProviders(<DialogueStep content={korean as never} onContinue={() => {}} />)
+    expect(screen.queryByRole('checkbox', { name: 'Show pinyin for every word' })).not.toBeInTheDocument()
+  })
+
   it('shows each line once, as a bubble; the second speaker on the other side; names on a paragraph first line', async () => {
     const user = userEvent.setup()
     render()

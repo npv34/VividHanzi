@@ -13,6 +13,7 @@ import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { dialogueTurns, wordAt } from '../dialogueLayout.ts'
 import { speakerRole } from '../../tts/clips.ts'
+import { HANGUL } from '../../../languages/script.ts'
 
 // Four clearly different tints; the 3rd and 4th borrow the HSK blue and purple (the soft ones alone were too alike)
 const SPEAKER_CLASSES = ['border-accent bg-accent-soft', 'border-success bg-success-soft', 'border-hsk-4 bg-hsk-4/10', 'border-hsk-5 bg-hsk-5/10']
@@ -26,6 +27,8 @@ export function DialogueView({ content, allLines = false }: { content: ReadingCo
   const { meaningLanguage } = useSettings().settings
   const canSpeak = useCanSpeak()
   const turns = dialogueTurns(content)
+  // Korean has no pinyin to show
+  const korean = turns.some((turn) => HANGUL.test(turn.text))
   const asReading = toReading(content, meaningLanguage)
   const sentences = asReading.paragraphs.flatMap((p) => p.sentences)
   useLoadText(readingText(asReading))
@@ -134,10 +137,12 @@ export function DialogueView({ content, allLines = false }: { content: ReadingCo
         <Button variant="secondary" onClick={() => setShowTranslations((shown) => !shown)}>
           {t(showTranslations ? 'lesson.hideTranslations' : 'lesson.showTranslations')}
         </Button>
-        <label className="flex min-h-11 items-center gap-2 text-sm text-ink-muted">
-          <input type="checkbox" checked={allPinyin} onChange={(event) => setAllPinyin(event.target.checked)} />
-          {t('readings.showAllPinyin')}
-        </label>
+        {!korean && (
+          <label className="flex min-h-11 items-center gap-2 text-sm text-ink-muted">
+            <input type="checkbox" checked={allPinyin} onChange={(event) => setAllPinyin(event.target.checked)} />
+            {t('readings.showAllPinyin')}
+          </label>
+        )}
       </div>
       {visible === 0 && <p className="text-ink-muted">{t('lesson.revealHint')}</p>}
       <ol aria-label={t('lesson.dialogueLines')} aria-live="polite" className="flex flex-col gap-2">
