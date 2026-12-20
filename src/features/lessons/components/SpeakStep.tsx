@@ -7,6 +7,7 @@ import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
+import { textLanguage } from '../../../languages/script.ts'
 import { canSpeak as canSpeakNow, speak, stopSpeaking } from '../../speech/speech.ts'
 import { PlayIcon, StopIcon } from '../../speech/icons.tsx'
 import { useVoiceRecording } from '../../speech/useVoiceRecording.ts'
@@ -42,7 +43,7 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
   )
   // The sentence to copy is heard first, like a new word
   useEffect(() => {
-    if (autoSpeak && canSpeakNow()) speak(text)
+    if (autoSpeak && canSpeakNow(textLanguage(text))) speak(text)
   }, [autoSpeak, text])
   const audioUrl = useMemo(() => blob && URL.createObjectURL(blob), [blob])
   useEffect(

@@ -53,6 +53,15 @@ const kinds = (steps: LessonStep[]) => new Set(steps.map((s) => s.kind))
 const lessonTypes = (steps: LessonStep[]) => steps.flatMap((s) => (s.kind === 'lesson' || s.kind === 'practice' ? [s.exercise.type] : []))
 
 describe('buildLessonSteps', () => {
+  it('gives a Korean lesson a writing step and, with a microphone, a speaking one', () => {
+    const koreanItems = new Map<string, StudyItem>(
+      [['사과', 'apple'], ['꽃', 'flower']].map(([hanzi, en]) => [`word:${hanzi}`, { kind: 'word', entry: { id: hanzi, hanzi, pinyin: '', meanings: { en: [en] } } } as unknown as StudyItem]),
+    )
+    const korean = { ...full, words: ['word:사과', 'word:꽃'] as StudyItemId[], grammar: [], sentences: [sentence(['꽃이', ' ', '예뻐요', '.'])] }
+    const steps = buildLessonSteps(korean, { items: (id) => koreanItems.get(id), grammar: () => undefined, pool: [...koreanItems.values()], canSpeak: true, canRecord: true, random: seededRandom(1), meanings: dictionaryMeanings })
+    expect(steps.find((s) => s.kind === 'writing')).toMatchObject({ item: { entry: { hanzi: '사과' } } })
+    expect(kinds(steps)).toContain('speak')
+  })
   it('is deterministic for the same seed', () => {
     expect(run(full, true, 7)).toEqual(run(full, true, 7))
   })

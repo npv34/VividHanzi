@@ -1,4 +1,5 @@
 import { createWordList, rankExamples, type WordList } from '../exampleChoice.ts'
+import { hangulStrokeData, HANGUL_STROKE_SOURCE } from '../hangulStrokes.ts'
 import { getExamplesFor, loadExampleSet, MAX_EXAMPLES_SHOWN } from '../examples.ts'
 import type { DictionaryChunk } from '../fullDictionary.ts'
 import { hskDictionary, hskWordList } from '../hskDictionary.ts'
@@ -70,6 +71,9 @@ export async function loadStrokes(
   hasLocalCopy: boolean,
   { signal, onUpdate }: LoadOptions<StrokeData> = {},
 ): Promise<Availability<StrokeData>> {
+  // Hangul is drawn here, not fetched (hanzi-writer-data has Chinese only)
+  const hangul = hangulStrokeData(hanzi)
+  if (hangul) return { status: 'ready', data: hangul, source: HANGUL_STROKE_SOURCE, stale: false }
   let remoteError: unknown
   try {
     const resource = await sources.resources.load({

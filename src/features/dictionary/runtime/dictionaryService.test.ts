@@ -27,6 +27,12 @@ function sources(fetchFn: typeof fetch, cache: DictionaryCache = createMemoryCac
 }
 
 describe('loadStrokes', () => {
+  it('draws Hangul itself, with no network', async () => {
+    const result = await loadStrokes(sources(offlineFetch), '한', false)
+    expect(result).toMatchObject({ status: 'ready', source: 'VividHanzi Hangul' })
+    expect(result.status === 'ready' && result.data.medians).toHaveLength(6)
+  })
+
   it('uses the cache before the network', async () => {
     const cache = createMemoryCache()
     const online = createFakeFetch([[/jsdelivr/, jsonResponse(strokes)]])

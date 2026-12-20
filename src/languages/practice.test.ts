@@ -32,7 +32,8 @@ describe('progressInLanguage', () => {
 describe('exerciseTypesFor', () => {
   it('keeps the chosen types the language offers, else all of its own', () => {
     expect(exerciseTypesFor(getLanguagePack('ko'), ['meaning-choice', 'tone-choice'])).toEqual(['meaning-choice'])
-    expect(exerciseTypesFor(getLanguagePack('ko'), ['tone-choice', 'writing'])).toEqual(['flashcard', 'meaning-choice', 'hanzi-choice', 'match-meaning'])
+    expect(exerciseTypesFor(getLanguagePack('ko'), ['tone-choice', 'writing'])).toEqual(['writing'])
+    expect(exerciseTypesFor(getLanguagePack('ko'), ['tone-choice', 'pinyin-choice'])).toEqual(['flashcard', 'meaning-choice', 'hanzi-choice', 'match-meaning', 'writing'])
     expect(exerciseTypesFor(getLanguagePack('zh'), ['tone-choice', 'writing'])).toEqual(['tone-choice', 'writing'])
   })
 })

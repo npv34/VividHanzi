@@ -22,7 +22,6 @@ import { SpeakButtons } from './SpeakButtons.tsx'
 import { useNarration } from './useNarration.ts'
 import { useOwnVoice } from './useOwnVoice.tsx'
 
-const HAN = /\p{Script=Han}/gu
 // The syllables said: a Han character or a Hangul block
 const SAID = /[\p{Script=Han}\p{Script=Hangul}]/gu
 /** Longer examples are judged as a sentence: the word threshold is too strict for them. */
@@ -172,6 +171,7 @@ function Repeat({ example, own }: { example: LectureExample; own: ReturnType<typ
 
 function Strokes({ zh }: { zh: string }) {
   const dictionary = useDictionary()
-  const character = zh.match(HAN)?.[0]
+  // The first Chinese character or Hangul block (its strokes are made in hangulStrokes.ts)
+  const character = zh.match(/[\p{Script=Han}\uac00-\ud7a3\u3131-\u3163]/u)?.[0]
   return character && <StrokeOrder hanzi={character} hasLocalCopy={getCharacter(dictionary, character)?.hskLevel !== undefined} />
 }

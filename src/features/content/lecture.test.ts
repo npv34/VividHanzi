@@ -89,6 +89,12 @@ describe('lectureErrors for Korean', () => {
       'khối 1: ví dụ 2: "學校" có chữ Hán; khoá tiếng Hàn viết bằng Hangul',
     ])
   })
+  it('shows the strokes of one Hangul letter or block, not of a word', () => {
+    expect(lectureErrors([say({ examples: [{ zh: '한', pinyin: '' }], strokes: true }), say({ examples: [{ zh: 'ㄱ', pinyin: '' }], strokes: true })], koPack)).toEqual([])
+    expect(lectureErrors([say({ examples: [{ zh: '한국', pinyin: '' }], strokes: true })], koPack)).toEqual(['khối 1: cách viết cần ví dụ đầu đúng một chữ cái hoặc một khối Hangul'])
+    // An old letter the app cannot draw
+    expect(lectureErrors([say({ examples: [{ zh: 'ㆆ', pinyin: '' }], strokes: true })], koPack)).toEqual(['khối 1: cách viết cần ví dụ đầu đúng một chữ cái hoặc một khối Hangul'])
+  })
   it('keeps the Chinese checks without a pack', () => {
     expect(lectureErrors([say({ examples: [{ zh: '사과', pinyin: '' }] })])).toEqual(['khối 1: ví dụ 1 thiếu chữ Hán'])
   })

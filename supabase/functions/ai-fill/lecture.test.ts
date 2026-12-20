@@ -113,6 +113,12 @@ describe('parseLectureReply', () => {
   })
 
 describe('Korean lectures', () => {
+  it('keep the stroke order of a single Hangul letter or block', () => {
+    const ko = (zh: string) => ({ zh, pinyin: '', meaning: 'x', note: '' })
+    const out = parseLectureReply(reply([say({ examples: [ko('한')] }), say({ examples: [ko('ㄱ')] }), say({ examples: [ko('한국')] })]), 'ko')!
+    expect(out.map((b) => (b as { strokes: boolean }).strokes)).toEqual([true, true, false])
+  })
+
   const body = { kind: 'course_lecture', title: 'Chào hỏi', brief: 'Giảng cách chào', words: ['안녕하세요'], grammar: [] }
   it('are drafted with a Korean prompt: Korean examples, no pinyin, no stroke order', () => {
     const request = parseLectureRequest({ ...body, language: 'ko' })

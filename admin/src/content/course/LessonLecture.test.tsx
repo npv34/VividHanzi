@@ -122,7 +122,7 @@ describe('LessonLecture', () => {
   it('sets and removes repeat and strokes', async () => {
     const { user, blocks } = open([say('x')])
     const repeat = screen.getByRole('checkbox', { name: 'Khối 1: đọc theo ví dụ đầu' })
-    const strokes = screen.getByRole('checkbox', { name: 'Khối 1: hiện cách viết ví dụ đầu (một chữ Hán)' })
+    const strokes = screen.getByRole('checkbox', { name: 'Khối 1: hiện cách viết ví dụ đầu (một chữ Hán, chữ cái Hangul hoặc khối âm tiết)' })
     await user.click(repeat)
     await user.click(strokes)
     expect(blocks()).toStrictEqual([{ type: 'say', text: { vi: 'x' }, examples: [], repeat: true, strokes: true }])

@@ -386,14 +386,14 @@ describe('LessonEditor, Korean course', () => {
     expect(l.dialogue.paragraphs[0].sentences[0].words[0]).toEqual({ text: '사과를', base: '사과' })
   })
 
-  it('writes lecture examples in Korean, with no pinyin or stroke order', async () => {
+  it('writes lecture examples in Korean, with no pinyin, and can show how to write the first', async () => {
     const { user, fake } = await openKo()
     await tab(user, /^Bài giảng/)
     await user.click(screen.getByRole('button', { name: 'Thêm lời giảng' }))
     await user.click(screen.getByRole('button', { name: 'Thêm ví dụ' }))
     await user.type(screen.getByLabelText('Khối 1, ví dụ 1: tiếng Hàn'), '사과')
     expect(screen.queryByLabelText('Khối 1, ví dụ 1: pinyin')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/^Khối 1: .*viết/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/^Khối 1: hiện cách viết/)).toBeInTheDocument()
     // AI drafts Korean lectures too (step 4b-1)
     expect(screen.getByRole('button', { name: 'AI soạn bài giảng' })).toBeInTheDocument()
     const l = await saved(user, fake)

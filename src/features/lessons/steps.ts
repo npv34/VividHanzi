@@ -45,7 +45,8 @@ const MAX_STEPS = 15
 const MIN_OTHER_STEPS = 9
 const MATCH_EVERY = 3
 const MAX_LISTEN_ORDERS = 2
-const HAN = /\p{Script=Han}/u
+// What can be written or said: Chinese characters or Hangul blocks
+const WRITTEN = /[\p{Script=Han}\uac00-\ud7a3\u3131-\u3163]/u
 
 /** Lower is kept first. Intros are never dropped; teacher-written content outranks per-word drills. */
 const RANK = { intro: 0, teacher: 1, grammar: 2, speak: 4, writing: 5, order: 6, drill: 7 } as const
@@ -57,7 +58,7 @@ export function buildLessonSteps(lesson: LessonContent, deps: LessonStepDeps, ma
   const kind = partKind(lesson.id)
   if (kind === 'review') return quizSteps(lesson, deps, TEST_OUT_QUESTIONS).map((step) => ({ ...step, section: 'check' }))
   if (kind === 'speak') {
-    const spoken = deps.canRecord ? lesson.sentences.filter((s) => s.words.some((w) => HAN.test(w.text))) : []
+    const spoken = deps.canRecord ? lesson.sentences.filter((s) => s.words.some((w) => WRITTEN.test(w.text))) : []
     return spoken.slice(0, MAX_SPEAK_STEPS).map((sentence) => ({ kind: 'speak', sentence, section: 'sentences' }))
   }
   return [...lectureSteps(lesson, deps), ...buildContentSteps(lesson, deps, kind === 'grammar' ? Infinity : maxSteps, kind)]
@@ -142,9 +143,9 @@ function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps
     if (canSpeak && i < MAX_LISTEN_ORDERS) lessonStep(buildSentenceOrder(sentence, [], random, true), RANK.order, 'sentences')
   })
 
-  const writing = has('vocab') ? words.find((item) => HAN.test(item.entry.hanzi)) : undefined
+  const writing = has('vocab') ? words.find((item) => WRITTEN.test(item.entry.hanzi)) : undefined
   if (writing) add({ kind: 'writing', item: writing }, RANK.writing, 'sentences')
-  const spoken = all && deps.canRecord ? lesson.sentences.find((s) => s.words.some((w) => HAN.test(w.text))) : undefined
+  const spoken = all && deps.canRecord ? lesson.sentences.find((s) => s.words.some((w) => WRITTEN.test(w.text))) : undefined
   if (spoken) add({ kind: 'speak', sentence: spoken }, RANK.speak, 'sentences')
   if (has('text') && lesson.dialogue) add({ kind: 'dialogue', reading: lesson.dialogue }, RANK.teacher, 'dialogue')
   // Questions are about the dialogue: without one there is nothing to read
