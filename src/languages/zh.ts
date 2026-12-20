@@ -7,6 +7,7 @@ const HAN = /\p{Script=Han}/u
 export const zhPack: LanguagePack = {
   code: 'zh',
   name: { vi: 'Tiếng Trung', en: 'Chinese' },
+  levelName: 'HSK',
   exerciseTypes: ['flashcard', 'meaning-choice', 'hanzi-choice', 'pinyin-choice', 'tone-choice', 'match-pinyin', 'match-meaning', 'writing'],
   features: new Set(['dictionary', 'todaysWord', 'writing', 'readings', 'topicSets', 'grammar', 'pronunciation', 'hskStats']),
   wordProblem(word) {

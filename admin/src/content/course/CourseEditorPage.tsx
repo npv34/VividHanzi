@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { MoreMenu } from '../../components/MoreMenu.tsx'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import { courseLanguage, emptyCourse, parseCourseContent, type CourseContent } from '../../../../src/features/content/course.ts'
+import { getLanguagePack } from '../../../../src/languages/index.ts'
 import { useDictionary, useLoadItems } from '../../../../src/features/dictionary/dictionaryContext.ts'
 import { getStudyItem } from '../../../../src/features/dictionary/studyItem.ts'
 import { useAdminAuth } from '../../auth/adminAuthContext.ts'
@@ -219,7 +220,14 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
   useEffect(() => {
     let cancelled = false
     listContent(client, { kind: 'course' }).then(
-      (rows) => !cancelled && setOtherCourses(rows.map((r) => ({ slug: r.slug, title: contentTitle('course', r.draft), requires: parseCourseContent(r.draft)?.requires }))),
+      (rows) =>
+        !cancelled &&
+        setOtherCourses(
+          rows.map((r) => {
+            const parsed = parseCourseContent(r.draft)
+            return { slug: r.slug, title: contentTitle('course', r.draft), requires: parsed?.requires, language: parsed ? courseLanguage(parsed) : 'zh' }
+          }),
+        ),
       () => !cancelled && setOtherCourses('failed'),
     )
     return () => {
@@ -459,7 +467,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
       {field('desc-en', text.course.descriptionEn, content.description.en ?? '', (v) => setLocalized('description', 'en', v))}
       <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-level`} className="font-medium">
-          {text.course.levelLabel}
+          {text.course.levelLabel(getLanguagePack(courseLanguage(content)).levelName)}
         </label>
         <select
           id={`${id}-level`}
@@ -470,7 +478,7 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
           <option value="">{text.course.noLevel}</option>
           {[1, 2, 3, 4, 5, 6].map((level) => (
             <option key={level} value={level}>
-              {text.course.level(level)}
+              {text.course.level(level, getLanguagePack(courseLanguage(content)).levelName)}
             </option>
           ))}
         </select>
@@ -485,7 +493,8 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
         </label>
         <select id={`${id}-requires`} value={content.requires ?? ''} onChange={(event) => setRequires(event.target.value)} aria-describedby={`${id}-requires-hint`} className={inputClasses}>
           <option value="">{text.course.requiresNone}</option>
-          {requiresOptions(row.slug, content.requires, typeof otherCourses === 'string' ? [] : otherCourses).map((o) => (
+          {/* A course to finish first is one of the same language */}
+          {requiresOptions(row.slug, content.requires, typeof otherCourses === 'string' ? [] : otherCourses.filter((o) => o.language === courseLanguage(content))).map((o) => (
             <option key={o.slug} value={o.slug}>
               {o.title}
             </option>

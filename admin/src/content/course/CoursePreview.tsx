@@ -1,4 +1,5 @@
-import { validateCourse, type CourseContent } from '../../../../src/features/content/course.ts'
+import { courseLanguage, validateCourse, type CourseContent } from '../../../../src/features/content/course.ts'
+import { getLanguagePack } from '../../../../src/languages/index.ts'
 import { text } from '../../text.ts'
 import { ValidationList } from '../ValidationList.tsx'
 import { LecturePreview } from './LecturePreview.tsx'
@@ -10,7 +11,7 @@ export function CoursePreview({ content, errors: given }: { slug: string; conten
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">{content.title.vi}</h2>
-      {content.level !== null && <p className="text-sm text-ink-muted">{text.course.level(content.level)}</p>}
+      {content.level !== null && <p className="text-sm text-ink-muted">{text.course.level(content.level, getLanguagePack(courseLanguage(content)).levelName)}</p>}
       {content.intro && <p className="text-sm text-ink-muted">{text.course.intro}</p>}
       {content.requires && <p className="text-sm text-ink-muted">{text.course.requiresSlug(content.requires)}</p>}
       <ol className="flex flex-col gap-3">
