@@ -24,6 +24,7 @@ import { SourceFields } from '../SourceFields.tsx'
 import { EditorShell } from '../EditorShell.tsx'
 import { AiFillButton } from '../../ai/AiFillButton.tsx'
 import { AiCompleteDialog } from './AiCompleteDialog.tsx'
+import { addMissingBases } from './missingBases.ts'
 import { courseBlanks } from '../../ai/aiFill.ts'
 import { PdfImportDialog } from './pdfImport/PdfImportDialog.tsx'
 import { ReviseDialog } from './ReviseDialog.tsx'
@@ -430,6 +431,11 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
         }}
         grammarNotes={grammarNotes}
         onAttachGrammar={(slug, items) => void attachGrammar(slug, items)}
+        onAddMissingWords={() => {
+          const { added } = addMissingBases(latest.current)
+          // saveNow shows why a save failed
+          saveNow((course) => addMissingBases(course).course).then(() => toast.success(text.course.checks.addedMissingWords(added)), () => {})
+        }}
         onAiGrammar={(points) => void writeNotes(points)}
         aiGrammarProgress={aiGrammarProgress}
         // Another teacher's draft: every AI action here saves, and the server refuses the save

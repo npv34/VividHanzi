@@ -3,6 +3,7 @@
  * (docs/superpowers/specs/2026-12-20-complete-missing-parts-design.md).
  */
 import type { LessonContent } from '../../../../src/features/content/course.ts'
+import { withMissingBases } from './missingBases.ts'
 
 export type PartId = 'vocab' | 'sentences' | 'dialogue'
 export const PART_IDS: PartId[] = ['vocab', 'sentences', 'dialogue']
@@ -34,6 +35,8 @@ export function mergeMissing(now: LessonContent, made: LessonContent, need: Part
     const fresh = made.questions.filter((q) => !seen.has(q.prompt.vi.trim().toLowerCase()))
     lesson = { ...lesson, dialogue: made.dialogue, questions: [...lesson.questions, ...fresh] }
   }
+  // A Korean sentence links its words to the AI's vocab, which is not merged when the lesson has its own: add what it points at
+  if (korean && added.some((part) => part !== 'vocab')) lesson = withMissingBases(lesson, made.vocab)
   return { lesson, added }
 }
 
