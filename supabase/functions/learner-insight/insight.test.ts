@@ -126,4 +126,14 @@ describe('isOverWeeklyLimit', () => {
     expect(MAX_WEEKLY_ATTEMPTS).toBe(3)
     expect([1, 2, 3, 4, 10].map(isOverWeeklyLimit)).toEqual([false, false, false, true, true])
   })
+
+describe('learners of Korean', () => {
+  it('writes as a language teacher who may meet Korean words, telling languages apart', () => {
+    for (const language of ['vi', 'en'] as const) {
+      const system = buildInsightRequest({ ...summaryOf(example), language }, 'm', { jsonMode: true }).messages[0]!.content
+      expect(system).toMatch(language === 'vi' ? /tiếng Hàn/ : /Korean/)
+      expect(system).toMatch(language === 'vi' ? /nói riêng từng ngôn ngữ/ : /each language apart/)
+    }
+  })
+})
 })

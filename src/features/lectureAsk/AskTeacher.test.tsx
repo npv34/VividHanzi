@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUiLocale } from '../../i18n/index.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
+import { getLanguagePack } from '../../languages/index.ts'
+import { LanguagePackContext } from '../../languages/LanguagePackContext.ts'
 import { AccountContext } from '../account/accountContext.ts'
 import type { AskBlock, LectureBlock, SayBlock } from '../content/lecture.ts'
 import { LectureQuestion } from '../lessons/components/LectureQuestion.tsx'
@@ -30,7 +32,7 @@ const account = (signedIn: boolean, enabled = true) => ({
   enabled, loading: false, user: signedIn ? { id: 'u', email: null } : null, syncStatus: 'idle' as const, signInWithGoogle: noop, sendEmailLink: noop, signOut: noop,
 })
 
-function setup(block: LectureBlock = first, { signedIn = true, wrap = true }: { signedIn?: boolean; wrap?: boolean } = {}) {
+function setup(block: LectureBlock = first, { signedIn = true, wrap = true, korean = false }: { signedIn?: boolean; wrap?: boolean; korean?: boolean } = {}) {
   let show!: (b: LectureBlock) => void
   function Harness() {
     const [b, setB] = useState(block)
@@ -39,6 +41,7 @@ function setup(block: LectureBlock = first, { signedIn = true, wrap = true }: { 
     }, [])
     return (
       <AccountContext value={account(signedIn)}>
+        <LanguagePackContext value={getLanguagePack(korean ? 'ko' : 'zh')}>
         {wrap ? (
           <LectureAskProvider lesson="Thanh điệu">
             <AskTeacher key={JSON.stringify(b)} block={b} />
@@ -46,6 +49,7 @@ function setup(block: LectureBlock = first, { signedIn = true, wrap = true }: { 
         ) : (
           <AskTeacher block={b} />
         )}
+        </LanguagePackContext>
       </AccountContext>
     )
   }
@@ -80,6 +84,24 @@ afterEach(() => {
   cleanup()
   setUiLocale('en')
   vi.restoreAllMocks()
+})
+
+describe('AskTeacher: the language taught', () => {
+  it('tells the teacher a Korean lecture is Korean, and says nothing for Chinese', async () => {
+    const user = userEvent.setup()
+    setup(first, { korean: true })
+    await open(user)
+    await ask(user, 'Một')
+    await waitFor(() => expect(asks()).toHaveLength(1))
+    expect(asks()[0]![1].body).toMatchObject({ studied: 'ko' })
+    cleanup()
+    invoke.mockClear()
+    setup()
+    await open(user)
+    await ask(user, 'Hai')
+    await waitFor(() => expect(asks()).toHaveLength(1))
+    expect('studied' in asks()[0]![1].body).toBe(false)
+  })
 })
 
 describe('AskTeacher: where the reply lands', () => {
