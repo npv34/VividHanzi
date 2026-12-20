@@ -2,7 +2,7 @@ import type { LocalizedText } from '../features/content/types.ts'
 import type { ReadingContentWord } from '../features/content/reading.ts'
 import type { ExerciseType } from '../features/practice/types.ts'
 
-export type LanguageCode = 'zh'
+export type LanguageCode = 'zh' | 'ko'
 
 /** Parts of the app that only some languages have. */
 export type LanguageFeature = 'dictionary' | 'todaysWord' | 'writing' | 'readings' | 'topicSets' | 'grammar' | 'pronunciation' | 'hskStats'

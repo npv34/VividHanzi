@@ -225,7 +225,7 @@ describe('course language', () => {
     expect(parseCourseContent(JSON.parse(JSON.stringify(zh)))).toEqual(zh)
   })
   it('skips a course in a language this app does not know', () => {
-    expect(parseCourseContent({ ...JSON.parse(JSON.stringify(course())), language: 'ko' })).toBeNull()
+    expect(parseCourseContent({ ...JSON.parse(JSON.stringify(course())), language: 'ja' })).toBeNull()
   })
   it('still reports Chinese pinyin problems word for word', () => {
     const bad = lesson('l1', { sentences: [{ words: [{ text: '你好', pinyin: 'nǐ' }], translation: { vi: 'Xin chào.' } }] })
