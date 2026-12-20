@@ -3,7 +3,8 @@ import { startRecording, type Recording } from './recorder.ts'
 import { stopSpeaking } from './speech.ts'
 
 /** Longest recording: a lesson sentence takes a few seconds. */
-const MAX_RECORD_MS = 15_000
+/** The longest a recording runs: the ring around the microphone fills in this time. */
+export const MAX_RECORD_MS = 15_000
 
 export type RecordPhase = 'idle' | 'starting' | 'recording'
 

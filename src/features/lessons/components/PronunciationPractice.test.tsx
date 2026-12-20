@@ -76,7 +76,7 @@ describe('PronunciationPractice', () => {
     expect(screen.getByRole('button', { name: 'Record' })).toBeDisabled()
     await act(async () => resolve(scored(syl('四', 4, 4, 0.9))))
     // In the result frame, and announced by the live region
-    expect(screen.getAllByText('Correct!').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Correct · Right tones').length).toBeGreaterThan(0)
     expect(sound).toHaveBeenCalledWith('correct')
     expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Say it again' }))
@@ -124,13 +124,28 @@ describe('PronunciationPractice', () => {
     expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
   })
 
-  it('a word shows no ✓/✗ row; a sentence does', async () => {
+  it('shows a ✓/✗ chip for each character, for a word too', async () => {
     fake.score.mockResolvedValue(scored(syl('四', 4, 1, 0.02)))
-    const view = render(<PronunciationPractice word sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
-    await screen.findByText('Almost — try again!')
-    expect(screen.queryByText('✗')).not.toBeInTheDocument()
-    view.rerender(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['c']))} />)
-    expect(await screen.findByText('✗')).toBeInTheDocument()
+    render(<PronunciationPractice word sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
+    expect(await screen.findByRole('listitem', { name: '我 right' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: '四 wrong tone' })).toBeInTheDocument()
+  })
+
+  it('correct: one title line, the model and my voice side by side with the score, and a big mic to record again', async () => {
+    fake.score.mockResolvedValue(scored(syl('四', 4, 4, 0.9), 0.956))
+    render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} ownVoice={own} />)
+    expect((await screen.findAllByText('Correct · Right tones')).length).toBeGreaterThan(0)
+    expect(screen.getByText('Model')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Listen to the model' })).toBeInTheDocument()
+    expect(screen.getByText('You')).toBeInTheDocument()
+    expect(screen.getByText('96%')).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: '四 right' })).toBeInTheDocument()
+    expect(screen.getByText('Tap to record again')).toBeInTheDocument()
+  })
+
+  it('recording shows a ring that runs for the longest recording', () => {
+    const view = render(<PronunciationPractice sentence={sentence} rec={rec('recording')} />)
+    expect(view.container.querySelector('[data-record-ring]')).toHaveStyle({ animationDuration: '15000ms' })
   })
 
   it('a new recording does not show the old verdict while it is checked', async () => {

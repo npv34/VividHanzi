@@ -7,15 +7,14 @@ import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
-import { canSpeak as canSpeakNow, speak, speakLines, stopSpeaking } from '../../speech/speech.ts'
-import { useCanSpeak } from '../../speech/useCanSpeak.ts'
+import { canSpeak as canSpeakNow, speak, stopSpeaking } from '../../speech/speech.ts'
 import { PlayIcon, StopIcon } from '../../speech/icons.tsx'
 import { useVoiceRecording } from '../../speech/useVoiceRecording.ts'
-import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
 import { PronunciationPractice } from './PronunciationPractice.tsx'
 
 const ROUND = 'flex items-center justify-center rounded-full disabled:opacity-50'
 import { SpeakButtons } from './SpeakButtons.tsx'
+import { PinyinToggle, ToneChips } from './ToneChips.tsx'
 
 
 /**
@@ -24,11 +23,10 @@ import { SpeakButtons } from './SpeakButtons.tsx'
  */
 export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; onContinue: () => void }) {
   const { meaningLanguage, autoSpeak } = useSettings().settings
-  const canSpeak = useCanSpeak()
   const playback = useRef<HTMLAudioElement>(undefined)
   // The last playback must not end up in the recording
   const rec = useVoiceRecording(() => playback.current?.pause())
-  const { blob, left } = rec
+  const { blob } = rec
 
   const text = sentence.words.map((word) => word.text).join('')
   const pinyin = sentence.words.flatMap((word) => (word.pinyin ? [word.pinyin] : [])).join(' ')
@@ -62,6 +60,7 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
     return audio
   }
   const [playingMine, setPlayingMine] = useState(false)
+  const [pinyinHidden, setPinyinHidden] = useState(false)
   const playMine = () => {
     const audio = prepare()
     const done = () => setPlayingMine(false)
@@ -70,25 +69,6 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
     setPlayingMine(true)
     void audio.play().catch(done)
   }
-  const compare = () => {
-    const audio = prepare()
-    // Unlock it now, silently, so it may play after the model voice ends
-    audio.muted = true
-    const primed = audio
-      .play()
-      .then(() => {
-        audio.pause()
-        audio.currentTime = 0
-      })
-      .catch(() => {})
-      .finally(() => {
-        audio.muted = false
-      })
-    // Only when the model voice was read to the end: not cut by Record, Check, another voice or leaving
-    speakLines([{ text, speaker: 'model' }], (completed) => {
-      if (completed && !left.current && playback.current === audio) void primed.then(() => audio.play().catch(() => {}))
-    })
-  }
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-2 text-center">
@@ -96,9 +76,14 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
         <p className="text-3xl">
           <HanziText>{text}</HanziText>
         </p>
-        {pinyin && <p className="text-lg text-accent-strong">{pinyin}</p>}
+        {pinyin && !pinyinHidden && (
+          <>
+            <p className="text-lg text-accent-strong">{pinyin}</p>
+            <ToneChips pinyin={pinyin} />
+          </>
+        )}
         <p>{translation}</p>
-        <SpeakButtons text={text} />
+        <SpeakButtons text={text}>{pinyin && <PinyinToggle hidden={pinyinHidden} onToggle={() => setPinyinHidden(!pinyinHidden)} />}</SpeakButtons>
       </div>
 
       <PronunciationPractice
@@ -117,12 +102,6 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
               >
                 {playingMine ? <StopIcon /> : <PlayIcon />}
               </button>
-              {canSpeak && (
-                <button type="button" className={`${ROUND} h-12 border border-line bg-surface px-3`} aria-label={t('lesson.speak.compare')} title={t('lesson.speak.compare')} onClick={compare}>
-                  <SpeakerIcon />
-                  <PlayIcon />
-                </button>
-              )}
             </>
           )
         }

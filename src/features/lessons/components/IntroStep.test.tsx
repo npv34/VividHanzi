@@ -50,4 +50,16 @@ describe('IntroStep', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
   })
 
+
+  it('names the tone of each syllable under the pinyin, and hides both on request', async () => {
+    const user = userEvent.setup()
+    const sir = { kind: 'word', entry: { id: '先生', hanzi: '先生', pinyin: 'xiān sheng', meanings: { en: ['Mr.'] }, hskLevel: 1 } } as never
+    renderWithProviders(<IntroStep item={sir} onContinue={() => {}} />)
+    expect(screen.getByText('Tone 1')).toBeInTheDocument()
+    expect(screen.getByText('Neutral tone')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Hide pinyin' }))
+    expect(screen.queryByText('Tone 1')).not.toBeInTheDocument()
+    expect(screen.queryByText('xiān sheng')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show pinyin' })).toBeInTheDocument()
+  })
 })

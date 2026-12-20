@@ -13,7 +13,8 @@ export const WORD_TONE_WRONG_BELOW = 0.4
 export const SENTENCE_UNCLEAR_BELOW = 0.5
 
 export interface CharVerdict { char: string; pinyin: string; ok: boolean; expected: number; heard: number; /** Tone of the written pinyin, differs from expected after tone sandhi */ written?: number }
-export type ToneVerdict = { status: 'unclear' | 'good' | 'mistakes'; chars?: CharVerdict[] }
+/** `score`: how sure the checker is it heard the sentence, 0-100; none when it could not tell. */
+export type ToneVerdict = { status: 'unclear' | 'good' | 'mistakes'; chars?: CharVerdict[]; score?: number }
 
 export function judgeTones(result: ScoreResult, sentence: LessonSentence, mode: 'sentence' | 'word' = 'sentence'): ToneVerdict {
   if (result.prob < SENTENCE_UNCLEAR_BELOW || result.words.some((w) => w.omitted)) return { status: 'unclear' }
@@ -33,5 +34,5 @@ export function judgeTones(result: ScoreResult, sentence: LessonSentence, mode: 
           written: getSyllableTone(pinyin[i] ?? ''),
         }))
       : undefined
-  return { status: syllables.some(wrong) ? 'mistakes' : 'good', chars }
+  return { status: syllables.some(wrong) ? 'mistakes' : 'good', chars, score: Math.round(result.prob * 100) }
 }

@@ -1,0 +1,26 @@
+import { t } from '../../../i18n/index.ts'
+import { getSyllableTone, splitSyllables } from '../../../lib/tones.ts'
+
+/** The tone of each syllable, named under the pinyin ("Tone 1", "Neutral tone"); nothing without pinyin. */
+export function ToneChips({ pinyin }: { pinyin: string }) {
+  const tones = splitSyllables(pinyin).map(getSyllableTone)
+  if (tones.length === 0 || tones.some((tone) => tone === undefined)) return null
+  return (
+    <ul className="flex flex-wrap justify-center gap-2" aria-label={t('lesson.tones')}>
+      {tones.map((tone, i) => (
+        <li key={i} className="rounded-lg bg-paper px-2.5 py-1 text-sm text-ink-muted">
+          {tone === 5 ? t('lesson.toneNeutral') : t('lesson.toneN', { n: tone! })}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** "Hide pinyin" / "Show pinyin" for this screen only (not a setting). */
+export function PinyinToggle({ hidden, onToggle }: { hidden: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" aria-pressed={hidden} onClick={onToggle} className="flex min-h-11 items-center justify-center rounded-xl border border-line bg-surface px-3 text-base hover:bg-accent-soft">
+      {t(hidden ? 'lesson.showPinyin' : 'lesson.hidePinyin')}
+    </button>
+  )
+}
