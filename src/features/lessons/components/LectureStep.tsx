@@ -100,9 +100,11 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
                       <HanziText className="text-3xl">
                         <Spoken text={example.zh} part="zh" {...here} />
                       </HanziText>
-                      <p>
-                        <PinyinText pinyin={example.pinyin} className="text-accent-strong" />
-                      </p>
+                      {example.pinyin.trim() !== '' && (
+                        <p>
+                          <PinyinText pinyin={example.pinyin} className="text-accent-strong" />
+                        </p>
+                      )}
                       {example.meaning && (
                         <p className="text-ink-muted">
                           <Spoken text={pickLocalized(example.meaning, meaningLanguage)} part="meaning" {...here} />

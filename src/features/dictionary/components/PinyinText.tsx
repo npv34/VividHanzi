@@ -8,6 +8,8 @@ import { useSettings } from '../../settings/settingsContext.ts'
  */
 export function PinyinText({ pinyin, className = '' }: { pinyin: string; className?: string }) {
   const { toneNumbers } = useSettings().settings
+  // Korean has no pinyin: nothing to show, not even the brackets of the numbers
+  if (pinyin.trim() === '') return null
   return (
     <span className={className}>
       {pinyin}

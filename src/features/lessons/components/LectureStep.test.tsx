@@ -362,4 +362,9 @@ describe('LectureStep', () => {
       expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
     })
   })
+
+  it('shows no empty brackets under a Korean example, which has no pinyin', () => {
+    const view = show({ examples: [{ zh: '모음', pinyin: '', meaning: { vi: 'nguyên âm' } }] }, settings({ toneNumbers: true }))
+    expect(view.container.textContent).not.toContain('()')
+  })
 })
