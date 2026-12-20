@@ -181,10 +181,16 @@ export function PdfImportDialog({ client, contentId, open, onClose, onSourceSugg
       await ocr?.close()
     }
   }
-  // Closing the dialog stops the recognition (what is done is kept)
+  // Closing the dialog, or leaving the page, stops the recognition (what is done is kept)
   useEffect(() => {
     if (!open) ocrStop.current = true
   }, [open])
+  useEffect(
+    () => () => {
+      ocrStop.current = true
+    },
+    [],
+  )
 
   const edit = (change: (d: DraftOutline) => DraftOutline) =>
     setState((s) => (s.step === 'outline' ? { ...s, draft: change(s.draft) } : s))

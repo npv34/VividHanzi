@@ -64,4 +64,26 @@ describe('ocrBook', () => {
     expect(most).toBe(2)
     expect(pages).toEqual([['p1'], ['p2'], ['p3'], ['p4'], ['p5']])
   })
+
+  it('stops every reader when one page fails, and keeps the pages done', async () => {
+    const asked: number[] = []
+    const run = ocrBook({
+      key: 'book',
+      pageCount: 6,
+      concurrency: 2,
+      ocrPage: async (n) => {
+        asked.push(n)
+        await new Promise((r) => setTimeout(r, 5))
+        if (n === 2) throw new Error('bad page')
+        return [`p${n}`]
+      },
+      onProgress: () => {},
+      stopped: () => false,
+    })
+    await expect(run).rejects.toThrow('bad page')
+    await new Promise((r) => setTimeout(r, 30))
+    // page 3 may already have started alongside; nothing after it
+    expect(asked.length).toBeLessThanOrEqual(3)
+    expect(loadOcrPages('book', 6)[0]).toEqual(['p1'])
+  })
 })

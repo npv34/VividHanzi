@@ -59,8 +59,15 @@ export async function buildOneLesson(
   },
 ): Promise<Built> {
   const first = lessonText(cleaned, from, to)
-  // The second reading goes after the first; the AI takes the Korean from it (see the Korean lesson prompt)
-  const source = koreanOnly ? { ...first, text: `${first.text}\n\n=== Chỉ chữ Hàn (nhận dạng lượt 2) ===\n${await koreanOnly(from, to)}`.slice(0, LESSON_TEXT_LIMIT) } : first
+  // The second reading goes after the first, each in half the limit; the AI takes the Korean from it (see the Korean lesson prompt)
+  const half = Math.floor(LESSON_TEXT_LIMIT / 2) - 50
+  const second = koreanOnly ? await koreanOnly(from, to) : ''
+  const source = koreanOnly
+    ? {
+        text: `${first.text.slice(0, half)}\n\n=== Chỉ chữ Hàn (nhận dạng lượt 2) ===\n${second.slice(0, half)}`,
+        truncated: first.truncated || first.text.length > half || second.length > half,
+      }
+    : first
   const korean = language === 'ko'
   // Grammar notes are Chinese: a Korean lesson is offered none
   const asked = korean ? await callCourseLesson(client, source.text, title, [], 'ko') : await callCourseLesson(client, source.text, title, grammar)

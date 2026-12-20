@@ -26,13 +26,9 @@ export function loadOcrPages(key: string, pageCount: number): (string[] | null)[
   return Array.isArray(saved) && saved.length === pageCount ? (saved as (string[] | null)[]) : Array.from({ length: pageCount }, () => null)
 }
 
-/** Saves what is done; a full storage only loses the resume, never the run. */
+/** Saves what is done; a full storage only loses the resume, never the run (writeJson swallows it). */
 export function saveOcrPages(key: string, pages: readonly (string[] | null)[]): void {
-  try {
-    writeJson(storageKey(key), pages)
-  } catch {
-    // storage full: the run goes on, it just can't resume
-  }
+  writeJson(storageKey(key), pages)
 }
 
 /**
@@ -52,10 +48,17 @@ export async function ocrBook(run: {
   const report = () => run.onProgress(pages.filter((p) => p !== null).length)
   report()
   let next = 0
+  // One page failing stops the other lanes too: the reader is closed right after
+  let failed = false
   const lane = async () => {
-    while (next < todo.length && !run.stopped()) {
+    while (next < todo.length && !run.stopped() && !failed) {
       const i = todo[next++]!
-      pages[i] = await run.ocrPage(i + 1)
+      try {
+        pages[i] = await run.ocrPage(i + 1)
+      } catch (error) {
+        failed = true
+        throw error
+      }
       saveOcrPages(run.key, pages)
       report()
     }
@@ -86,22 +89,36 @@ export async function openOcr(file: File, languages: string, workers = 1): Promi
   ])
   pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
   const task = pdfjs.getDocument({ data: await file.arrayBuffer() })
-  const pdf = await task.promise
-  // The worker and its WebAssembly core come with the admin (the CSP runs no script from elsewhere)
   const scheduler = tesseract.createScheduler()
-  const made = await Promise.all(Array.from({ length: workers }, () => tesseract.createWorker(languages, 1, { workerPath, corePath })))
-  made.forEach((worker) => scheduler.addWorker(worker))
+  let pdf: Awaited<typeof task.promise>
+  try {
+    pdf = await task.promise
+    // The worker and its WebAssembly core come with the admin (the CSP runs no script from elsewhere). Absolute:
+    // tesseract starts the worker from a blob: URL, against which a path like /assets/… cannot be resolved
+    const options = { workerPath: new URL(workerPath, location.href).href, corePath: new URL(corePath, location.href).href }
+    const made = await Promise.allSettled(Array.from({ length: workers }, () => tesseract.createWorker(languages, 1, options)))
+    made.forEach((m) => m.status === 'fulfilled' && scheduler.addWorker(m.value))
+    const failed = made.find((m) => m.status === 'rejected')
+    if (failed) throw failed.reason
+  } catch (error) {
+    await scheduler.terminate()
+    await task.destroy()
+    throw error
+  }
   return {
     pageLines: async (pageNumber) => {
       const page = await pdf.getPage(pageNumber)
-      const viewport = page.getViewport({ scale: SCALE })
-      const canvas = document.createElement('canvas')
-      canvas.width = viewport.width
-      canvas.height = viewport.height
-      await page.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport }).promise
-      const { data } = await scheduler.addJob('recognize', canvas)
-      page.cleanup()
-      return linesOfText(data.text)
+      try {
+        const viewport = page.getViewport({ scale: SCALE })
+        const canvas = document.createElement('canvas')
+        canvas.width = viewport.width
+        canvas.height = viewport.height
+        await page.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport }).promise
+        const { data } = await scheduler.addJob('recognize', canvas)
+        return linesOfText(data.text)
+      } finally {
+        page.cleanup()
+      }
     },
     close: async () => {
       await scheduler.terminate()
