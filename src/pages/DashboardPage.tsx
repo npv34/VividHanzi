@@ -11,10 +11,12 @@ import { getCurrentStreak, getLongestStreak } from '../features/progress/streak.
 import { InsightCard } from '../features/insights/InsightCard.tsx'
 import { TodaysWord } from '../features/todaysWord/TodaysWord.tsx'
 import { t } from '../i18n/index.ts'
+import { useLanguagePack } from '../languages/LanguagePackContext.ts'
 
 /** Home: what to do today, one task per card. Statistics live in Profile, sets and exercise types in Study. */
 export function DashboardPage() {
   const { progress } = useProgress()
+  const { features } = useLanguagePack()
   const now = new Date()
   const hasInvite = useMyClasses().classes.some((c) => c.status === 'invited' && !c.archived)
   const streak = getCurrentStreak(progress.activity, now)
@@ -37,7 +39,7 @@ export function DashboardPage() {
         <ReviewCard title={t('today.reviewTitle')} withWritingMistakes />
         <GoalCard now={now} />
         <InsightCard />
-        <TodaysWord now={now} />
+        {features.has('todaysWord') && <TodaysWord now={now} />}
       </div>
     </>
   )
