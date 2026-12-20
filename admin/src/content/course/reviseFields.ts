@@ -81,12 +81,13 @@ function places(lesson: LessonContent): { key: string; name: string; sentence: R
 }
 
 /** Every field of a lesson AI may change, and the labels of those too long to send. */
-export function lessonFields(lesson: LessonContent): { fields: ReviseField[]; tooLong: string[] } {
+/** `korean`: the course is Korean (a lesson may have no vocabulary yet, so it is not told by its own). */
+export function lessonFields(lesson: LessonContent, korean = lesson.vocab !== undefined): { fields: ReviseField[]; tooLong: string[] } {
   const all: ReviseField[] = [{ id: 'title', kind: 'vi', label: t.title, value: lesson.title.vi }]
   for (const id of lesson.words) all.push({ id: `m:${id}`, kind: 'vi', label: t.meaning(bare(id)), value: lesson.meanings?.[id]?.vi ?? '' })
-  // A Korean lesson (it has its own vocabulary): its meanings, and its sentences without a word split
-  const korean = lesson.vocab !== undefined
-  for (const word of lesson.vocab ?? []) if (word.text.trim() !== '') all.push({ id: `v:${word.text}`, kind: 'vi', label: t.meaning(word.text), value: word.meaning.vi })
+  // A Korean lesson: its own vocabulary's meanings (a word written twice once), and its sentences without a word split
+  const listed = new Set<string>()
+  for (const word of lesson.vocab ?? []) if (word.text.trim() !== '' && !listed.has(word.text) && listed.add(word.text)) all.push({ id: `v:${word.text}`, kind: 'vi', label: t.meaning(word.text), value: word.meaning.vi })
   for (const { key, name, sentence } of places(lesson)) {
     all.push({ id: `${key}:zh`, kind: 'zh', label: t.zh(name), value: textOf(sentence) })
     // "|" and "=" are the split's own marks
@@ -155,7 +156,7 @@ export function planRevise(course: CourseContent, note: string, chosen: Readonly
       else notSent.add(line)
     }
     if (sent.length === 0) continue
-    const { fields, tooLong: over } = lessonFields(lesson)
+    const { fields, tooLong: over } = lessonFields(lesson, courseLanguage(course) === 'ko')
     tooLong.push(...over.map((label) => `${lesson.title.vi} · ${label}`))
     // Each part is asked about the whole dialogue: a question is checked against it
     const turns = lesson.dialogue?.paragraphs.map((p) => `${p.speaker ? `${textOf(p.speaker)}: ` : ''}${p.sentences.map(textOf).join('')}`) ?? []
@@ -348,15 +349,14 @@ function applyQuestion(question: LessonQuestion, accepted: Proposal[]): { questi
 }
 
 /** The lesson with one proposal applied (not for questions, see applyQuestion). */
-function applyOne(lesson: LessonContent, p: Proposal, chineseBuild: BuildSentence): LessonContent {
+function applyOne(lesson: LessonContent, p: Proposal, chineseBuild: BuildSentence, korean: boolean): LessonContent {
   if (p.fieldId === 'title') return { ...lesson, title: { ...lesson.title, vi: p.to } }
   if (p.fieldId.startsWith('v:')) {
     const word = p.fieldId.slice(2)
     return { ...lesson, vocab: (lesson.vocab ?? []).map((w) => (w.text === word ? { ...w, meaning: { ...w.meaning, vi: p.to } } : w)) }
   }
   // A Korean sentence is split by its spaces and linked to the vocabulary, not drafted with pinyin
-  const vocab = lesson.vocab
-  const build: BuildSentence = vocab ? (text) => draftKoreanSentence(text, vocab) : chineseBuild
+  const build: BuildSentence = korean ? (text) => draftKoreanSentence(text, lesson.vocab ?? []) : chineseBuild
   if (p.fieldId.startsWith('m:')) {
     const id = p.fieldId.slice(2) as StudyItemId
     return { ...lesson, meanings: { ...lesson.meanings, [id]: { ...lesson.meanings?.[id], vi: p.to } } }
@@ -372,13 +372,14 @@ function applyOne(lesson: LessonContent, p: Proposal, chineseBuild: BuildSentenc
  * and an option or answer that no longer fits its question. `lostBlanks`: applied, but the sentence's blank is gone.
  */
 export function applyChanges(course: CourseContent, accepted: readonly Proposal[], build: BuildSentence): { course: CourseContent; applied: Proposal[]; skipped: Proposal[]; lostBlanks: Proposal[] } {
+  const korean = courseLanguage(course) === 'ko'
   let next = course
   const applied: Proposal[] = []
   const lostBlanks: Proposal[] = []
   const blanks = (lesson: LessonContent) => lesson.sentences.filter((s) => s.blank !== undefined).length
   for (const { id } of lessonsOf(course)) {
     let lesson = lessonsOf(next).find((l) => l.id === id)!
-    const current = new Map(lessonFields(lesson).fields.map((f) => [f.id, f.value]))
+    const current = new Map(lessonFields(lesson, korean).fields.map((f) => [f.id, f.value]))
     const fresh = accepted.filter((p) => p.lessonId === id && current.get(p.fieldId) === p.from)
     const questions = new Set(fresh.flatMap((p) => /^q\d+(?=:)/.exec(p.fieldId) ?? []))
     for (const place of questions) {
@@ -389,8 +390,8 @@ export function applyChanges(course: CourseContent, accepted: readonly Proposal[
     }
     for (const p of fresh.filter((x) => !/^q\d+:/.test(x.fieldId))) {
       // Two changes to one sentence: the second must still be about what is there
-      if (p.kind === 'words' && lessonFields(lesson).fields.find((f) => f.id === p.fieldId)?.value !== p.from) continue
-      const changed = applyOne(lesson, p, build)
+      if (p.kind === 'words' && lessonFields(lesson, korean).fields.find((f) => f.id === p.fieldId)?.value !== p.from) continue
+      const changed = applyOne(lesson, p, build, korean)
       if (blanks(changed) < blanks(lesson)) lostBlanks.push(p)
       lesson = changed
       applied.push(p)

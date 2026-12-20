@@ -330,4 +330,30 @@ describe('Korean lessons', () => {
     expect(lesson.sentences[0]!.translation).toEqual({ vi: 'Ăn táo.' })
   })
 })
+
+describe('Korean lessons told by the course, not by a vocabulary list', () => {
+  const noVocab: LessonContent = {
+    id: 'k2', title: { vi: 'Giảng' }, words: [], grammar: [],
+    sentences: [{ words: [{ text: '안녕' }], translation: { vi: 'Chào' } }],
+    dialogue: null, questions: [], lecture: [{ type: 'say', text: { vi: 'x' }, examples: [] }],
+  }
+  const course: CourseContent = { title: { vi: 'K' }, description: { vi: '' }, level: null, language: 'ko', chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [noVocab] }] }
+
+  it('sends no word split for a Korean lesson that has no vocabulary yet', () => {
+    const { calls } = planRevise(course, 'Giảng: sai', new Set(['k2']))
+    expect(calls[0]!.fields.some((f) => f.kind === 'words')).toBe(false)
+  })
+
+  it('rebuilds its sentence the Korean way', () => {
+    const p = { lessonId: 'k2', fieldId: 's0:zh', kind: 'zh', from: '안녕', to: '안녕 하세요', why: '', lines: [1] } as unknown as Proposal
+    const { course: next } = applyChanges(course, [p], () => { throw new Error('no Chinese build for Korean') })
+    expect(next.chapters[0]!.lessons[0]!.sentences[0]!.words.map((w) => w.text)).toEqual(['안녕', ' ', '하세요'])
+  })
+
+  it('sends a word written twice once', () => {
+    const twice: LessonContent = { ...noVocab, vocab: [{ text: '배', meaning: { vi: 'lê' } }, { text: '배', meaning: { vi: 'thuyền' } }] }
+    const { calls } = planRevise({ ...course, chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [twice] }] }, 'Giảng: sai', new Set(['k2']))
+    expect(calls[0]!.fields.filter((f) => f.id === 'v:배')).toHaveLength(1)
+  })
+})
 })
