@@ -82,4 +82,21 @@ describe('parseReviewReply', () => {
     expect(parseReviewReply(reply({ results: [{ id: 'q', ok: true, issues: [] }] }), new Set(['a']))).toBeNull()
     expect(parseReviewReply(reply({ nope: 1 }), new Set(['a']))).toBeNull()
   })
+
+describe('Korean review', () => {
+  const unit = (id: string, language?: 'ko') => ({ id, kind: 'lesson', content: '{}', ...(language && { language }) })
+  it('reviews Korean units with the Korean prompt, Chinese ones as before', () => {
+    const ko = parseContentReviewRequest({ units: [unit('a', 'ko')] })
+    expect(ko).toMatchObject({ ok: true })
+    const koPrompt = buildContentReviewRequest((ko as { units: never }).units, 'm').messages[0].content
+    expect(koPrompt).toContain('giáo trình tiếng Hàn')
+    expect(koPrompt).not.toContain('pinyin')
+    const zh = parseContentReviewRequest({ units: [unit('a')] })
+    expect(buildContentReviewRequest((zh as { units: never }).units, 'm').messages[0].content).toContain('giáo trình tiếng Trung')
+  })
+  it('refuses a call mixing languages, or an unknown one', () => {
+    expect(parseContentReviewRequest({ units: [unit('a', 'ko'), unit('b')] })).toMatchObject({ ok: false })
+    expect(parseContentReviewRequest({ units: [{ ...unit('a'), language: 'ja' }] })).toMatchObject({ ok: false })
+  })
+})
 })

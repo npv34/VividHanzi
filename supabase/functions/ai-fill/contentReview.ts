@@ -8,6 +8,8 @@ export interface ReviewUnit {
   id: string
   kind: ReviewUnitKind
   content: string
+  /** A Korean course's unit; unset is Chinese. All units of a call share one language. */
+  language?: 'ko'
 }
 export interface ReviewResult {
   id: string
@@ -32,12 +34,15 @@ export function parseContentReviewRequest(body: unknown): { ok: true; kind: 'con
   const out: ReviewUnit[] = []
   let total = 0
   for (const raw of units) {
-    const { id, kind, content } = (raw ?? {}) as Record<string, unknown>
+    const { id, kind, content, language } = (raw ?? {}) as Record<string, unknown>
+    if (language !== undefined && language !== 'ko') return bad
+    // One prompt per call: a call is all Chinese or all Korean
+    if (out.length > 0 && (out[0]!.language ?? 'zh') !== (language ?? 'zh')) return bad
     if (typeof id !== 'string' || id === '' || id.length > ID_MAX || out.some((u) => u.id === id)) return bad
     if (typeof kind !== 'string' || !KINDS.includes(kind)) return bad
     if (typeof content !== 'string' || content.length > UNIT_MAX_CHARS) return bad
     total += content.length
-    out.push({ id, kind: kind as ReviewUnitKind, content })
+    out.push({ id, kind: kind as ReviewUnitKind, content, ...(language === 'ko' && { language: 'ko' as const }) })
   }
   return total > CALL_MAX_CHARS ? bad : { ok: true, kind: 'content_review', units: out }
 }
@@ -58,12 +63,20 @@ Lỗi chính tả nhỏ hoặc cách diễn đạt khác mà vẫn đúng thì k
 Đơn vị không có vấn đề: "ok": true và "issues": []. Có vấn đề: "ok": false và "issues" gồm tối đa 3 câu ngắn bằng tiếng Việt, nói rõ chỗ sai và nên sửa thế nào. "issues" chỉ gồm lỗi: không nêu điều đang đúng, điều không tính là lỗi, hay chỗ bạn không có đủ nội dung để kiểm tra.
 Chỉ trả về JSON đúng dạng {"results":[{"id":"…","ok":true,"issues":[]}]}, mỗi đơn vị một mục, không thêm chữ nào khác.`
 
+const KO_REVIEW_PROMPT = `Bạn là người soát giáo trình tiếng Hàn cho người Việt mới học. Bạn nhận một danh sách đơn vị nội dung, mỗi đơn vị có "id", "kind" và "content" (nội dung dạng chữ). "kind" là một trong hai loại sau.
+- "lesson": bài học trong khóa. "vocab" là từ vựng của bài (từ tiếng Hàn và nghĩa). Kiểm tra: nghĩa tiếng Việt của từng từ có đúng không; câu ví dụ tiếng Hàn có đúng chính tả và ngữ pháp không, bản dịch có khớp không; từ để trống "blank" của câu (nếu có) có hợp để làm bài điền từ không; hội thoại (tiêu đề, người nói, bản dịch, câu hỏi) và với mỗi câu hỏi thì đáp án "answer" (ghi nguyên văn một mục trong "options") có thật sự đúng theo hội thoại không. Nếu có "lecture" (khối "say" là lời giảng kèm ví dụ, "note" là lời giảng riêng của ví dụ đó; khối "ask" là câu đố, "listen" là chữ Hàn học viên nghe, "explain" là lời giải thích), kiểm tra thêm: lý thuyết có đúng không, ví dụ có khớp với lời giảng không, đáp án từng câu đố có đúng không, và có điều gì dễ gây hiểu nhầm cho người Việt mới học không. Bài dài được gửi thành nhiều đơn vị; đừng coi phần không gửi là lỗi.
+- "course": tên, mô tả khóa học, tên các chương và tên các bài. Kiểm tra tên và mô tả có đúng, rõ và khớp với nhau không. Mô tả để trống thì không tính là vấn đề.
+Tiếng Hàn trong bài viết bằng Hangul, không có phiên âm Latin: đó là dạng đúng, không báo thiếu phiên âm.
+Lỗi chính tả nhỏ hoặc cách diễn đạt khác mà vẫn đúng thì không tính là vấn đề.
+Đơn vị không có vấn đề: "ok": true và "issues": []. Có vấn đề: "ok": false và "issues" gồm tối đa 3 câu ngắn bằng tiếng Việt, nói rõ chỗ sai và nên sửa thế nào. "issues" chỉ gồm lỗi: không nêu điều đang đúng, điều không tính là lỗi, hay chỗ bạn không có đủ nội dung để kiểm tra.
+Chỉ trả về JSON đúng dạng {"results":[{"id":"…","ok":true,"issues":[]}]}, mỗi đơn vị một mục, không thêm chữ nào khác.`
+
 export function buildContentReviewRequest(units: ReviewUnit[], model: string, opts: { jsonMode?: boolean } = {}): ChatRequest {
   return withJsonMode(
     {
       model,
       messages: [
-        { role: 'system' as const, content: REVIEW_PROMPT },
+        { role: 'system' as const, content: units[0]?.language === 'ko' ? KO_REVIEW_PROMPT : REVIEW_PROMPT },
         { role: 'user' as const, content: JSON.stringify({ units }) },
       ],
       max_tokens: IMPORT_MAX_TOKENS,

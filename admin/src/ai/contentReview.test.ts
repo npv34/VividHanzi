@@ -21,9 +21,15 @@ const plan = (rowId: string, n: number, tooLong: string[] = [], where = ''): Row
 const ok = (id: string): ReviewResult => ({ id, ok: true, issues: [] })
 
 describe('planRow', () => {
-  it('leaves Korean courses out: the review prompt is written for Chinese', () => {
+  it('reviews Korean courses, each unit marked Korean, and never packs two languages in one call', () => {
     const korean = course([lesson('a', 'Chào', 1)])
-    expect(planRow({ ...korean, draft: { ...(korean.draft as object), language: 'ko' } })).toEqual({ rowId: 'c1', tooLong: [], units: [] })
+    const ko = planRow({ ...korean, id: 'k1', draft: { ...(korean.draft as object), language: 'ko' } })
+    expect(ko.units.length).toBeGreaterThan(0)
+    expect(ko.units.every((u) => u.language === 'ko')).toBe(true)
+    const zh = planRow(course([lesson('b', 'Ăn', 1)]))
+    expect(zh.units.every((u) => !('language' in u))).toBe(true)
+    const calls = packCalls([zh, ko])
+    expect(calls.every((call) => new Set(call.map((u) => u.language ?? 'zh')).size === 1)).toBe(true)
   })
 
   it('gives a course one unit for its own texts and one per lesson, named by title or Bài n', () => {
