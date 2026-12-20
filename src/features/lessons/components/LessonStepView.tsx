@@ -23,6 +23,8 @@ type LessonStepViewProps = {
   /** Changes with each step: the body starts from scratch while the frame stays. */
   stepKey: string | number
   progressText: string
+  /** The short count the bar shows, e.g. "3/12". */
+  count?: string
   /** Position in the progress bar. */
   value: number
   max: number
@@ -38,10 +40,10 @@ type LessonStepViewProps = {
 }
 
 /** One lesson step inside its frame; the caller owns the session state. */
-export function LessonStepView({ step, stepKey, progressText, value, max, onAnswer: answer, onContinue: next, onExit, onUndo, notice, recordResult }: LessonStepViewProps) {
+export function LessonStepView({ step, stepKey, progressText, count, value, max, onAnswer: answer, onContinue: next, onExit, onUndo, notice, recordResult }: LessonStepViewProps) {
   const dictionary = useDictionary()
   return (
-    <SessionFrame progressText={progressText} value={value} max={max} onExit={onExit} onUndo={onUndo} notice={notice}>
+    <SessionFrame progressText={progressText} count={count} value={value} max={max} onExit={onExit} onUndo={onUndo} notice={notice}>
       {(lookUp) => {
         const practice = (exercise: Exercise) => (
           <ExerciseView

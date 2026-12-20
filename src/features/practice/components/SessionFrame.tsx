@@ -16,6 +16,8 @@ type SessionFrameProps = {
   max: number
   /** Still loading: the progress text is only for screen readers. */
   loading?: boolean
+  /** A short count shown on the right, e.g. "3/12"; the progress text is then for screen readers only. */
+  count?: string
   /** The ✕ button: leaves the session (answers are already saved). */
   onExit: () => void
   /** Undoes the last answer; without it (nothing answered yet) there is no Undo button. */
@@ -48,7 +50,7 @@ function UndoButton({ onUndo }: { onUndo: () => void }) {
  * `ActionBar` fills. A look-up opens the dictionary panel on top of the session:
  * the content stays mounted underneath, with its state, and on close all is as it was.
  */
-export function SessionFrame({ progressText, value, max, loading = false, onExit, onUndo, notice, children }: SessionFrameProps) {
+export function SessionFrame({ progressText, value, max, loading = false, count, onExit, onUndo, notice, children }: SessionFrameProps) {
   // `opener`: the look-up button that opened the panel gets focus back on close
   const [dictionaryOpen, setDictionaryOpen] = useState<{ item: StudyItem; opener: HTMLElement | null }>()
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null)
@@ -93,15 +95,21 @@ export function SessionFrame({ progressText, value, max, loading = false, onExit
           <div className={`flex shrink-0 flex-col gap-2 px-4 pt-3 ${shift}`}>
             <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Button variant="secondary" className="min-h-11 min-w-11 px-3 py-1.5 text-sm" onClick={onExit}>
+                <Button variant="secondary" className="min-h-11 min-w-11 px-3 py-1.5 text-sm" aria-label={t('session.exit')} title={t('session.exit')} onClick={onExit}>
                   <span aria-hidden="true">✕</span>
-                  {t('session.exit')}
                 </Button>
-                <p className={loading ? 'sr-only' : 'text-sm text-ink-muted'} aria-live="polite">
+                <p className={loading || count !== undefined ? 'sr-only' : 'text-sm text-ink-muted'} aria-live="polite">
                   {progressText}
                 </p>
               </div>
-              {onUndo && <UndoButton onUndo={onUndo} />}
+              <div className="flex items-center gap-2">
+                {count !== undefined && !loading && (
+                  <span aria-hidden="true" className="text-sm font-medium text-ink-muted tabular-nums">
+                    {count}
+                  </span>
+                )}
+                {onUndo && <UndoButton onUndo={onUndo} />}
+              </div>
             </div>
             <div className="mx-auto w-full max-w-xl">
               <ProgressBar value={value} max={max} label={progressText} />
