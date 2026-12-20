@@ -157,3 +157,13 @@ html[data-theme='dark'] {
     @apply outline-2 outline-offset-2 outline-accent;
   }
 }
+
+/* The ring around the microphone while recording: empty to full in the longest recording (PronunciationPractice) */
+@keyframes record-ring {
+  from {
+    stroke-dashoffset: 289;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

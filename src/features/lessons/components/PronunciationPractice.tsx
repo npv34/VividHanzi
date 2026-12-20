@@ -11,12 +11,15 @@ import { sentenceTarget } from '../../speech/pronunciation/target.ts'
 import { toneTip } from '../../speech/pronunciation/tips.ts'
 import { useScorer } from '../../speech/pronunciation/useScorer.ts'
 import { SpeakButton } from '../../speech/SpeakButton.tsx'
-import type { useVoiceRecording } from '../../speech/useVoiceRecording.ts'
+import { MAX_RECORD_MS, type useVoiceRecording } from '../../speech/useVoiceRecording.ts'
 
 type Recording = ReturnType<typeof useVoiceRecording>
 type Outcome = { recording: Blob; verdict: ToneVerdict | 'error' }
 
-const ROUND = 'flex size-16 items-center justify-center rounded-full disabled:opacity-60'
+const ROUND = 'flex size-20 items-center justify-center rounded-full disabled:opacity-60'
+const PLAY = 'flex size-11 items-center justify-center rounded-full border border-line bg-surface hover:bg-accent-soft'
+// The ring's length (2πr, r = 46): the animation runs the dash offset from 0 to it
+const RING = 289
 const tone = (n: number) => (n === 5 || n === 0 ? t('lesson.speak.toneNeutral') : t('lesson.speak.tone', { n }))
 
 /**
@@ -98,36 +101,57 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
             ? scorerText(scorerState)
             : ''
 
-  const mic =
-    state === 'recording' ? (
-      <button ref={micRef} type="button" className={`${ROUND} bg-danger text-on-accent`} aria-label={t('lesson.speak.stop')} title={t('lesson.speak.stop')} onClick={stop}>
-        <StopIcon />
-      </button>
-    ) : (
-      <button
-        ref={micRef}
-        type="button"
-        className={`${ROUND} ${state === 'analysing' ? 'bg-line text-ink-muted' : 'bg-accent text-on-accent'}`}
-        aria-label={t('lesson.speak.record')}
-        title={t('lesson.speak.record')}
-        disabled={state === 'analysing' || phase === 'starting'}
-        onClick={record}
-      >
-        <MicIcon />
-      </button>
-    )
+  const good = verdict !== undefined && verdict !== 'error' && verdict.status === 'good'
+  const micLabel = state === 'result' ? t(good ? 'lesson.speak.again' : 'lesson.speak.tryAgain') : t('lesson.speak.record')
+  const mic = (
+    <div className="relative flex items-center justify-center p-2">
+      {state === 'recording' && (
+        // Fills once in the longest recording: the learner sees the time left
+        <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90">
+          <circle cx="50" cy="50" r="46" fill="none" strokeWidth="4" className="stroke-accent-soft" />
+          <circle
+            data-record-ring
+            cx="50"
+            cy="50"
+            r="46"
+            fill="none"
+            strokeWidth="4"
+            strokeDasharray={RING}
+            className="stroke-accent"
+            style={{ animationName: 'record-ring', animationDuration: `${MAX_RECORD_MS}ms`, animationTimingFunction: 'linear', animationFillMode: 'forwards' }}
+          />
+        </svg>
+      )}
+      {state === 'recording' ? (
+        <button ref={micRef} type="button" className={`${ROUND} bg-danger text-on-accent`} aria-label={t('lesson.speak.stop')} title={t('lesson.speak.stop')} onClick={stop}>
+          <StopIcon />
+        </button>
+      ) : (
+        <button
+          ref={micRef}
+          type="button"
+          className={`${ROUND} ${state === 'analysing' ? 'bg-line text-ink-muted' : 'bg-accent text-on-accent shadow-[0_0_0_8px] shadow-accent-soft'}`}
+          aria-label={micLabel}
+          title={micLabel}
+          disabled={state === 'analysing' || phase === 'starting'}
+          onClick={record}
+        >
+          <MicIcon />
+        </button>
+      )}
+    </div>
+  )
   const statusLine = state === 'recording' ? t('lesson.speak.listening') : state === 'analysing' ? t('lesson.speak.analysing') : t('lesson.speak.tapToStart')
 
   return (
     <div className="flex w-full flex-col items-center gap-3 text-center">
       {state === 'result' && verdict ? (
-        <Result verdict={verdict} word={word} ownVoice={ownVoice} onTryAgain={record} onDismiss={dismiss} />
+        <Result verdict={verdict} word={word} text={sentence.words.map((w) => w.text).join('')} ownVoice={ownVoice} onDismiss={dismiss} />
       ) : (
-        <>
-          {state === 'ready' && readyTip && <p className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-accent-strong">{t('lesson.speak.tipPrefix', { tip: readyTip })}</p>}
-          {mic}
-        </>
+        state === 'ready' && readyTip && <p className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-accent-strong">{t('lesson.speak.tipPrefix', { tip: readyTip })}</p>
       )}
+      {mic}
+      {state === 'result' && <p className="text-sm text-ink-muted">{t('lesson.speak.recordAgain')}</p>}
       {/* One region, always there, so each change is announced: the status line under the
           microphone, and only for screen readers while the result frame shows */}
       <p aria-live="polite" className={state === 'result' ? 'sr-only' : 'text-sm text-ink-muted'}>
@@ -157,7 +181,7 @@ function scorerText(state: ReturnType<typeof useScorer>): string {
 
 function verdictTitle(verdict: ToneVerdict | 'error', word: boolean): string {
   if (verdict === 'error') return t('lesson.speak.scoreError')
-  if (verdict.status === 'good') return t('lesson.speak.correct')
+  if (verdict.status === 'good') return t('lesson.speak.correctTitle')
   if (verdict.status === 'unclear') return t(word ? 'lesson.speak.unclearWord' : 'lesson.speak.unclear')
   return t('lesson.speak.almost')
 }
@@ -210,33 +234,47 @@ function ScorerStatus() {
   return null
 }
 
-function Result({ verdict, word, ownVoice, onTryAgain, onDismiss }: { verdict: ToneVerdict | 'error'; word: boolean; ownVoice?: ReactNode; onTryAgain: () => void; onDismiss: () => void }) {
+function Result({ verdict, word, text, ownVoice, onDismiss }: { verdict: ToneVerdict | 'error'; word: boolean; text: string; ownVoice?: ReactNode; onDismiss: () => void }) {
   const good = verdict !== 'error' && verdict.status === 'good'
   const wrong = verdict !== 'error' && verdict.status === 'mistakes' ? (verdict.chars?.filter((c) => !c.ok) ?? []) : []
   const title = verdictTitle(verdict, word)
   const first = wrong[0]
+  const chars = verdict !== 'error' && verdict.status !== 'unclear' ? verdict.chars : undefined
+  const score = verdict !== 'error' ? verdict.score : undefined
   return (
-    <div className={`w-full rounded-2xl border p-4 text-left ${good ? 'border-success bg-success/10' : 'border-danger bg-danger/10'}`}>
-      <p className={`font-semibold ${good ? 'text-success' : 'text-danger'}`}>
+    <div className={`flex w-full flex-col gap-3 rounded-2xl border p-4 text-left ${good ? 'border-success/40 bg-success/10' : 'border-danger/40 bg-danger/10'}`}>
+      <p className={`text-lg font-semibold ${good ? 'text-success' : 'text-danger'}`}>
         <span aria-hidden="true">{good ? '✓ ' : '✕ '}</span>
         {title}
       </p>
       {good && <CorrectSound />}
-      {good && <p className="text-sm">{t('lesson.speak.correctSub')}</p>}
+      {/* The model and my voice side by side, then how sure the checker is */}
+      <div className="flex items-center gap-3">
+        <span className="font-medium">{t('lesson.speak.model')}</span>
+        <SpeakButton text={text} className={PLAY} label={t('lesson.speak.listenModel')} />
+        {ownVoice && (
+          <>
+            <span aria-hidden="true" className="mx-1 h-8 border-l border-line" />
+            <span className="font-medium">{t('lesson.speak.you')}</span>
+            {ownVoice}
+          </>
+        )}
+        {score !== undefined && <span className={`ml-auto text-xl font-semibold ${good ? 'text-success' : 'text-danger'}`}>{score}%</span>}
+      </div>
+      {chars && (
+        <ul className="flex flex-wrap justify-center gap-2">
+          {chars.map((c, i) => (
+            <li key={i} aria-label={`${c.char} ${t(c.ok ? 'lesson.speak.charOk' : 'lesson.speak.charWrong')}`} className="flex items-center gap-1 rounded-xl border border-line bg-surface px-3 py-1 text-xl">
+              <span aria-hidden="true" className="font-hanzi">{c.char}</span>
+              <span aria-hidden="true" className={`text-base ${c.ok ? 'text-success' : 'text-danger'}`}>
+                {c.ok ? '✓' : '✗'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {verdict !== 'error' && verdict.status === 'mistakes' && (
         <>
-          {!word && verdict.chars && (
-            <ul className="my-2 flex flex-wrap gap-3 text-2xl">
-              {verdict.chars.map((c, i) => (
-                <li key={i} aria-label={`${c.char} ${t(c.ok ? 'lesson.speak.charOk' : 'lesson.speak.charWrong')}`}>
-                  <span aria-hidden="true">{c.char}</span>
-                  <span aria-hidden="true" className={`block text-center text-base ${c.ok ? 'text-success' : 'text-danger'}`}>
-                    {c.ok ? '✓' : '✗'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
           {wrong.map((c, i) => (
             <div key={i} className="flex items-center gap-2 text-sm">
               <p className="flex-1">{heardLine(c)}</p>
@@ -247,26 +285,14 @@ function Result({ verdict, word, ownVoice, onTryAgain, onDismiss }: { verdict: T
               />
             </div>
           ))}
-          <p className="mt-1 text-sm font-medium">{t('lesson.speak.target', { tip: first ? t(toneTip(first.expected)) : t('lesson.speak.genericTarget') })}</p>
+          <p className="text-sm font-medium">{t('lesson.speak.target', { tip: first ? t(toneTip(first.expected)) : t('lesson.speak.genericTarget') })}</p>
         </>
       )}
-      {ownVoice && <div className="mt-3 flex gap-3">{ownVoice}</div>}
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        {good ? (
-          <button type="button" className={`${ROUND} bg-accent text-on-accent`} aria-label={t('lesson.speak.again')} title={t('lesson.speak.again')} onClick={onTryAgain}>
-            <MicIcon />
-          </button>
-        ) : (
-          <>
-            <Button className="min-h-11" onClick={onTryAgain}>
-              {t('lesson.speak.tryAgain')}
-            </Button>
-            <button type="button" className="min-h-11 text-sm text-ink-muted hover:underline" onClick={onDismiss}>
-              {t('lesson.speak.later')}
-            </button>
-          </>
-        )}
-      </div>
+      {!good && (
+        <button type="button" className="min-h-11 self-start text-sm text-ink-muted hover:underline" onClick={onDismiss}>
+          {t('lesson.speak.later')}
+        </button>
+      )}
     </div>
   )
 }
