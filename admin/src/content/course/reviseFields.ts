@@ -181,6 +181,8 @@ export type Dropped = Pick<Proposal, 'label' | 'why' | 'lines'> & { value: strin
 
 /** Latin letters where there were none are pinyin or an explanation; a Latin name may become another. */
 const isSentence = (value: string, before: string) => {
+  // A Korean sentence stays Hangul, with no hanzi
+  if (/\p{Script=Hangul}/u.test(before)) return /\p{Script=Hangul}/u.test(value) && !HAN.test(value)
   const latin = (s: string) => /\p{Script=Latin}/u.test(s)
   return !HAN.test(before) || (HAN.test(value) && (latin(before) || !latin(value)))
 }

@@ -356,4 +356,17 @@ describe('Korean lessons told by the course, not by a vocabulary list', () => {
     expect(calls[0]!.fields.filter((f) => f.id === 'v:배')).toHaveLength(1)
   })
 })
+
+describe('Korean proposals', () => {
+  it('drop a Korean sentence rewritten out of Hangul', () => {
+    const lesson: LessonContent = { id: 'k1', title: { vi: 'B' }, words: [], vocab: [], grammar: [], sentences: [{ words: [{ text: '안녕' }], translation: { vi: 'Chào' } }], dialogue: null, questions: [] }
+    const fields = lessonFields(lesson, true).fields
+    const { proposals } = toProposals(lesson, fields, [
+      { id: 's0:zh', value: 'annyeong', why: 'x', lines: [1] },
+      { id: 's0:zh', value: '你好', why: 'x', lines: [1] },
+    ])
+    expect(proposals).toEqual([])
+    expect(toProposals(lesson, fields, [{ id: 's0:zh', value: '안녕하세요', why: 'x', lines: [1] }]).proposals).toHaveLength(1)
+  })
+})
 })

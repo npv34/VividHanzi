@@ -21,7 +21,7 @@ export function CoursePreview({ content, errors: given }: { slug: string; conten
             <ul className="list-disc pl-5">
               {chapter.lessons.map((lesson) => (
                 <li key={lesson.id}>
-                  {lesson.title.vi} <span className="text-ink-muted">· {text.course.wordCount(lesson.words.length)}{lesson.lecture && ` · ${text.course.lectureCount(lesson.lecture.length)}`}</span>
+                  {lesson.title.vi} <span className="text-ink-muted">· {text.course.wordCount(lesson.words.length + (lesson.vocab?.length ?? 0))}{lesson.lecture && ` · ${text.course.lectureCount(lesson.lecture.length)}`}</span>
                   {lesson.lecture && (
                     <details className="my-2">
                       <summary className="cursor-pointer" aria-label={`${text.course.lecturePreview.open}: ${lesson.title.vi}`}>{text.course.lecturePreview.open}</summary>

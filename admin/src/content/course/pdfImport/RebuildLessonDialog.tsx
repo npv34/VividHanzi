@@ -99,7 +99,7 @@ export function RebuildLessonDialog({ client, contentId, lessonId, lessonTitle, 
     let made: Awaited<ReturnType<typeof buildOneLesson>>
     try {
       made = await buildOneLesson(client, {
-        cleaned: cleanPages(book.pages), from: a, to: b, title: lessonTitle, grammar: await loadGrammarCatalog(client), id: lessonId, store, annotate, language,
+        cleaned: cleanPages(book.pages), from: a, to: b, title: lessonTitle, grammar: language === 'ko' ? [] : await loadGrammarCatalog(client), id: lessonId, store, annotate, language,
       })
     } catch (e) {
       if (alive.current) {

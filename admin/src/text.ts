@@ -437,6 +437,8 @@ export const text = {
         strokes: 'hiện cách viết ví dụ đầu (một chữ Hán)',
         prompt: 'câu đố',
         listen: (n: number) => `Khối ${n}: chữ Hán để nghe`,
+        listenKo: (n: number) => `Khối ${n}: tiếng Hàn để nghe`,
+        listenPlaceholderKo: 'Câu tiếng Hàn để máy đọc (không bắt buộc)',
         listenPlaceholder: 'Chữ Hán để máy đọc (không bắt buộc)',
         answer: (n: number, o: number) => `Khối ${n}: chọn đáp án ${o} là đúng`,
         option: (o: number) => `đáp án ${o}`,

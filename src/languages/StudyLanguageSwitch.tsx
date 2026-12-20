@@ -9,7 +9,9 @@ export function StudyLanguageSwitch() {
   const { code, set } = useStudyLanguage()
   const { courses } = usePublishedCourses({ anyLanguage: true })
   const offered = LANGUAGE_CODES.filter((c) => courses.some((p) => !p.retired && courseLanguage(p.course) === c))
-  if (offered.length < 2) return null
+  // Also when the language studied has no course left (all retired): the way back must stay
+  if (offered.length < 2 && offered.includes(code)) return null
+  if (!offered.includes(code)) offered.push(code)
   const locale = getUiLocale()
   return (
     <div role="group" aria-label={t('studyLanguage.label')} className="flex gap-1 rounded-xl border border-line bg-surface p-1">

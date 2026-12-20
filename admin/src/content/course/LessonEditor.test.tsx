@@ -424,4 +424,10 @@ describe('LessonEditor, Korean course', () => {
     const l = await saved(user, fake)
     expect(l.sentences[0].words).toEqual([{ text: '먹어요', base: '먹다!' }])
   })
+
+  it('names the listening of a Korean quiz Korean', async () => {
+    const { user } = await openKo({ lecture: [{ type: 'ask', question: { prompt: { vi: 'Nghe' }, options: [{ vi: 'a' }, { vi: 'b' }], answer: 0 } }] })
+    await tab(user, /^Bài giảng/)
+    expect(screen.getByLabelText('Khối 1: tiếng Hàn để nghe')).toBeInTheDocument()
+  })
 })

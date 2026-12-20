@@ -261,6 +261,9 @@ describe('Korean courses', () => {
   it('reports a vocabulary word with no Vietnamese meaning', () => {
     expect(errorsOf(koLesson({ vocab: [{ text: '사과', meaning: { vi: ' ' } }] }))).toContain('Chương 1 bài 1: từ "사과" thiếu nghĩa tiếng Việt')
   })
+  it('refuses Chinese characters in a vocabulary word', () => {
+    expect(errorsOf(koLesson({ vocab: [{ text: '學校에', meaning: { vi: 'ở trường' } }], sentences: [] })).some((e) => e.includes('có chữ Hán'))).toBe(true)
+  })
   it('wants Hangul in a vocabulary word', () => {
     expect(errorsOf(koLesson({ vocab: [{ text: 'KTX', meaning: { vi: 'tàu' } }], sentences: [] }))).toContain('Chương 1 bài 1: từ "KTX" không có chữ Hàn')
   })

@@ -9,7 +9,7 @@ import { saveCourseProgress } from '../features/courses/progress.ts'
 import { createFakeFetch, jsonResponse } from '../test/fakeFetch.ts'
 import { createEmptyProgress, recordAnswer } from '../features/progress/progress.ts'
 import { saveProgress } from '../features/progress/storage.ts'
-import { loadSettings } from '../features/settings/settings.ts'
+import { loadSettings, saveSettings } from '../features/settings/settings.ts'
 import type { ProgressData } from '../features/progress/types.ts'
 import { memoryStorage } from '../test/memoryStorage.ts'
 import { renderWithProviders } from '../test/renderWithProviders.tsx'
@@ -228,5 +228,13 @@ describe('DashboardPage', () => {
     renderWithProviders(<DashboardPage />, { contentConfig, fetchFn: oneCourseFetch() })
     await screen.findByRole('button', { name: 'Start the first lesson' })
     expect(screen.queryByRole('group', { name: 'Studying' })).not.toBeInTheDocument()
+  })
+
+  it('offers the way back to Chinese to a learner on Korean with no Korean course left', async () => {
+    const storage = memoryStorage()
+    saveSettings({ ...loadSettings(storage), studyLanguage: 'ko' }, storage)
+    renderWithProviders(<DashboardPage />, { storage, contentConfig, fetchFn: oneCourseFetch() })
+    const group = await screen.findByRole('group', { name: 'Studying' })
+    expect(within(group).getByRole('button', { name: 'Chinese' })).toBeInTheDocument()
   })
 })

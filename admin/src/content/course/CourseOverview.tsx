@@ -131,7 +131,7 @@ export function CourseOverview({ course, source, statuses, infoForm, onOpenLesso
                         <span className="block truncate text-sm text-ink-muted">
                           {lesson.lecture && `${text.course.lectureCount(lesson.lecture.length)} · `}
                           {t.counts(
-                            lesson.words.length,
+                            lesson.words.length + (lesson.vocab?.length ?? 0),
                             lesson.sentences.length,
                             lesson.dialogue?.paragraphs.length ?? 0,
                             lesson.questions.length,
