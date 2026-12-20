@@ -392,16 +392,19 @@ describe('LessonEditor, Korean course', () => {
     await user.type(screen.getByLabelText('Khối 1, ví dụ 1: tiếng Hàn'), '사과')
     expect(screen.queryByLabelText('Khối 1, ví dụ 1: pinyin')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/^Khối 1: .*viết/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'AI soạn bài giảng' })).not.toBeInTheDocument()
+    // AI drafts Korean lectures too (step 4b-1)
+    expect(screen.getByRole('button', { name: 'AI soạn bài giảng' })).toBeInTheDocument()
     const l = await saved(user, fake)
     expect(l.lecture[0].examples).toEqual([{ zh: '사과', pinyin: '' }])
   })
 
-  it('offers no AI questions for a Korean dialogue', async () => {
+  it('asks AI for questions about a Korean dialogue, saying it is Korean', async () => {
     const dialogue = { title: { words: [{ text: '인사' }], translation: { vi: 'Chào' } }, level: null, tags: [], paragraphs: [{ sentences: [{ words: [{ text: '안녕' }], translation: { vi: 'Chào' } }] }], questions: [], vocabulary: [] }
-    const { user } = await openKo({ dialogue })
+    const { user, fake } = await openKo({ dialogue })
     await tab(user, /^Câu hỏi/)
-    expect(screen.queryByRole('button', { name: 'AI viết câu hỏi' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'AI viết câu hỏi' }))
+    await waitFor(() => expect(fake.calls.some((c) => c.type === 'invoke' && (c.args as { kind?: string }).kind === 'questions')).toBe(true))
+    expect(fake.calls.find((c) => c.type === 'invoke' && (c.args as { kind?: string }).kind === 'questions')!.args).toMatchObject({ language: 'ko' })
   })
 
   it('keeps a base the teacher cleared when a vocabulary meaning is edited', async () => {

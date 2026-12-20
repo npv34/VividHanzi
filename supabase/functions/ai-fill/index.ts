@@ -157,7 +157,7 @@ Deno.serve(async (request: Request) => {
     const lectureRequest = parsed
     const outcome = await callWithRetry(
       (jsonMode) => buildLectureRequest(lectureRequest, provider.model, { jsonMode }),
-      parseLectureReply,
+      (reply) => parseLectureReply(reply, lectureRequest.language),
     )
     return 'result' in outcome ? respond(200, { blocks: outcome.result }) : failWith(outcome)
   }

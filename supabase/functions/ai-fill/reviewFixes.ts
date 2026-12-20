@@ -1,7 +1,7 @@
 /** Plain TypeScript (no Deno APIs) so that vitest can test it. */
 import { extractJson, type ChatRequest } from './provider.ts'
 import { IMPORT_MAX_TOKENS } from './courseImport.ts'
-import { LIMITS } from './request.ts'
+import { LIMITS, parseLanguage, type ContentLanguage } from './request.ts'
 
 const bad = { ok: false, status: 400, error: 'bad_request' } as const
 const HAN = /\p{Script=Han}/gu
@@ -129,11 +129,13 @@ export function parseGrammarNoteReply(body: unknown): GrammarNoteReply | null {
 }
 
 export type QuestionTurn = { speaker: string; zh: string; vi: string }
-export type QuestionsRequest = { dialogue: QuestionTurn[]; existing: string[]; count: number }
+export type QuestionsRequest = { dialogue: QuestionTurn[]; existing: string[]; count: number; language?: ContentLanguage }
 export type DraftQuestion = { prompt: string; options: string[]; answer: number }
 
 export function parseQuestionsRequest(body: unknown): ({ ok: true; kind: 'questions' } & QuestionsRequest) | { ok: false; status: 400; error: 'bad_request' } {
   const { dialogue, existing, count } = (body ?? {}) as { dialogue?: unknown; existing?: unknown; count?: unknown }
+  const language = parseLanguage((body as { language?: unknown } | null)?.language)
+  if (!language) return bad
   if (!Array.isArray(dialogue) || dialogue.length < 1 || dialogue.length > 60) return bad
   if (!Array.isArray(existing) || existing.length > 10) return bad
   if (!Number.isInteger(count) || (count as number) < 1 || (count as number) > 6) return bad
@@ -149,7 +151,7 @@ export function parseQuestionsRequest(body: unknown): ({ ok: true; kind: 'questi
     if (typeof e !== 'string' || e.length > 300) return bad
     total += e.length
   }
-  return total > 20000 ? bad : { ok: true, kind: 'questions', dialogue: turns, existing: existing as string[], count: count as number }
+  return total > 20000 ? bad : { ok: true, kind: 'questions', dialogue: turns, existing: existing as string[], count: count as number, ...language }
 }
 
 const QUESTIONS_PROMPT = `Bạn là trợ lý giúp giáo viên viết câu hỏi đọc hiểu cho một bài hội thoại tiếng Trung.
@@ -164,7 +166,8 @@ export function buildQuestionsRequest(req: QuestionsRequest, model: string, opts
   return withJsonMode({
     model,
     messages: [
-      { role: 'system' as const, content: QUESTIONS_PROMPT },
+      // A Korean course's dialogue: the same rules, in Korean terms ("zh" holds the Korean line)
+      { role: 'system' as const, content: req.language === 'ko' ? QUESTIONS_PROMPT.replaceAll('tiếng Trung', 'tiếng Hàn') : QUESTIONS_PROMPT },
       { role: 'user' as const, content: JSON.stringify({ dialogue: req.dialogue, existing: req.existing, count: req.count }) },
     ],
     max_tokens: IMPORT_MAX_TOKENS,

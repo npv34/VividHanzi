@@ -17,6 +17,8 @@ type Props = {
   lesson: LessonContent
   words: string[]
   grammar: string[]
+  /** The course's language (Korean lectures have no pinyin). */
+  language?: 'zh' | 'ko'
   /** The lesson as it is when called; undefined once it was deleted. */
   lessonNow: () => LessonContent | undefined
   onDraft: (blocks: LectureBlock[]) => void
@@ -26,7 +28,7 @@ type Props = {
 type Phase = { state: 'form'; error?: string } | { state: 'running' } | { state: 'waiting'; blocks: LectureBlock[] }
 
 /** The button that asks AI for a lecture, with its dialog. It stays mounted with the lesson's editor, so closing the dialog keeps the run. */
-export function LectureDraftDialog({ client, lesson, words, grammar, lessonNow, onDraft }: Props) {
+export function LectureDraftDialog({ client, lesson, words, grammar, language, lessonNow, onDraft }: Props) {
   const id = useId()
   const toast = useToast()
   const [open, setOpen] = useState(false)
@@ -71,7 +73,7 @@ export function LectureDraftDialog({ client, lesson, words, grammar, lessonNow, 
     const agreed = lessonNow()?.lecture
     setPhase({ state: 'running' })
     try {
-      const blocks = toLectureBlocks(await callLecture(client, lectureRequest({ title: lesson.title.vi, brief, words, grammar })))
+      const blocks = toLectureBlocks(await callLecture(client, lectureRequest({ title: lesson.title.vi, brief, words, grammar, language })))
       const current = lessonNow()
       if (!mounted.current || !current) return toast.error(t.dropped)
       if (!current.lecture || current.lecture === agreed) return apply(blocks, current.title.vi)
