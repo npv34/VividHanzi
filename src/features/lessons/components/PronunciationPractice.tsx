@@ -106,8 +106,8 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
   const mic = (
     <div className="relative flex items-center justify-center p-2">
       {state === 'recording' && (
-        // Fills once in the longest recording: the learner sees the time left
-        <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90">
+        // Fills once in the longest recording: the learner sees the time left. Drawn over Stop, so taps go through it
+        <svg aria-hidden="true" viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 size-full -rotate-90">
           <circle cx="50" cy="50" r="46" fill="none" strokeWidth="4" className="stroke-accent-soft" />
           <circle
             data-record-ring

@@ -43,7 +43,7 @@ beforeEach(() => {
   voice.speak.mockReset()
   vi.stubGlobal('Audio', FakeAudio)
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
-  recorder.startRecording.mockResolvedValue({ stop: async () => new Blob(['a']) })
+  recorder.startRecording.mockResolvedValue({ stop: async () => new Blob(['a']), ended: new Promise<Blob>(() => {}) })
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -118,25 +118,25 @@ describe('SpeakStep', () => {
 
   it('records once on a double tap, while the microphone is starting', async () => {
     const user = userEvent.setup()
-    let open: (rec: { stop: () => Promise<Blob> }) => void = () => {}
+    let open: (rec: { stop: () => Promise<Blob>; ended: Promise<Blob> }) => void = () => {}
     recorder.startRecording.mockReturnValue(new Promise((resolve) => (open = resolve)))
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
 
     await user.dblClick(screen.getByRole('button', { name: 'Record' }))
     expect(recorder.startRecording).toHaveBeenCalledOnce()
-    open({ stop: async () => new Blob(['a']) })
+    open({ stop: async () => new Blob(['a']), ended: new Promise<Blob>(() => {}) })
   })
 
   it('releases a microphone that opens after the step is left', async () => {
     const user = userEvent.setup()
-    let open: (rec: { stop: () => Promise<Blob> }) => void = () => {}
+    let open: (rec: { stop: () => Promise<Blob>; ended: Promise<Blob> }) => void = () => {}
     recorder.startRecording.mockReturnValue(new Promise((resolve) => (open = resolve)))
     const stop = vi.fn(async () => new Blob(['a']))
     const view = renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
 
     await user.click(screen.getByRole('button', { name: 'Record' }))
     view.unmount()
-    open({ stop })
+    open({ stop, ended: new Promise<Blob>(() => {}) })
     await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce())
   })
 

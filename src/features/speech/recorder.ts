@@ -8,6 +8,8 @@ export function canRecord(): boolean {
 export interface Recording {
   /** Stops (if still running), releases the microphone and gives the audio. */
   stop: () => Promise<Blob>
+  /** The audio once the recording ends, by `stop` or by itself at `maxMs`. */
+  ended: Promise<Blob>
 }
 
 /** Stop keeps recording this long: the last syllable still rings when the learner taps (a cut edge reads as an omitted word). */
@@ -37,6 +39,7 @@ export async function startRecording(maxMs: number): Promise<Recording> {
   await started
   const timer = setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), maxMs)
   return {
+    ended: done,
     stop: () => {
       clearTimeout(timer)
       setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), STOP_TAIL_MS)

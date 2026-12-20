@@ -56,4 +56,15 @@ describe('startRecording', () => {
     expect(FakeRecorder.last.stopCalls).toBe(1)
     expect((await blob).size).toBe(1)
   })
+
+  it('says when it stopped by itself at the longest recording', async () => {
+    const pending = startRecording(15_000)
+    await vi.advanceTimersByTimeAsync(0)
+    FakeRecorder.last.onstart?.()
+    const recording = await pending
+    let ended: Blob | undefined
+    void recording.ended.then((b) => (ended = b))
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(ended?.size).toBe(1)
+  })
 })
