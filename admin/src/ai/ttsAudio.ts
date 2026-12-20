@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { CLIPS_PER_CALL, clipKey, withOverride, type Clip, type Overrides, type VoiceSettings } from '../../../supabase/functions/tts/clipKey.ts'
-import { courseLanguage, parseCourseContent } from '../../../src/features/content/course.ts'
+import { parseCourseContent } from '../../../src/features/content/course.ts'
 import { parseGrammarContent } from '../../../src/features/content/grammar.ts'
 import { parseTopicSetContent } from '../../../src/features/content/topicSet.ts'
 import { courseClips, grammarClips, topicSetClips, uniqueClips } from '../../../src/features/tts/clips.ts'
@@ -31,8 +31,7 @@ export const allClips = (contents: readonly ContentClips[]): Clip[] => uniqueCli
 function clipsOf(kind: string, content: unknown): Clip[] {
   if (kind === 'course') {
     const course = parseCourseContent(content)
-    // The voices are Chinese ones: a Korean course is not read until it has its own
-    return course && courseLanguage(course) === 'zh' ? courseClips(course) : []
+    return course ? courseClips(course) : []
   }
   if (kind === 'grammar') {
     const grammar = parseGrammarContent(content)

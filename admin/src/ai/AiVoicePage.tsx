@@ -25,6 +25,9 @@ const VOICE_FIELDS = [
   { key: 'voice_dialogue_female', lang: 'zh', gender: 'female' },
   { key: 'voice_dialogue_male', lang: 'zh', gender: 'male' },
   { key: 'voice_vi', lang: 'vi', gender: null },
+  { key: 'voice_ko', lang: 'ko', gender: null },
+  { key: 'voice_ko_dialogue_female', lang: 'ko', gender: 'female' },
+  { key: 'voice_ko_dialogue_male', lang: 'ko', gender: 'male' },
 ] as const
 
 const errorText = (error: unknown) => (error instanceof TtsError ? t.errors[error.code] : t.errors.provider_error)
@@ -556,7 +559,7 @@ function Voices({ client, form, setForm, hasKey }: { client: SupabaseClient; for
     audio.current?.pause()
     setPlaying(field)
     try {
-      const url = await previewVoice(client, { provider: form.provider, voice, lang, text: lang === 'zh' ? t.sampleZh : t.sampleVi })
+      const url = await previewVoice(client, { provider: form.provider, voice, lang, text: { zh: t.sampleZh, vi: t.sampleVi, ko: t.sampleKo }[lang] })
       const player = new Audio(url)
       audio.current = player
       const done = () => (URL.revokeObjectURL(url), setPlaying((p) => (p === field ? null : p)))
