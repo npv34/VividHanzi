@@ -21,6 +21,11 @@ const plan = (rowId: string, n: number, tooLong: string[] = [], where = ''): Row
 const ok = (id: string): ReviewResult => ({ id, ok: true, issues: [] })
 
 describe('planRow', () => {
+  it('sends a Korean lesson its vocabulary to review', () => {
+    const korean = row('k1', 'course', { title: vi_('K'), description: vi_(''), level: null, language: 'ko', chapters: [{ id: 'ch', title: vi_('C'), lessons: [{ id: 'a', title: vi_('Chào'), words: [], vocab: [{ text: '사과', meaning: vi_('quả táo') }], grammar: [], dialogue: null, questions: [], sentences: [] }] }] })
+    expect(planRow(korean).units.some((u) => u.content.includes('"vocab":[{"word":"사과","meaning":"quả táo"}]'))).toBe(true)
+  })
+
   it('reviews Korean courses, each unit marked Korean, and never packs two languages in one call', () => {
     const korean = course([lesson('a', 'Chào', 1)])
     const ko = planRow({ ...korean, id: 'k1', draft: { ...(korean.draft as object), language: 'ko' } })

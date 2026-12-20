@@ -35,7 +35,7 @@ export function parseContentReviewRequest(body: unknown): { ok: true; kind: 'con
   let total = 0
   for (const raw of units) {
     const { id, kind, content, language } = (raw ?? {}) as Record<string, unknown>
-    if (language !== undefined && language !== 'ko') return bad
+    if (language !== undefined && language !== 'zh' && language !== 'ko') return bad
     // One prompt per call: a call is all Chinese or all Korean
     if (out.length > 0 && (out[0]!.language ?? 'zh') !== (language ?? 'zh')) return bad
     if (typeof id !== 'string' || id === '' || id.length > ID_MAX || out.some((u) => u.id === id)) return bad

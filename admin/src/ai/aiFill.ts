@@ -200,8 +200,12 @@ export function courseBlanks(course: CourseContent, hanziOf: (id: StudyItemId) =
       if (zh && zh.length <= LIMITS.zh && isBlank(lesson.meanings?.[id]?.vi)) items.push({ id: `L${lesson.id}:w:${id}`, zh })
     }
     // A Korean lesson's own vocabulary
+    // An empty row (being typed) is not sent, and a word twice (배 the pear, 배 the boat) once: the function refuses both
+    const asked = new Set<string>()
     for (const word of lesson.vocab ?? []) {
-      if (word.text.length <= LIMITS.zh && isBlank(word.meaning.vi)) items.push({ id: `L${lesson.id}:v:${word.text}`, zh: word.text, word: true })
+      if (word.text.trim() === '' || asked.has(word.text) || word.text.length > LIMITS.zh || !isBlank(word.meaning.vi)) continue
+      asked.add(word.text)
+      items.push({ id: `L${lesson.id}:v:${word.text}`, zh: word.text, word: true })
     }
     lesson.sentences.forEach((sentence, i) => {
       const zh = sentenceText(sentence.words)

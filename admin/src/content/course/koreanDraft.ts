@@ -23,7 +23,9 @@ function wordOf(text: string, vocab: readonly LessonWord[]): ReadingContentWord 
 /** One line of Korean → words split on spaces, each linked to its vocabulary word, for the teacher to correct. */
 export function draftKoreanSentence(line: string, vocab: readonly LessonWord[]): ReadingContentSentence {
   const words: ReadingContentWord[] = []
-  for (const chunk of line.trim().split(/\s+/u).filter(Boolean)) {
+  for (const [i, chunk] of line.trim().split(/\s+/u).filter(Boolean).entries()) {
+    // Korean is written with spaces: kept as a word of its own, so the sentence joins back as written
+    if (i > 0) words.push({ text: ' ' })
     const [, before = '', core = '', after = ''] = CHUNK.exec(chunk) ?? []
     if (before) words.push({ text: before })
     if (core) words.push(wordOf(core, vocab))

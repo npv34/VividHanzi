@@ -360,7 +360,9 @@ describe('LessonEditor, Korean course', () => {
     expect(screen.getByLabelText('Từ gốc')).toHaveValue('사과')
     expect(screen.queryByLabelText('Pinyin')).not.toBeInTheDocument()
     const l = await saved(user, fake)
-    expect(l.sentences[0].words).toEqual([{ text: '사과를', base: '사과' }, { text: '먹어요' }, { text: '.' }])
+    expect(l.sentences[0].words).toEqual([{ text: '사과를', base: '사과' }, { text: ' ' }, { text: '먹어요' }, { text: '.' }])
+    // The space is kept but is no word button
+    expect(within(screen.getAllByRole('group', { name: 'Các từ' })[0]!).getAllByRole('button').map((b) => b.textContent)).toEqual(['사과를', '먹어요', '.'])
   })
 
   it('links sentence words to a vocabulary word added later', async () => {

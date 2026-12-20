@@ -113,6 +113,8 @@ function lessonPieces(l: LessonContent, where: string): Piece[] {
   const rest = {
     title: l.title.vi,
     words: l.words.map((id) => ({ zh: bare(id), meaning: l.meanings?.[id]?.vi ?? '' })),
+    // A Korean lesson's own vocabulary (its "words" are empty)
+    ...(l.vocab && l.vocab.length > 0 && { vocab: l.vocab.map((w) => ({ word: w.text, meaning: w.meaning.vi })) }),
     sentences: l.sentences.map(lessonSentence),
   }
   const questions = l.questions.map(question)
@@ -121,7 +123,7 @@ function lessonPieces(l: LessonContent, where: string): Piece[] {
   const whole = JSON.stringify({ ...rest, questions, dialogue, lecture })
   if (whole.length <= UNIT_MAX_CHARS) return [{ where, content: whole }]
   if (lecture) {
-    const others = l.words.length > 0 || l.sentences.length > 0 || l.questions.length > 0 || l.dialogue !== null
+    const others = l.words.length > 0 || (l.vocab?.length ?? 0) > 0 || l.sentences.length > 0 || l.questions.length > 0 || l.dialogue !== null
     return [
       ...(others ? lessonPieces({ ...l, lecture: undefined }, where) : []),
       ...paragraphRuns(lecture, (run) => ({ title: l.title.vi, lecture: run }), 'Khối').map((p) => ({ ...p, where: `${text.aiReview.lectureOf(where)} · ${p.where}` })),

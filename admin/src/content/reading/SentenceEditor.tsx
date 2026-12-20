@@ -67,6 +67,8 @@ export function SentenceEditor({
       <legend className="px-1 font-medium">{label}</legend>
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label={text.reading.sentence.words}>
         {sentence.words.map((current, index) => {
+          // A Korean space is kept as a word but is nothing to edit
+          if (current.text.trim() === '') return null
           const problem = !bases && wordPinyinProblem(current) !== null
           return (
             <Button

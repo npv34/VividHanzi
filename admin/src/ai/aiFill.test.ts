@@ -200,10 +200,19 @@ describe('courses', () => {
       chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [{ id: 'k1', title: { vi: 'B' }, words: [], vocab: [{ text: '사과', meaning: { vi: '' } }, { text: '배', meaning: { vi: 'lê' } }], grammar: [], sentences: [{ words: [{ text: '사과를' }, { text: '먹어요' }], translation: { vi: '' } }], dialogue: null, questions: [] }] }],
     }
     const blanks = courseBlanks(korean, hanziOf)
-    expect(blanks).toEqual([{ id: 'Lk1:v:사과', zh: '사과', word: true }, { id: 'Lk1:s0', zh: '사과를먹어요' }])
+    expect(blanks).toEqual([{ id: 'Lk1:v:사과', zh: '사과', word: true }, { id: 'Lk1:s0', zh: '사과를먹어요' }]) // a sentence drafted before spaces were kept
     const { content, filled } = applyCourseFill(korean, [{ id: 'Lk1:v:사과', vi: 'quả táo' }, { id: 'Lk1:v:배', vi: 'ghi đè' }])
     expect(filled).toBe(1)
     expect(content.chapters[0]!.lessons[0]!.vocab).toEqual([{ text: '사과', meaning: { vi: 'quả táo' } }, { text: '배', meaning: { vi: 'lê' } }])
+  })
+
+  it('sends no empty vocabulary row and each Korean word once, and keeps the spaces of a Korean sentence', () => {
+    const korean = {
+      ...course(),
+      language: 'ko' as const,
+      chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [{ id: 'k1', title: { vi: 'B' }, words: [], vocab: [{ text: '', meaning: { vi: '' } }, { text: '배', meaning: { vi: '' } }, { text: '배', meaning: { vi: '' } }], grammar: [], sentences: [{ words: [{ text: '저는' }, { text: ' ' }, { text: '학생이에요' }, { text: '.' }], translation: { vi: '' } }], dialogue: null, questions: [] }] }],
+    }
+    expect(courseBlanks(korean, hanziOf)).toEqual([{ id: 'Lk1:v:배', zh: '배', word: true }, { id: 'Lk1:s0', zh: '저는 학생이에요.' }])
   })
 
   it('lists blank meanings, translations and dialogue blanks, skipping filled and unknown words', () => {
