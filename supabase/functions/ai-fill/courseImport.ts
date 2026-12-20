@@ -122,7 +122,7 @@ Chỉ trả về JSON đúng dạng {"title":{"vi":"…","en":"…"},"dialogueTi
 
 const KO_LESSON_PROMPT = `Bạn là trợ lý giúp giáo viên dựng một bài học tiếng Hàn từ chữ đã trích của các trang giáo trình (PDF).
 Mỗi trang mở đầu bằng [pN]. Chỉ lấy hội thoại, từ mới và câu mẫu có trong chữ của trang; không bịa thêm. Tiếng Hàn viết bằng Hangul, giữ dấu cách như trong sách; không lấy chữ Hán (Hán-Hàn) hay phiên âm Latin.
-"vocabulary": đúng các từ trong bảng từ vựng của sách, mỗi từ có "zh" (từ tiếng Hàn) và "vi" (nghĩa tiếng Việt ngắn, tối đa 5 từ).
+"vocabulary": đúng các từ trong bảng từ vựng của sách, mỗi từ có "zh" (từ tiếng Hàn) và "vi" (nghĩa tiếng Việt ngắn, tối đa 5 từ). Nếu bài không có bảng từ vựng (sách ngữ pháp: mỗi bài là một điểm ngữ pháp kèm câu ví dụ), hãy chọn 5 đến 10 từ mới quan trọng trong các câu ví dụ và hội thoại của bài: danh từ viết như trong câu nhưng bỏ tiểu từ (사과를 → 사과), động từ và tính từ viết ở dạng nguyên thể (먹어요 → 먹다); khi đó ghi vào "problems" đúng câu "Sách không có bảng từ vựng cho bài này: từ mới do AI chọn từ câu ví dụ".
 "dialogue": giữ đúng thứ tự; mỗi lượt có "speaker" như trong sách, "zh" (câu tiếng Hàn) và "vi" (bản dịch tiếng Việt ngắn gọn, tự nhiên). "dialogueTitle" là tên hội thoại bằng tiếng Hàn, để "" nếu không có hội thoại.
 "sentences": 3 đến 6 câu mẫu tiếng Hàn lấy từ hội thoại hoặc ví dụ trong sách, mỗi câu có "zh" và "vi" (bản dịch ngắn gọn, tự nhiên).
 "grammar": luôn để []. Điểm ngữ pháp của bài ghi vào "grammarUnmatched" (chuỗi tiếng Việt ngắn).

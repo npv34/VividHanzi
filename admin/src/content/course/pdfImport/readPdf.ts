@@ -20,7 +20,7 @@ export async function readPdf(file: File): Promise<PdfBook> {
       const { items } = await (await pdf.getPage(n)).getTextContent()
       const texts: TextItem[] = []
       for (const it of items) {
-        if ('str' in it) texts.push({ str: it.str, x: it.transform[4], y: it.transform[5], hasEOL: it.hasEOL })
+        if ('str' in it) texts.push({ str: it.str, x: it.transform[4], y: it.transform[5], hasEOL: it.hasEOL, width: it.width })
       }
       pages.push(linesFromItems(texts))
     }

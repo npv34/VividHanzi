@@ -4,6 +4,17 @@ import { buildDigest, cleanPages, flattenOutline, linesFromItems, plainHan, text
 const item = (str: string, x: number, y: number) => ({ str, x, y, hasEOL: false })
 
 describe('linesFromItems', () => {
+  it('joins the Hangul syllables of a word that a PDF lays out one by one, and keeps the spaces between words', () => {
+    // From a textbook: each syllable is its own item, 13 wide; inside a word the next starts before the last ends
+    const syllable = (str: string, x: number) => ({ str, x, y: 100, hasEOL: false, width: 13 })
+    const row = [{ str: '- 수박보다', x: 97, y: 100, hasEOL: false, width: 67 }, syllable('사', 167), syllable('과', 177), syllable('를', 187), syllable('많', 200), syllable('이', 210), syllable('먹', 224), syllable('어', 234), syllable('요', 244), { str: ': Ăn nhiều táo', x: 254, y: 100, hasEOL: false, width: 100 }]
+    expect(linesFromItems(row)).toEqual(['- 수박보다 사과를 많이 먹어요 : Ăn nhiều táo'])
+  })
+  it('keeps the old spacing for Chinese', () => {
+    const han = (str: string, x: number) => ({ str, x, y: 100, hasEOL: false, width: 13 })
+    expect(linesFromItems([han('你', 0), han('好', 10)])).toEqual(['你 好'])
+  })
+
   it('joins same-y items by x and puts higher y first', () => {
     expect(linesFromItems([item('world', 50, 100), item('low', 0, 50), item('hello', 0, 101)])).toEqual(['hello world', 'low'])
   })

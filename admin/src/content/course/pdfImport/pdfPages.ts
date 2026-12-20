@@ -1,5 +1,6 @@
 export type PdfBook = { fileName: string; title: string; author: string; pages: string[][]; bookmarks: { title: string; page: number }[] }
-export type TextItem = { str: string; x: number; y: number; hasEOL: boolean }
+/** `width`: how wide the item is drawn (pdf.js gives it); lets Korean syllables laid out one by one join up. */
+export type TextItem = { str: string; x: number; y: number; hasEOL: boolean; width?: number }
 
 export const DIGEST_LIMIT = 38000
 
@@ -20,8 +21,27 @@ export function linesFromItems(items: TextItem[]): string[] {
   }
   return rows
     .sort((a, b) => b.y - a.y)
-    .map((r) => r.parts.sort((a, b) => a.x - b.x).map((p) => plainHan(p.str)).join(' ').trim())
+    .map((r) => joinParts(r.parts.sort((a, b) => a.x - b.x)))
     .filter(Boolean)
+}
+
+const HANGUL_END = /\p{Script=Hangul}$/u
+const HANGUL_START = /^\p{Script=Hangul}/u
+
+/**
+ * The items of a line, apart by spaces; but two Hangul pieces drawn overlapping (a word whose syllables the PDF
+ * lays out one by one, each starting before the last ends) are one word. A Korean line's runs of spaces become one.
+ */
+function joinParts(parts: TextItem[]): string {
+  let line = ''
+  parts.forEach((part, i) => {
+    const text = plainHan(part.str)
+    const before = parts[i - 1]
+    const overlaps = before?.width !== undefined && part.x < before.x + before.width * 0.9
+    const sameWord = overlaps && HANGUL_END.test(before!.str) && HANGUL_START.test(part.str)
+    line += i === 0 ? text : sameWord ? text : ` ${text}`
+  })
+  return (/\p{Script=Hangul}/u.test(line) ? line.replace(/\s+/g, ' ') : line).trim()
 }
 
 const PAGE_NUMBER = /^\s*(\d{1,4}|page\s+\d+|-\s*\d+\s*-)\s*$/i
