@@ -63,6 +63,11 @@ describe('Korean courses for learners', () => {
     expect(loadSettings(storage).studyLanguage).toBe('ko')
   })
 
+  it('Home invites to start Korean, not Chinese', async () => {
+    open('/', 'ko')
+    expect(await screen.findByRole('heading', { name: 'Start learning Korean' })).toBeInTheDocument()
+  })
+
   it('teaches the lesson vocabulary with its meaning', async () => {
     open('/courses/han1/lessons/k1~v1', 'ko')
     expect((await screen.findAllByText('사과')).length).toBeGreaterThan(0)

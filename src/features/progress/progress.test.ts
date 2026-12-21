@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyHskLevel,
+  countHskLevelChanges,
   createEmptyProgress,
   getDisplayStatus,
   getItemStatus,
@@ -306,17 +307,30 @@ describe('applyHskLevel', () => {
     expect(progress.items).toEqual({})
   })
 
-  it('when lowering the level, answered items are kept and basic ones are reviewed now and then again', () => {
+  it('when lowering the level, answered items are kept and basic ones get their own level and date back', () => {
     let progress = recordAnswer(createEmptyProgress(), 'word:你好', true, now)
+    const own = progress.items['word:你好']
     progress = applyHskLevel(progress, items, 3, now)
     progress = recordAnswer(progress, 'word:经常', true, now)
     progress = applyHskLevel(progress, items, null, now)
 
-    expect(progress.items['word:你好']?.basic).toBeUndefined()
-    expect(getItemStatus(progress.items['word:你好'])).toBe('mastered')
-    expect(isDue(progress.items['word:你好'], in30Days)).toBe(true)
+    expect(progress.items['word:你好']).toEqual(own)
     expect(progress.items['word:经常']).toMatchObject({ timesCorrect: 1 })
     expect(progress.items['word:认识']).toBeUndefined()
+  })
+
+  it('a basic item saved before its own level was kept goes on as mastered', () => {
+    const { beforeBasic: _, ...old } = applyHskLevel(recordAnswer(createEmptyProgress(), 'word:你好', true, now), items, 3, now).items['word:你好']!
+    const lowered = applyHskLevel({ ...createEmptyProgress(), items: { 'word:你好': old } }, items, null, now)
+    expect(lowered.items['word:你好']).toMatchObject({ masteryLevel: 5, nextReviewAt: in30Days.toISOString() })
+  })
+
+  it('counts what a level would change', () => {
+    const studied = recordAnswer(createEmptyProgress(), 'word:你好', true, now)
+    expect(countHskLevelChanges(studied, items, 3, now)).toEqual({ known: 2, basic: 1, basicStudied: 1, again: 0, removed: 0 })
+    const applied = applyHskLevel(studied, items, 3, now)
+    expect(countHskLevelChanges(applied, items, null, now)).toEqual({ known: 0, basic: 0, basicStudied: 0, again: 1, removed: 2 })
+    expect(countHskLevelChanges(applied, items, 3, now)).toEqual({ known: 0, basic: 0, basicStudied: 0, again: 0, removed: 0 })
   })
 
   it("doesn't remove items marked as already mastered in Learn", () => {

@@ -17,6 +17,7 @@ import { getSetPath } from '../features/studySets/setPaths.ts'
 import { SetProgressBar } from '../features/studySets/components/SetProgressBar.tsx'
 import { getSetProgress } from '../features/studySets/setProgress.ts'
 import { getStudySet } from '../features/studySets/studySets.ts'
+import { useLanguagePack } from '../languages/LanguagePackContext.ts'
 import { formatDate, formatPercent, t } from '../i18n/index.ts'
 
 /**
@@ -27,6 +28,7 @@ import { formatDate, formatPercent, t } from '../i18n/index.ts'
 export function ProfilePage() {
   const { progress } = useProgress()
   const account = useAccount()
+  const hsk = useLanguagePack().features.has('hskStats')
   const { myStudies } = useMyStudies()
   const studySets = useStudySets()
   const now = new Date()
@@ -47,78 +49,88 @@ export function ProfilePage() {
             {t('profile.overall')}
           </h2>
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard
-              label={t('profile.charactersMastered')}
-              value={summarizeCharacters(hskCharacterItems, hskWordItems, progress, now).mastered}
-              detail={t('stats.studiedOf', { total: hskCharacterItems.length })}
-            />
-            <StatCard
-              label={t('profile.wordsMastered')}
-              value={summarizeItems(hskWordItems, progress, now).mastered}
-              detail={t('stats.studiedOf', { total: hskWordItems.length })}
-            />
+            {hsk && (
+              <>
+                <StatCard
+                  label={t('profile.charactersMastered')}
+                  value={summarizeCharacters(hskCharacterItems, hskWordItems, progress, now).mastered}
+                  detail={t('stats.studiedOf', { total: hskCharacterItems.length })}
+                />
+                <StatCard
+                  label={t('profile.wordsMastered')}
+                  value={summarizeItems(hskWordItems, progress, now).mastered}
+                  detail={t('stats.studiedOf', { total: hskWordItems.length })}
+                />
+              </>
+            )}
             <StatCard label={t('profile.reviews')} value={getAnswerTotals(progress.activity).answers} />
             <StatCard label={t('stats.streak')} value={getCurrentStreak(progress.activity, now)} />
           </dl>
-          <p className="mt-3 text-sm text-ink-muted">
-            {t('profile.overallDetail', {
-              percent: formatPercent(overall.total > 0 ? overall.mastered / overall.total : 0),
-              studied: overall.studied,
-              total: overall.total,
-            })}
-          </p>
+          {hsk && (
+            <p className="mt-3 text-sm text-ink-muted">
+              {t('profile.overallDetail', {
+                percent: formatPercent(overall.total > 0 ? overall.mastered / overall.total : 0),
+                studied: overall.studied,
+                total: overall.total,
+              })}
+            </p>
+          )}
         </section>
 
         <AccountCard />
 
         <ClassesCard />
 
-        <HskLevelCard />
+        {/* HSK levels and sets are Chinese */}
+        {hsk && (
+          <>
+            <HskLevelCard />
 
-        <Card>
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold">{t('profile.studying')}</h2>
-            <Link to="/study" className="text-accent-strong underline underline-offset-2">
-              {t('profile.manageSets')}
-            </Link>
-          </div>
-          {studyingSets.length === 0 ? (
-            <div className="flex flex-col items-start gap-3">
-              <p className="text-ink-muted">{t('myStudies.empty')}</p>
-              <ButtonLink to="/study/hsk">{t('myStudies.browseHsk')}</ButtonLink>
-            </div>
-          ) : (
-            <ul className="flex flex-col gap-4">
-              {studyingSets.map((set) => (
-                <li key={set.id} className="flex flex-col gap-1.5">
-                  <Link to={getSetPath(set)} className="font-medium hover:text-accent-strong hover:underline">
-                    {set.name}
-                  </Link>
-                  <SetProgressBar name={set.name} progress={getSetProgress(set, progress, now)} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+            <Card>
+              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-lg font-semibold">{t('profile.studying')}</h2>
+                <Link to="/study" className="text-accent-strong underline underline-offset-2">
+                  {t('profile.manageSets')}
+                </Link>
+              </div>
+              {studyingSets.length === 0 ? (
+                <div className="flex flex-col items-start gap-3">
+                  <p className="text-ink-muted">{t('myStudies.empty')}</p>
+                  <ButtonLink to="/study/hsk">{t('myStudies.browseHsk')}</ButtonLink>
+                </div>
+              ) : (
+                <ul className="flex flex-col gap-4">
+                  {studyingSets.map((set) => (
+                    <li key={set.id} className="flex flex-col gap-1.5">
+                      <Link to={getSetPath(set)} className="font-medium hover:text-accent-strong hover:underline">
+                        {set.name}
+                      </Link>
+                      <SetProgressBar name={set.name} progress={getSetProgress(set, progress, now)} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
 
-        <Card>
-          <h2 className="mb-3 text-lg font-semibold">{t('profile.recent')}</h2>
-          {recent.length === 0 ? (
-            <p className="text-ink-muted">{t('profile.noRecent')}</p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {recent.map(({ set, studiedAt }) => (
-                <li key={set.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-                  <Link to={getSetPath(set)} className="font-medium hover:text-accent-strong hover:underline">
-                    {set.name}
-                  </Link>
-                  <span className="text-sm text-ink-muted">{formatDate(new Date(studiedAt))}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
+            <Card>
+              <h2 className="mb-3 text-lg font-semibold">{t('profile.recent')}</h2>
+              {recent.length === 0 ? (
+                <p className="text-ink-muted">{t('profile.noRecent')}</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {recent.map(({ set, studiedAt }) => (
+                    <li key={set.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                      <Link to={getSetPath(set)} className="font-medium hover:text-accent-strong hover:underline">
+                        {set.name}
+                      </Link>
+                      <span className="text-sm text-ink-muted">{formatDate(new Date(studiedAt))}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </>
+        )}
 
         <div className="flex flex-wrap gap-2">
           <ButtonLink to="/settings" variant="secondary">

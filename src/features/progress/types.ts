@@ -19,6 +19,8 @@ export interface ItemProgress {
    * loses the flag and returns to normal spaced repetition.
    */
   basic?: true
+  /** On a basic record that was already being studied: its own schedule, put back when it is no longer basic. */
+  beforeBasic?: Pick<ItemProgress, 'masteryLevel' | 'nextReviewAt'>
   /**
    * The record was created by applyHskLevel and has never been answered: if
    * the user lowers their level, it is deleted and the item becomes new again.

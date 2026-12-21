@@ -66,7 +66,7 @@ describe('EntryDetails for a character', () => {
 
     const link = screen.getByRole('link', { name: /柠檬/ })
     expect(link).toHaveTextContent('柠檬檸檬níng ménglemonHSK 1')
-    expect(link).toHaveAttribute('href', '/vocabulary/%E6%9F%A0%E6%AA%AC')
+    expect(link).toHaveAttribute('href', '/vocabulary/%E6%9F%A0%E6%AA%AC/')
   })
 
   it('links the components that are in the dictionary', () => {
@@ -75,7 +75,7 @@ describe('EntryDetails for a character', () => {
 
     expect(within(fact('Components')).getByRole('link', { name: /好/ })).toHaveAttribute(
       'href',
-      '/characters/%E5%A5%BD',
+      '/characters/%E5%A5%BD/',
     )
   })
 
@@ -160,10 +160,10 @@ describe('EntryDetails for a character', () => {
 
     // The app's dictionary is HSK 1-4 plus the (empty, in tests) full dictionary: 柠檬 isn't in it
     const word = await screen.findByRole('link', { name: '很' })
-    expect(word).toHaveAttribute('href', '/vocabulary/%E5%BE%88')
+    expect(word).toHaveAttribute('href', '/vocabulary/%E5%BE%88/')
     // Only the pinyin is underlined, word by word, colored by tone; it's a second, hidden link
     const pinyin = screen.getByText('hěn').closest('a')!
-    expect(pinyin).toHaveAttribute('href', '/vocabulary/%E5%BE%88')
+    expect(pinyin).toHaveAttribute('href', '/vocabulary/%E5%BE%88/')
     expect(pinyin).toHaveClass('underline')
     expect(pinyin).toHaveAttribute('aria-hidden', 'true')
     expect(word).not.toHaveClass('underline')

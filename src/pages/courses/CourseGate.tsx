@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
+import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { Loading } from '../../components/ui/Loading.tsx'
 import { courseLanguage, type CourseContent } from '../../features/content/course.ts'
 import { useStudyLanguage } from '../../languages/studyLanguage.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { LockedCourse } from '../../features/courses/components/LockedCourse.tsx'
 import { useCourseLocks } from '../../features/courses/courseLock.ts'
+import { placementChunks } from '../../features/courses/path.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { useSettings } from '../../features/settings/settingsContext.ts'
 import { t } from '../../i18n/index.ts'
@@ -15,7 +17,7 @@ import { NotFoundPage } from '../NotFoundPage.tsx'
 const WAIT_MS = 10_000
 
 /** Renders `children` for the course in the URL; locked, loading or not found otherwise. Once shown they stay: a lock never interrupts a lesson. */
-export function CourseGate({ children, loading = <Loading label={t('lesson.loading')} shape="lesson" /> }: { children: (slug: string, course: CourseContent) => ReactNode; loading?: ReactNode }) {
+export function CourseGate({ children, loading = <Loading label={t('lesson.loading')} shape="lesson" />, evenLocked = false }: { /** The placement test: it is how someone who knows the basics opens a locked course. */ evenLocked?: boolean; children: (slug: string, course: CourseContent) => ReactNode; loading?: ReactNode }) {
   const { courseSlug = '' } = useParams()
   const { courses, status } = usePublishedCourses({ anyLanguage: true })
   const { lockOf, isLoading } = useCourseLocks()
@@ -25,7 +27,7 @@ export function CourseGate({ children, loading = <Loading label={t('lesson.loadi
   const first = lockOf(courseSlug)
   const waiting = isLoading(courseSlug)
   const [openedSlug, setOpenedSlug] = useState<string | null>(null)
-  const open = openedSlug === courseSlug || (!first && !waiting)
+  const open = evenLocked || openedSlug === courseSlug || (!first && !waiting)
   if (course && open && openedSlug !== courseSlug) setOpenedSlug(courseSlug)
   // A course of the other language, opened by link: study that language, so Home and the lists follow.
   // Not for a locked or retired one: the learner is only looking
@@ -47,6 +49,11 @@ export function CourseGate({ children, loading = <Loading label={t('lesson.loadi
         <title>{`${title} · ${t('app.name')}`}</title>
         <h1 className="text-2xl font-semibold">{title}</h1>
         <LockedCourse first={first} />
+        {!course.intro && placementChunks(course).length > 0 && (
+          <ButtonLink variant="secondary" to={`/courses/${courseSlug}/placement`} className="self-start">
+            {t('courses.placement')}
+          </ButtonLink>
+        )}
       </div>
     )
   }

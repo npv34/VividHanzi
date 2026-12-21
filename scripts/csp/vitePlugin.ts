@@ -45,7 +45,8 @@ function cspPolicy({ supabase, connectHosts, scriptHashes }: { supabase: string;
     ["script-src 'self' 'wasm-unsafe-eval'", ...scriptHashes].join(' '),
     ["connect-src 'self'", ...s, ...connectHosts].join(' '),
     "img-src 'self' data: blob:",
-    ["media-src 'self' blob:", ...s].join(' '),
+    // data: is the blank sound that unlocks audio on the first tap (features/speech/clipPlayer.ts)
+    ["media-src 'self' blob: data:", ...s].join(' '),
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
     "base-uri 'self'",

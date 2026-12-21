@@ -181,8 +181,9 @@ returns `false`), even if it was already being studied. A basic item only shows 
 voluntary review, last; if it is answered wrong, it loses the mark. What the
 level creates carries the `fromLevel` mark until it is answered: when lowering the level, those
 records are deleted and the item becomes new again. What had already been
-studied is kept; if it was basic, it loses the mark and goes back to being reviewed as
-mastered. The filters live in
+studied is kept; if it was basic, it loses the mark and gets back the level and review
+date it had before (`beforeBasic`). The Profile card shows what will change
+(`countHskLevelChanges`) and asks before saving; Undo applies the previous level. The filters live in
 `studySets/sessionItems.ts` (`getLearnableItems`, `getReviewItems`,
 `getSetSessionCounts`); no page filters on its own.
 

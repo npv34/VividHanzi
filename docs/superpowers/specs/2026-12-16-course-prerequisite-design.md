@@ -35,3 +35,5 @@ Ngày: 2026-12-16 · Trạng thái: chủ dự án đã duyệt (16/12)
 **Các cách khác đã cân nhắc:** bài kiểm tra để vượt cả khoá (cần bài kiểm tra mới, xếp lớp hiện chỉ hỏi khoảng 15 câu); không có ngoại lệ nào (người đã có trình độ bị giữ lại).
 
 **Không làm:** nhiều khoá trước, chặn ở máy chủ (đây là lộ trình học, không phải bảo mật), nút sang khoá kế tiếp khi học xong.
+
+**Sửa 21/12 (chủ dự án duyệt):** riêng bài **xếp lớp** mở được dù khoá đang bị khoá, vì nếu không, người đã biết tiếng không có đường vào. Trang chủ và màn khoá có nút tới bài này. Qua được ít nhất một chương thì khoá mở; không qua chương nào thì khoá vẫn khoá và app chỉ tới khoá cần học trước.

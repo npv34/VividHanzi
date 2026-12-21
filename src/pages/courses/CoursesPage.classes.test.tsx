@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,7 @@ import type { MyClass } from '../../features/classes/classesApi.ts'
 import { useMyClasses } from '../../features/classes/useMyClasses.ts'
 import { ContinueCard } from '../../features/courses/components/ContinueCard.tsx'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
-import { saveCourseProgress } from '../../features/courses/progress.ts'
+import { loadCourseProgress, saveCourseProgress } from '../../features/courses/progress.ts'
 import { saveSyncState } from '../../features/sync/syncState.ts'
 import { markCheckInShown } from '../../features/progress/checkIn.ts'
 import { emptyReading } from '../../features/content/reading.ts'
@@ -138,7 +138,7 @@ describe('a course that needs another one first', () => {
     expect(screen.getByRole('link', { name: 'Go to Khoá HSK 1' })).toHaveAttribute('href', '/courses/hsk1')
   })
 
-  it.each(['/courses/school', '/courses/school/lessons/l1', '/courses/school/lessons/l1~d', '/courses/school/placement', '/courses/school/lessons/l1/test'])('is locked at %s too', async (path) => {
+  it.each(['/courses/school', '/courses/school/lessons/l1', '/courses/school/lessons/l1~d', '/courses/school/lessons/l1/test'])('is locked at %s too', async (path) => {
     open(path)
     expect(await screen.findByText(reason)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Khoá Trường' })).toBeInTheDocument()
@@ -172,14 +172,50 @@ describe('a course that needs another one first', () => {
     expect(await screen.findByText('Chương')).toBeInTheDocument()
   })
 
-  it('Home does not offer placement for a locked course', async () => {
+  const questions = Array.from({ length: 6 }, () => ({ prompt: { vi: 'Hỏi' }, options: [{ vi: 'Đúng' }, { vi: 'Sai' }], answer: 0 }))
+  const withQuestions = (c: ReturnType<typeof course>) => ({ ...c, chapters: c.chapters.map((ch) => ({ ...ch, lessons: ch.lessons.map((l) => ({ ...l, questions })) })) })
+  const quizFetch = createFakeFetch([
+    [/select=content_id,kind/, jsonResponse([{ content_id: 'k1', kind: 'course', slug: 'hsk1', version: 1 }, { content_id: 'k2', kind: 'course', slug: 'school', version: 1 }])],
+    [/select=content_id,data/, jsonResponse([{ content_id: 'k1', data: course('Khoá HSK 1', 1) }, { content_id: 'k2', data: { ...withQuestions(course('Khoá Trường', 2)), requires: 'hsk1' } }])],
+  ]).fetch
+  const openPlacement = (storage = memoryStorage()) => renderWithProviders(<AppRoutes />, { path: '/courses/school/placement', storage, contentConfig: config, fetchFn: quizFetch })
+
+  it('the placement test opens although the course is locked, and the lock screen leads to it', async () => {
+    const first = open('/courses/school')
+    expect(await screen.findByRole('link', { name: 'Placement test' })).toHaveAttribute('href', '/courses/school/placement')
+    first.unmount()
+    openPlacement()
+    expect(await screen.findByRole('button', { name: 'Đúng' })).toBeInTheDocument()
+    expect(screen.queryByText(reason)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['Đúng', true],
+    ['Sai', false],
+  ])('answering %s in placement: opens the course %s', async (option, opens) => {
+    const user = userEvent.setup()
+    const storage = memoryStorage()
+    openPlacement(storage)
+    const end = () => screen.queryByRole('link', { name: opens ? 'Start learning' : 'Go to Khoá HSK 1' })
+    for (let i = 0; i < 40 && !end(); i++) {
+      const choice = await waitFor(() => screen.queryByRole('button', { name: option }) ?? screen.queryByRole('button', { name: 'Continue' }) ?? end()!)
+      if (end()) break
+      await user.click(choice)
+      const check = screen.queryByRole('button', { name: 'Check' })
+      if (check) await user.click(check)
+    }
+    expect(end()).toBeInTheDocument()
+    expect(Object.keys(loadCourseProgress(storage).school!.lessons).length > 0).toBe(opens)
+  })
+
+  it('Home offers placement for a locked course', async () => {
     const introFirst = createFakeFetch([
       [/select=content_id,kind/, jsonResponse([{ content_id: 'k1', kind: 'course', slug: 'nhap-mon', version: 1 }, { content_id: 'k2', kind: 'course', slug: 'school', version: 1 }])],
       [/select=content_id,data/, jsonResponse([{ content_id: 'k1', data: { ...course('Nhập môn', 1), intro: true } }, { content_id: 'k2', data: { ...course('Khoá Trường', 2), requires: 'nhap-mon' } }])],
     ]).fetch
     renderWithProviders(<CourseToday />, { contentConfig: config, fetchFn: introFirst })
     expect(await screen.findByRole('button', { name: 'Start the first lesson' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /placement/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /placement/i })).toHaveAttribute('href', '/courses/school/placement')
   })
 
   it('stays open for whoever is inside when the lock turns on, and locks once they left', async () => {

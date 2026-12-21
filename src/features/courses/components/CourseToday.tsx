@@ -4,6 +4,7 @@ import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { Loading } from '../../../components/ui/Loading.tsx'
 import { t } from '../../../i18n/index.ts'
+import { useLanguagePack } from '../../../languages/LanguagePackContext.ts'
 import { useClassCourses } from '../../classes/useClassCourses.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
@@ -22,6 +23,7 @@ export function CourseToday() {
   const courses = published.filter((c) => isOpen(c.slug))
   const { progress, startCourse } = useCourseProgress()
   const language = useSettings().settings.meaningLanguage
+  const korean = useLanguagePack().code === 'ko'
   const navigate = useNavigate()
   const fromClasses = useClassCourses()
   const active = useActiveCourse(courses, { fallbackToFirst: false })
@@ -35,7 +37,9 @@ export function CourseToday() {
   }
   const learnable = (c: (typeof courses)[number]) => !c.retired && c.course.chapters.some((ch) => ch.lessons.length > 0)
   const lowest = courses.find((c) => learnable(c) && !c.course.intro)
-  // A beginner starts with the intro when there is one; placement stays with the lowest ordinary course
+  // A locked course too: the placement test is how someone who knows the basics opens it
+  const placement = published.find((c) => learnable(c) && !c.course.intro)
+  // A beginner starts with the intro when there is one
   const start = courses.find((c) => learnable(c) && c.course.intro) ?? lowest
   if (!start) return null
   const next = active && continueLesson(active.course, withLegacyParts(active.course, progress[active.slug]))
@@ -46,7 +50,7 @@ export function CourseToday() {
     const lesson = first && start.course.chapters.flatMap(groupParts).find((group) => group.parts.some((part) => part.id === first.id))
     return (
       <section className="rounded-2xl bg-accent p-4 text-on-accent shadow-sm sm:p-6">
-        <h2 className="text-2xl font-semibold">{t('today.start')}</h2>
+        <h2 className="text-2xl font-semibold">{t(korean ? 'today.startKo' : 'today.start')}</h2>
         {lesson && <p className="mt-1 opacity-80">{t('today.firstLesson', { lesson: pickLocalized(lesson.title, language) })}</p>}
         <Button
           variant="secondary"
@@ -58,9 +62,9 @@ export function CourseToday() {
         >
           {t('today.beginner')}
         </Button>
-        {lowest && placementChunks(lowest.course).length > 0 && (
-          <Link to={`/courses/${lowest.slug}/placement`} className="mt-2 flex min-h-11 items-center justify-center text-center underline underline-offset-2">
-            {t('today.placement')}
+        {placement && placementChunks(placement.course).length > 0 && (
+          <Link to={`/courses/${placement.slug}/placement`} className="mt-2 flex min-h-11 items-center justify-center text-center underline underline-offset-2">
+            {t(korean ? 'today.placementKo' : 'today.placement')}
           </Link>
         )}
       </section>

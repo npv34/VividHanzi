@@ -82,8 +82,8 @@ describe('Custom sets', () => {
     expect(screen.getByText('penguin')).toBeInTheDocument()
     const characters = screen.getByRole('heading', { name: 'Characters' }).parentElement!
     expect(within(characters).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/characters/%E4%BC%81',
-      '/characters/%E9%B9%85',
+      '/characters/%E4%BC%81/',
+      '/characters/%E9%B9%85/',
     ])
     expect(screen.queryByText(/^HSK \d/)).not.toBeInTheDocument()
   })

@@ -155,7 +155,7 @@ const LEVEL_SPREAD_DAYS = 30
  *   never reviewed, even if they were already being studied.
  * - When lowering the level, items left above it that were only marked by the
  *   level (`fromLevel`, never answered) become new again. Items that were
- *   basic and already being studied are reviewed now and then again as mastered.
+ *   basic get back the level and review date they had before.
  *
  * Everything else is left alone. Like the other functions, returns a new object.
  */
@@ -176,18 +176,39 @@ export function applyHskLevel(
 
     if (isBasic) {
       if (existing?.basic) continue
-      const base = existing ?? { ...newItem(itemId, now), fromLevel: true as const }
+      const base = existing
+        ? { ...existing, beforeBasic: { masteryLevel: existing.masteryLevel, nextReviewAt: existing.nextReviewAt } }
+        : { ...newItem(itemId, now), fromLevel: true as const }
       updated[itemId] = { ...base, masteryLevel: MAX_MASTERY_LEVEL, basic: true }
     } else if (!isKnown && existing?.fromLevel) {
       delete updated[itemId]
     } else if (existing?.basic) {
-      const { basic: _basic, ...rest } = existing
-      updated[itemId] = { ...rest, ...knownSchedule() }
+      const { basic: _basic, beforeBasic, ...rest } = existing
+      // Records made basic before `beforeBasic` existed have lost their level: mastered, as they show
+      updated[itemId] = { ...rest, ...(beforeBasic ?? knownSchedule()) }
     } else if (isKnown && !existing) {
       updated[itemId] = { ...newItem(itemId, now), ...knownSchedule(), fromLevel: true }
     }
   }
   return { ...progress, items: updated }
+}
+
+/** What applying a level would change, to tell the user before doing it. */
+export function countHskLevelChanges(progress: ProgressData, items: readonly LeveledItem[], userLevel: HskLevel | null, now: Date) {
+  const after = applyHskLevel(progress, items, userLevel, now).items
+  const counts = { known: 0, basic: 0, basicStudied: 0, again: 0, removed: 0 }
+  for (const { itemId } of items) {
+    const was = progress.items[itemId]
+    const is = after[itemId]
+    if (was === is) continue
+    if (!is) counts.removed++
+    else if (is.basic) {
+      counts.basic++
+      if (was && !was.fromLevel) counts.basicStudied++
+    } else if (was) counts.again++
+    else counts.known++
+  }
+  return counts
 }
 
 /** Record with no answers; callers apply their own schedule. */

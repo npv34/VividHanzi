@@ -181,7 +181,7 @@ describe('Lesson page', () => {
     const user = userEvent.setup()
     // dialogue of 3 lines, then its questions: Continue / Đúng and Check until the summary
     for (let i = 0; i < 40 && !screen.queryByRole('button', { name: 'Next part' }); i++) {
-      const b = await screen.findByRole('button', { name: /^(Continue|Đúng|Next part)$/ })
+      const b = await screen.findByRole('button', { name: /^(Continue|Skip the dialogue|Đúng|Next part)$/ })
       if (b.textContent !== 'Next part') await user.click(b)
       if (b.textContent.endsWith('Đúng')) await user.click(screen.getByRole('button', { name: 'Check' }))
     }

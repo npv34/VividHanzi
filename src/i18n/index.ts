@@ -37,8 +37,8 @@ export function t(key: MessageKey, params: Record<string, string | number> = {})
  * Text with a number that changes between singular and plural:
  * tCount(1, 'sets.wordCountOne', 'sets.wordCount') → "1 word"; with 3 → "3 words".
  */
-export function tCount(count: number, one: MessageKey, other: MessageKey): string {
-  return t(count === 1 ? one : other, { count })
+export function tCount(count: number, one: MessageKey, other: MessageKey, params: Record<string, string | number> = {}): string {
+  return t(count === 1 ? one : other, { count, ...params })
 }
 
 /** Percentage in the active language's format: 0.75 → "75%". */
