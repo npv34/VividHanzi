@@ -65,6 +65,7 @@ Gói `zh` **gom lại code đang có, không viết lại**. Bước đầu ch�
 - Từ không còn nằm trong khóa nào: vẫn giữ tiến độ, nhưng không đưa vào hàng ôn tập vì không còn nghĩa để hỏi. *(Quyết định của người viết.)*
 
 ### Ngôn ngữ đang học
+*(Thay bằng `2026-12-21-study-language-flow-design.md`.)*
 - Thêm một cài đặt mới, `studyLanguage`. Cài đặt này được lưu và đồng bộ cùng các cài đặt khác.
 - Rủi ro đã biết: một máy còn chạy bản app cũ, chưa biết `studyLanguage`, sẽ bỏ mất cài đặt này khi đồng bộ, và lần đồng bộ sau học viên bị đưa về ngôn ngữ mặc định. Rủi ro này nhỏ vì service worker sẽ cập nhật app. Khi chuẩn bị plan cần kiểm tra lại cách gộp cài đặt trong `sync/merge.ts`. *(Quyết định của người viết.)*
 - Mặc định là `zh`. Riêng khi tất cả khóa trong lớp của học viên đều là tiếng Hàn thì mặc định là `ko`.

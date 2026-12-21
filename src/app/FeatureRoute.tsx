@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { Navigate } from 'react-router'
 import { useLanguagePack } from '../languages/LanguagePackContext.ts'
 import type { LanguageFeature } from '../languages/index.ts'
+import { OtherLanguageNotice } from '../languages/OtherLanguageNotice.tsx'
 
-/** A page only some languages have: the others go Home. */
+/** A page only some languages have: in the others it says so. */
 export function FeatureRoute({ feature, children }: { feature: LanguageFeature; children: ReactNode }) {
-  return useLanguagePack().features.has(feature) ? children : <Navigate to="/" replace />
+  return useLanguagePack().features.has(feature) ? children : <OtherLanguageNotice kind="feature" />
 }

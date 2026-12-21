@@ -1,16 +1,35 @@
-import { useMemo, type ReactNode } from 'react'
-import { useClassCourses } from '../features/classes/useClassCourses.ts'
+import { useMemo, useState, type ReactNode } from 'react'
+import { courseLanguage } from '../features/content/course.ts'
+import { usePublishedCourses } from '../features/courses/usePublishedCourses.ts'
 import { useSettings } from '../features/settings/settingsContext.ts'
-import { getLanguagePack } from './index.ts'
+import type { KeyValueStorage } from '../lib/storage.ts'
+import { clearAccountLanguageNotice, loadAccountLanguageNotice } from './accountLanguage.ts'
+import { getLanguagePack, LANGUAGE_CODES } from './index.ts'
 import { LanguagePackContext } from './LanguagePackContext.ts'
-import { defaultStudyLanguage, StudyLanguageContext } from './studyLanguage.ts'
+import { StudyLanguageContext, type StudyLanguage } from './studyLanguage.ts'
 
-/** Gives the app the pack of the language being studied: the one chosen, else the classes' one. */
-export function StudyLanguageProvider({ children }: { children: ReactNode }) {
+/** Gives the app the pack of the language being studied. */
+export function StudyLanguageProvider({ children, storage }: { children: ReactNode; storage?: KeyValueStorage }) {
   const { settings, updateSettings } = useSettings()
-  const classCourses = useClassCourses()
-  const code = settings.studyLanguage ?? defaultStudyLanguage(classCourses.map((c) => c.course))
-  const study = useMemo(() => ({ code, set: (next: typeof code) => updateSettings({ studyLanguage: next }) }), [code, updateSettings])
+  const { courses } = usePublishedCourses({ anyLanguage: true })
+  const [accountNotice, setAccountNotice] = useState(() => loadAccountLanguageNotice(storage))
+  const chosen = settings.studyLanguage ?? null
+  const offered = useMemo(() => LANGUAGE_CODES.filter((code) => courses.some((c) => !c.retired && courseLanguage(c.course) === code)), [courses])
+  const code = chosen ?? (offered.length === 1 ? offered[0]! : 'zh')
+  const study = useMemo<StudyLanguage>(
+    () => ({
+      code,
+      chosen,
+      offered,
+      set: (next) => updateSettings({ studyLanguage: next }),
+      accountNotice,
+      clearAccountNotice: () => {
+        clearAccountLanguageNotice(storage)
+        setAccountNotice(null)
+      },
+    }),
+    [code, chosen, offered, updateSettings, accountNotice, storage],
+  )
   return (
     <StudyLanguageContext value={study}>
       <LanguagePackContext value={getLanguagePack(code)}>{children}</LanguagePackContext>

@@ -70,7 +70,7 @@ export interface Settings {
   meaningLanguage: MeaningLanguage
   /** Language of the app's interface texts; changing it reloads the page. */
   uiLanguage: UiLocale
-  /** The language being studied; unset follows the classes (see defaultStudyLanguage). */
+  /** The language being studied; unset until the learner chooses (see StudyLanguageGate). */
   studyLanguage?: LanguageCode
 }
 

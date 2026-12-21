@@ -5,6 +5,7 @@ import { Card } from '../../../components/ui/Card.tsx'
 import { Loading } from '../../../components/ui/Loading.tsx'
 import { t } from '../../../i18n/index.ts'
 import { useLanguagePack } from '../../../languages/LanguagePackContext.ts'
+import { languageName } from '../../../languages/studyLanguage.ts'
 import { useClassCourses } from '../../classes/useClassCourses.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
@@ -22,7 +23,7 @@ export function CourseToday() {
   const courses = published.filter((c) => isOpen(c.slug))
   const { progress, startCourse } = useCourseProgress()
   const language = useSettings().settings.meaningLanguage
-  const korean = useLanguagePack().code === 'ko'
+  const studied = languageName(useLanguagePack().code)
   const navigate = useNavigate()
   const fromClasses = useClassCourses()
   const active = useActiveCourse(courses, { fallbackToFirst: false })
@@ -49,7 +50,7 @@ export function CourseToday() {
     const lesson = first && start.course.chapters.flatMap(groupParts).find((group) => group.parts.some((part) => part.id === first.id))
     return (
       <section className="rounded-2xl bg-accent p-4 text-on-accent shadow-sm sm:p-6">
-        <h2 className="text-2xl font-semibold">{t(korean ? 'today.startKo' : 'today.start')}</h2>
+        <h2 className="text-2xl font-semibold">{t('today.start', { language: studied })}</h2>
         {lesson && <p className="mt-1 opacity-90">{t('today.firstLesson', { lesson: pickLocalized(lesson.title, language) })}</p>}
         <Button
           variant="secondary"
@@ -63,7 +64,7 @@ export function CourseToday() {
         </Button>
         {placement && placementChunks(placement.course).length > 0 && (
           <Link to={`/courses/${placement.slug}/placement`} className="mt-2 flex min-h-11 items-center justify-center text-center underline underline-offset-2">
-            {t(korean ? 'today.placementKo' : 'today.placement')}
+            {t('today.placement', { language: studied })}
           </Link>
         )}
       </section>

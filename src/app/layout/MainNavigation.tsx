@@ -13,7 +13,7 @@ const COLUMNS: Record<number, string> = { 3: 'grid-cols-3', 4: 'grid-cols-4', 5:
  */
 export function MainNavigation() {
   const { pathname } = useLocation()
-  const { features } = useLanguagePack()
+  const { code, features } = useLanguagePack()
   const items = NAVIGATION_ITEMS.filter((item) => !item.feature || features.has(item.feature))
   // Not NavLink: it cannot mark an item active for extra prefixes (Study on /readings)
   const isActive = (item: NavigationItem) =>
@@ -47,7 +47,7 @@ export function MainNavigation() {
                 }`}
               >
                 <span aria-hidden="true" className="font-hanzi text-xl leading-none">
-                  {item.symbol}
+                  {item.symbol[code]}
                 </span>
                 {t(item.labelKey)}
               </Link>

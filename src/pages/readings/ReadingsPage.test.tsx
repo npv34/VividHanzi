@@ -133,7 +133,9 @@ describe('Readings', () => {
       await gate
       return inner(input, init)
     }) as typeof fetch
-    renderWithProviders(<AppRoutes />, { path: '/readings/khong-co', contentConfig: config, fetchFn })
+    const storage = memoryStorage()
+    saveSettings({ ...DEFAULT_SETTINGS, studyLanguage: 'zh' }, storage)
+    renderWithProviders(<AppRoutes />, { path: '/readings/khong-co', storage, contentConfig: config, fetchFn })
     expect(await screen.findByRole('status')).toHaveTextContent('Loading readings…')
     expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument()
     release()

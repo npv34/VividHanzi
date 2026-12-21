@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { AppRoutes } from '../../app/AppRoutes.tsx'
 import { emptyReading } from '../../features/content/reading.ts'
@@ -57,11 +58,15 @@ describe('Korean courses for learners', () => {
     expect(screen.queryByText('Hàn 1')).not.toBeInTheDocument()
   })
 
-  it('opens a Korean course from a link while studying Chinese, and switches to Korean', async () => {
+  it('a Korean course opened by link while studying Chinese asks before switching', async () => {
     const storage = open('/courses/han1', 'zh')
+    expect(await screen.findByRole('heading', { name: 'This is a Korean course' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to Korean and open the course' }))
+    expect(screen.getByRole('button', { name: 'Keep learning Chinese' })).toHaveFocus()
+    expect(loadSettings(storage).studyLanguage).toBe('zh')
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to Korean' }))
     expect(await screen.findByRole('heading', { name: 'Hàn 1' })).toBeInTheDocument()
-    // Switched and saved in effects, after the page is on screen
-    await waitFor(() => expect(loadSettings(storage).studyLanguage).toBe('ko'))
+    expect(loadSettings(storage).studyLanguage).toBe('ko')
   })
 
   it('Home invites to start Korean, not Chinese', async () => {
@@ -75,10 +80,9 @@ describe('Korean courses for learners', () => {
     expect(screen.getAllByText('quả táo').length).toBeGreaterThan(0)
   })
 
-  it('keeps the language when the course opened by link is locked', async () => {
+  it('says so for a locked one too', async () => {
     const storage = open('/courses/han2', 'zh')
-    // The locked page names the course to finish first
-    expect((await screen.findAllByText(/Hàn 1/)).length).toBeGreaterThan(0)
+    expect(await screen.findByRole('heading', { name: 'This is a Korean course' })).toBeInTheDocument()
     expect(loadSettings(storage).studyLanguage).toBe('zh')
   })
 

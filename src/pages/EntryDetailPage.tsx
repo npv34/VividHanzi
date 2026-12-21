@@ -18,6 +18,7 @@ import { buttonClasses } from '../components/ui/buttonStyles.ts'
 import { SpeakButton } from '../features/speech/SpeakButton.tsx'
 import { useCanSpeak } from '../features/speech/useCanSpeak.ts'
 import { t } from '../i18n/index.ts'
+import { FeatureRoute } from '../app/FeatureRoute.tsx'
 import { getEntryPath } from '../features/dictionary/entryPaths.ts'
 import { describeEntry } from '../features/dictionary/entryDescription.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
@@ -33,9 +34,11 @@ export function EntryDetailPage({ kind }: { kind: StudyItem['kind'] }) {
   // A Korean word has no dictionary entry (its meaning lives in its lesson)
   if (HANGUL.test(id)) return <Navigate to="/" replace />
   return (
-    <LoadEntries itemIds={[itemId]}>
-      <Entry itemId={itemId} />
-    </LoadEntries>
+    <FeatureRoute feature="dictionary">
+      <LoadEntries itemIds={[itemId]}>
+        <Entry itemId={itemId} />
+      </LoadEntries>
+    </FeatureRoute>
   )
 }
 

@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { Card } from '../components/ui/Card.tsx'
 import { PageHeader } from '../components/ui/PageHeader.tsx'
 import { useMyClasses } from '../features/classes/useMyClasses.ts'
 import { ContinueCard } from '../features/courses/components/ContinueCard.tsx'
@@ -12,12 +13,16 @@ import { InsightCard } from '../features/insights/InsightCard.tsx'
 import { TodaysWord } from '../features/todaysWord/TodaysWord.tsx'
 import { t } from '../i18n/index.ts'
 import { useLanguagePack } from '../languages/LanguagePackContext.ts'
-import { StudyLanguageSwitch } from '../languages/StudyLanguageSwitch.tsx'
+import { languageName, otherLanguage, useStudyLanguage } from '../languages/studyLanguage.ts'
+import { SwitchLanguageButton } from '../languages/SwitchLanguageButton.tsx'
 
 /** Home: what to do today, one task per card. Statistics live in Profile, sets and exercise types in Study. */
 export function DashboardPage() {
   const { progress } = useProgress()
   const { features } = useLanguagePack()
+  const { code, offered } = useStudyLanguage()
+  // Also when the language studied has no course left: the way out must stay
+  const canSwitch = offered.includes(otherLanguage(code))
   const now = new Date()
   const hasInvite = useMyClasses().classes.some((c) => c.status === 'invited' && !c.archived)
   const streak = getCurrentStreak(progress.activity, now)
@@ -31,7 +36,9 @@ export function DashboardPage() {
         inlineActions
         actions={
           <div className="flex items-center gap-2 whitespace-nowrap">
-            <StudyLanguageSwitch />
+            {canSwitch && (
+              <SwitchLanguageButton className="px-3 text-sm">{t('studyLanguage.studying', { language: languageName(code) })}</SwitchLanguageButton>
+            )}
             {hasStudied && <StreakChip days={streak} />}
           </div>
         }
@@ -44,6 +51,11 @@ export function DashboardPage() {
           </Link>
         )}
 
+        {canSwitch && !offered.includes(code) && (
+          <Card>
+            <p>{t('studyLanguage.noCourses', { language: languageName(code) })}</p>
+          </Card>
+        )}
         <ContinueCard />
         <CourseToday />
         <ReviewCard title={t('today.reviewTitle')} withWritingMistakes />

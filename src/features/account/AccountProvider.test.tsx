@@ -1,6 +1,7 @@
 import { act, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getUiLocale } from '../../i18n/index.ts'
+import { DEFAULT_SETTINGS, loadSettings } from '../settings/settings.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { useAccount, type AccountContextValue } from './accountContext.ts'
 import { AccountProvider } from './AccountProvider.tsx'
@@ -72,7 +73,7 @@ describe('AccountProvider', () => {
       vi.stubGlobal('location', { ...window.location, reload })
       const { syncUserData } = await import('../sync/sync.ts')
       vi.mocked(syncUserData).mockResolvedValue(false)
-      const storage = memoryStorage(data)
+      const storage = memoryStorage({ ...data, 'hanzivocab.settings': JSON.stringify({ version: 1, studyLanguage: 'ko', dailyGoal: 50 }) })
       authSignOut.mockReset().mockImplementation(async () => {
         expect(storage.getItem('hanzivocab.progress')).toBeNull()
         return { error: null }
@@ -87,6 +88,8 @@ describe('AccountProvider', () => {
       expect(storage.getItem('hanzivocab.courses')).toBeNull()
       expect(storage.getItem('hanzivocab.sync')).toBeNull()
       expect(storage.getItem('hanzivocab.install')).toBe('kept')
+      // Of the settings only the language being studied stays
+      expect(loadSettings(storage)).toEqual({ ...DEFAULT_SETTINGS, studyLanguage: 'ko' })
     })
 
     it('keeps the data and stays signed in when the upload fails', async () => {

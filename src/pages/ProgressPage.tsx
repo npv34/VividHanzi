@@ -133,7 +133,7 @@ function Statistics({ progress, totals, now }: StatisticsProps) {
           <DataTable
             labelledBy="stats-by-skill"
             headers={[t('skills.skill'), t('skills.practiced'), t('skills.solid'), t('stats.accuracy')]}
-            rows={summarizeSkills(progress).map((summary) => [
+            rows={summarizeSkills(progress).filter(({ skill }) => features.has('pronunciation') || (skill !== 'pinyin' && skill !== 'tones')).map((summary) => [
               t(SKILL_LABELS[summary.skill]),
               summary.practiced,
               <span key="solid" className="inline-flex items-center gap-3">

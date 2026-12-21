@@ -17,6 +17,7 @@ import { getSetPath } from '../features/studySets/setPaths.ts'
 import { SetProgressBar } from '../features/studySets/components/SetProgressBar.tsx'
 import { getSetProgress } from '../features/studySets/setProgress.ts'
 import { getStudySet } from '../features/studySets/studySets.ts'
+import { StudyLanguageCard } from '../languages/StudyLanguageCard.tsx'
 import { useLanguagePack } from '../languages/LanguagePackContext.ts'
 import { formatDate, formatPercent, t } from '../i18n/index.ts'
 
@@ -76,6 +77,8 @@ export function ProfilePage() {
             </p>
           )}
         </section>
+
+        <StudyLanguageCard />
 
         <AccountCard />
 

@@ -11,6 +11,7 @@ describe('settings list', () => {
   it('has a row per section, with what is chosen now', () => {
     renderWithProviders(<AppRoutes />, { path: '/settings' })
     expect(main().getAllByRole('link').map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+      ['Studying Chinese', '/settings/studyLanguage'],
       ['Language English', '/settings/language'],
       ['Study 20 answers a day', '/settings/study'],
       ['Tones', '/settings/tones'],

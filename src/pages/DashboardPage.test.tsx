@@ -219,22 +219,20 @@ describe('DashboardPage', () => {
       [/select=content_id,data/, jsonResponse([{ content_id: 'a', data: data('HSK 1') }, { content_id: 'b', data: data('Hàn 1', 'ko') }])],
     ]).fetch
     renderWithProviders(<DashboardPage />, { contentConfig, fetchFn: both })
-    const group = await screen.findByRole('group', { name: 'Studying' })
-    expect(within(group).getByRole('button', { name: 'Chinese' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(group).getByRole('button', { name: 'Korean' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Studying: Chinese' })).toBeInTheDocument()
   })
 
   it('has no language switch with Chinese courses only', async () => {
     renderWithProviders(<DashboardPage />, { contentConfig, fetchFn: oneCourseFetch() })
     await screen.findByRole('button', { name: 'Start the first lesson' })
-    expect(screen.queryByRole('group', { name: 'Studying' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Studying/ })).not.toBeInTheDocument()
   })
 
   it('offers the way back to Chinese to a learner on Korean with no Korean course left', async () => {
     const storage = memoryStorage()
     saveSettings({ ...loadSettings(storage), studyLanguage: 'ko' }, storage)
     renderWithProviders(<DashboardPage />, { storage, contentConfig, fetchFn: oneCourseFetch() })
-    const group = await screen.findByRole('group', { name: 'Studying' })
-    expect(within(group).getByRole('button', { name: 'Chinese' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Studying: Korean' })).toBeInTheDocument()
+    expect(screen.getByText('There are no Korean courses yet.')).toBeInTheDocument()
   })
 })

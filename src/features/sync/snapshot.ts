@@ -16,6 +16,7 @@ import { MY_STUDIES_STORAGE_KEY, loadMyStudies, saveMyStudies } from '../myStudi
 import { createEmptyProgress } from '../progress/progress.ts'
 import { PROGRESS_STORAGE_KEY, loadProgress, saveProgress } from '../progress/storage.ts'
 import { loadSettings, saveSettings, SETTINGS_STORAGE_KEY } from '../settings/settings.ts'
+import type { LanguageCode } from '../../languages/index.ts'
 import { mergeCustomSets, mergeMyStudies, mergeProgress } from './merge.ts'
 
 /** What gets synced. Device-only data (the install prompt) does not. */
@@ -74,7 +75,8 @@ export function parseSnapshot(value: unknown): Snapshot {
 
 /**
  * Combines two copies (see merge.ts). Settings are not combined: the current
- * device's settings win, or the cloud's if this device has none.
+ * device's settings win, or the cloud's if this device has none. Only the
+ * language being studied is looked at on both sides.
  *
  * `joining`: the local data was never part of the account (learnt signed
  * out), so deleting progress on one side says nothing about the other, and
@@ -91,7 +93,11 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot, joining = fals
   saveMyStudies(mergeMyStudies(loadMyStudies(localData), loadMyStudies(remoteData)), merged)
   saveCustomSets(mergeCustomSets(loadCustomSets(localData), loadCustomSets(remoteData)), merged)
   saveCourseProgress(mergeCourseProgress(loadCourseProgress(localData), loadCourseProgress(remoteData)), merged)
-  saveSettings(loadSettings(SETTINGS_STORAGE_KEY in local ? localData : remoteData), merged)
+  const settings = loadSettings(SETTINGS_STORAGE_KEY in local ? localData : remoteData)
+  // Never lost to a side that has not chosen. Joining, the account's stays until the learner says otherwise (languages/accountLanguage.ts)
+  const [ownLanguage, theirLanguage] = [studyLanguageOf(local), studyLanguageOf(remote)]
+  const studyLanguage = joining ? (theirLanguage ?? ownLanguage) : (ownLanguage ?? theirLanguage)
+  saveSettings({ ...settings, ...(studyLanguage && { studyLanguage }) }, merged)
 
   return readSnapshot(merged)
 }
@@ -129,6 +135,9 @@ export function normalizeSnapshot(snapshot: Snapshot): Snapshot {
   if (SETTINGS_STORAGE_KEY in snapshot) saveSettings(loadSettings(data), normalized)
   return readSnapshot(normalized)
 }
+
+/** The language a copy says is being studied; undefined when nobody chose one. */
+export const studyLanguageOf = (copy: Snapshot): LanguageCode | undefined => loadSettings(toStorage(copy)).studyLanguage
 
 function toStorage(snapshot: Snapshot): KeyValueStorage {
   const storage = createMemoryStorage()
