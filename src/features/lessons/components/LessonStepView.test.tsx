@@ -32,7 +32,7 @@ describe('LessonStepView', () => {
     const onContinue = vi.fn()
     renderStep(step, undefined, onContinue)
     const bar = screen.getByTestId('action-bar')
-    await userEvent.click(within(bar).getByRole('button', { name: 'Continue' }))
+    await userEvent.click(within(bar).getByRole('button', { name: _kind === 'dialogue' ? 'Skip the dialogue' : 'Continue' }))
     expect(onContinue).toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Leave lesson' })).toBeNull()
   })

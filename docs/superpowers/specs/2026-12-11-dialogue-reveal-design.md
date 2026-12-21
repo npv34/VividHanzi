@@ -25,6 +25,7 @@ Chỉ có một cách hợp lý: thêm trạng thái "đã hiện bao nhiêu câ
 - Câu đã hiện giữ mọi thứ hiện có: tên và màu người nói, nút 🔊 và 0.6×, bấm từ xem nghĩa, bản dịch, pinyin.
 - Danh sách có `aria-live="polite"`, để trình đọc màn hình đọc câu vừa hiện.
 - Nút "Tiếp tục" của bước học vẫn bấm được lúc nào cũng được, không bắt phải hiện hết.
+  - **Sửa 21/12 (chủ dự án duyệt):** khi chưa hiện câu nào, nút này là nút phụ và ghi "Bỏ qua hội thoại".
 
 **Không làm:** hiệu ứng gõ chữ, ảnh đại diện, tự chuyển câu theo thời gian khi máy không có giọng.
 

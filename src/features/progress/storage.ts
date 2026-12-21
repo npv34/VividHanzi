@@ -69,7 +69,9 @@ function isItemProgress(value: unknown): value is ItemProgress {
     ['timesSeen', 'timesCorrect', 'timesWrong', 'masteryLevel'].every((key) => typeof value[key] === 'number') &&
     typeof value.lastReviewedAt === 'string' &&
     typeof value.nextReviewAt === 'string' &&
-    (value.skills === undefined || isSkills(value.skills))
+    (value.skills === undefined || isSkills(value.skills)) &&
+    (value.beforeBasic === undefined ||
+      (isRecord(value.beforeBasic) && typeof value.beforeBasic.masteryLevel === 'number' && typeof value.beforeBasic.nextReviewAt === 'string'))
   )
 }
 

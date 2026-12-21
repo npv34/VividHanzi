@@ -23,7 +23,7 @@ const SPEAK_BUTTON = 'flex min-h-11 min-w-11 items-center justify-center rounded
 type Reading = { turn: number; word: number } | null
 
 /** The lesson dialogue as chat bubbles: who says what, the line and the word being read highlighted. */
-export function DialogueView({ content, allLines = false }: { content: ReadingContent; /** Already read once: every line is there from the start. */ allLines?: boolean }) {
+export function DialogueView({ content, allLines = false, onStart }: { content: ReadingContent; /** Already read once: every line is there from the start. */ allLines?: boolean; /** The learner asked for the first line(s). */ onStart?: () => void }) {
   const { meaningLanguage } = useSettings().settings
   const canSpeak = useCanSpeak()
   const turns = dialogueTurns(content)
@@ -84,10 +84,12 @@ export function DialogueView({ content, allLines = false }: { content: ReadingCo
       setReading(null)
       return
     }
+    onStart?.()
     setVisible(0)
     read(0, turns.length)
   }
   const nextLine = () => {
+    onStart?.()
     const index = visible
     setVisible(index + 1)
     if (canSpeak) read(index, 1)
@@ -129,7 +131,10 @@ export function DialogueView({ content, allLines = false }: { content: ReadingCo
             <Button variant="secondary" onClick={nextLine}>
               {t('lesson.nextLine')} <span aria-hidden="true">›</span>
             </Button>
-            <Button variant="secondary" onClick={() => setVisible(turns.length)}>
+            <Button variant="secondary" onClick={() => {
+                onStart?.()
+                setVisible(turns.length)
+              }}>
               {t('lesson.showAllLines')}
             </Button>
           </>

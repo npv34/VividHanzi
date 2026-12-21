@@ -17,9 +17,9 @@ describe('createDailyWordPool', () => {
     const pool = createDailyWordPool([word('你好', 'nǐ hǎo', 1), word('环境', 'huán jìng', 3), word('安排', 'ān pái', 4)], [hsk5])
 
     expect(pool.map(({ key, level, path }) => [key, level, path])).toEqual([
-      ['环境 huán jìng', 3, '/vocabulary/%E7%8E%AF%E5%A2%83'],
-      ['安排 ān pái', 4, '/vocabulary/%E5%AE%89%E6%8E%92'],
-      ['唉 āi', 5, '/characters/%E5%94%89'],
+      ['环境 huán jìng', 3, '/vocabulary/%E7%8E%AF%E5%A2%83/'],
+      ['安排 ān pái', 4, '/vocabulary/%E5%AE%89%E6%8E%92/'],
+      ['唉 āi', 5, '/characters/%E5%94%89/'],
     ])
   })
 })

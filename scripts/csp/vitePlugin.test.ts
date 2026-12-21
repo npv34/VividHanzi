@@ -24,7 +24,7 @@ describe('cspPlugin', () => {
     expect(out).toMatch(/^<head><meta charset="UTF-8" \/>\n\s*<meta http-equiv="Content-Security-Policy"/)
     expect(out).toContain(`script-src 'self' 'wasm-unsafe-eval' 'sha256-${hash}';`)
     expect(out).toContain("connect-src 'self' http://127.0.0.1:54321 https://cdn.jsdelivr.net ")
-    expect(out).toContain("media-src 'self' blob: http://127.0.0.1:54321;")
+    expect(out).toContain("media-src 'self' blob: data: http://127.0.0.1:54321;")
     expect(out).toContain("object-src 'none'")
   })
 

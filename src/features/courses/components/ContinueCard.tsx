@@ -1,5 +1,5 @@
 import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
-import { t } from '../../../i18n/index.ts'
+import { t, tCount } from '../../../i18n/index.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { courseProgress, groupParts, partName, requiredParts } from '../coursePath.ts'
@@ -37,7 +37,7 @@ export function ContinueCard() {
           </p>
           <h2 className="mt-1 text-2xl font-semibold">{pickLocalized(group.title, language)}</h2>
           <p className="text-sm opacity-80">
-            {`${partName(next, language)} · ${t('lessonOverview.progress', { done: requiredParts(group).filter((p) => state?.lessons[p.id]).length, total: requiredParts(group).length })}`}
+            {`${partName(next, language)} · ${tCount(requiredParts(group).length, 'lessonOverview.progressOne', 'lessonOverview.progress', { done: requiredParts(group).filter((p) => state?.lessons[p.id]).length, total: requiredParts(group).length })}`}
           </p>
         </div>
       </div>

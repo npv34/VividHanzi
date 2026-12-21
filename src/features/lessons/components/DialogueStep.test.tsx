@@ -34,6 +34,15 @@ beforeEach(() => {
 })
 
 describe('DialogueStep', () => {
+  it.each(['Listen from the start', 'Next line', 'Show the whole dialogue'])('the button says it skips the dialogue until "%s"', async (name) => {
+    render()
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Skip the dialogue' })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(name) }))
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Skip the dialogue' })).not.toBeInTheDocument()
+  })
+
   it('offers no pinyin for a Korean dialogue', () => {
     const korean = { ...content, title: line([word('대화')], 'Hội thoại'), paragraphs: [{ speaker: line([word('민수')], 'Minsu'), sentences: [line([word('안녕하세요')], 'Xin chào')] }] }
     renderWithProviders(<DialogueStep content={korean as never} onContinue={() => {}} />)

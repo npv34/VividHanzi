@@ -14,7 +14,7 @@ import { StreakChip } from '../../features/courses/components/StreakChip.tsx'
 import { DailyGoal } from '../../features/progress/components/DailyGoal.tsx'
 import { getCurrentStreak } from '../../features/progress/streak.ts'
 import { useSettings } from '../../features/settings/settingsContext.ts'
-import { t } from '../../i18n/index.ts'
+import { t, tCount } from '../../i18n/index.ts'
 import { CourseGate } from './CourseGate.tsx'
 
 export function CoursePage() {
@@ -137,7 +137,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                             ))}
                           </div>
                           <p className="mb-3 text-sm text-ink-muted">
-                            {`${partName(next, language)} · ${t('lessonOverview.progress', { done: required.filter((p) => state?.lessons[p.id]).length, total: required.length })}`}
+                            {`${partName(next, language)} · ${tCount(required.length, 'lessonOverview.progressOne', 'lessonOverview.progress', { done: required.filter((p) => state?.lessons[p.id]).length, total: required.length })}`}
                           </p>
                           <ButtonLink to={`${base}/lessons/${group.id}`} className="w-full">
                             {t('courses.continue')}

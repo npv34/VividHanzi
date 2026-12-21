@@ -32,12 +32,12 @@ describe('DictionaryPage', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), '果')
     const results = within(await screen.findByRole('list', { name: 'Results' })).getAllByRole('link')
     // First the character 果, then the words starting with it, then the ones containing it
-    expect(results[0]).toHaveAttribute('href', '/characters/%E6%9E%9C')
-    expect(results.map((link) => link.getAttribute('href'))).toContain('/vocabulary/%E8%8B%B9%E6%9E%9C') // 苹果
+    expect(results[0]).toHaveAttribute('href', '/characters/%E6%9E%9C/')
+    expect(results.map((link) => link.getAttribute('href'))).toContain('/vocabulary/%E8%8B%B9%E6%9E%9C/') // 苹果
 
     await user.clear(screen.getByRole('searchbox', { name: 'Search' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'xiexie')
-    expect(await screen.findByRole('link', { name: /谢谢/ })).toHaveAttribute('href', '/vocabulary/%E8%B0%A2%E8%B0%A2')
+    expect(await screen.findByRole('link', { name: /谢谢/ })).toHaveAttribute('href', '/vocabulary/%E8%B0%A2%E8%B0%A2/')
 
     await user.clear(screen.getByRole('searchbox', { name: 'Search' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'apple')

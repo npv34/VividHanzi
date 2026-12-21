@@ -4,6 +4,8 @@ import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { groupParts, requiredParts } from '../../features/courses/coursePath.ts'
+import { LockedCourse } from '../../features/courses/components/LockedCourse.tsx'
+import { useCourseLocks } from '../../features/courses/courseLock.ts'
 import { continueLesson, withLegacyParts, PLACEMENT_MAX_WRONG, placementChunks, placementPassedChapters } from '../../features/courses/path.ts'
 import { FrameLoading } from '../../features/lessons/LessonPlayer.tsx'
 import { PASS_SCORE } from '../../features/lessons/LessonSummary.tsx'
@@ -16,7 +18,7 @@ export function PlacementPage() {
   const { courseSlug = '' } = useParams()
   const navigate = useNavigate()
   return (
-    <CourseGate loading={<FrameLoading label={t('quiz.loading')} onExit={() => navigate(`/courses/${courseSlug}`)} />}>
+    <CourseGate evenLocked loading={<FrameLoading label={t('quiz.loading')} onExit={() => navigate(`/courses/${courseSlug}`)} />}>
       {(slug, course) => (
         <>
           <title>{`${t('courses.placement')} · ${t('app.name')}`}</title>
@@ -35,7 +37,11 @@ function Placement({ slug, course }: { slug: string; course: Parameters<typeof p
   const [chunks] = useState(() => placementChunks(course))
   const [finished, setFinished] = useState(false)
   const back = `/courses/${slug}`
+  const { lockOf } = useCourseLocks()
   if (finished) {
+    // No chapter passed: a locked course stays locked, so the way on is the course before it
+    const first = lockOf(slug)
+    if (first) return <LockedCourse first={first} />
     const next = continueLesson(course, withLegacyParts(course, progress[slug]))
     return (
       <div className="flex flex-col gap-4">

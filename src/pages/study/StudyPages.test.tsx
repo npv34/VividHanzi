@@ -136,7 +136,7 @@ describe('Set page', () => {
       '/study/practice?set=topic-food&mode=learn',
     )
     const vocabulary = screen.getByRole('region', { name: 'Vocabulary' })
-    expect(within(vocabulary).getByRole('link', { name: /苹果/ })).toHaveAttribute('href', `/vocabulary/${encodeURIComponent('苹果')}`)
+    expect(within(vocabulary).getByRole('link', { name: /苹果/ })).toHaveAttribute('href', `/vocabulary/${encodeURIComponent('苹果')}/`)
     expect(screen.getByText(/· 0 of 51 mastered$/)).toBeInTheDocument()
   })
 
