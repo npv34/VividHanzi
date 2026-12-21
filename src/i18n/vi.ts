@@ -812,6 +812,8 @@ export const vi: Record<MessageKey, string> = {
   'today.start': 'Bắt đầu học tiếng Trung',
   'today.startKo': 'Bắt đầu học tiếng Hàn',
   'today.beginner': 'Học bài đầu tiên',
+  'today.lessonOverview': 'Xem tổng quan bài',
+  'today.introDone': 'Bạn đã học xong phần nhập môn. Tiếp theo:',
   'today.enterCourse': 'Vào khoá {name}',
   'today.goalMinutes': '{minutes} phút',
   'classes.title': 'Lớp học',

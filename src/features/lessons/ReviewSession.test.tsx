@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
@@ -11,15 +11,20 @@ const step = (type: 'writing' | 'flashcard', hanzi: string): ReviewStep => ({ st
 
 afterEach(() => vi.unstubAllGlobals())
 
+/** The strokes could not load and the buttons have settled: the skip is no longer the one of tracing. */
+const strokesFailed = () => waitFor(() => expect(screen.queryByRole('button', { name: /Show the stroke again/ })).not.toBeInTheDocument())
+
 describe('ReviewSession', () => {
   it('an exercise that cannot be done leaves the session, so the count stays right', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')))
     const user = userEvent.setup()
     renderWithProviders(<ReviewSession steps={[step('writing', '水'), step('writing', '书'), step('flashcard', '谢谢')]} onRestart={() => {}} onExit={() => {}} />)
     expect(screen.getByText('Card 1 of 3')).toBeInTheDocument()
-    await user.click(await screen.findByRole('button', { name: 'Skip this one' }))
+    await strokesFailed()
+    await user.click(screen.getByRole('button', { name: 'Skip this one' }))
     expect(screen.getByText('Card 1 of 2')).toBeInTheDocument()
-    await user.click(await screen.findByRole('button', { name: 'Skip this one' }))
+    await strokesFailed()
+    await user.click(screen.getByRole('button', { name: 'Skip this one' }))
     expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
 
     // Missed, it is a retry although the session is shorter than it began

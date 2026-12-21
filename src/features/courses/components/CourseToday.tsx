@@ -11,7 +11,6 @@ import { useSettings } from '../../settings/settingsContext.ts'
 import { groupParts } from '../coursePath.ts'
 import { useCourseLocks } from '../courseLock.ts'
 import { useCourseProgress } from '../courseProgressContext.ts'
-import { lessonIdOf } from '../lessonParts.ts'
 import { continueLesson, placementChunks, withLegacyParts } from '../path.ts'
 import { pickCourseAfterIntro, useActiveCourse } from '../useActiveCourse.ts'
 import { usePublishedCourses } from '../usePublishedCourses.ts'
@@ -57,7 +56,7 @@ export function CourseToday() {
           className="mt-4 w-full"
           onClick={() => {
             startCourse(start.slug)
-            if (first) navigate(`/courses/${start.slug}/lessons/${lessonIdOf(first.id)}`)
+            if (first) navigate(`/courses/${start.slug}/lessons/${first.id}`)
           }}
         >
           {t('today.beginner')}
@@ -72,18 +71,23 @@ export function CourseToday() {
   }
 
   const afterIntro = active.course.intro ? pickCourseAfterIntro(progress, courses, fromClasses) : null
-  return (
-    <Card className="flex flex-col items-start gap-3">
-      {!afterIntro && <p>{t('courses.finished')}</p>}
-      {afterIntro ? (
-        <ButtonLink to={`/courses/${afterIntro.slug}`} className="w-full sm:w-auto">
+  if (afterIntro) {
+    return (
+      <section className="rounded-2xl bg-accent p-4 text-on-accent shadow-sm sm:p-6">
+        <p>{t('today.introDone')}</p>
+        <h2 className="mt-1 text-2xl font-semibold">{pickLocalized(afterIntro.course.title, language)}</h2>
+        <ButtonLink to={`/courses/${afterIntro.slug}`} variant="secondary" className="mt-4 w-full">
           {t('today.enterCourse', { name: pickLocalized(afterIntro.course.title, language) })}
         </ButtonLink>
-      ) : (
-        <ButtonLink variant="secondary" to="/courses" className="w-full sm:w-auto">
-          {t('nav.courses')}
-        </ButtonLink>
-      )}
+      </section>
+    )
+  }
+  return (
+    <Card className="flex flex-col items-start gap-3">
+      <p>{t('courses.finished')}</p>
+      <ButtonLink variant="secondary" to="/courses" className="w-full sm:w-auto">
+        {t('nav.courses')}
+      </ButtonLink>
     </Card>
   )
 }

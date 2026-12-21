@@ -91,8 +91,9 @@ describe('CourseToday', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Start the first lesson' }))
     await waitFor(() => expect(loadCourseProgress(storage).hsk1).toBeDefined())
-    // landed on lesson 1's list of parts, not inside a part
-    expect(await screen.findByRole('link', { name: /^Continue:/ })).toHaveAttribute('href', expect.stringMatching(/^\/courses\/hsk1\/lessons\/l1~/))
+    // landed inside the first part, not on lesson 1's list of parts
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Continue:/ })).not.toBeInTheDocument()
     expect(loadCourseProgress(storage).hsk2).toBeUndefined()
   })
 
@@ -108,7 +109,7 @@ describe('CourseToday', () => {
       expect(await screen.findByRole('link', { name: /placement test/ })).toHaveAttribute('href', '/courses/hsk1/placement')
       await userEvent.setup().click(screen.getByRole('button', { name: 'Start the first lesson' }))
       await waitFor(() => expect(loadCourseProgress(storage).intro).toBeDefined())
-      expect(await screen.findByRole('link', { name: /^Continue:/ })).toHaveAttribute('href', expect.stringMatching(/^\/courses\/intro\/lessons\/i1~/))
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
       expect(loadCourseProgress(storage).hsk1).toBeUndefined()
     })
 
@@ -132,6 +133,7 @@ describe('CourseToday', () => {
       const storage = memoryStorage()
       saveCourseProgress({ intro: done('i1~b', 'i2~b') }, storage)
       open(storage, true, introFetch())
+      expect(await screen.findByRole('heading', { name: 'Khoá 1' })).toBeInTheDocument()
       expect(await screen.findByRole('link', { name: 'Go to Khoá 1' })).toHaveAttribute('href', '/courses/hsk1')
       expect(screen.getByRole('link', { name: 'Start review' })).toBeInTheDocument()
       expect(screen.queryByText("You've finished this course.")).not.toBeInTheDocument()

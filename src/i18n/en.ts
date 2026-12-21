@@ -814,6 +814,8 @@ export const en = {
   'today.start': 'Start learning Chinese',
   'today.startKo': 'Start learning Korean',
   'today.beginner': 'Start the first lesson',
+  'today.lessonOverview': 'See the whole lesson',
+  'today.introDone': 'You finished the intro. Next:',
   'today.enterCourse': 'Go to {name}',
   'today.goalMinutes': '{minutes} min',
   'classes.title': 'Classes',

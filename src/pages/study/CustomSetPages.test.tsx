@@ -52,8 +52,11 @@ describe('Custom sets', () => {
     await createSet(user, 'My Chinese')
     expect(screen.getByRole('heading', { level: 1, name: 'My Chinese' })).toBeInTheDocument()
     expect(screen.getByText(/This set is empty/)).toBeInTheDocument()
+    expect(screen.queryByText(/learned everything/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Start learning/ })).not.toBeInTheDocument()
 
     await addWord(user, 'apple', '苹果')
+    expect(screen.getByRole('link', { name: /^Learn/ })).toBeInTheDocument()
     await addWord(user, 'jichang', '机场')
     await addWord(user, '学习', '学习')
 

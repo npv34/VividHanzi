@@ -1,6 +1,19 @@
 // Pure on purpose: only URL and strings, so it runs in the worker and in Node.
 export type Strategy = 'page' | 'cache-first' | 'cache-and-store' | 'passthrough'
 
+/**
+ * An entry page opened without its final slash (links shared before they had one): the address to go to.
+ * GitHub Pages would redirect there itself, but with raw hanzi, which the browser garbles behind a worker.
+ */
+export function entryPageRedirect(url: string, scope: string): string | null {
+  const target = new URL(url)
+  const base = new URL(scope)
+  if (target.origin !== base.origin || !target.pathname.startsWith(base.pathname)) return null
+  if (!/^(vocabulary|characters)\/[^/]+$/.test(target.pathname.slice(base.pathname.length))) return null
+  target.pathname += '/'
+  return target.href
+}
+
 export function chooseStrategy(
   request: { url: string; method: string; navigate: boolean },
   scope: string,

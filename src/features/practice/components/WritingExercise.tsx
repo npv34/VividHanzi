@@ -267,9 +267,10 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
                 </Button>
               </div>
             )}
-            {inLesson && !unavailable && (
+            {/* Tracing needs a pointer: whoever can't draw must have a way on */}
+            {(inLesson || lesson) && !unavailable && (
               <Button variant="secondary" className="min-h-11 self-center px-3 py-1.5 text-sm" onClick={onSkip}>
-                {t('writing.skipLesson')}
+                {t(inLesson ? 'writing.skipLesson' : 'writing.skip')}
               </Button>
             )}
           </div>

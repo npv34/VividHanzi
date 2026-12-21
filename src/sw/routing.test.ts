@@ -1,9 +1,20 @@
 import { describe, it, expect } from 'vitest'
-import { chooseStrategy } from './routing.ts'
+import { chooseStrategy, entryPageRedirect } from './routing.ts'
 
 const scope = 'https://npv34.github.io/VividHanzi/'
 const pre = new Set(['index.html', 'assets/a.js', 'word-images/x.svg'])
 const get = (path: string, navigate = false) => ({ url: new URL(path, 'https://npv34.github.io').href, method: 'GET', navigate })
+
+describe('entryPageRedirect', () => {
+  const to = (path: string) => entryPageRedirect(new URL(path, 'https://npv34.github.io').href, scope)
+  it('adds the slash to an entry page, keeping its query, with the hanzi encoded', () => {
+    expect(to('/VividHanzi/vocabulary/好')).toBe('https://npv34.github.io/VividHanzi/vocabulary/%E5%A5%BD/')
+    expect(to('/VividHanzi/characters/%E5%A5%BD?set=custom-1')).toBe('https://npv34.github.io/VividHanzi/characters/%E5%A5%BD/?set=custom-1')
+  })
+  it('leaves every other page alone', () => {
+    for (const path of ['/VividHanzi/vocabulary/%E5%A5%BD/', '/VividHanzi/vocabulary/', '/VividHanzi/courses/hsk1', '/VividHanzi/', '/other/vocabulary/x']) expect(to(path)).toBeNull()
+  })
+})
 
 describe('chooseStrategy', () => {
   it('serves pages network-first, any depth', () => {
