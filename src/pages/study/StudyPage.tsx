@@ -1,10 +1,15 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { Chevron, LinkRow, LinkRows } from '../../components/ui/LinkRow.tsx'
 import { PageHeader } from '../../components/ui/PageHeader.tsx'
 import { ReviewCard } from '../../features/courses/components/ReviewCard.tsx'
 import { useReviewToday } from '../../features/courses/useReviewToday.ts'
+import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
+import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
+import { speakable, studiedSentences } from '../../features/lessons/studiedSentences.ts'
+import { canRecord } from '../../features/speech/recorder.ts'
+import { useCanSpeak } from '../../features/speech/useCanSpeak.ts'
 import { useMyStudies } from '../../features/myStudies/myStudiesContext.ts'
 import { useProgress } from '../../features/progress/progressContext.ts'
 import { getDifficultItems } from '../../features/progress/stats.ts'
@@ -24,6 +29,10 @@ export function StudyPage() {
   const { code, features, exerciseTypes } = useLanguagePack()
   const { hasLearned, writingMistakes } = useReviewToday()
   const hasReadings = usePublishedReadings().readings.some((entry) => !entry.retired)
+  const canListen = useCanSpeak()
+  const { courses } = usePublishedCourses()
+  const { progress: courseProgress } = useCourseProgress()
+  const canSay = useMemo(() => canRecord() && speakable(studiedSentences(courses, courseProgress)).length > 0, [courses, courseProgress])
   const now = new Date()
 
   return (
@@ -47,6 +56,8 @@ export function StudyPage() {
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {features.has('writing') && <Tile to="/study/practice?focus=writing" symbol={code === 'ko' ? '쓰' : '写'} label={t('practice.writingTitle')} />}
               {features.has('writing') && writingMistakes > 0 && <Tile to="/study/practice?focus=writing-mistakes" symbol={code === 'ko' ? '틀' : '错'} label={t('study.writingMistakes')} count={writingMistakes} />}
+              {canListen && <Tile to="/study/practice?focus=listening" symbol={code === 'ko' ? '듣' : '听'} label={t('listening.title')} />}
+              {canSay && <Tile to="/study/practice?focus=speaking" symbol={code === 'ko' ? '말' : '说'} label={t('speaking.title')} />}
               <Tile to="/study/mistakes" symbol={code === 'ko' ? '기' : '记'} label={t('mistakes.title')} />
               <Tile to="/study/practice?focus=difficult" symbol={code === 'ko' ? '난' : '难'} label={t('study.difficult')} count={getDifficultItems(progress).length} />
               {exerciseTypes.includes('tone-choice') && <Tile to="/study/practice?type=tone-choice" symbol="声" label={t('exerciseType.tones')} />}

@@ -131,6 +131,12 @@ describe('buildListenChoice', () => {
     const item = { kind: 'word', entry: { id: 'a', hanzi: '爱', pinyin: 'ai', meanings: 'love' } } as unknown as StudyItem
     expect(buildListenChoice(item, [item], seededRandom(1))).toBeNull()
   })
+
+  it('asks Korean words too: having no pinyin does not make them sound the same', () => {
+    const korean = [['사과', 'apple'], ['우유', 'milk'], ['학생', 'student'], ['물', 'water']].map(([text, en]): StudyItem => ({ kind: 'word', entry: { id: text!, hanzi: text!, pinyin: '', meanings: { en: [en!] } } }))
+    const exercise = buildListenChoice(korean[0]!, korean, seededRandom(1))
+    expect(exercise?.type === 'listen-choice' && exercise.options).toHaveLength(4)
+  })
 })
 
 describe('buildPictureChoice', () => {

@@ -22,10 +22,14 @@ import { findGroup } from '../features/courses/path.ts'
 import { usePublishedCourses } from '../features/courses/usePublishedCourses.ts'
 import { pickLocalized } from '../features/content/localized.ts'
 import { useMeaningResolverFactory } from '../features/meanings/useMeaningResolver.ts'
-import { isListeningQuestion, rebuildQuestion, wordOfQuestion } from '../features/lessons/questions.ts'
+import { isListeningQuestion, listeningQuestions, rebuildQuestion, wordOfQuestion } from '../features/lessons/questions.ts'
 import { WaitForVoices } from '../features/lessons/LessonPlayer.tsx'
 import { ReviewSession, type ReviewStep } from '../features/lessons/ReviewSession.tsx'
 import type { LessonStep } from '../features/lessons/steps.ts'
+import { useCourseProgress } from '../features/courses/courseProgressContext.ts'
+import { SpeakingSession } from '../features/lessons/SpeakingSession.tsx'
+import { speakable, studiedSentences } from '../features/lessons/studiedSentences.ts'
+import { canRecord } from '../features/speech/recorder.ts'
 import { createSessionExercises, DEFAULT_SESSION_SIZE } from '../features/practice/session.ts'
 import { reviewCandidates, selectQuickReview } from '../features/practice/quickReview.ts'
 import type { Exercise, ExerciseType } from '../features/practice/types.ts'
@@ -45,7 +49,7 @@ import type { StudySet } from '../features/studySets/types.ts'
 import { usePublishedContent } from '../features/content/contentContext.ts'
 import { canSpeak } from '../features/speech/speech.ts'
 import { shuffle } from '../lib/random.ts'
-import { t } from '../i18n/index.ts'
+import { t, type MessageKey } from '../i18n/index.ts'
 import { NotFoundPage } from './NotFoundPage.tsx'
 import { useLanguagePack } from '../languages/LanguagePackContext.ts'
 import { exerciseTypesFor, progressInLanguage } from '../languages/practice.ts'
@@ -127,6 +131,7 @@ function createPracticeSession(pool: readonly StudyItem[], progress: ProgressDat
  * (review of what was learned; &scope=all includes what is not due yet).
  * With ?focus=difficult, a session with the difficult items (see isDifficult);
  * with ?focus=mistakes, the lesson questions of the book of mistakes;
+ * with ?focus=listening, questions to hear about what was studied; with ?focus=speaking, its sentences to say;
  * with ?focus=writing, a writing-only session (see selectWritingItems); with
  * ?type=pinyin-choice (or any other type), a session of that type only.
  * Without a set, the mixed session over all vocabulary. The `key` makes
@@ -139,8 +144,10 @@ export function PracticePage() {
   const { status: contentStatus } = usePublishedContent()
   const setId = searchParams.get('set')
   if (searchParams.get('focus') === 'difficult') return <DifficultPractice />
-  if (searchParams.get('focus') === 'review') return <QuickReviewPractice />
-  if (searchParams.get('focus') === 'mistakes') return <QuickReviewPractice onlyMistakes />
+  if (searchParams.get('focus') === 'review') return <QuickReviewPractice from="review" />
+  if (searchParams.get('focus') === 'mistakes') return <QuickReviewPractice from="mistakes" />
+  if (searchParams.get('focus') === 'listening') return <QuickReviewPractice from="listening" />
+  if (searchParams.get('focus') === 'speaking') return <SpeakingPractice />
   const type = searchParams.get('type')
   if (searchParams.get('focus') === 'writing-mistakes') return <WritingPractice source={{ kind: 'mistakes' }} />
   const course = searchParams.get('course')
@@ -338,32 +345,44 @@ function DifficultPractice() {
   )
 }
 
-/** Home's daily quick review: lesson questions from the book of mistakes and learned words (see selectQuickReview); from the book's page, its questions only. */
-function QuickReviewPractice({ onlyMistakes = false }: { onlyMistakes?: boolean }) {
+type ReviewSource = 'review' | 'mistakes' | 'listening'
+const REVIEW_TEXTS = {
+  review: { title: 'practice.reviewTitle', description: 'practice.reviewDescription', empty: 'practice.reviewEmpty' },
+  mistakes: { title: 'mistakes.title', description: 'mistakes.description', empty: 'mistakes.doneToday' },
+  listening: { title: 'listening.title', description: 'listening.description', empty: 'listening.empty' },
+} as const satisfies Record<ReviewSource, Record<string, MessageKey>>
+/** Sentences in a listening session; the rest are words. */
+const LISTENING_SENTENCES = 5
+/** Sentences in a speaking session. */
+const SPEAKING_SENTENCES = 8
+
+/** Home's daily quick review: lesson questions from the book of mistakes and learned words (see selectQuickReview); from the book's page, its questions only; or questions to hear about what was studied. */
+function QuickReviewPractice({ from }: { from: ReviewSource }) {
   const progress = useStudyProgress()
   const exitSession = useExitSession()
   // Follows the answers: "again" finds the entries of the next words loaded
   const itemIds = useMemo(() => reviewCandidates(progress, new Date(), wordOfQuestion), [progress])
   // Phones list their voices late: without one, questions to listen to are left out
-  const [listens] = useState(() => getMistakesToReview(progress.mistakes, new Date()).some(isListeningQuestion))
+  const [listens] = useState(() => from === 'listening' || getMistakesToReview(progress.mistakes, new Date()).some(isListeningQuestion))
   // Entries that are slow or can't be loaded don't stop the review: it goes on without those words
   const loaded = useReleased(useLoadItems(itemIds) !== 'loading')
   const loading = t('dictionary.loadingEntries')
-  const review = loaded ? <QuickReview onlyMistakes={onlyMistakes} /> : <Loading label={loading} shape="step" />
+  const review = loaded ? <QuickReview from={from} /> : <Loading label={loading} shape="step" />
 
   return (
     <>
-      <PageHeader title={t(onlyMistakes ? 'mistakes.title' : 'practice.reviewTitle')} description={t(onlyMistakes ? 'mistakes.description' : 'practice.reviewDescription')} />
+      <PageHeader title={t(REVIEW_TEXTS[from].title)} description={t(REVIEW_TEXTS[from].description)} />
       <WaitForContent>{listens ? <WaitForVoices loading={loading} onExit={exitSession}>{review}</WaitForVoices> : review}</WaitForContent>
     </>
   )
 }
 
-function QuickReview({ onlyMistakes }: { onlyMistakes: boolean }) {
+function QuickReview({ from }: { from: ReviewSource }) {
   const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { courses } = usePublishedCourses()
   const { progress } = useProgress()
+  const { progress: courseProgress } = useCourseProgress()
   const { settings } = useSettings()
   const newMeanings = useMeaningResolverFactory(null)
   const lang = useSessionLanguage()
@@ -379,8 +398,17 @@ function QuickReview({ onlyMistakes }: { onlyMistakes: boolean }) {
       if (step) rebuilt.set(key, step)
       return step !== null
     }
-    const { questions, words } = onlyMistakes
-      ? { questions: getMistakesToReview(current.mistakes, new Date()).filter(canAsk).slice(0, DEFAULT_SESSION_SIZE), words: [] }
+    const toReview = getMistakesToReview(current.mistakes, new Date())
+    const pickListening = () => {
+      const heard = listeningQuestions(studiedSentences(courses, courseProgress), learned.map(getStudyItemId))
+      // Missed ones first; the rest change from one session to the next
+      const missed = new Set(toReview.filter(isListeningQuestion))
+      const inTurn = (keys: string[]) => shuffle(keys).toSorted((a, b) => Number(missed.has(b)) - Number(missed.has(a)))
+      const sentences = firstThat(canAsk, inTurn(heard.sentences), LISTENING_SENTENCES)
+      return [...sentences, ...firstThat(canAsk, inTurn(heard.words), DEFAULT_SESSION_SIZE - sentences.length)]
+    }
+    const { questions, words } = from !== 'review'
+      ? { questions: from === 'mistakes' ? firstThat(canAsk, toReview, DEFAULT_SESSION_SIZE) : pickListening(), words: [] }
       : selectQuickReview(current, new Date(), { questionWord: wordOfQuestion, hasEntry: (id) => items(id) !== undefined, canAsk })
     const { exercises, ...session } = createPracticeSession(words.flatMap((id) => items(id) ?? []), current, settings, newMeanings(), lang, words.length)
     const steps = shuffle<ReviewStep>([
@@ -397,9 +425,9 @@ function QuickReview({ onlyMistakes }: { onlyMistakes: boolean }) {
   if (session.poolSize === 0 && session.steps.length === 0) {
     return (
       <Card className="mx-auto flex max-w-xl flex-col items-start gap-4">
-        <p className="text-lg">{t(onlyMistakes ? 'mistakes.doneToday' : 'practice.reviewEmpty')}</p>
-        <ButtonLink to={onlyMistakes ? '/study/mistakes' : '/courses'} variant="secondary">
-          {t(onlyMistakes ? 'mistakes.title' : 'nav.courses')}
+        <p className="text-lg">{t(REVIEW_TEXTS[from].empty)}</p>
+        <ButtonLink to={from === 'mistakes' ? '/study/mistakes' : '/courses'} variant="secondary">
+          {t(from === 'mistakes' ? 'mistakes.title' : 'nav.courses')}
         </ButtonLink>
       </Card>
     )
@@ -422,6 +450,48 @@ function QuickReview({ onlyMistakes }: { onlyMistakes: boolean }) {
       <ReviewSession key={session.id} steps={session.steps} onRestart={() => setSession(createSession(progress))} onExit={exitSession} />
     </MeaningResolverContext>
   )
+}
+
+/** The first `count` that pass; no more are tried, since rebuilding a question takes work. */
+function firstThat(passes: (key: string) => boolean, keys: readonly string[], count: number): string[] {
+  const found: string[] = []
+  for (const key of keys) {
+    if (found.length === count) break
+    if (passes(key)) found.push(key)
+  }
+  return found
+}
+
+/** Saying sentences of the lessons studied. */
+function SpeakingPractice() {
+  return (
+    <>
+      <PageHeader title={t('speaking.title')} description={t('speaking.description')} />
+      <WaitForContent>
+        <Speaking />
+      </WaitForContent>
+    </>
+  )
+}
+
+function Speaking() {
+  const exitSession = useExitSession()
+  const { courses } = usePublishedCourses()
+  const { progress } = useCourseProgress()
+  const pick = () => shuffle(speakable(studiedSentences(courses, progress))).slice(0, SPEAKING_SENTENCES)
+  const [session, setSession] = useState(() => ({ id: 0, sentences: pick() }))
+  const recorder = canRecord()
+  if (session.sentences.length === 0 || !recorder) {
+    return (
+      <Card className="mx-auto flex max-w-xl flex-col items-start gap-4">
+        <p className="text-lg">{t(recorder ? 'speaking.empty' : 'speaking.noMicrophone')}</p>
+        <ButtonLink to="/courses" variant="secondary">
+          {t('nav.courses')}
+        </ButtonLink>
+      </Card>
+    )
+  }
+  return <SpeakingSession key={session.id} sentences={session.sentences} onRestart={() => setSession({ id: session.id + 1, sentences: pick() })} onExit={exitSession} />
 }
 
 /** A session over a fixed list of items, or `empty` when none of them can be practiced. */
