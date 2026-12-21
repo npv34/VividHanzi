@@ -30,10 +30,10 @@ export function DashboardPage() {
         title={t('nav.dashboard')}
         inlineActions
         actions={
-          <>
+          <div className="flex items-center gap-2 whitespace-nowrap">
             <StudyLanguageSwitch />
             {hasStudied && <StreakChip days={streak} />}
-          </>
+          </div>
         }
       />
 

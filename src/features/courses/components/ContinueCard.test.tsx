@@ -45,7 +45,8 @@ describe('ContinueCard', () => {
     expect(screen.getByText(/Continue · Khoá 1/)).toBeInTheDocument()
     expect(screen.getByText('Từ vựng 2 · 1/4 parts')).toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2')
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2~v2')
+    expect(screen.getByRole('link', { name: 'See the whole lesson' })).toHaveAttribute('href', '/courses/hsk1/lessons/l2')
   })
 
   it('names a non-vocabulary part and counts required parts only (no speaking)', async () => {

@@ -68,22 +68,27 @@ export function SetDetailPage() {
         }
       />
       <div className="flex flex-col gap-4 sm:gap-6">
-        <SetSessionActions set={set} />
-        <Card className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="text-lg font-semibold">{t('sets.progressTitle')}</h2>
-            {isStudying(myStudies, set.id) && <StudyingBadge />}
-            <span className="text-sm text-ink-muted">
-              <SetItemCount set={set} />
-            </span>
-          </div>
-          <SetProgressBar name={set.name} progress={setProgress} />
-          <dl className="grid grid-cols-3 gap-3">
-            <StatCard label={t('sets.mastered')} value={setProgress.mastered} />
-            <StatCard label={t('sets.learning')} value={setProgress.learning} />
-            <StatCard label={t('sets.notStarted')} value={setProgress.new} />
-          </dl>
-        </Card>
+        {/* An empty set has nothing to learn yet: straight to adding its first word */}
+        {set.itemIds.length > 0 && (
+          <>
+            <SetSessionActions set={set} />
+            <Card className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="text-lg font-semibold">{t('sets.progressTitle')}</h2>
+                {isStudying(myStudies, set.id) && <StudyingBadge />}
+                <span className="text-sm text-ink-muted">
+                  <SetItemCount set={set} />
+                </span>
+              </div>
+              <SetProgressBar name={set.name} progress={setProgress} />
+              <dl className="grid grid-cols-3 gap-3">
+                <StatCard label={t('sets.mastered')} value={setProgress.mastered} />
+                <StatCard label={t('sets.learning')} value={setProgress.learning} />
+                <StatCard label={t('sets.notStarted')} value={setProgress.new} />
+              </dl>
+            </Card>
+          </>
+        )}
 
         {set.type === 'custom' ? (
           <>

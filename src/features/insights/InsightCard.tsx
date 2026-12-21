@@ -6,7 +6,6 @@ import { t } from '../../i18n/index.ts'
 import { useMyClasses } from '../classes/useMyClasses.ts'
 import { useCourseLocks } from '../courses/courseLock.ts'
 import { useCourseProgress } from '../courses/courseProgressContext.ts'
-import { lessonIdOf } from '../courses/lessonParts.ts'
 import { activeCourseSlug, continueLesson, withLegacyParts } from '../courses/path.ts'
 import { usePublishedCourses } from '../courses/usePublishedCourses.ts'
 import type { ActionCode } from './summary.ts'
@@ -38,7 +37,7 @@ export function InsightCard() {
   const active = courses.find((c) => c.slug === slug)
   const next = active && continueLesson(active.course, withLegacyParts(active.course, progress[active.slug]))
   const links = insight.actions.flatMap((code) => {
-    const to = code === 'next_lesson' ? next && `/courses/${active.slug}/lessons/${lessonIdOf(next.id)}` : PRACTICE[code]
+    const to = code === 'next_lesson' ? next && `/courses/${active.slug}/lessons/${next.id}` : PRACTICE[code]
     return to ? [{ code, to }] : []
   })
 

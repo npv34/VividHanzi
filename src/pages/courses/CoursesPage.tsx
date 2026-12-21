@@ -93,10 +93,14 @@ function ActiveCourseCard({ slug, course, classNames }: { slug: string; course: 
             {pickLocalized(course.title, language)}
           </Link>
         </h2>
-        {group && <p className="font-medium">{lessonTitle(index)}</p>}
+        {group && (
+          <Link to={`${base}/lessons/${group.id}`} className="flex min-h-11 items-center font-medium hover:underline">
+            {lessonTitle(index)}
+          </Link>
+        )}
         <CourseProgressLine done={done} total={total} unit="lessons" />
         {next && group ? (
-          <ButtonLink to={`${base}/lessons/${group.id}`} className="w-full">
+          <ButtonLink to={`${base}/lessons/${next.id}`} className="w-full">
             {started ? t('lessonOverview.continue', { part: partName(next, language) }) : t('courses.start', { title: pickLocalized(group.title, language) })}
           </ButtonLink>
         ) : (

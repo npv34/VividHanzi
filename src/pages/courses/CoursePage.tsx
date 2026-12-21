@@ -139,7 +139,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                           <p className="mb-3 text-sm text-ink-muted">
                             {`${partName(next, language)} · ${tCount(required.length, 'lessonOverview.progressOne', 'lessonOverview.progress', { done: required.filter((p) => state?.lessons[p.id]).length, total: required.length })}`}
                           </p>
-                          <ButtonLink to={`${base}/lessons/${group.id}`} className="w-full">
+                          <ButtonLink to={`${base}/lessons/${next.id}`} className="w-full">
                             {t('courses.continue')}
                           </ButtonLink>
                           {testOutPart(group) && (

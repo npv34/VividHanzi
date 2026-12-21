@@ -236,6 +236,14 @@ describe('WritingExercise', () => {
     expect(onAnswer).not.toHaveBeenCalled()
   })
 
+  it('learning to trace a character can be skipped, without counting', async () => {
+    const { onAnswer, onSkip } = renderExercise({ storage: memoryStorage() })
+    await writerFor(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Skip this one' }))
+    expect(onSkip).toHaveBeenCalledOnce()
+    expect(onAnswer).not.toHaveBeenCalled()
+  })
+
   it('in a lesson the skip goes away once the word is written', async () => {
     renderExercise({ inLesson: true })
     await write(0)

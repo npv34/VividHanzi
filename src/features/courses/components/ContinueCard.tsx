@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { t, tCount } from '../../../i18n/index.ts'
 import { pickLocalized } from '../../content/localized.ts'
@@ -51,9 +52,12 @@ export function ContinueCard() {
       >
         <div className="h-full rounded-full bg-on-accent" style={{ width: `${total > 0 ? Math.round((done / total) * 100) : 0}%` }} />
       </div>
-      <ButtonLink to={`/courses/${active.slug}/lessons/${lessonIdOf(next.id)}`} variant="secondary" className="mt-4 w-full">
+      <ButtonLink to={`/courses/${active.slug}/lessons/${next.id}`} variant="secondary" className="mt-4 w-full">
         {t('courses.continue')}
       </ButtonLink>
+      <Link to={`/courses/${active.slug}/lessons/${lessonIdOf(next.id)}`} className="mt-2 flex min-h-11 items-center justify-center text-center underline underline-offset-2">
+        {t('today.lessonOverview')}
+      </Link>
     </section>
   )
 }

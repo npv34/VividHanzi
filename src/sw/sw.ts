@@ -1,4 +1,4 @@
-import { chooseStrategy } from './routing.ts'
+import { chooseStrategy, entryPageRedirect } from './routing.ts'
 import { isOldAppCache } from './precache.ts'
 
 declare const self: ServiceWorkerGlobalScope
@@ -43,6 +43,8 @@ self.addEventListener('fetch', (event) => {
     precached,
   )
   if (strategy === 'passthrough') return
+  const entryPage = strategy === 'page' ? entryPageRedirect(request.url, scope) : null
+  if (entryPage) return event.respondWith(Response.redirect(entryPage))
   event.respondWith(respond(event, strategy))
 })
 
