@@ -5,6 +5,7 @@ import { createDictionary } from '../../dictionary/dictionary.ts'
 import { testCharacters, testWords } from '../../dictionary/testData.ts'
 import type { FlashcardExercise } from '../types.ts'
 import { hanzi } from '../../../test/hanzi.ts'
+import { paragraphWithText } from '../../../test/text.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { MeaningResolverContext } from '../../meanings/meaningContext.ts'
 import type { MeaningResolver } from '../../meanings/resolveMeaning.ts'
@@ -34,7 +35,7 @@ describe('Flashcard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show answer' }))
 
-    expect(screen.getByText('nǐ hǎo')).toBeInTheDocument()
+    expect(screen.getByText(paragraphWithText('nǐ hǎo'))).toBeInTheDocument()
     expect(screen.getByText('hello')).toBeInTheDocument()
     expect(screen.getByText('Characters')).toBeInTheDocument()
     expect(screen.getByText('Characters').nextElementSibling).toHaveTextContent('你')
@@ -80,7 +81,7 @@ describe('Flashcard', () => {
     expect(onAnswer).not.toHaveBeenCalled()
 
     await user.keyboard(' ')
-    expect(screen.getByText('nǐ hǎo')).toBeInTheDocument()
+    expect(screen.getByText(paragraphWithText('nǐ hǎo'))).toBeInTheDocument()
 
     await user.keyboard('2')
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false, { pinyin: true, meaning: false })

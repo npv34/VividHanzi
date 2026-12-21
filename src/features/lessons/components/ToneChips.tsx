@@ -1,14 +1,17 @@
 import { t } from '../../../i18n/index.ts'
+import { TONE_TEXT_CLASSES } from '../../dictionary/toneClasses.ts'
+import { useSettings } from '../../settings/settingsContext.ts'
 import { getSyllableTone, splitSyllables } from '../../../lib/tones.ts'
 
-/** The tone of each syllable, named under the pinyin ("Tone 1", "Neutral tone"); nothing without pinyin. */
+/** The tone of each syllable, named under the pinyin in its color ("Tone 1", "Neutral tone"); nothing without pinyin. */
 export function ToneChips({ pinyin }: { pinyin: string }) {
+  const { toneColors } = useSettings().settings
   const tones = splitSyllables(pinyin).map(getSyllableTone)
   if (tones.length === 0 || tones.some((tone) => tone === undefined)) return null
   return (
     <ul className="flex flex-wrap justify-center gap-2" aria-label={t('lesson.tones')}>
       {tones.map((tone, i) => (
-        <li key={i} className="rounded-lg bg-paper px-2.5 py-1 text-sm text-ink-muted">
+        <li key={i} className={`rounded-lg bg-paper px-2.5 py-1 text-sm ${toneColors ? TONE_TEXT_CLASSES[tone!] : 'text-ink-muted'}`}>
           {tone === 5 ? t('lesson.toneNeutral') : t('lesson.toneN', { n: tone! })}
         </li>
       ))}

@@ -90,7 +90,7 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
               {type === 'hanzi-choice' ? (
                 <ToneHanzi entry={option.entry} className="text-3xl" />
               ) : (
-                <span className="text-lg">{type === 'pinyin-choice' ? <PinyinText pinyin={label(option)} /> : label(option)}</span>
+                <span className="text-lg">{type === 'pinyin-choice' ? <PinyinText pinyin={label(option)} showTones={false} /> : label(option)}</span>
               )}
             </OptionButton>
           </li>

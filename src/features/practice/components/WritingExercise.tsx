@@ -241,7 +241,7 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
           title={t(help.revealed ? 'writing.revealed' : gradeWriting(help) ? 'practice.choice.correct' : 'writing.withHelp')}
           answer={
             <>
-              <ToneHanzi entry={item.entry} /> {formatPinyin(item.entry)} <span className="text-ink-muted">{meaningLabel}</span>
+              <ToneHanzi entry={item.entry} /> <PinyinText pinyin={formatPinyin(item.entry)} /> <span className="text-ink-muted">{meaningLabel}</span>
             </>
           }
           onContinue={next}

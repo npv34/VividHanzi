@@ -42,7 +42,7 @@ describe('EntryDetails for a character', () => {
   it('shows the integrated data for 柠', () => {
     renderCharacter()
 
-    expect(screen.getByText('níng')).toBeInTheDocument()
+    expect(screen.getAllByText('níng')[0]).toBeInTheDocument()
     expect(screen.getByText('used in 柠檬')).toBeInTheDocument()
     expect(fact('Traditional')).toHaveTextContent('檸')
     expect(fact('Radical')).toHaveTextContent('木')

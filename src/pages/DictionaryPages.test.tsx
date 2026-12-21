@@ -7,6 +7,7 @@ import { createEmptyProgress, isExcluded, recordAnswer, setItemExcluded } from '
 import { loadProgress, saveProgress } from '../features/progress/storage.ts'
 import { canSpeak, speakMixed } from '../features/speech/speech.ts'
 import { memoryStorage } from '../test/memoryStorage.ts'
+import { paragraphWithText } from '../test/text.ts'
 import { renderWithProviders } from '../test/renderWithProviders.tsx'
 
 vi.mock('../features/speech/speech.ts', async (importOriginal) => ({
@@ -127,7 +128,7 @@ describe('EntryDetailPage', () => {
     renderWithProviders(<AppRoutes />, { path: '/vocabulary/谢谢' })
 
     expect(screen.getByRole('heading', { level: 1, name: '谢谢' })).toHaveAttribute('lang', 'zh-Hans')
-    expect(screen.getByText('xiè xie')).toBeInTheDocument()
+    expect(screen.getByText(paragraphWithText('xiè xie'))).toBeInTheDocument()
     expect(screen.getByText(/Not studied yet/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: /谢/ }))

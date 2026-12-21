@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Card } from '../../../components/ui/Card.tsx'
 import { t } from '../../../i18n/index.ts'
+import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
 import { getStudyItemId, type StudyItem } from '../../dictionary/studyItem.ts'
 import { formatPinyin } from '../../dictionary/dictionary.ts'
@@ -50,7 +51,7 @@ export function ListenChoiceQuestion({ exercise, onAnswer }: Props) {
           correct={correct}
           answer={
             <>
-              <ToneHanzi entry={item.entry} /> {formatPinyin(item.entry)} <span className="text-ink-muted">{meanings(item).text}</span>
+              <ToneHanzi entry={item.entry} /> <PinyinText pinyin={formatPinyin(item.entry)} /> <span className="text-ink-muted">{meanings(item).text}</span>
             </>
           }
           speakText={item.entry.hanzi}

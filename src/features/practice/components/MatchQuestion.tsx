@@ -118,7 +118,7 @@ export function MatchQuestion({ exercise, dictionary, onAnswer, onLookUp }: Matc
                 onSelect={() => pick('answer', getStudyItemId(option))}
               >
                 {type === 'match-pinyin' ? (
-                  <PinyinText pinyin={getPinyinLabel(option)} className="text-lg" />
+                  <PinyinText pinyin={getPinyinLabel(option)} showTones={isFinished} className="text-lg" />
                 ) : (
                   <span className="text-sm sm:text-base">{meaningText(option, meaningSource, meanings, language)}</span>
                 )}

@@ -356,7 +356,9 @@ all their readings have the same tone. If something does not add up, the charact
 no color: nothing is guessed. Colors are in `index.css` (`--color-tone-1..5`), all
 with contrast ≥ 4.5:1. Color is never the only cue: the pinyin with marks
 is next to it, and is hidden in exercises that ask for the pronunciation until
-answered. Settings: turn colors on and add tone numbers.
+answered. The pinyin itself takes the same colors (`PinyinText`), syllable by syllable, except in
+answer options (`showTones={false}`), where right and wrong have their own colors.
+Settings: turn colors on and add tone numbers.
 
 ### Dark theme
 
