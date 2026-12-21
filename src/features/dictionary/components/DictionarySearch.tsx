@@ -4,6 +4,8 @@ import { t } from '../../../i18n/index.ts'
 import { useDictionaryStore } from '../dictionaryContext.ts'
 import { useDictionarySearch } from '../useDictionarySearch.ts'
 import { getStudyItemId, type StudyItem } from '../studyItem.ts'
+import type { HskLevel } from '../types.ts'
+import { browseItems } from '../search.ts'
 import { EntryLabel } from './EntryLabel.tsx'
 import { EntryLink, type EntryOpener } from './EntryLink.tsx'
 
@@ -13,6 +15,8 @@ const PAGE_SIZE = 50
 type DictionarySearchProps = {
   /** Only characters or only words; without it, both. */
   kind?: StudyItem['kind']
+  /** Only this HSK level; without it, the whole dictionary. */
+  level?: HskLevel
   query: string
   onQueryChange: (query: string) => void
   opener: EntryOpener
@@ -29,6 +33,7 @@ type DictionarySearchProps = {
  */
 export function DictionarySearch({
   kind,
+  level,
   query,
   onQueryChange,
   opener,
@@ -38,19 +43,20 @@ export function DictionarySearch({
   const inputId = useId()
   const hasQuery = query.trim() !== ''
   const { baseItems } = useDictionaryStore()
-  const search = useDictionarySearch(query, { kind })
+  const search = useDictionarySearch(query, { kind, level })
   const allItems = useMemo(
-    () => (!listAllWhenEmpty ? [] : kind ? baseItems.filter((item) => item.kind === kind) : baseItems),
-    [baseItems, kind, listAllWhenEmpty],
+    () => (listAllWhenEmpty ? browseItems(baseItems, { kind, level }) : []),
+    [baseItems, kind, level, listAllWhenEmpty],
   )
   const results = hasQuery ? search.results : allItems
   // While typing, the previous results stay visible
   const showCount = hasQuery
     ? search.status === 'ready' || (search.status === 'pending' && results.length > 0)
     : listAllWhenEmpty
-  // The number of visible results resets to PAGE_SIZE with each new search
-  const [shown, setShown] = useState({ query, count: PAGE_SIZE })
-  const count = shown.query === query ? shown.count : PAGE_SIZE
+  // The number of visible results resets to PAGE_SIZE with each new search or filter
+  const searchKey = `${kind}|${level}|${query}`
+  const [shown, setShown] = useState({ searchKey, count: PAGE_SIZE })
+  const count = shown.searchKey === searchKey ? shown.count : PAGE_SIZE
 
   return (
     <div className="flex flex-col gap-3">
@@ -79,12 +85,14 @@ export function DictionarySearch({
       {showCount && (
         <p className="text-sm text-ink-muted" aria-live="polite">
           {results.length === 0
-            ? t('dictionary.noResults')
-            : t('dictionary.showing', { count: Math.min(count, results.length), total: results.length })}
+            ? level === undefined
+              ? t('dictionary.noResults')
+              : t('dictionary.noResultsLevel', { level })
+            : t(hasQuery || level !== undefined ? 'dictionary.showing' : 'dictionary.showingHsk', { count: Math.min(count, results.length), total: results.length })}
         </p>
       )}
       {!hasQuery && !listAllWhenEmpty && <p className="text-sm text-ink-muted">{t('dictionary.typeToSearch')}</p>}
-      {hasQuery && search.dictionary !== 'complete' && (
+      {hasQuery && level === undefined && search.dictionary !== 'complete' && (
         <p className="text-sm text-ink-muted" role="status">
           {t(search.dictionary === 'loading' ? 'dictionary.loadingFull' : 'dictionary.fullUnavailable')}
         </p>
@@ -113,7 +121,7 @@ export function DictionarySearch({
         </ul>
       )}
       {count < results.length && (
-        <Button variant="secondary" className="self-start" onClick={() => setShown({ query, count: count + PAGE_SIZE })}>
+        <Button variant="secondary" className="self-start" onClick={() => setShown({ searchKey, count: count + PAGE_SIZE })}>
           {t('sets.showMore')}
         </Button>
       )}

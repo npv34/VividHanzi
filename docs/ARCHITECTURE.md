@@ -250,6 +250,9 @@ needed:
   a search nothing is downloaded.
 - **Result order**: exact matches before partial ones, and
   within each group HSK before the rest.
+- **Browsing and filters**: with no search the page lists HSK 1-4, lowest level first and
+  words before characters (`browseItems`). Kind and HSK level filter both the list and the
+  search; with a level the full dictionary is not downloaded.
 - **`useDictionarySearch(query)`**: what both search boxes use. It searches
   when typing stops (200 ms; each keystroke cancels the previous wait),
   requires one hanzi or two letters (a single letter matches tens of thousands of
