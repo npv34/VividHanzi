@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
+import { ButtonLink } from '../components/ui/ButtonLink.tsx'
 import { PageHeader } from '../components/ui/PageHeader.tsx'
 import { t, type MessageKey } from '../i18n/index.ts'
 
@@ -11,7 +12,16 @@ const PROFILE_TABS: readonly { path: string; labelKey: MessageKey }[] = [
 export function ProfileLayout() {
   return (
     <>
-      <PageHeader title={t('nav.profile')} description={t('profile.description')} />
+      <PageHeader
+        title={t('nav.profile')}
+        description={t('profile.description')}
+        inlineActions
+        actions={
+          <ButtonLink to="/settings" variant="secondary">
+            {t('nav.settings')}
+          </ButtonLink>
+        }
+      />
       <nav aria-label={t('profile.tabs')} className="mb-4 sm:mb-6">
         <ul className="flex gap-1 border-b border-line">
           {PROFILE_TABS.map((tab) => (

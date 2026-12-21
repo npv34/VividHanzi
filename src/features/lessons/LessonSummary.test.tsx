@@ -27,6 +27,12 @@ describe('LessonSummary', () => {
     expect(onExit).toHaveBeenCalled()
   })
 
+  it('not passed: its words are not called new, since they were not added', () => {
+    renderWithProviders(<LessonSummary score={0.5} newWords={5} missed={[]} onRetry={vi.fn()} onExit={vi.fn()} />)
+    expect(screen.getByText('Words in this part').parentElement).toHaveTextContent('5')
+    expect(screen.queryByText('New words')).not.toBeInTheDocument()
+  })
+
   it('passed without onNext: only back to course', () => {
     renderWithProviders(<LessonSummary score={1} newWords={2} missed={[]} onRetry={vi.fn()} onExit={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Next part' })).not.toBeInTheDocument()

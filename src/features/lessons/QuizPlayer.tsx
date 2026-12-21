@@ -24,6 +24,8 @@ type Chunk = { lesson: LessonContent; count: number }
 
 type QuizPlayerProps = {
   chunks: Chunk[]
+  /** What it is for and what passing does, shown before the first question. */
+  intro?: { title: string; points: (questions: number) => string[] }
   /** Called after each chunk; true ends the quiz early. */
   stopAfter?: (result: QuizResult) => boolean
   onDone: (results: QuizResult[]) => void
@@ -80,7 +82,7 @@ function QuizSession(props: QuizPlayerProps & { meanings: MeaningResolver }) {
   )
 }
 
-function QuizBody({ chunks, stopAfter, onDone, onExit, meanings }: QuizPlayerProps & { meanings: MeaningResolver }) {
+function QuizBody({ chunks, intro, stopAfter, onDone, onExit, meanings }: QuizPlayerProps & { meanings: MeaningResolver }) {
   const dictionary = useDictionary()
   const { code } = useLanguagePack()
   const grammarNotes = useGrammarNotes()
@@ -107,6 +109,7 @@ function QuizBody({ chunks, stopAfter, onDone, onExit, meanings }: QuizPlayerPro
     return { pos: { chunk: parts.length, index: 0, correct: 0 }, results, done: true }
   }
   const [{ pos, results, done }, setProgress] = useState<Progress>(() => enter(0, []))
+  const [started, setStarted] = useState(intro === undefined)
   // A double tap must not answer the next question too
   const handled = useRef('')
 
@@ -119,6 +122,27 @@ function QuizBody({ chunks, stopAfter, onDone, onExit, meanings }: QuizPlayerPro
 
   if (total < MIN_QUIZ_QUESTIONS) return <TooFew onExit={onExit} />
   if (done) return null
+  if (intro && !started) {
+    return (
+      <SessionFrame progressText={intro.title} value={0} max={total} onExit={onExit}>
+        {() => (
+          <>
+            <h1 className="text-2xl font-semibold tracking-tight">{intro.title}</h1>
+            <ul className="flex list-disc flex-col gap-2 pl-5">
+              {intro.points(total).map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+            <ActionBar>
+              <Button className="min-h-11 w-full" onClick={() => setStarted(true)}>
+                {t('quiz.start')}
+              </Button>
+            </ActionBar>
+          </>
+        )}
+      </SessionFrame>
+    )
+  }
 
   const part = parts[pos.chunk]!
   const step = part[pos.index]!

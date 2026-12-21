@@ -10,6 +10,11 @@ const open = (path: string, storage = memoryStorage()) => renderWithProviders(<A
 const tab = (name: string) => screen.getByRole('link', { name })
 
 describe('Profile tabs', () => {
+  it.each(['/profile', '/profile/stats'])('%s has the way to Settings, once, at the top', (path) => {
+    open(path)
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+  })
+
   it('/profile selects Overview and links to Statistics', () => {
     open('/profile')
     expect(tab('Overview')).toHaveAttribute('aria-current', 'page')

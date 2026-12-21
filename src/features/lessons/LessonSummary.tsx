@@ -49,7 +49,8 @@ export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, m
   useFeedbackSound('finish')
   const tiles = [
     { label: t('lesson.summary.accuracyLabel'), value: `${Math.round(score * 100)}%` },
-    { label: t('lesson.summary.newWordsLabel'), value: String(newWords) },
+    // Not passed: its words were not added to the reviews
+    { label: t(passed || newWords === 0 ? 'lesson.summary.newWordsLabel' : 'lesson.summary.wordsLabel'), value: String(newWords) },
     { label: t('lesson.summary.streak'), value: String(streak) },
   ]
   return (

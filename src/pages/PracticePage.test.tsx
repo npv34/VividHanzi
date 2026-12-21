@@ -206,7 +206,7 @@ describe('PracticePage: quick review with the book of mistakes', () => {
     await choose(user, 'Đúng')
 
     expect(screen.getByRole('heading', { name: 'Session complete' })).toBeInTheDocument()
-    expect(screen.getByText('You knew 0 of 1.')).toBeInTheDocument()
+    expect(screen.getByText('Right the first time: 0 of 1.')).toBeInTheDocument()
     expect(screen.queryByText('You knew all of them. Great job!')).not.toBeInTheDocument()
     expect(today(storage)).toEqual([{ answers: 2, correct: 1 }])
     const progress = loadProgress(storage)

@@ -12,6 +12,7 @@ import { DEFAULT_SETTINGS, saveSettings } from '../../features/settings/settings
 import type { KeyValueStorage } from '../../lib/storage.ts'
 import { createMemoryCache } from '../../features/dictionary/runtime/dictionaryCache.ts'
 import { qieWord, eCharacter, qiCharacter, createChunkLoader } from '../../test/dictionaryChunks.ts'
+import { TEST_READING_CONTENT } from '../../features/readings/testReading.ts'
 import { createFakeFetch, jsonResponse } from '../../test/fakeFetch.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
@@ -36,7 +37,16 @@ describe('Study', () => {
     expect(screen.queryByRole('link', { name: 'Start review' })).not.toBeInTheDocument()
     expect(region('Practise one thing')).not.toBeInTheDocument()
     expect(region('My Studies')).not.toBeInTheDocument()
-    expect(within(region('Learn more')!).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/study/hsk', '/study/topics', '/study/custom', '/readings'])
+    expect(within(region('Learn more')!).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/study/hsk', '/study/topics', '/study/custom'])
+  })
+
+  it('links the readings once there is one', async () => {
+    const { fetch: fetchFn } = createFakeFetch([
+      [/select=content_id,kind/, jsonResponse([{ content_id: 'r', kind: 'reading', slug: 'r', version: 1 }])],
+      [/select=content_id,data/, jsonResponse([{ content_id: 'r', data: TEST_READING_CONTENT }])],
+    ])
+    renderWithProviders(<AppRoutes />, { path: '/study', contentConfig: { url: 'https://x.supabase.co', publishableKey: 'k' }, fetchFn })
+    expect(await screen.findByRole('link', { name: 'Readings' })).toHaveAttribute('href', '/readings')
   })
 
   it('with due words it says how many and starts the review; difficult and miswritten ones have their count', () => {

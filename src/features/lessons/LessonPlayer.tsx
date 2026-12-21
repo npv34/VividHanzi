@@ -22,7 +22,7 @@ import { useSpeechStuck } from '../speech/useCanSpeak.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { LessonSummary, PASS_SCORE } from './LessonSummary.tsx'
 import { keyOfStep } from './questions.ts'
-import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState } from './session.ts'
+import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState, sessionPosition } from './session.ts'
 import { buildLessonSteps, type LessonSection } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
 import type { LanguageCode } from '../../languages/index.ts'
@@ -216,7 +216,7 @@ function LessonSessionBody({
   useEffect(() => stopSpeaking, [])
 
   // The last screens fill the progress bar
-  const total = state.queue.length + setup.startAt
+  const total = setup.steps.length
   const endFrame = (content: ReactNode) => (
     <SessionFrame progressText={t('lesson.progress', { current: total, total })} value={total} max={total} onExit={onExit}>
       {() => content}
@@ -262,19 +262,20 @@ function LessonSessionBody({
       advance(answerStep(state, correct))
     })
   // Past the lesson's own steps come the redone questions
-  const retry = state.index >= originalCount
-  const section = retry ? t('lesson.section.retry') : t(SECTION_LABELS[step.section])
-  const current = state.index + setup.startAt + 1
-  const progressText = `${section} · ${t('lesson.progress', { current, total })}`
+  const position = sessionPosition(state)
+  const { retry } = position
+  const current = position.index + (retry ? 0 : setup.startAt) + 1
+  const max = retry ? position.total : total
+  const progressText = retry ? t('session.retryProgress', { current, total: max }) : `${t(SECTION_LABELS[step.section])} · ${t('lesson.progress', { current, total })}`
 
   return (
     <LessonStepView
       stepKey={state.index}
       step={step}
       progressText={progressText}
-      count={`${current}/${total}`}
-      value={state.index + setup.startAt}
-      max={total}
+      count={retry ? progressText : `${current}/${total}`}
+      value={current - 1}
+      max={max}
       onAnswer={answer}
       onContinue={next}
       onExit={onExit}

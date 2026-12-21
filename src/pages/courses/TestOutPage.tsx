@@ -9,6 +9,7 @@ import { useCourseProgress } from '../../features/courses/courseProgressContext.
 import { FrameLoading } from '../../features/lessons/LessonPlayer.tsx'
 import { PASS_SCORE } from '../../features/lessons/LessonSummary.tsx'
 import { QuizPlayer } from '../../features/lessons/QuizPlayer.tsx'
+import { QuizResult } from '../../features/lessons/components/QuizResult.tsx'
 import { TEST_OUT_QUESTIONS } from '../../features/lessons/steps.ts'
 import { t } from '../../i18n/index.ts'
 import { NotFoundPage } from '../NotFoundPage.tsx'
@@ -36,30 +37,35 @@ export function TestOutPage() {
   )
 }
 
+const scoreOf = ({ correct, graded }: { correct: number; graded: number }) => (graded > 0 ? correct / graded : 0)
+
 function TestOut({ slug, group, lesson }: { slug: string; group: LessonGroup; lesson: LessonContent }) {
   const navigate = useNavigate()
   const { markLessonsDone } = useCourseProgress()
-  const [score, setScore] = useState<number | null>(null)
+  const [result, setResult] = useState<{ correct: number; graded: number } | null>(null)
   const back = `/courses/${slug}/lessons/${group.id}`
-  if (score !== null) {
-    const percent = Math.round(score * 100)
+  if (result) {
+    const score = scoreOf(result)
+    const passed = score >= PASS_SCORE
     return (
-      <div className="flex flex-col gap-4">
-        <p>{t(score >= PASS_SCORE ? 'courses.testOutPassed' : 'courses.testOutFailed', { percent })}</p>
-        <ButtonLink to={back} className="self-start">
-          {t('courses.backToLesson')}
-        </ButtonLink>
-      </div>
+      <QuizResult title={t('courses.testOut')} {...result} onRetry={passed ? undefined : () => setResult(null)}>
+        <p>{t(passed ? 'courses.testOutPassed' : 'courses.testOutFailed', { percent: Math.round(score * 100) })}</p>
+        <ButtonLink to={back}>{t('courses.backToLesson')}</ButtonLink>
+      </QuizResult>
     )
   }
   return (
     <QuizPlayer
       chunks={[{ lesson, count: TEST_OUT_QUESTIONS }]}
+      intro={{
+        title: t('courses.testOut'),
+        points: (count) => [t('courses.testOutIntro'), t('quiz.introCount', { count }), t('courses.testOutIntroPass', { percent: PASS_SCORE * 100 }), t('courses.testOutIntroFail')],
+      }}
       onExit={() => navigate(back)}
-      onDone={([result]) => {
-        const value = result && result.graded > 0 ? result.correct / result.graded : 0
+      onDone={([done = { correct: 0, graded: 0 }]) => {
+        const value = scoreOf(done)
         if (value >= PASS_SCORE) markLessonsDone(slug, requiredParts(group).map((p) => p.id), value)
-        setScore(value)
+        setResult(done)
       }}
     />
   )

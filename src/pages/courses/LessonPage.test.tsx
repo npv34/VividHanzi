@@ -66,7 +66,7 @@ async function play(user: User, wrong = false, seen: string[] = []) {
       throw new Error('waiting')
     })
     if (action === 'done') return
-    const line = screen.queryByText(/ · Step \d+ of \d+$/)?.textContent
+    const line = screen.queryAllByText(/ · Step \d+ of \d+$|^Redoing /)[0]?.textContent
     if (line && seen.at(-1) !== line) seen.push(line)
     if (action === 'skip') await user.click(screen.getByRole('button', { name: 'Skip this one' }))
     else if (action === 'continue') await user.click(screen.getByRole('button', { name: 'Continue' }))
@@ -125,7 +125,9 @@ describe('Lesson page', () => {
 
     expect(seen[0]).toMatch(/^Vocabulary · Step 1 of /)
     expect(seen.some((line) => line.startsWith('Quick check · '))).toBe(false)
-    expect(seen.at(-1)).toMatch(/^Try again · /)
+    expect(seen.at(-1)).toMatch(/^Redoing \d+ of \d+$/)
+    // The redone questions don't make the lesson look longer
+    expect(new Set(seen.filter((line) => line.includes('Step')).map((line) => line.split(' of ')[1])).size).toBe(1)
   })
 
   it('below 80% the lesson is not done and can be redone', async () => {

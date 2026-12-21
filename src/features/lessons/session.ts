@@ -3,8 +3,8 @@ import type { LessonQuestion } from '../content/course.ts'
 import type { StudyItem } from '../dictionary/studyItem.ts'
 import type { LessonStep } from './steps.ts'
 
-/** A step in the queue; retries keep the `origin` (index in the lesson's steps) of the step they copy. */
-export type QueuedStep = LessonStep & { origin: number }
+/** A step in the queue; retries are marked, come after every other step and keep the `origin` (index in the lesson's steps) of the step they copy. */
+export type QueuedStep = LessonStep & { origin: number; retry?: true }
 
 export interface LessonSessionState {
   queue: QueuedStep[]
@@ -39,6 +39,12 @@ export const skipStep = (state: LessonSessionState): LessonSessionState => ({ ..
 
 /** Is the current step one missed earlier in the session? */
 export const isRetry = (state: LessonSessionState): boolean => (state.attempts[state.queue[state.index]?.origin ?? -1] ?? 0) > 0
+
+/** Where the session is: among its own steps, or among the questions being redone, counted apart so the total never grows. */
+export function sessionPosition({ queue, index }: LessonSessionState): { retry: boolean; index: number; total: number } {
+  const own = queue.filter((step) => !step.retry).length
+  return index < own ? { retry: false, index, total: own } : { retry: true, index: index - own, total: queue.length - own }
+}
 
 /**
  * The words a wrong answer is about: the item of practice, writing, listen-choice and picture-choice steps.
@@ -110,7 +116,7 @@ export function answerStep(state: LessonSessionState, correct: boolean, random: 
   const item = stepItem(step)
   if (item && !state.missed.some((m) => m.entry.id === item.entry.id)) next.missed = [...state.missed, item]
   if (retries < maxRetries) {
-    next.queue = [...state.queue, retryOf(step, random)]
+    next.queue = [...state.queue, { ...retryOf(step, random), retry: true }]
     next.attempts = { ...state.attempts, [step.origin]: retries + 1 }
   }
   return next

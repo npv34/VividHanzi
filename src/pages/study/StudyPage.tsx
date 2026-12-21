@@ -13,6 +13,7 @@ import { getSetPath } from '../../features/studySets/setPaths.ts'
 import { getSetProgress } from '../../features/studySets/setProgress.ts'
 import { getStudySet } from '../../features/studySets/studySets.ts'
 import { useStudySets } from '../../features/studySets/useStudySets.ts'
+import { usePublishedReadings } from '../../features/readings/usePublishedReadings.ts'
 import { t } from '../../i18n/index.ts'
 import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 import { useStudyProgress } from '../../languages/useStudyProgress.ts'
@@ -22,6 +23,7 @@ export function StudyPage() {
   const progress = useStudyProgress()
   const { code, features, exerciseTypes } = useLanguagePack()
   const { hasLearned, writingMistakes } = useReviewToday()
+  const hasReadings = usePublishedReadings().readings.some((entry) => !entry.retired)
   const now = new Date()
 
   return (
@@ -61,7 +63,7 @@ export function StudyPage() {
               <LinkRow to="/study/hsk" title={t('study.hskTitle')} />
               <LinkRow to="/study/topics" title={t('study.topics')} />
               <LinkRow to="/study/custom" title={t('study.custom')} />
-              <LinkRow to="/readings" title={t('nav.readings')} />
+              {hasReadings && <LinkRow to="/readings" title={t('nav.readings')} />}
             </LinkRows>
           </Section>
         )}
