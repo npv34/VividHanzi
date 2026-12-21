@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { AppRoutes } from '../../app/AppRoutes.tsx'
 import { emptyReading } from '../../features/content/reading.ts'
@@ -60,7 +60,8 @@ describe('Korean courses for learners', () => {
   it('opens a Korean course from a link while studying Chinese, and switches to Korean', async () => {
     const storage = open('/courses/han1', 'zh')
     expect(await screen.findByRole('heading', { name: 'Hàn 1' })).toBeInTheDocument()
-    expect(loadSettings(storage).studyLanguage).toBe('ko')
+    // Switched and saved in effects, after the page is on screen
+    await waitFor(() => expect(loadSettings(storage).studyLanguage).toBe('ko'))
   })
 
   it('Home invites to start Korean, not Chinese', async () => {
