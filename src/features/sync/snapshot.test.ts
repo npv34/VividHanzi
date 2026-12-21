@@ -45,4 +45,20 @@ describe('mergeSnapshots', () => {
 
     expect(merged[SETTINGS_STORAGE_KEY]).toMatchObject({ sessionSize: 5 })
   })
+
+  it.each([
+    // [this device, the account, joining the account] → the language kept
+    [undefined, 'ko', true, 'ko'],
+    [undefined, 'ko', false, 'ko'],
+    ['ko', undefined, true, 'ko'],
+    ['ko', 'zh', true, 'zh'],
+    ['ko', 'zh', false, 'ko'],
+  ] as const)('study language: %s here, %s in the account, joining %s: keeps %s', (here, there, joining, kept) => {
+    const copy = (studyLanguage?: 'zh' | 'ko') => {
+      const storage = memoryStorage()
+      saveSettings({ ...DEFAULT_SETTINGS, ...(studyLanguage && { studyLanguage }) }, storage)
+      return readSnapshot(storage)
+    }
+    expect(mergeSnapshots(copy(here), copy(there), joining)[SETTINGS_STORAGE_KEY]).toMatchObject({ studyLanguage: kept })
+  })
 })

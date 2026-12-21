@@ -37,7 +37,7 @@ export function AppProviders({ children, storage, loadChunk, cache, fetchFn, con
           <AccountProvider storage={storage}>
             {(userStorage) => (
               <SettingsProvider storage={userStorage}>
-                <StudyLanguageProvider>
+                <StudyLanguageProvider storage={userStorage}>
                 <ProgressProvider storage={userStorage}>
                   <MyStudiesProvider storage={userStorage}>
                     <CustomSetsProvider storage={userStorage}>

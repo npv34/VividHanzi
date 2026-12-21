@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { AppRoutes } from '../app/AppRoutes.tsx'
 import { createEmptyProgress, recordAnswer } from '../features/progress/progress.ts'
@@ -51,9 +51,25 @@ describe('Studying Korean', () => {
     expect(screen.queryByRole('link', { name: 'Readings' })).not.toBeInTheDocument()
   })
 
-  it('sends the dictionary back Home', async () => {
-    open('/dictionary', 'ko')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument()
+  it.each(['/dictionary', '/readings', '/study/hsk', '/study/sets/hsk-1', '/vocabulary/你好', '/settings/tones'])('says %s is only for Chinese instead of leaving', async (path) => {
+    open(path, 'ko')
+    expect(await screen.findByRole('heading', { level: 1, name: 'This page is only for Chinese' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Keep learning Korean' })).toHaveAttribute('href', '/')
+  })
+
+  it('shows no hanzi in the navigation, and no tones in Settings', async () => {
+    open('/settings', 'ko')
+    expect(await screen.findByRole('link', { name: /Study language.*Korean|Studying.*Korean/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Tones/ })).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\p{Script=Han}/u)
+  })
+
+  it('a flashcard asks only whether the word is known, without pinyin', async () => {
+    open('/study/practice?type=flashcard', 'ko')
+    fireEvent.click(await screen.findByRole('button', { name: 'Show answer' }))
+    expect(screen.getByRole('button', { name: 'Knew it' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Didn't know" })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/pinyin/i)
   })
 
   it('practises Korean words only', async () => {

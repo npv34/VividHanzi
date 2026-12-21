@@ -3,6 +3,7 @@ import { useParams } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { Loading } from '../../components/ui/Loading.tsx'
 import { courseLanguage, type CourseContent } from '../../features/content/course.ts'
+import { OtherLanguageNotice } from '../../languages/OtherLanguageNotice.tsx'
 import { useStudyLanguage } from '../../languages/studyLanguage.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { LockedCourse } from '../../features/courses/components/LockedCourse.tsx'
@@ -27,21 +28,18 @@ export function CourseGate({ children, loading = <Loading label={t('lesson.loadi
   const first = lockOf(courseSlug)
   const waiting = isLoading(courseSlug)
   const [openedSlug, setOpenedSlug] = useState<string | null>(null)
-  const open = evenLocked || openedSlug === courseSlug || (!first && !waiting)
+  // A course of the other language, opened by link: the learner says whether to switch. A retired one only shows itself
+  const { code } = useStudyLanguage()
+  const otherLanguage = course !== undefined && !entry!.retired && courseLanguage(course) !== code
+  const open = openedSlug === courseSlug || (!otherLanguage && (evenLocked || (!first && !waiting)))
   if (course && open && openedSlug !== courseSlug) setOpenedSlug(courseSlug)
-  // A course of the other language, opened by link: study that language, so Home and the lists follow.
-  // Not for a locked or retired one: the learner is only looking
-  const language = course && open && !entry.retired && courseLanguage(course)
-  const study = useStudyLanguage()
-  useEffect(() => {
-    if (language && language !== study.code) study.set(language)
-  }, [language, study])
   useEffect(() => {
     if (!waiting) return
     const timer = setTimeout(() => setOpenedSlug(courseSlug), WAIT_MS)
     return () => clearTimeout(timer)
   }, [waiting, courseSlug])
   if (course && open) return children(courseSlug, course)
+  if (otherLanguage) return <OtherLanguageNotice kind="course" />
   if (course && first) {
     const title = pickLocalized(course.title, meaningLanguage)
     return (

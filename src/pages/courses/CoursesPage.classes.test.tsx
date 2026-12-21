@@ -12,6 +12,7 @@ import { saveSyncState } from '../../features/sync/syncState.ts'
 import { markCheckInShown } from '../../features/progress/checkIn.ts'
 import { emptyReading } from '../../features/content/reading.ts'
 import { createFakeFetch, jsonResponse } from '../../test/fakeFetch.ts'
+import { DEFAULT_SETTINGS, saveSettings } from '../../features/settings/settings.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
 import { AppRoutes } from '../../app/AppRoutes.tsx'
@@ -163,7 +164,9 @@ describe('a course that needs another one first', () => {
 
   it('waits for the classes instead of showing the lock, and stays open when they cannot load', async () => {
     classes([], null, true)
-    const first = open('/courses/school')
+    const storage = memoryStorage()
+    saveSettings({ ...DEFAULT_SETTINGS, studyLanguage: 'zh' }, storage)
+    const first = open('/courses/school', storage)
     expect(await screen.findByRole('status')).toBeInTheDocument()
     expect(screen.queryByText(reason)).not.toBeInTheDocument()
     first.unmount()
@@ -267,7 +270,9 @@ describe('a course that needs another one first', () => {
     it('opens after ten seconds of waiting', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       classes([], null, true)
-      open('/courses/school')
+      const storage = memoryStorage()
+      saveSettings({ ...DEFAULT_SETTINGS, studyLanguage: 'zh' }, storage)
+      open('/courses/school', storage)
       expect(await screen.findByText('Loading courses…')).toBeInTheDocument()
       await act(() => vi.advanceTimersByTimeAsync(8_000))
       expect(screen.queryByText('Chương')).not.toBeInTheDocument()

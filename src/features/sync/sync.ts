@@ -1,5 +1,6 @@
 import { readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
-import { clearSnapshot, mergeSnapshots, normalizeSnapshot, parseSnapshot, readSnapshot, withBookOf, writeSnapshot, type Snapshot } from './snapshot.ts'
+import { clearSnapshot, mergeSnapshots, normalizeSnapshot, parseSnapshot, readSnapshot, studyLanguageOf, withBookOf, writeSnapshot, type Snapshot } from './snapshot.ts'
+import { saveAccountLanguageNotice } from '../../languages/accountLanguage.ts'
 import { loadSyncState, planSync, saveSyncState } from './syncState.ts'
 
 /** Where an account's unsynced changes wait when another account takes over this browser (not a synced key: never cleared or uploaded as such). */
@@ -88,6 +89,9 @@ export async function syncUserData({ cloud, userId, storage, changeCount }: Sync
   // Not reported as a change: reloading the app after each answer would end the session being played
   else if (upload !== mine) writeSnapshot(moved ? withBookOf(upload, readSnapshot(storage)).snapshot : upload, storage)
   dropPending()
+  const accountLanguage = joining && account ? studyLanguageOf(account) : undefined
+  const device = studyLanguageOf(local)
+  if (accountLanguage && accountLanguage !== device) saveAccountLanguageNotice({ account: accountLanguage, ...(device && { device }) }, storage)
   saveSyncState({ userId, syncedAt, dirty: moved }, storage)
   return account !== undefined
 }

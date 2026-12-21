@@ -18,8 +18,15 @@ export const EXERCISE_TYPE_LABELS: Record<ExerciseType, MessageKey> = {
 export const exerciseLabel = (type: ExerciseType, code: LanguageCode): MessageKey =>
   code !== 'zh' && type === 'hanzi-choice' ? 'exerciseType.word' : EXERCISE_TYPE_LABELS[type]
 
-export const exerciseHint = (type: ExerciseType, code: LanguageCode): MessageKey =>
-  code !== 'zh' && type === 'hanzi-choice' ? 'exerciseType.wordHint' : EXERCISE_TYPE_HINTS[type]
+/** The same without hanzi or pinyin, which Korean words do not have. */
+const KOREAN_HINTS: Partial<Record<ExerciseType, MessageKey>> = {
+  flashcard: 'exerciseType.flashcardHintKo',
+  'meaning-choice': 'exerciseType.meaningHintKo',
+  'hanzi-choice': 'exerciseType.wordHint',
+  'match-meaning': 'exerciseType.matchMeaningHintKo',
+}
+
+export const exerciseHint = (type: ExerciseType, code: LanguageCode): MessageKey => (code === 'ko' && KOREAN_HINTS[type]) || EXERCISE_TYPE_HINTS[type]
 
 /** One line on what the exercise asks. */
 export const EXERCISE_TYPE_HINTS: Record<ExerciseType, MessageKey> = {

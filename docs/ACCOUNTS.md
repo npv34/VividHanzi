@@ -43,7 +43,9 @@ meets the account for the first time:
 - each day keeps the record with the most answers (never added up);
 - study sets and custom sets are joined; a custom set on both sides keeps the
   one edited most recently;
-- settings from the current device win;
+- settings from the current device win, except the language being studied: a side that has
+  not chosen never erases it, and on sign-in the account's is used while the learner is asked
+  which one to keep (`languages/accountLanguage.ts`, on this device only);
 - deleting progress (Settings → Your data) leaves its date in `resetAt`. A copy
   that does not carry that date loses what is older than it, so the progress
   does not come back; what was studied later stays. Activity is kept by whole

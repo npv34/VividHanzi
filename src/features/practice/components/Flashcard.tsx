@@ -1,3 +1,4 @@
+import { HANGUL } from '../../../languages/script.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
@@ -38,15 +39,22 @@ const GRADES = [
   { label: 'practice.knewBoth', pinyin: true, meaning: true },
 ] as const satisfies readonly { label: MessageKey; pinyin: boolean; meaning: boolean }[]
 
+/** A Korean word is read as it is written: known or not. */
+const KOREAN_GRADES = [
+  { label: 'practice.knewNot', pinyin: false, meaning: false },
+  { label: 'practice.knewIt', pinyin: true, meaning: true },
+] as const satisfies readonly { label: MessageKey; pinyin: boolean; meaning: boolean }[]
+
 export function Flashcard({ exercise, dictionary, onAnswer, onLookUp }: FlashcardProps) {
   const [isRevealed, setIsRevealed] = useState(false)
   const answerRef = useRef<HTMLDivElement>(null)
   const { item } = exercise
+  const grades = HANGUL.test(item.entry.hanzi) ? KOREAN_GRADES : GRADES
   const reveal = () => setIsRevealed(true)
-  const grade = ({ pinyin, meaning }: (typeof GRADES)[number]) => onAnswer(pinyin && meaning, { pinyin, meaning })
+  const grade = ({ pinyin, meaning }: { pinyin: boolean; meaning: boolean }) => onAnswer(pinyin && meaning, { pinyin, meaning })
   useSessionShortcuts(
     isRevealed
-      ? Object.fromEntries(GRADES.map((option, index) => [String(index + 1), () => grade(option)]))
+      ? Object.fromEntries(grades.map((option, index) => [String(index + 1), () => grade(option)]))
       : { ' ': reveal, Enter: reveal },
   )
 
@@ -80,8 +88,8 @@ export function Flashcard({ exercise, dictionary, onAnswer, onLookUp }: Flashcar
         {isRevealed ? (
           <fieldset>
             <legend className="mb-2 w-full text-center text-sm text-ink-muted">{t('practice.whatDidYouKnow')}</legend>
-            <div className="grid grid-cols-4 gap-2">
-              {GRADES.map((option, index) => (
+            <div className={`grid gap-2 ${grades.length === 2 ? 'grid-cols-2' : 'grid-cols-4'}`}>
+              {grades.map((option, index) => (
                 <Button
                   key={option.label}
                   variant={option.pinyin && option.meaning ? 'primary' : 'secondary'}

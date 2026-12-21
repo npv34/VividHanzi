@@ -12,6 +12,7 @@ import { markCheckInShown } from '../../features/progress/checkIn.ts'
 import { introduceItem } from '../../features/progress/progress.ts'
 import { loadProgress } from '../../features/progress/storage.ts'
 import { createFakeFetch, jsonResponse } from '../../test/fakeFetch.ts'
+import { DEFAULT_SETTINGS, saveSettings } from '../../features/settings/settings.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
 
@@ -254,7 +255,9 @@ describe('Lesson page', () => {
   })
 
   it('shows loading while the content is still syncing', () => {
-    open(memoryStorage(), '/courses/hsk1/lessons/l1~v1', (() => new Promise(() => {})) as unknown as typeof fetch)
+    const storage = memoryStorage()
+    saveSettings({ ...DEFAULT_SETTINGS, studyLanguage: 'zh' }, storage)
+    open(storage, '/courses/hsk1/lessons/l1~v1', (() => new Promise(() => {})) as unknown as typeof fetch)
     expect(screen.getByRole('status')).toHaveTextContent('Loading lesson…')
   })
 

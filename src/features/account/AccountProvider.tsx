@@ -4,7 +4,7 @@ import { getUiLocale } from '../../i18n/index.ts'
 import { getBrowserStorage, type KeyValueStorage } from '../../lib/storage.ts'
 import { MyClassesProvider } from '../classes/MyClassesProvider.tsx'
 import { clearCachedInsight } from '../insights/insightCache.ts'
-import { loadSettings } from '../settings/settings.ts'
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../settings/settings.ts'
 import { observeStorage } from '../sync/observeStorage.ts'
 import { clearSnapshot, isSyncedKey } from '../sync/snapshot.ts'
 import { syncUserData } from '../sync/sync.ts'
@@ -203,7 +203,10 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
         }
         if (!settled) throw new Error('sync_failed')
         // Cleared before signing out: the sign-out event reloads the page (here and in other tabs)
+        const { studyLanguage } = loadSettings(baseStorage)
         clearSnapshot(baseStorage)
+        // The language stays: signing out is not starting over
+        if (studyLanguage) saveSettings({ ...DEFAULT_SETTINGS, studyLanguage }, baseStorage)
         clearSyncState(baseStorage)
         clearCachedInsight()
         await client.auth.signOut()

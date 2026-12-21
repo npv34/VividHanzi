@@ -4,6 +4,8 @@ import { createEmptyProgress, recordAnswer, resetProgress } from '../progress/pr
 import { recordQuestionAnswer } from '../progress/mistakes.ts'
 import { loadProgress, PROGRESS_STORAGE_KEY, saveProgress } from '../progress/storage.ts'
 import type { ProgressData } from '../progress/types.ts'
+import { loadAccountLanguageNotice } from '../../languages/accountLanguage.ts'
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../settings/settings.ts'
 import { readSnapshot, type Snapshot } from './snapshot.ts'
 import { syncUserData, type CloudCopy, type CloudStore } from './sync.ts'
 import { loadSyncState, markSyncDirty, saveSyncState } from './syncState.ts'
@@ -44,6 +46,26 @@ describe('syncUserData', () => {
     expect(localChanged).toBe(false)
     expect(cloud.copy?.data).toEqual(readSnapshot(storage))
     expect(loadSyncState(storage)).toEqual({ userId: 'user-1', syncedAt: 'T101', dirty: false })
+  })
+
+  it.each([
+    // [this device, the account] → [language used, what the learner is told]
+    ['ko', 'zh', 'zh', { account: 'zh', device: 'ko' }],
+    [undefined, 'ko', 'ko', { account: 'ko' }],
+    ['ko', undefined, 'ko', null],
+    ['ko', 'ko', 'ko', null],
+  ] as const)('signing in with %s here and %s in the account', async (here, there, used, notice) => {
+    const withLanguage = (studyLanguage?: 'zh' | 'ko') => {
+      const storage = memoryStorage()
+      saveSettings({ ...DEFAULT_SETTINGS, ...(studyLanguage && { studyLanguage }) }, storage)
+      return storage
+    }
+    const cloud = fakeCloud({ data: readSnapshot(withLanguage(there)), updatedAt: 'T1' })
+    const storage = withLanguage(here)
+    await syncUserData({ cloud, userId: 'user-1', storage, changeCount: noChanges })
+    expect(loadSettings(storage).studyLanguage).toBe(used)
+    expect(cloud.copy?.data).toEqual(readSnapshot(storage))
+    expect(loadAccountLanguageNotice(storage)).toEqual(notice)
   })
 
   it('on a new device, merges local data with the cloud', async () => {
