@@ -55,9 +55,31 @@ describe('ToneHanzi', () => {
 
 describe('PinyinText', () => {
   it('always shows the tone marks', () => {
-    renderWithProviders(<PinyinText pinyin="nǐ hǎo" />)
-    expect(screen.getByText('nǐ hǎo')).toBeInTheDocument()
-    expect(screen.queryByText(/ni3/)).not.toBeInTheDocument()
+    const { container } = renderWithProviders(<PinyinText pinyin="nǐ hǎo" />)
+    expect(container).toHaveTextContent(/^nǐ hǎo$/)
+  })
+
+  /** Each colored syllable with its tone, and the whole text unchanged. */
+  const colored = (pinyin: string, props = {}, storage = memoryStorage()) => {
+    const { container } = renderWithProviders(<PinyinText pinyin={pinyin} {...props} />, { storage })
+    expect(container.textContent).toBe(pinyin)
+    return [...container.querySelectorAll('[class^="text-tone-"]')].map((e) => `${e.textContent}${e.className.at(-1)}`)
+  }
+
+  it.each([
+    ['xiè xie', ['xiè4', 'xie5']],
+    ['le, liǎo', ['le5', 'liǎo3']],
+    ['Běi jīng!', ['Běi3', 'jīng1']],
+    ["xī'ān", ['xī1', 'ān1']],
+    ['yī huì r', ['yī1', 'huì4']],
+    ['nǐhǎo', []], // two syllables run together: no single tone, so no guess
+  ])('colors each syllable of "%s" by its tone', (pinyin, expected) => {
+    expect(colored(pinyin)).toEqual(expected)
+  })
+
+  it('has no colors with the setting off or where they would give the answer away', () => {
+    expect(colored('nǐ hǎo', {}, storageWith({ toneColors: false }))).toEqual([])
+    expect(colored('nǐ hǎo', { showTones: false })).toEqual([])
   })
 
   it('adds tone numbers if the user asks for them', () => {

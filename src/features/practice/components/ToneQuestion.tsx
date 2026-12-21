@@ -55,7 +55,7 @@ export function ToneQuestion({ exercise, dictionary, onAnswer, onLookUp }: ToneQ
                 choice.check()
               }}
             >
-              <PinyinText pinyin={option} className="text-xl" />
+              <PinyinText pinyin={option} showTones={false} className="text-xl" />
             </OptionButton>
           </li>
         ))}

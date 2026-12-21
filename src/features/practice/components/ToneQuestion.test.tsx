@@ -24,6 +24,8 @@ describe('ToneQuestion', () => {
     expect(screen.getByText('ni hao')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Which tones are right?' })).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Options' })).getAllByRole('button')).toHaveLength(4)
+    // Colors would tell the tones without reading the marks, and mix with right and wrong
+    expect(document.querySelector('[class*="text-tone-"]')).toBeNull()
   })
 
   it('grades a wrong pick and reports it on continue', async () => {

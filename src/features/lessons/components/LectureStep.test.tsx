@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { StrictMode, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStorage } from '../../../test/memoryStorage.ts'
+import { paragraphWithText } from '../../../test/text.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import type { SayBlock } from '../../content/lecture.ts'
 import { AccountContext } from '../../account/accountContext.ts'
@@ -108,7 +109,8 @@ describe('LectureStep', () => {
     expect(screen.getByText('Thanh 3 đi xuống rồi lên.')).toBeInTheDocument()
     const [horse, hello] = within(screen.getByRole('list', { name: 'Examples' })).getAllByRole('listitem')
     for (const text of ['马', 'mǎ', 'horse']) expect(within(horse!).getByText(text)).toBeInTheDocument()
-    for (const text of ['你好', 'nǐ hǎo']) expect(within(hello!).getByText(text)).toBeInTheDocument()
+    expect(within(hello!).getByText('你好')).toBeInTheDocument()
+    expect(within(hello!).getByText(paragraphWithText('nǐ hǎo'))).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(onContinue).toHaveBeenCalledOnce()
   })

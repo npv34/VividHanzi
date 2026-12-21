@@ -110,7 +110,7 @@ describe('settings sections', () => {
     const storage = memoryStorage()
     renderWithProviders(<AppRoutes />, { path: '/settings/tones', storage })
 
-    const colors = screen.getByRole('checkbox', { name: /Color characters by tone/ })
+    const colors = screen.getByRole('checkbox', { name: /Color characters and pinyin by tone/ })
     const numbers = screen.getByRole('checkbox', { name: /Show tone numbers/ })
     expect(colors).toBeChecked()
     expect(numbers).not.toBeChecked()

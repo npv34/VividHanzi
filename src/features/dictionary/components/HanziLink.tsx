@@ -1,5 +1,6 @@
 import { HanziText } from '../../../components/ui/HanziText.tsx'
 import { formatPinyin, getCharacter, type Dictionary } from '../dictionary.ts'
+import { PinyinText } from './PinyinText.tsx'
 import { ToneHanzi } from './ToneHanzi.tsx'
 import { EntryLink, type EntryOpener } from './EntryLink.tsx'
 
@@ -23,7 +24,7 @@ export function HanziLink({ hanzi, dictionary, opener }: HanziLinkProps) {
       className="inline-flex items-baseline gap-1.5 hover:text-accent-strong"
     >
       <ToneHanzi entry={character} className="text-xl" />
-      <span className="text-sm text-accent-strong">{formatPinyin(character)}</span>
+      <PinyinText pinyin={formatPinyin(character)} className="text-sm text-accent-strong" />
     </EntryLink>
   )
 }

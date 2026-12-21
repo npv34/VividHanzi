@@ -148,7 +148,7 @@ export function AnswerFeedback({ item, meaningSource = 'dictionary', isCorrect, 
         correct={isCorrect}
         answer={
           <>
-            <ToneHanzi entry={item.entry} /> {formatPinyin(item.entry)}
+            <ToneHanzi entry={item.entry} /> <PinyinText pinyin={formatPinyin(item.entry)} />
           </>
         }
         translation={meaningText(item, meaningSource, meanings, language)}

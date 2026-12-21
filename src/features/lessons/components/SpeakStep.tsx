@@ -3,6 +3,7 @@ import { Button } from '../../../components/ui/Button.tsx'
 import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
+import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { pickLocalized } from '../../content/localized.ts'
@@ -79,7 +80,9 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
         </p>
         {pinyin && !pinyinHidden && (
           <>
-            <p className="text-lg text-accent-strong">{pinyin}</p>
+            <p>
+              <PinyinText pinyin={pinyin} className="text-lg text-accent-strong" />
+            </p>
             <ToneChips pinyin={pinyin} />
           </>
         )}

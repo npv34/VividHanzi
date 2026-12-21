@@ -145,7 +145,7 @@ function FlashcardAnswer({ item, dictionary }: { item: StudyItem; dictionary: Di
             {related.map(({ entry }) => (
               <li key={entry.id} className="rounded-lg bg-paper px-3 py-1.5">
                 <ToneHanzi entry={entry} className="mr-2 text-lg" />
-                <span className="text-sm text-ink-muted">{formatPinyin(entry)}</span>
+                <PinyinText pinyin={formatPinyin(entry)} className="text-sm text-ink-muted" />
               </li>
             ))}
           </ul>

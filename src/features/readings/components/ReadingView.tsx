@@ -5,6 +5,7 @@ import { t } from '../../../i18n/index.ts'
 import { getSyllableTone, splitSyllables } from '../../../lib/tones.ts'
 import { getCharacter, getMeanings } from '../../dictionary/dictionary.ts'
 import { useDictionary, useDictionaryStore, useLoadText } from '../../dictionary/dictionaryContext.ts'
+import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { getEntryPath } from '../../dictionary/entryPaths.ts'
 import { TONE_TEXT_CLASSES } from '../../dictionary/toneClasses.ts'
 import type { Hsk5Word } from '../../dictionary/types.ts'
@@ -185,7 +186,7 @@ export function ReadingView({ reading, preview = false }: { reading: Reading; pr
                       onSelect={() => setSelected({ key: `v${v}`, word: 0 })}
                     />
                   </span>
-                  <span className="shrink-0">{displayPinyin(word.pinyin ?? '')}</span>
+                  <PinyinText pinyin={displayPinyin(word.pinyin ?? '')} className="shrink-0" />
                   <span className="text-ink-muted">{word.meaning}</span>
                 </li>
               )
