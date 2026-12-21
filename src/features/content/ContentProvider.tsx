@@ -3,7 +3,7 @@ import { getSupabaseConfig, type SupabaseConfig } from '../account/supabase.ts'
 import { useRuntimeSources } from '../dictionary/runtime/runtimeSourcesContext.ts'
 import { ContentContext, type PublishedContentState } from './contentContext.ts'
 import { readManifest, syncPublishedContent } from './contentSync.ts'
-import { fetchPublishedData, fetchPublishedIndex } from './publishedSource.ts'
+import { fetchPublishedData, fetchPublishedIndex, fetchPublishedKind } from './publishedSource.ts'
 
 type ContentProviderProps = {
   children: ReactNode
@@ -28,7 +28,7 @@ export function ContentProvider({ children, config }: ContentProviderProps) {
       (items) => {
         if (active)
           setState((current) =>
-            current.status === 'ready' ? { ...current, cacheRead: true } : { items, status: 'syncing', cacheRead: true },
+            current.status === 'ready' || current.items.length > 0 ? { ...current, cacheRead: true } : { items, status: 'syncing', cacheRead: true },
           )
       },
       () => active && setState((current) => ({ ...current, cacheRead: true })),
@@ -40,11 +40,13 @@ export function ContentProvider({ children, config }: ContentProviderProps) {
       syncPublishedContent({
         loadIndex: () => fetchPublishedIndex(resolved, fetchFn),
         loadData: (ids) => fetchPublishedData(resolved, fetchFn, ids),
+        loadKind: (which) => fetchPublishedKind(resolved, fetchFn, which),
+        onCourses: (items) => active && setState((current) => ({ ...current, items, cacheRead: true, partial: true })),
         cache,
         now: () => Date.now(),
       }).then(
         (items) => active && setState({ items, status: 'ready', cacheRead: true }),
-        () => active && setState((current) => ({ ...current, status: 'ready' })),
+        () => active && setState(({ partial: _partial, ...current }) => ({ ...current, status: 'ready' })),
       )
     }
     sync()

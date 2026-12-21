@@ -36,13 +36,18 @@ const supabaseConfig = getSupabaseConfig()
 if (supabaseConfig) {
   // The pre-generated speech: its settings saved here at once, the latest in the background
   void startClips({ config: supabaseConfig, fetchFn: fetch })
-  void syncSoundFiles({
-    config: supabaseConfig,
-    fetchFn: fetch,
-    storage: localStorage,
-    cacheStorage: 'caches' in globalThis ? caches : undefined,
-    apply: setSoundFiles,
-  })
+  // At the first tap or key: no answer comes before one, and until then the courses need the network more
+  const loadSounds = () => {
+    for (const type of ['pointerdown', 'keydown']) document.removeEventListener(type, loadSounds, true)
+    void syncSoundFiles({
+      config: supabaseConfig,
+      fetchFn: fetch,
+      storage: localStorage,
+      cacheStorage: 'caches' in globalThis ? caches : undefined,
+      apply: setSoundFiles,
+    })
+  }
+  for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, loadSounds, true)
 }
 
 createRoot(rootElement).render(

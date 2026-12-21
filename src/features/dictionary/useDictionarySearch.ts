@@ -61,8 +61,8 @@ export interface DictionarySearch {
    * typing to stop. 'ready': results for what was typed.
    */
   status: 'idle' | 'too-short' | 'pending' | 'ready'
-  /** Whether the whole dictionary is searched yet or still only HSK 1-4. */
-  dictionary: SearchableItems['status']
+  /** Whether the whole dictionary is searched yet or still only HSK 1-4; 'hsk': only that was asked for. */
+  dictionary: SearchableItems['status'] | 'hsk'
 }
 
 /**
@@ -73,10 +73,10 @@ export interface DictionarySearch {
  */
 export function useDictionarySearch(
   query: string,
-  { kind, level, limit = Infinity }: ItemFilter & { limit?: number } = {},
+  { kind, level, limit = Infinity, whole = true }: ItemFilter & { limit?: number; /** false: HSK 1-4 only, unless the rest is here already. */ whole?: boolean } = {},
 ): DictionarySearch {
   const hasQuery = query.trim() !== ''
-  const searchable = useSearchableItems(hasQuery && level === undefined)
+  const searchable = useSearchableItems(hasQuery && whole && level === undefined)
   const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS)
   const items = useMemo(
     () => filterItems(searchable.items, { kind, level }),
@@ -95,5 +95,5 @@ export function useDictionarySearch(
       : debouncedQuery !== query
         ? 'pending'
         : 'ready'
-  return { results: status === 'idle' || status === 'too-short' ? [] : results, status, dictionary: searchable.status }
+  return { results: status === 'idle' || status === 'too-short' ? [] : results, status, dictionary: !whole && searchable.status !== 'complete' ? 'hsk' : searchable.status }
 }

@@ -9,11 +9,15 @@ import { AccountProvider } from './AccountProvider.tsx'
 const authSignOut = vi.hoisted(() => vi.fn(async () => ({ error: null })))
 const authListener = vi.hoisted(() => ({ emit: (_event: string, _session: unknown) => {} }))
 vi.mock('../sync/sync.ts', () => ({ syncUserData: vi.fn(async () => true) }))
+const library = vi.hoisted(() => ({ session: true, loads: 0 }))
 vi.mock('./supabase.ts', () => ({
+  mayHaveSession: () => library.session,
+  isSessionKey: (key: string | null) => key === 'sb-x-auth-token',
   getSupabaseConfig: () => null,
   createSupabaseCloud: () => ({}),
-  loadSupabaseClient: async () => ({
+  loadSupabaseClient: async () => (library.loads++, {
     auth: {
+      signInWithOAuth: async () => ({ error: null }),
       signOut: authSignOut,
       onAuthStateChange: (callback: (event: string, session: unknown) => void) => {
         authListener.emit = callback
@@ -46,6 +50,33 @@ describe('AccountProvider', () => {
 
   it('does not reload when the language is the same', async () => {
     expect(await syncWith('en')).not.toHaveBeenCalled()
+  })
+
+  it('a guest is ready at once and downloads the library only to sign in, here or in another tab', async () => {
+    library.session = false
+    try {
+      for (const signIn of [
+        (account: AccountContextValue) => void account.signInWithGoogle(),
+        () => void window.dispatchEvent(new StorageEvent('storage', { key: 'sb-x-auth-token', newValue: '{}' })),
+      ]) {
+        library.loads = 0
+        const capture = vi.fn<(account: AccountContextValue) => void>()
+        function Grab() {
+          capture(useAccount())
+          return null
+        }
+        const account = () => capture.mock.lastCall![0]
+        const { unmount } = render(<AccountProvider storage={memoryStorage()} config={{ url: 'http://x', publishableKey: 'k' }}>{() => <Grab />}</AccountProvider>)
+        expect(account()).toMatchObject({ enabled: true, loading: false, user: null })
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        expect(library.loads).toBe(0)
+        act(() => signIn(account()))
+        await waitFor(() => expect(account().user?.id).toBe('u1'))
+        unmount()
+      }
+    } finally {
+      library.session = true
+    }
   })
 
   describe('signing out', () => {

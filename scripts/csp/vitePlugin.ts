@@ -32,7 +32,9 @@ export function cspPlugin(): Plugin {
         const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}" />`
         const charset = /<meta charset[^>]*>/i
         if (!charset.test(html)) throw new Error('index.html needs <meta charset> for the CSP to follow')
-        return html.replace(charset, (m) => `${m}\n    ${meta}`)
+        // The first thing the app asks for once it runs is the courses: the connection is ready by then
+        const preconnect = supabase ? `\n    <link rel="preconnect" href="${supabase}" crossorigin />` : ''
+        return html.replace(charset, (m) => `${m}\n    ${meta}${preconnect}`)
       },
     },
   }

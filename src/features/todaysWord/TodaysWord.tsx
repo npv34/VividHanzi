@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Card } from '../../components/ui/Card.tsx'
 import { Loading } from '../../components/ui/Loading.tsx'
 import { allWords } from '../../data/index.ts'
+import { usePublishedContent } from '../content/contentContext.ts'
 import { t } from '../../i18n/index.ts'
 import { toDateKey } from '../../lib/dates.ts'
 import { PinyinText } from '../dictionary/components/PinyinText.tsx'
@@ -24,7 +25,11 @@ export function TodaysWord({ now }: { now: Date }) {
   const titleId = useId()
   const canSpeak = useCanSpeak()
 
+  const contentReady = usePublishedContent().status === 'ready'
+
   useEffect(() => {
+    // After the courses: on a slow network this list would hold them back
+    if (!contentReady) return
     let active = true
     void import('../../data/hsk5/words.ts').then(({ hsk5Words }) => {
       if (active) setDaily(getTodaysWord(createDailyWordPool(allWords, hsk5Words), today))
@@ -32,7 +37,7 @@ export function TodaysWord({ now }: { now: Date }) {
     return () => {
       active = false
     }
-  }, [today])
+  }, [today, contentReady])
 
   return (
     <Card aria-labelledby={titleId} className="py-3 sm:py-4">

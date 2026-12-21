@@ -26,6 +26,7 @@ describe('cspPlugin', () => {
     expect(out).toContain("connect-src 'self' http://127.0.0.1:54321 https://cdn.jsdelivr.net ")
     expect(out).toContain("media-src 'self' blob: data: http://127.0.0.1:54321;")
     expect(out).toContain("object-src 'none'")
+    expect(out).toContain('<link rel="preconnect" href="http://127.0.0.1:54321" crossorigin />')
   })
 
   it('leaves Supabase out when it is not configured', () => {
