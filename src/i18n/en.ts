@@ -230,7 +230,7 @@ export const en = {
   'settings.voiceDevice': 'Browser voice',
   'settings.voiceDeviceHint': 'The voices already on this device, nothing to download.',
   'settings.autoSpeak': 'Read new words and model sentences aloud',
-  'settings.autoSpeakHint': 'In lessons, a new word or a sentence to say is read once when it appears. Needs a Chinese voice on your device.',
+  'settings.autoSpeakHint': 'In lessons, a new word or a sentence to say is read once when it appears. Needs the cloud voice, or a voice for the language you study on your device.',
   'settings.soundEffects': 'Sound effects',
   'settings.soundEffectsHint': 'Plays a sound for right and wrong answers and when you finish.',
   'practice.dictionaryMeanings': 'Dictionary',

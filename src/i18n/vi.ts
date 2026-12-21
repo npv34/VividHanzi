@@ -229,7 +229,7 @@ export const vi: Record<MessageKey, string> = {
   'settings.voiceDevice': 'Giọng của trình duyệt',
   'settings.voiceDeviceHint': 'Dùng giọng có sẵn trên máy, không cần tải.',
   'settings.autoSpeak': 'Tự đọc từ mới và câu mẫu',
-  'settings.autoSpeakHint': 'Trong bài học, từ mới và câu cần luyện nói được đọc một lần khi hiện ra. Cần có giọng đọc tiếng Trung trên thiết bị.',
+  'settings.autoSpeakHint': 'Trong bài học, từ mới và câu cần luyện nói được đọc một lần khi hiện ra. Cần giọng cloud hoặc giọng của ngôn ngữ đang học trên thiết bị.',
   'settings.soundEffects': 'Âm hiệu ứng',
   'settings.soundEffectsHint': 'Phát âm báo khi trả lời đúng, sai và khi xong bài.',
   'practice.dictionaryMeanings': 'Từ điển',

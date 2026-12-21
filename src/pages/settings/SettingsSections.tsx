@@ -123,12 +123,12 @@ function VoiceSourceSetting() {
   return (
     <fieldset>
       <legend className="mb-2 text-ink-muted">{t('settings.voice')}</legend>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         {options.map((option) => (
-          <label key={option.id} className="flex min-h-11 items-start gap-3">
-            <input type="radio" name="voiceSource" className="mt-1" checked={value === option.id} onChange={() => updateSettings({ voiceSource: option.id })} />
+          <label key={option.id} className="flex cursor-pointer items-start gap-3">
+            <input type="radio" name="voiceSource" className="mt-1 size-5 shrink-0 accent-accent" checked={value === option.id} onChange={() => updateSettings({ voiceSource: option.id })} />
             <span>
-              {option.label}
+              <span className="font-medium">{option.label}</span>
               <span className="block text-sm text-ink-muted">{option.hint}</span>
             </span>
           </label>
