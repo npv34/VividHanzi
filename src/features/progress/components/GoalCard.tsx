@@ -29,10 +29,11 @@ function GoalChoice() {
         {GOAL_MINUTES.map(({ minutes, dailyGoal }) => (
           <label
             key={minutes}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border-2 border-line px-2 py-2 font-medium has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+            className="flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-line px-2 py-2 font-medium has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
           >
             <input type="radio" name="goal-minutes" checked={settings.dailyGoal === dailyGoal} onChange={() => updateSettings({ dailyGoal })} className="sr-only" />
-            {t('today.goalMinutes', { minutes })}
+            {t('today.goalMinutes', { minutes })}{' '}
+            <span className="text-xs font-normal text-ink-muted">{t('today.goalAnswers', { count: dailyGoal })}</span>
           </label>
         ))}
       </div>

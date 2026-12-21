@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { fireEvent, act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -88,7 +88,12 @@ describe('InstallBanner', () => {
     renderBanner()
 
     expect(screen.getByRole('complementary', { name: 'Install VividHanzi' })).toBeInTheDocument()
+    // Folded at first: it would cover much of a small screen
+    expect(screen.queryByText('Choose "Add to Home Screen".')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'How to' }))
     expect(screen.getByText('Choose "Add to Home Screen".')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
   })
 
   it("doesn't cover the buttons during a session", () => {

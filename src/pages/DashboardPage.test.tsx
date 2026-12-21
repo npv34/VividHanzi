@@ -152,8 +152,8 @@ describe('DashboardPage', () => {
   it('the choice of minutes sets the daily goal', async () => {
     const storage = memoryStorage()
     renderWithProviders(<DashboardPage />, { storage })
-    expect(screen.getByRole('radio', { name: '10 min' })).toBeChecked()
-    await userEvent.click(screen.getByRole('radio', { name: '15 min' }))
+    expect(screen.getByRole('radio', { name: '10 min ≈ 20 answers' })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: '15 min ≈ 30 answers' }))
     expect(loadSettings(storage).dailyGoal).toBe(30)
   })
 

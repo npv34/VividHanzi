@@ -28,7 +28,7 @@ export function LookUpButtons({ item, dictionary, onLookUp }: LookUpButtonsProps
           type="button"
           onClick={() => onLookUp(target)}
           aria-label={t('practice.lookUpItem', { hanzi: target.entry.hanzi })}
-          className="rounded-lg border border-line bg-paper px-3 py-1 hover:border-accent"
+          className="rounded-lg border border-line bg-paper min-h-11 px-3 py-1 md:min-h-0 hover:border-accent"
         >
           <HanziText className="text-lg">{target.entry.hanzi}</HanziText>
         </button>

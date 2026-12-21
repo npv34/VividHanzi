@@ -32,7 +32,7 @@ export function ReadingsPage() {
                 type="button"
                 aria-pressed={tag === value}
                 onClick={() => setTag(value)}
-                className={`rounded-full border px-3 py-1 text-sm ${
+                className={`min-h-11 rounded-full border px-3 py-1 text-sm md:min-h-0 ${
                   tag === value ? 'border-accent-strong bg-accent-soft text-accent-strong' : 'border-line text-ink-muted hover:text-ink'
                 }`}
               >

@@ -24,7 +24,7 @@ import {
 } from '../features/progress/stats.ts'
 import { getLongestStreak } from '../features/progress/streak.ts'
 import type { ProgressData } from '../features/progress/types.ts'
-import { formatPercent, formatShortDay, t, type MessageKey } from '../i18n/index.ts'
+import { formatPercent, formatShortDay, t, tCount, type MessageKey } from '../i18n/index.ts'
 import { fromDateKey } from '../lib/dates.ts'
 import { useLanguagePack } from '../languages/LanguagePackContext.ts'
 import { useLanguageWords, useStudyProgress } from '../languages/useStudyProgress.ts'
@@ -93,7 +93,7 @@ function Statistics({ progress, totals, now }: StatisticsProps) {
         </h2>
         <dl className="grid grid-cols-2 gap-3">
           <StatCard label={t('stats.accuracy')} value={formatPercent(totals.accuracy ?? 0)} />
-          <StatCard label={t('stats.longestStreak')} value={getLongestStreak(progress.activity)} />
+          <StatCard label={t('stats.longestStreak')} value={tCount(getLongestStreak(progress.activity), 'courses.streakOne', 'courses.streak')} />
         </dl>
       </section>
 

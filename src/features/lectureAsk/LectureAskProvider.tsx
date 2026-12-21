@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useAccount } from '../account/accountContext.ts'
 import { getSupabaseConfig, loadSupabaseClient } from '../account/supabase.ts'
+import type { LectureBlock } from '../content/lecture.ts'
 import { peekLectureAsk } from './lectureAsk.ts'
 import { LectureAskContext } from './lectureAskContext.ts'
 
@@ -15,7 +16,7 @@ const subscribeOnline = (notify: () => void) => {
 const isOnline = () => navigator.onLine
 
 /** Asks the function once whether asking is on and how many questions are left; its blocks share the answer. */
-export function LectureAskProvider({ lesson, children }: { lesson: string; children: ReactNode }) {
+export function LectureAskProvider({ lesson, inviteOn, children }: { lesson: string; inviteOn?: LectureBlock | undefined; children: ReactNode }) {
   const { enabled, loading, user } = useAccount()
   const userId = user?.id ?? ''
   const online = useSyncExternalStore(subscribeOnline, isOnline)
@@ -43,6 +44,7 @@ export function LectureAskProvider({ lesson, children }: { lesson: string; child
     online,
     signedIn: userId !== '',
     lesson,
+    inviteOn,
     remaining: peek?.remaining,
     setRemaining: (remaining: number) => setPeek((p) => ({ on: true, ...p, remaining })),
     hide: () => setPeek({ on: false }),

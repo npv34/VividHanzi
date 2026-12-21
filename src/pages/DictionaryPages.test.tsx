@@ -223,5 +223,6 @@ describe('EntryDetailPage', () => {
     renderWithProviders(<AppRoutes />, { path: '/characters/不存在' })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Search “不存在” in the dictionary' })).toHaveAttribute('href', `/dictionary?q=${encodeURIComponent('不存在')}`)
   })
 })

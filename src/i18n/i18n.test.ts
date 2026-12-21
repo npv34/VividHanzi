@@ -33,6 +33,7 @@ describe('Vietnamese locale', () => {
     setUiLocale('vi')
     expect(t('nav.study')).toBe(vi['nav.study'])
     expect(formatPercent(0.756)).toBe('76%')
+    expect([0, 0.002, 0.005, 1].map(formatPercent)).toEqual(['0%', '<1%', '1%', '100%'])
     expect(formatDate(new Date(2026, 8, 28))).toBe(new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date(2026, 8, 28)))
   })
 })

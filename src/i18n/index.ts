@@ -41,9 +41,10 @@ export function tCount(count: number, one: MessageKey, other: MessageKey, params
   return t(count === 1 ? one : other, { count, ...params })
 }
 
-/** Percentage in the active language's format: 0.75 → "75%". */
+/** Percentage in the active language's format: 0.75 → "75%"; a little is never "0%": 0.002 → "<1%". */
 export function formatPercent(ratio: number): string {
-  return new Intl.NumberFormat(intlLocale(), { style: 'percent' }).format(ratio)
+  const format = new Intl.NumberFormat(intlLocale(), { style: 'percent' })
+  return ratio > 0 && ratio < 0.005 ? `<${format.format(0.01)}` : format.format(ratio)
 }
 
 /** Short day in the active language: "Mon, Sep 28". */

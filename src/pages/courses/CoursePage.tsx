@@ -89,9 +89,10 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
           const before = course.chapters.slice(0, chapterIndex).reduce((n, c) => n + groupParts(c).length, 0)
           const isCurrentChapter = groups.some((g) => g.parts.some((p) => p.id === next?.id))
           const chapterDone = groups.filter((g) => isGroupDone(g, state)).length
-          // A finished chapter before the one being studied folds away; nothing folds once the course is done
+          // Only the chapter being studied and the next one stay open: finished ones before and later ones fold. Nothing folds once the course is done
           const currentIndex = next ? course.chapters.findIndex((c) => groupParts(c).some((g) => g.parts.some((p) => p.id === next.id))) : -1
-          const folded = currentIndex > chapterIndex && chapterDone === groups.length
+          const finished = chapterDone === groups.length
+          const folded = currentIndex >= 0 && ((chapterIndex < currentIndex && finished) || chapterIndex > currentIndex + 1)
           return (
             <section key={chapter.id} aria-labelledby={`chapter-${chapter.id}`} className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
               <h2
@@ -100,10 +101,10 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
               >
                 <span className="flex items-baseline justify-between gap-2">
                   <span>{pickLocalized(chapter.title, language)}</span>
-                  <span className="shrink-0 text-sm font-normal opacity-80">{t('courses.lessonsDone', { done: chapterDone, total: groups.length })}</span>
+                  <span className="shrink-0 text-sm font-normal opacity-90">{t('courses.lessonsDone', { done: chapterDone, total: groups.length })}</span>
                 </span>
               </h2>
-              <Fold folded={folded}>
+              <Fold folded={folded} label={finished ? t('courses.showChapter') : tCount(groups.length, 'courses.showLaterChapterOne', 'courses.showLaterChapter')}>
               <ol className="flex flex-col items-center gap-6">
                 {groups.map((group) => {
                   const title = pickLocalized(group.title, language)
@@ -175,12 +176,12 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
   )
 }
 
-/** Folds a finished chapter behind a "show" toggle; renders it as is otherwise. */
-function Fold({ folded, children }: { folded: boolean; children: ReactNode }) {
+/** Folds a chapter behind a "show" toggle; renders it as is otherwise. */
+function Fold({ folded, label, children }: { folded: boolean; label: string; children: ReactNode }) {
   if (!folded) return <>{children}</>
   return (
     <details>
-      <summary className="min-h-11 cursor-pointer py-3 text-sm text-ink-muted hover:underline">{t('courses.showChapter')}</summary>
+      <summary className="min-h-11 cursor-pointer py-3 text-sm text-ink-muted hover:underline">{label}</summary>
       <div className="mt-4">{children}</div>
     </details>
   )

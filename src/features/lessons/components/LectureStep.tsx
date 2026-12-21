@@ -15,7 +15,6 @@ import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { canRecord } from '../../speech/recorder.ts'
 import { PlayIcon, StopIcon } from '../../speech/icons.tsx'
-import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
 import { lectureSegments, type LectureSegment } from '../lectureSegments.ts'
 import { PronunciationPractice } from './PronunciationPractice.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
@@ -59,7 +58,6 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
     own.pause()
     start()
   }
-  const voiceText = t(voiceOn ? 'lesson.lecture.voiceOn' : 'lesson.lecture.voiceOff')
   const first = block.examples[0]
 
   return (
@@ -70,15 +68,12 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
           {t('lesson.lecture.teacher')}
         </h2>
         {canRead && (
-          <Button
-            variant="secondary"
-            className="min-h-11 px-3 py-1.5 text-sm"
-            aria-label={`${t('lesson.lecture.voice')} ${voiceText}`}
-            onClick={toggleVoice}
-          >
-            <SpeakerIcon />
-            {voiceText}
-          </Button>
+          <button type="button" role="switch" aria-checked={voiceOn} className="flex min-h-11 items-center gap-2 text-sm text-ink-muted" onClick={toggleVoice}>
+            {t('lesson.lecture.autoRead')}
+            <span aria-hidden="true" className={`flex h-6 w-10 rounded-full p-0.5 ${voiceOn ? 'justify-end bg-accent' : 'justify-start bg-ink-muted'}`}>
+              <span className="size-5 rounded-full bg-surface" />
+            </span>
+          </button>
         )}
       </div>
       <p ref={setCurrent(segment?.part === 'text')} className="scroll-my-4 whitespace-pre-line text-lg">
@@ -94,7 +89,7 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
                   key={i}
                   ref={setCurrent(segment?.example === i)}
                   aria-current={segment?.example === i ? 'true' : undefined}
-                  className={`flex scroll-my-4 flex-col gap-2 rounded-xl bg-paper p-3 ${segment?.example === i ? 'ring-2 ring-success' : ''}`}
+                  className={`flex scroll-my-4 flex-col gap-2 rounded-xl bg-paper p-3 ${segment?.example === i ? 'ring-2 ring-accent' : ''}`}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -147,15 +142,15 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
 
 type SpokenProps = { text: string; part: LectureSegment['part']; segment?: LectureSegment | undefined; word?: { from: number; to: number } | undefined }
 
-/** A text with the word being read on green; all of what is being read until the voice says which word. Colours only, so nothing moves. */
+/** A text with the word being read on the accent, not on green: green is right answers and tone 3; all of what is being read until the voice says which word. Colours only, so nothing moves. */
 function Spoken({ text, part, segment, word }: SpokenProps) {
   if (segment?.part !== part) return text
   const { from, to } = word ?? { from: segment.at, to: segment.at + segment.text.length }
   return (
     <>
       {text.slice(0, from)}
-      {/* A voice that tells the words says the first one within 0.3 s: waiting that long, the whole text does not flash green before it */}
-      <span key={word ? 'word' : from} data-reading className={`rounded-sm bg-success box-decoration-clone text-on-accent ${word ? '' : 'transition-colors delay-300 duration-0 starting:bg-transparent starting:text-inherit'}`}>
+      {/* A voice that tells the words says the first one within 0.3 s: waiting that long, the whole text does not flash before it */}
+      <span key={word ? 'word' : from} data-reading className={`rounded-sm bg-accent-soft box-decoration-clone text-accent-strong ${word ? '' : 'transition-colors delay-300 duration-0 starting:bg-transparent starting:text-inherit'}`}>
         {text.slice(from, to)}
       </span>
       {text.slice(to)}

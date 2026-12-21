@@ -50,7 +50,7 @@ export function CourseToday() {
     return (
       <section className="rounded-2xl bg-accent p-4 text-on-accent shadow-sm sm:p-6">
         <h2 className="text-2xl font-semibold">{t(korean ? 'today.startKo' : 'today.start')}</h2>
-        {lesson && <p className="mt-1 opacity-80">{t('today.firstLesson', { lesson: pickLocalized(lesson.title, language) })}</p>}
+        {lesson && <p className="mt-1 opacity-90">{t('today.firstLesson', { lesson: pickLocalized(lesson.title, language) })}</p>}
         <Button
           variant="secondary"
           className="mt-4 w-full"

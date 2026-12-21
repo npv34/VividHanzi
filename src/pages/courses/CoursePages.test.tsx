@@ -223,6 +223,18 @@ describe('Course page', () => {
     expect(screen.getAllByRole('link', { name: 'Continue' })).toHaveLength(1)
   })
 
+  it('keeps the current chapter and the next one open, and folds the later ones', async () => {
+    const chapter = (id: string, ...lessons: string[]) => ({ id, title: { vi: `Chương ${id}` }, lessons: lessons.map(lesson) })
+    const long = { ...course, chapters: [chapter('a', 'l1'), chapter('b', 'l2'), chapter('c', 'l3', 'l4'), chapter('d', 'l5')] }
+    const { container } = open('/courses/hsk1', memoryStorage(), createFakeFetch([
+      [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'hsk1', version: 1 }])],
+      [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: long }])],
+    ]).fetch)
+    expect(await screen.findByText('You are here')).toBeInTheDocument()
+    expect([...container.querySelectorAll('summary')].map((e) => e.textContent)).toEqual(['Show the 2 lessons', 'Show the lesson'])
+    expect(container.querySelector('details[open]')).toBeNull()
+  })
+
   it('a finished course folds no chapter', async () => {
     const storage = memoryStorage()
     saveCourseProgress({ hsk1: doneState(...req('l1', 'l2', 'l3', 'l4')) }, storage)
