@@ -18,6 +18,7 @@ import { getMistakesToReview, parseQuestionKey, questionKey, type QuestionRef } 
 import type { Mistakes } from '../progress/types.ts'
 import { buildFillBlank, buildListenChoice, buildPictureChoice, buildSentenceOrder } from './exercises.ts'
 import { reorderQuestion } from './session.ts'
+import { sentenceText, type StudiedSentence } from './studiedSentences.ts'
 import type { LessonStep } from './steps.ts'
 import type { LessonExercise } from './types.ts'
 
@@ -34,7 +35,6 @@ export type QuestionKind =
 
 const LISTENING: ReadonlySet<string> = new Set<QuestionKind>(['listen-choice', 'listen-order', 'lecture-listen'])
 
-const sentenceText = (sentence: LessonSentence) => sentence.words.map((word) => word.text).join('')
 const blankWord = ({ words, blank }: LessonSentence) => (blank === undefined ? '' : (words[blank]?.text ?? ''))
 /** The blank is marked in place and its word follows: one sentence can be asked with different blanks. */
 const blankText = (sentence: LessonSentence) =>
@@ -68,6 +68,12 @@ export function keyOfStep(step: LessonStep, course: string, lessonId: string): s
   const ref = refOfStep(step)
   return ref && questionKey(isAboutWord(ref.kind) ? ref : { ...ref, course, lesson: lessonIdOf(lessonId) })
 }
+
+/** Questions to hear, as in the lessons: a model sentence to put in order (dialogue lines are not asked), a word to pick. */
+export const listeningQuestions = (sentences: readonly StudiedSentence[], words: readonly StudyItemId[]) => ({
+  sentences: sentences.filter(({ dialogue }) => !dialogue).map(({ slug, lesson, sentence }) => questionKey({ kind: 'listen-order', text: sentenceText(sentence), course: slug, lesson })),
+  words: words.map((text) => questionKey({ kind: 'listen-choice', text })),
+})
 
 export const isListeningQuestion = (key: string): boolean => LISTENING.has(parseQuestionKey(key)?.kind ?? '')
 

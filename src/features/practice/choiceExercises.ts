@@ -109,7 +109,7 @@ function sharesMeaning(a: StudyItem, b: StudyItem): boolean {
 
 export function sharesReading(a: StudyItem, b: StudyItem): boolean {
   const key = (pinyin: string) => pinyin.toLowerCase().replace(/\s+/g, '')
-  const readingsOfA = new Set(getReadings(a).map(key))
+  const readingsOfA = new Set(getReadings(a).map(key).filter((reading) => reading !== '')) // Korean words have none: not all the same
   return getReadings(b).some((reading) => readingsOfA.has(key(reading)))
 }
 
