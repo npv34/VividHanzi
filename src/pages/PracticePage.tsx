@@ -26,7 +26,7 @@ import { isListeningQuestion, rebuildQuestion, wordOfQuestion } from '../feature
 import { WaitForVoices } from '../features/lessons/LessonPlayer.tsx'
 import { ReviewSession, type ReviewStep } from '../features/lessons/ReviewSession.tsx'
 import type { LessonStep } from '../features/lessons/steps.ts'
-import { createSessionExercises } from '../features/practice/session.ts'
+import { createSessionExercises, DEFAULT_SESSION_SIZE } from '../features/practice/session.ts'
 import { reviewCandidates, selectQuickReview } from '../features/practice/quickReview.ts'
 import type { Exercise, ExerciseType } from '../features/practice/types.ts'
 import { getWritingMistakeIds, isWritable, lessonWritingIds, selectWritingItems, WRITING_MIN_LEVEL } from '../features/practice/writing.ts'
@@ -126,6 +126,7 @@ function createPracticeSession(pool: readonly StudyItem[], progress: ProgressDat
  * /study/practice?set=hsk-1&mode=learn (new vocabulary) or &mode=study
  * (review of what was learned; &scope=all includes what is not due yet).
  * With ?focus=difficult, a session with the difficult items (see isDifficult);
+ * with ?focus=mistakes, the lesson questions of the book of mistakes;
  * with ?focus=writing, a writing-only session (see selectWritingItems); with
  * ?type=pinyin-choice (or any other type), a session of that type only.
  * Without a set, the mixed session over all vocabulary. The `key` makes
@@ -139,6 +140,7 @@ export function PracticePage() {
   const setId = searchParams.get('set')
   if (searchParams.get('focus') === 'difficult') return <DifficultPractice />
   if (searchParams.get('focus') === 'review') return <QuickReviewPractice />
+  if (searchParams.get('focus') === 'mistakes') return <QuickReviewPractice onlyMistakes />
   const type = searchParams.get('type')
   if (searchParams.get('focus') === 'writing-mistakes') return <WritingPractice source={{ kind: 'mistakes' }} />
   const course = searchParams.get('course')
@@ -336,8 +338,8 @@ function DifficultPractice() {
   )
 }
 
-/** Home's daily quick review: lesson questions from the book of mistakes and learned words (see selectQuickReview). */
-function QuickReviewPractice() {
+/** Home's daily quick review: lesson questions from the book of mistakes and learned words (see selectQuickReview); from the book's page, its questions only. */
+function QuickReviewPractice({ onlyMistakes = false }: { onlyMistakes?: boolean }) {
   const progress = useStudyProgress()
   const exitSession = useExitSession()
   // Follows the answers: "again" finds the entries of the next words loaded
@@ -347,17 +349,17 @@ function QuickReviewPractice() {
   // Entries that are slow or can't be loaded don't stop the review: it goes on without those words
   const loaded = useReleased(useLoadItems(itemIds) !== 'loading')
   const loading = t('dictionary.loadingEntries')
-  const review = loaded ? <QuickReview /> : <Loading label={loading} shape="step" />
+  const review = loaded ? <QuickReview onlyMistakes={onlyMistakes} /> : <Loading label={loading} shape="step" />
 
   return (
     <>
-      <PageHeader title={t('practice.reviewTitle')} description={t('practice.reviewDescription')} />
+      <PageHeader title={t(onlyMistakes ? 'mistakes.title' : 'practice.reviewTitle')} description={t(onlyMistakes ? 'mistakes.description' : 'practice.reviewDescription')} />
       <WaitForContent>{listens ? <WaitForVoices loading={loading} onExit={exitSession}>{review}</WaitForVoices> : review}</WaitForContent>
     </>
   )
 }
 
-function QuickReview() {
+function QuickReview({ onlyMistakes }: { onlyMistakes: boolean }) {
   const exitSession = useExitSession()
   const dictionary = useDictionary()
   const { courses } = usePublishedCourses()
@@ -372,15 +374,14 @@ function QuickReview() {
     const learned = (Object.keys(current.items) as StudyItemId[]).flatMap((id) => items(id) ?? [])
     const deps = { courses, items, pool: lang.distractors, learned, canSpeak: canSpeak(lang.code), random: Math.random }
     const rebuilt = new Map<string, LessonStep>()
-    const { questions, words } = selectQuickReview(current, new Date(), {
-      questionWord: wordOfQuestion,
-      hasEntry: (id) => items(id) !== undefined,
-      canAsk: (key) => {
-        const step = rebuildQuestion(key, deps)
-        if (step) rebuilt.set(key, step)
-        return step !== null
-      },
-    })
+    const canAsk = (key: string) => {
+      const step = rebuildQuestion(key, deps)
+      if (step) rebuilt.set(key, step)
+      return step !== null
+    }
+    const { questions, words } = onlyMistakes
+      ? { questions: getMistakesToReview(current.mistakes, new Date()).filter(canAsk).slice(0, DEFAULT_SESSION_SIZE), words: [] }
+      : selectQuickReview(current, new Date(), { questionWord: wordOfQuestion, hasEntry: (id) => items(id) !== undefined, canAsk })
     const { exercises, ...session } = createPracticeSession(words.flatMap((id) => items(id) ?? []), current, settings, newMeanings(), lang, words.length)
     const steps = shuffle<ReviewStep>([
       ...exercises.map((exercise) => ({ step: { kind: 'practice' as const, exercise, section: 'check' as const } })),
@@ -396,9 +397,9 @@ function QuickReview() {
   if (session.poolSize === 0 && session.steps.length === 0) {
     return (
       <Card className="mx-auto flex max-w-xl flex-col items-start gap-4">
-        <p className="text-lg">{t('practice.reviewEmpty')}</p>
-        <ButtonLink to="/courses" variant="secondary">
-          {t('nav.courses')}
+        <p className="text-lg">{t(onlyMistakes ? 'mistakes.doneToday' : 'practice.reviewEmpty')}</p>
+        <ButtonLink to={onlyMistakes ? '/study/mistakes' : '/courses'} variant="secondary">
+          {t(onlyMistakes ? 'mistakes.title' : 'nav.courses')}
         </ButtonLink>
       </Card>
     )

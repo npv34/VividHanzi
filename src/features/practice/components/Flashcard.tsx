@@ -12,6 +12,7 @@ import type { FlashcardExercise } from '../types.ts'
 import { useMeaning } from '../../meanings/meaningContext.ts'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
 import { ActionBar } from './ActionBar.tsx'
+import { LessonExample } from '../../lessons/components/LessonExample.tsx'
 import { LookUpButtons } from './LookUpButtons.tsx'
 import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
@@ -143,6 +144,8 @@ function FlashcardAnswer({ item, dictionary }: { item: StudyItem; dictionary: Di
           ))}
         </ul>
       )}
+
+      <LessonExample item={item} />
 
       {related.length > 0 && (
         <div className="w-full border-t border-line pt-4">
