@@ -4,26 +4,16 @@ import { t, tCount } from '../../../i18n/index.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { courseProgress, groupParts, partName, requiredParts } from '../coursePath.ts'
-import { useCourseLocks } from '../courseLock.ts'
-import { useCourseProgress } from '../courseProgressContext.ts'
 import { lessonIdOf } from '../lessonParts.ts'
-import { continueLesson, withLegacyParts } from '../path.ts'
-import { useActiveCourse } from '../useActiveCourse.ts'
-import { usePublishedCourses } from '../usePublishedCourses.ts'
+import { useNextPart } from '../useNextPart.ts'
 
 /** Home's first card: the lesson to pick up in the course studied last. Nothing before any progress. */
 export function ContinueCard() {
-  const { courses } = usePublishedCourses()
-  const { progress } = useCourseProgress()
   const { settings } = useSettings()
   const language = settings.meaningLanguage
-  // Before any progress, the first class course is suggested (classNames set); otherwise nothing
-  const { isOpen } = useCourseLocks()
-  const active = useActiveCourse(courses.filter((c) => isOpen(c.slug)), { fallbackToFirst: false })
-  if (!active) return null
-  const state = withLegacyParts(active.course, progress[active.slug])
-  const next = continueLesson(active.course, state)
-  if (!next) return null
+  const found = useNextPart()
+  if (!found) return null
+  const { active, state, next, to } = found
 
   const group = active.course.chapters.flatMap(groupParts).find((g) => g.parts.some((p) => p.id === next.id))!
   const { done, total } = courseProgress(active.course, state)
@@ -52,7 +42,7 @@ export function ContinueCard() {
       >
         <div className="h-full rounded-full bg-on-accent" style={{ width: `${total > 0 ? Math.round((done / total) * 100) : 0}%` }} />
       </div>
-      <ButtonLink to={`/courses/${active.slug}/lessons/${next.id}`} variant="secondary" className="mt-4 w-full">
+      <ButtonLink to={to} variant="secondary" className="mt-4 w-full">
         {t('courses.continue')}
       </ButtonLink>
       <Link to={`/courses/${active.slug}/lessons/${lessonIdOf(next.id)}`} className="mt-2 flex min-h-11 items-center justify-center text-center underline underline-offset-2">

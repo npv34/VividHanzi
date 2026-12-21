@@ -63,7 +63,7 @@ export function ReviewSession({ steps, onRestart, onExit }: ReviewSessionProps) 
       <SessionFrame progressText={t('practice.progress', { current: total, total })} value={total} max={total} onExit={onExit} onUndo={checkIn.screen ? undefined : undo}>
         {() =>
           checkIn.screen ?? (
-            <SessionSummary summary={{ total: graded, correct, wrong: graded - correct }} missedItems={state.missed} onRestart={onRestart} onHome={() => checkIn.leave(() => navigate('/'))} />
+            <SessionSummary summary={{ total: graded, correct, wrong: graded - correct }} missedItems={state.missed} onRestart={onRestart} onLeave={(to) => checkIn.leave(() => navigate(to))} />
           )
         }
       </SessionFrame>

@@ -1,6 +1,8 @@
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { t } from '../../../i18n/index.ts'
+import { pickLocalized } from '../../content/localized.ts'
+import { useNextPart } from '../../courses/useNextPart.ts'
 import { formatPinyin, getMeanings } from '../../dictionary/dictionary.ts'
 import type { StudyItem } from '../../dictionary/studyItem.ts'
 import type { SessionSummary as Summary } from '../session.ts'
@@ -17,12 +19,13 @@ type SessionSummaryProps = {
   /** Items the user did not know, to review them at a glance. */
   missedItems: readonly StudyItem[]
   onRestart: () => void
-  onHome: () => void
+  onLeave: (to: string) => void
 }
 
-export function SessionSummary({ summary, missedItems, onRestart, onHome }: SessionSummaryProps) {
+export function SessionSummary({ summary, missedItems, onRestart, onLeave }: SessionSummaryProps) {
   const meanings = useMeaning()
   const language = useMeaningLanguage()
+  const next = useNextPart()
   useFeedbackSound('finish')
   return (
     <Card className="mx-auto flex max-w-xl flex-col gap-4 sm:gap-6">
@@ -52,11 +55,19 @@ export function SessionSummary({ summary, missedItems, onRestart, onHome }: Sess
       )}
 
       <ActionBar>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Button variant="secondary" onClick={onHome}>
+        <div className="grid grid-cols-2 gap-3">
+          {/* What was learned is reviewed: on to the lesson, instead of leaving the learner to look for it */}
+          {next && (
+            <Button className="col-span-2" onClick={() => onLeave(next.to)}>
+              {t('practice.nextLesson', { lesson: pickLocalized(next.next.title, language) })}
+            </Button>
+          )}
+          <Button variant="secondary" onClick={() => onLeave('/')}>
             {t('notFound.backHome')}
           </Button>
-          <Button onClick={onRestart}>{t('practice.again')}</Button>
+          <Button variant={next ? 'secondary' : 'primary'} onClick={onRestart}>
+            {t('practice.again')}
+          </Button>
         </div>
       </ActionBar>
     </Card>

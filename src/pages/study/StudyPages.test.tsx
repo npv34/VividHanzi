@@ -61,7 +61,7 @@ describe('Study', () => {
     const tiles = within(region('Practise one thing')!)
     expect(tiles.getByRole('link', { name: 'Difficult words (1)' })).toHaveAttribute('href', '/study/practice?focus=difficult')
     expect(tiles.getByRole('link', { name: 'Written wrong (1)' })).toHaveAttribute('href', '/study/practice?focus=writing-mistakes')
-    expect(tiles.getAllByRole('link')).toHaveLength(5)
+    expect(tiles.getAllByRole('link')).toHaveLength(6)
   })
 
   it('with nothing due it says so and offers more', () => {
@@ -70,7 +70,7 @@ describe('Study', () => {
     renderAt('/study', storage)
     expect(screen.getByText('Nothing left to review today.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Review more' })).toBeInTheDocument()
-    expect(within(region('Practise one thing')!).getAllByRole('link')).toHaveLength(4)
+    expect(within(region('Practise one thing')!).getAllByRole('link')).toHaveLength(5)
   })
 
   it.each(['/study/hsk', '/study/topics', '/study/custom', '/readings'])('%s has a way back', (path) => {

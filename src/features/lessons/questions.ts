@@ -8,9 +8,10 @@ import type { RandomFn } from '../../lib/random.ts'
 import { hasDuplicateOptions, type CourseContent, type LessonQuestion, type LessonSentence } from '../content/course.ts'
 import type { AskBlock } from '../content/lecture.ts'
 import { pickLocalized } from '../content/localized.ts'
+import type { ContentLanguage } from '../content/types.ts'
 import type { ReadingContent } from '../content/reading.ts'
 import { lessonIdOf } from '../courses/lessonParts.ts'
-import { courseLessons } from '../courses/path.ts'
+import { courseLessons, findGroup } from '../courses/path.ts'
 import { getStudyItemId, type StudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
 import { hanziOfId } from '../practice/writing.ts'
 import { getMistakesToReview, parseQuestionKey, questionKey, type QuestionRef } from '../progress/mistakes.ts'
@@ -175,6 +176,40 @@ export function isQuestionAvailable(key: string, { courses, canSpeak, mayHaveEnt
   if (word === undefined) return rebuildQuestion(key, { courses, canSpeak, items: () => undefined, pool: [], learned: [], random: () => 0 }) !== null
   // The general pool always has enough other options
   return mayHaveEntry(word) && (isListeningQuestion(key) ? canSpeak : WORD_IMAGES[hanziOfId(word)] !== undefined)
+}
+
+export interface QuestionText {
+  kind: QuestionKind
+  /** What was asked, or the word it is about. */
+  prompt: string
+  /** The right answer, when the prompt doesn't already give it. */
+  answer?: string
+  translation?: string
+  word?: StudyItemId
+  /** Where it was asked; a question about a word belongs to no lesson. */
+  lesson?: { slug: string; id: string; title: string }
+}
+
+/** A question of the book to read, not to answer; null when it was edited or removed. */
+export function describeQuestion(key: string, courses: Courses, language: ContentLanguage): QuestionText | null {
+  const ref = parseQuestionKey(key)
+  if (!ref) return null
+  const kind = ref.kind as QuestionKind
+  if (isAboutWord(kind)) return { kind, prompt: hanziOfId(ref.text as StudyItemId), word: ref.text as StudyItemId }
+  const source = findSource(ref, courses)
+  if (!source) return null
+  const course = courses.find((c) => c.slug === ref.course)!.course
+  const lesson = { slug: ref.course!, id: ref.lesson!, title: pickLocalized(findGroup(course, ref.lesson!)!.title, language) }
+  if (source.type === 'sentence') {
+    const { sentence } = source
+    const translation = pickLocalized(sentence.translation, language)
+    return kind === 'fill-blank'
+      ? { kind, prompt: blankText(sentence).split('\n')[0]!, answer: blankWord(sentence), translation, lesson }
+      : { kind, prompt: sentenceText(sentence), translation, lesson }
+  }
+  const { prompt, options, answer } = source.type === 'ask' ? source.block.question : source.question
+  const heard = source.type === 'ask' && source.block.listen ? ` ${source.block.listen}` : ''
+  return { kind, prompt: pickLocalized(prompt, language) + heard, answer: pickLocalized(options[answer], language), lesson }
 }
 
 export type WeakGroup = 'listening' | 'grammar' | 'order' | 'reading'

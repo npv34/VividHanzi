@@ -12,6 +12,7 @@ import { dictionaryLanguage, meaningText } from '../choiceExercises.ts'
 import type { OptionState } from '../choiceState.ts'
 import { LessonFeedback } from '../../lessons/components/LessonFeedback.tsx'
 import { ActionBar } from './ActionBar.tsx'
+import { LessonExample } from '../../lessons/components/LessonExample.tsx'
 import { LookUpButtons } from './LookUpButtons.tsx'
 
 /**
@@ -121,6 +122,7 @@ export function AnswerFeedback({ item, meaningSource = 'dictionary', isCorrect, 
         <PinyinText pinyin={formatPinyin(item.entry)} className="text-accent-strong" />{' '}
         <span className="text-ink-muted">{meaningText(item, meaningSource, meanings, language)}</span>
       </p>
+      <LessonExample item={item} />
       <LookUpButtons item={item} dictionary={dictionary} onLookUp={onLookUp} />
       {otherItems.length > 0 && (
         <div className="w-full border-t border-line pt-4">

@@ -100,11 +100,15 @@ export function restoreMistakes(current: Mistakes, before: Mistakes, key: string
   return { ...current, [key]: { ...(before[key] ?? { ...mistake, wrong: 0, left: true }), changedAt: changedAfter(mistake, new Date(0)) } }
 }
 
-/** The questions to ask again: in the book and not right yet today. Most wrong first, then the latest mistake. */
-export function getMistakesToReview(mistakes: Mistakes, now: Date): string[] {
-  const today = toDateKey(now)
-  return Object.entries(mistakes)
-    .filter(([, mistake]) => isInBook(mistake) && mistake.rightOn !== today)
+/** The questions in the book: most wrong first, then the latest mistake. */
+export const getBook = (mistakes: Mistakes): string[] =>
+  Object.entries(mistakes)
+    .filter(([, mistake]) => isInBook(mistake))
     .toSorted(([, a], [, b]) => b.wrong - a.wrong || compare(b.wrongAt, a.wrongAt))
     .map(([key]) => key)
+
+/** The questions to ask again: in the book and not right yet today. */
+export function getMistakesToReview(mistakes: Mistakes, now: Date): string[] {
+  const today = toDateKey(now)
+  return getBook(mistakes).filter((key) => mistakes[key]!.rightOn !== today)
 }

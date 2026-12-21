@@ -68,7 +68,7 @@ export function PracticeSession({ exercises, dictionary, onResult, onRestart, on
       <SessionFrame progressText={t('practice.progress', { current: total, total })} value={total} max={total} onExit={onExit} onUndo={checkIn.screen ? undefined : undo}>
         {() =>
           checkIn.screen ?? (
-            <SessionSummary summary={summarizeResults(firstAttempts)} missedItems={missedItems} onRestart={onRestart} onHome={() => checkIn.leave(() => navigate('/'))} />
+            <SessionSummary summary={summarizeResults(firstAttempts)} missedItems={missedItems} onRestart={onRestart} onLeave={(to) => checkIn.leave(() => navigate(to))} />
           )
         }
       </SessionFrame>

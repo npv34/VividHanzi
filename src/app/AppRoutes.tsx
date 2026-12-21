@@ -20,6 +20,7 @@ import { LessonPage } from '../pages/courses/LessonPage.tsx'
 import { CreateCustomSetPage } from '../pages/study/CreateCustomSetPage.tsx'
 import { CustomSetListPage } from '../pages/study/CustomSetListPage.tsx'
 import { ImportCustomSetPage } from '../pages/study/ImportCustomSetPage.tsx'
+import { MistakesPage } from '../pages/study/MistakesPage.tsx'
 import { SetDetailPage } from '../pages/study/SetDetailPage.tsx'
 import { SetListPage } from '../pages/study/SetListPage.tsx'
 import { StudyLayout } from '../pages/study/StudyLayout.tsx'
@@ -43,7 +44,8 @@ export function AppRoutes() {
             <Route index element={<DashboardPage />} />
             <Route path="study" element={<StudyPage />} />
             <Route element={<StudyLayout />}>
-              <Route path="study/hsk" element={<FeatureRoute feature="hskStats"><SetListPage type="hsk" /></FeatureRoute>} />
+              <Route path="study/mistakes" element={<MistakesPage />} />
+            <Route path="study/hsk" element={<FeatureRoute feature="hskStats"><SetListPage type="hsk" /></FeatureRoute>} />
               <Route path="study/topics" element={<FeatureRoute feature="topicSets"><SetListPage type="topic" /></FeatureRoute>} />
               <Route path="study/custom" element={<FeatureRoute feature="dictionary"><CustomSetListPage /></FeatureRoute>} />
               <Route path="readings" element={<FeatureRoute feature="readings"><ReadingsPage /></FeatureRoute>} />

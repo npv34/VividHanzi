@@ -46,4 +46,6 @@ Dòng tập trung nêu tối đa hai điểm yếu. Trước hết là nhóm có
 
 ## Không làm
 
+*(Sửa 21/12, chủ dự án duyệt: trang Sổ lỗi `/study/mistakes` liệt kê sổ câu sai và từ hay sai. Sổ vẫn không lưu đáp án người học đã chọn.)*
+
 Trang liệt kê sổ câu sai, AI tạo câu mới, giáo viên xem sổ của học viên, đổi lịch ôn từ, lấy lại lỗi đã làm trước khi có bản này.
