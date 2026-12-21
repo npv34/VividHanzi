@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchableItems, type SearchableItems } from './dictionaryContext.ts'
-import { searchItems } from './search.ts'
+import { filterItems, searchItems, type ItemFilter } from './search.ts'
 import type { StudyItem } from './studyItem.ts'
 
 /** Wait after the last keystroke before searching. */
@@ -68,18 +68,19 @@ export interface DictionarySearch {
 /**
  * Dictionary search for the app's search boxes: waits for typing to stop,
  * requires a minimum length, remembers recent searches and keeps the usual
- * order (exact first, HSK before the rest).
+ * order (exact first, HSK before the rest). With a level the full dictionary
+ * isn't downloaded: all its entries are outside HSK.
  */
 export function useDictionarySearch(
   query: string,
-  { kind, limit = Infinity }: { kind?: StudyItem['kind']; limit?: number } = {},
+  { kind, level, limit = Infinity }: ItemFilter & { limit?: number } = {},
 ): DictionarySearch {
   const hasQuery = query.trim() !== ''
-  const searchable = useSearchableItems(hasQuery)
+  const searchable = useSearchableItems(hasQuery && level === undefined)
   const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS)
   const items = useMemo(
-    () => (kind ? searchable.items.filter((item) => item.kind === kind) : searchable.items),
-    [searchable.items, kind],
+    () => filterItems(searchable.items, { kind, level }),
+    [searchable.items, kind, level],
   )
   const canSearch = isLongEnough(debouncedQuery)
   const results = useMemo(

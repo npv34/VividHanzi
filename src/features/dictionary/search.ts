@@ -1,7 +1,7 @@
 import { removeToneMarks } from '../../lib/pinyin.ts'
 import { getMeanings } from './dictionary.ts'
 import type { StudyItem } from './studyItem.ts'
-import type { Character, Word } from './types.ts'
+import type { Character, HskLevel, Word } from './types.ts'
 
 /** Comparable pinyin: no tone marks, no spaces and no tone numbers ("nǐ hǎo", "ni3 hao3" → "nihao"). */
 function normalizePinyin(text: string): string {
@@ -99,6 +99,22 @@ function createMatcher(query: string): (entry: Character | Word) => number | und
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+export interface ItemFilter {
+  kind?: StudyItem['kind']
+  level?: HskLevel
+}
+
+/** The items of that kind and HSK level; the same list when nothing is filtered (searches are cached by list). */
+export function filterItems(items: readonly StudyItem[], { kind, level }: ItemFilter): readonly StudyItem[] {
+  if (kind === undefined && level === undefined) return items
+  return items.filter((item) => (kind === undefined || item.kind === kind) && (level === undefined || item.entry.hskLevel === level))
+}
+
+/** The list to browse with no search: lowest level first and, within each level, words before characters. */
+export function browseItems(items: readonly StudyItem[], filter: ItemFilter): StudyItem[] {
+  return filterItems(items, filter).toSorted((a, b) => levelOrder(a) - levelOrder(b) || kindOrder(b) - kindOrder(a))
 }
 
 /**

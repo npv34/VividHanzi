@@ -19,10 +19,39 @@ vi.mock('../features/speech/speech.ts', async (importOriginal) => ({
 afterEach(() => vi.mocked(canSpeak).mockReturnValue(false))
 
 describe('DictionaryPage', () => {
-  it('without a search lists the whole dictionary in pages', () => {
+  it('without a search lists HSK in pages, the easiest words first', () => {
     renderWithProviders(<AppRoutes />, { path: '/dictionary' })
 
-    expect(screen.getByText(`Showing 50 of ${allCharacters.length + allWords.length}`)).toBeInTheDocument()
+    expect(screen.getByText(`Showing 50 of ${allCharacters.length + allWords.length} HSK 1-4 entries, lowest level first. Search to look up the whole dictionary.`)).toBeInTheDocument()
+    for (const link of within(screen.getByRole('list', { name: 'Results' })).getAllByRole('link')) expect(link).toHaveTextContent('Word · HSK 1')
+  })
+
+  it('filters by HSK level, together with the kind and the search, and starts again from the first page', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<AppRoutes />, { path: '/dictionary?kind=word' })
+    await user.click(screen.getByRole('button', { name: 'Show more' }))
+    await user.click(screen.getByRole('radio', { name: 'HSK 2' }))
+    const links = () => within(screen.getByRole('list', { name: 'Results' })).getAllByRole('link')
+    expect(screen.getByText(`Showing 50 of ${allWords.filter((w) => w.hskLevel === 2).length}`)).toBeInTheDocument()
+    expect(links().every((link) => link.textContent?.includes('Word · HSK 2'))).toBe(true)
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'hao')
+    await waitFor(() => expect(links().length).toBeLessThan(50))
+    expect(links().every((link) => link.textContent?.includes('Word · HSK 2'))).toBe(true)
+  })
+
+  it('a search in one level needs no full dictionary, and finding nothing there says how to widen it', async () => {
+    const loadChunk = vi.fn(async () => ({ characters: [], words: [] }))
+    renderWithProviders(<AppRoutes />, { path: '/dictionary?q=zzzz&hsk=1', loadChunk })
+    expect(await screen.findByText(/No matches in HSK 1/)).toBeInTheDocument()
+    expect(loadChunk).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('radio', { name: 'Any level' }))
+    await waitFor(() => expect(loadChunk).toHaveBeenCalled())
+  })
+
+  it('an unknown level in the URL is ignored', () => {
+    renderWithProviders(<AppRoutes />, { path: '/dictionary?hsk=9' })
+    expect(screen.getByRole('radio', { name: 'Any level' })).toBeChecked()
   })
 
   it('searches by hanzi, pinyin or English and sorts exact matches first', async () => {
