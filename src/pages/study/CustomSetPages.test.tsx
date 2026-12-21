@@ -100,6 +100,18 @@ describe('Custom sets', () => {
     expect(await within(await screen.findByRole('region', { name: 'Vocabulary' })).findByText('penguin')).toBeInTheDocument()
   })
 
+  it('finds a word by the meaning the learner wrote, with or without accents', async () => {
+    const storage = memoryStorage()
+    const now = new Date()
+    let set = createCustomSet({ name: 'Mine', description: '' }, 'custom-mine', now)
+    for (const id of ['word:苹果', 'word:学习'] as const) set = addItem(set, id)
+    saveCustomSets([{ ...set, meanings: { 'word:苹果': 'trái bom đỏ' } }], storage)
+    renderAt('/study/sets/custom-mine', storage)
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Find in this set' }), 'bom do')
+    expect(screen.getByText('1 of 2 match.')).toBeInTheDocument()
+    expect(within(getVocabulary()).getByRole('link', { name: /苹果/ })).toBeInTheDocument()
+  })
+
   it('does not allow adding the same item twice', async () => {
     const user = userEvent.setup()
     renderAt('/study/custom')

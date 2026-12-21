@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Button } from '../../components/ui/Button.tsx'
 import { Card } from '../../components/ui/Card.tsx'
@@ -23,6 +23,7 @@ import { setMeaningOf, type MeaningResolver } from '../../features/meanings/reso
 import { useCurrentMeaningResolver } from '../../features/meanings/useMeaningResolver.ts'
 import { useStudySets } from '../../features/studySets/useStudySets.ts'
 import { SetSessionActions } from '../../features/studySets/components/SetSessionActions.tsx'
+import { SetItemFilter } from '../../features/studySets/components/SetItemFilter.tsx'
 import { SetItemCount, StudyingBadge } from '../../features/studySets/components/SetSummary.tsx'
 import { SetProgressBar } from '../../features/studySets/components/SetProgressBar.tsx'
 import { StudyToggleButton } from '../../features/studySets/components/StudyToggleButton.tsx'
@@ -53,8 +54,6 @@ export function SetDetailPage() {
 
   const setProgress = getSetProgress(set, progress, new Date())
   const items = getSetItems(set, dictionary)
-  const words = items.filter((item) => item.kind === 'word')
-  const characters = items.filter((item) => item.kind === 'character')
 
   return (
     <>
@@ -94,7 +93,13 @@ export function SetDetailPage() {
           <>
             {/* It can have non-HSK words, which are loaded the first time */}
             <LoadEntries itemIds={set.itemIds}>
-              <CustomItemList set={set} items={items} />
+              {items.length === 0 ? (
+                <CustomItemList set={set} items={items} />
+              ) : (
+                <SetItemFilter key={set.id} items={items} meanings={meanings}>
+                  {(shown) => <CustomItemList set={set} items={shown} />}
+                </SetItemFilter>
+              )}
             </LoadEntries>
             <Card>
               <AddVocabulary set={set} />
@@ -103,8 +108,18 @@ export function SetDetailPage() {
           </>
         ) : (
           <LoadEntries itemIds={set.itemIds}>
-            {words.length > 0 && <ItemList title={t('sets.vocabulary')} items={words} progress={progress} meanings={meanings} />}
-            {characters.length > 0 && <ItemList title={t('sets.characters')} items={characters} progress={progress} meanings={meanings} />}
+            <SetItemFilter key={set.id} items={items} meanings={meanings}>
+              {(shown, filterKey) => {
+                const words = shown.filter((item) => item.kind === 'word')
+                const characters = shown.filter((item) => item.kind === 'character')
+                return (
+                  <Fragment key={filterKey}>
+                    {words.length > 0 && <ItemList title={t('sets.vocabulary')} items={words} progress={progress} meanings={meanings} />}
+                    {characters.length > 0 && <ItemList title={t('sets.characters')} items={characters} progress={progress} meanings={meanings} />}
+                  </Fragment>
+                )
+              }}
+            </SetItemFilter>
           </LoadEntries>
         )}
         <Link

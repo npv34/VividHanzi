@@ -11,7 +11,7 @@ function normalizePinyin(text: string): string {
 const HAN = /\p{Script=Han}/u
 
 /** Lower case, without Vietnamese accents: "Đồ ăn" matches "do an". */
-function fold(text: string): string {
+export function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{Mn}/gu, '').replace(/đ/gi, 'd').toLowerCase()
 }
 
