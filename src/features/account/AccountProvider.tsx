@@ -10,7 +10,7 @@ import { clearSnapshot, isSyncedKey } from '../sync/snapshot.ts'
 import { syncUserData } from '../sync/sync.ts'
 import { clearSyncState, loadSyncState, markSyncDirty } from '../sync/syncState.ts'
 import { AccountContext, type AccountContextValue, type AccountUser, type SyncStatus } from './accountContext.ts'
-import { createSupabaseCloud, getSupabaseConfig, loadSupabaseClient, type SupabaseConfig } from './supabase.ts'
+import { createSupabaseCloud, getSupabaseConfig, isSessionKey, loadSupabaseClient, mayHaveSession, type SupabaseConfig } from './supabase.ts'
 
 const DEFAULT_CONFIG = getSupabaseConfig()
 
@@ -39,7 +39,9 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
   const [dataVersion, setDataVersion] = useState(0)
   const [client, setClient] = useState<SupabaseClient | null>(null)
   const [user, setUser] = useState<AccountUser | null>(null)
-  const [loading, setLoading] = useState(config !== null)
+  // Guests don't wait for the library, nor download it, until they sign in
+  const [wanted, setWanted] = useState(mayHaveSession)
+  const [loading, setLoading] = useState(config !== null && wanted)
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle')
 
   const changes = useRef(0)
@@ -120,7 +122,13 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
   // Load Supabase and listen to the session. When returning from Google or the
   // email link, the library exchanges the ?code= in the URL and reports the new session here.
   useEffect(() => {
-    if (!config) return
+    // Signed in from another tab
+    const onStorage = (event: StorageEvent) => isSessionKey(event.key) && event.newValue !== null && setWanted(true)
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+  useEffect(() => {
+    if (!config || !wanted) return
     let unsubscribe: (() => void) | undefined
     let cancelled = false
     loadSupabaseClient(config)
@@ -150,7 +158,7 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
       cancelled = true
       unsubscribe?.()
     }
-  }, [config])
+  }, [config, wanted])
 
   // Signed in: sync now, and again every time the user comes back to the app
   useEffect(() => {
@@ -182,13 +190,15 @@ export function AccountProvider({ children, storage, config = DEFAULT_CONFIG }: 
       user,
       syncStatus: user ? syncStatus : 'idle',
       signInWithGoogle: async () => {
-        if (!client) return
-        const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: appUrl() } })
+        if (!config) return
+        setWanted(true)
+        const { error } = await (await loadSupabaseClient(config)).auth.signInWithOAuth({ provider: 'google', options: { redirectTo: appUrl() } })
         if (error) throw error
       },
       sendEmailLink: async (email) => {
-        if (!client) return
-        const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: appUrl() } })
+        if (!config) return
+        setWanted(true)
+        const { error } = await (await loadSupabaseClient(config)).auth.signInWithOtp({ email, options: { emailRedirectTo: appUrl() } })
         if (error) throw error
       },
       signOut: async () => {

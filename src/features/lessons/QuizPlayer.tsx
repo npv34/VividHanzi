@@ -3,6 +3,7 @@ import { Button } from '../../components/ui/Button.tsx'
 import { seededRandom } from '../../lib/random.ts'
 import { t } from '../../i18n/index.ts'
 import type { LessonContent } from '../content/course.ts'
+import { usePublishedContent } from '../content/contentContext.ts'
 import { LoadEntries } from '../dictionary/components/LoadEntries.tsx'
 import { useDictionary } from '../dictionary/dictionaryContext.ts'
 import { getStudyItem, listStudyItems } from '../dictionary/studyItem.ts'
@@ -34,7 +35,9 @@ type QuizPlayerProps = {
 
 /** Questions only, one answer each, no retries; never writes progress. */
 export function QuizPlayer(props: QuizPlayerProps) {
+  const { partial } = usePublishedContent()
   if (props.chunks.length === 0) return <TooFew onExit={props.onExit} />
+  if (partial) return <FrameLoading label={t('quiz.loading')} onExit={props.onExit} />
   return <QuizLoader {...props} />
 }
 

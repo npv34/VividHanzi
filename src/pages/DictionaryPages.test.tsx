@@ -6,6 +6,7 @@ import { allCharacters, allWords } from '../data/index.ts'
 import { createEmptyProgress, isExcluded, recordAnswer, setItemExcluded } from '../features/progress/progress.ts'
 import { loadProgress, saveProgress } from '../features/progress/storage.ts'
 import { canSpeak, speakMixed } from '../features/speech/speech.ts'
+import { createChunkLoader, qieWord } from '../test/dictionaryChunks.ts'
 import { memoryStorage } from '../test/memoryStorage.ts'
 import { paragraphWithText } from '../test/text.ts'
 import { renderWithProviders } from '../test/renderWithProviders.tsx'
@@ -17,13 +18,16 @@ vi.mock('../features/speech/speech.ts', async (importOriginal) => ({
   speakMixed: vi.fn(),
 }))
 
-afterEach(() => vi.mocked(canSpeak).mockReturnValue(false))
+afterEach(() => {
+  vi.mocked(canSpeak).mockReturnValue(false)
+  localStorage.clear()
+})
 
 describe('DictionaryPage', () => {
   it('without a search lists HSK in pages, the easiest words first', () => {
     renderWithProviders(<AppRoutes />, { path: '/dictionary' })
 
-    expect(screen.getByText(`Showing 50 of ${allCharacters.length + allWords.length} HSK 1-4 entries, lowest level first. Search to look up the whole dictionary.`)).toBeInTheDocument()
+    expect(screen.getByText(`Showing 50 of ${allCharacters.length + allWords.length} HSK 1-4 entries, lowest level first.`)).toBeInTheDocument()
     for (const link of within(screen.getByRole('list', { name: 'Results' })).getAllByRole('link')) expect(link).toHaveTextContent('Word · HSK 1')
   })
 
@@ -47,7 +51,22 @@ describe('DictionaryPage', () => {
     expect(await screen.findByText(/No matches in HSK 1/)).toBeInTheDocument()
     expect(loadChunk).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('radio', { name: 'Any level' }))
-    await waitFor(() => expect(loadChunk).toHaveBeenCalled())
+    expect(await screen.findByText(/No matches in HSK 1-4/)).toBeInTheDocument()
+    expect(loadChunk).not.toHaveBeenCalled()
+  })
+
+  it('downloads the whole dictionary only when asked, and from then on searches it by itself', async () => {
+    const loadChunk = vi.fn(createChunkLoader([], [qieWord]))
+    const first = renderWithProviders(<AppRoutes />, { path: '/dictionary?q=penguin', loadChunk })
+    const button = await screen.findByRole('button', { name: 'Search the whole dictionary' })
+    expect(loadChunk).not.toHaveBeenCalled()
+    await userEvent.click(button)
+    expect(await screen.findByRole('link', { name: /企鹅/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Search the whole dictionary' })).not.toBeInTheDocument()
+    first.unmount()
+
+    renderWithProviders(<AppRoutes />, { path: '/dictionary?q=penguin', loadChunk })
+    expect(await screen.findByRole('link', { name: /企鹅/ })).toBeInTheDocument()
   })
 
   it('an unknown level in the URL is ignored', () => {

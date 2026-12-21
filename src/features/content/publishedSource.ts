@@ -47,9 +47,14 @@ export async function fetchPublishedData(
   contentIds: readonly string[],
 ): Promise<Map<string, unknown>> {
   if (contentIds.length === 0) return new Map()
-  const rows = (await getRows(config, fetchFn, `select=content_id,data&content_id=in.(${contentIds.join(',')})`)) as {
-    content_id: string
-    data: unknown
-  }[]
+  return getData(config, fetchFn, `content_id=in.(${contentIds.join(',')})`)
+}
+
+/** The data of every course, or of everything else: for a first visit, which can ask before it knows the ids. */
+export const fetchPublishedKind = (config: SupabaseConfig, fetchFn: typeof fetch, which: 'courses' | 'rest') =>
+  getData(config, fetchFn, `kind=${which === 'courses' ? 'eq' : 'neq'}.course`)
+
+async function getData(config: SupabaseConfig, fetchFn: typeof fetch, filter: string): Promise<Map<string, unknown>> {
+  const rows = (await getRows(config, fetchFn, `select=content_id,data&${filter}`)) as { content_id: string; data: unknown }[]
   return new Map(rows.map((row) => [row.content_id, row.data]))
 }

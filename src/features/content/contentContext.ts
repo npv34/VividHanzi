@@ -6,6 +6,8 @@ export interface PublishedContentState {
   status: 'idle' | 'syncing' | 'ready'
   /** The cached content has been read (or reading failed); always true without Supabase. */
   cacheRead: boolean
+  /** A first visit with only the courses here so far: a lesson would come out without its grammar notes. */
+  partial?: true
 }
 
 export const ContentContext = createContext<PublishedContentState | null>(null)

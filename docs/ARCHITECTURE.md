@@ -244,7 +244,8 @@ needed:
 - **`useLoadItems(itemIds)` / `<LoadEntries>`**: to open a detail page, a custom
   set or a custom set session, it loads the chunks for those items and
   their characters. With HSK items it is ready immediately.
-- **`useSearchableItems(active)`**: when the first search is typed, all
+- **`useSearchableItems(active)`**: when the learner asks for the whole dictionary (the
+  Dictionary page and panel search HSK 1-4 until then; adding vocabulary asks at once), all
   32 chunks are loaded (about 4.7 MB gzipped, once per data version: they are
   stored in IndexedDB); while they arrive, HSK is searched and the user is notified. Without
   a search nothing is downloaded.

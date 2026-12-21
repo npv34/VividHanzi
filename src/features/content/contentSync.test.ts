@@ -21,6 +21,11 @@ function setup(index: () => Promise<PublishedIndexEntry[]>) {
   const loaded: (readonly string[])[] = []
   const deps = {
     loadIndex: index,
+    loadKind: async (which: 'courses' | 'rest') => {
+      const ids = (await index()).filter((entry) => (entry.kind === 'course') === (which === 'courses')).map((entry) => entry.contentId)
+      loaded.push(ids)
+      return new Map<string, unknown>(ids.map((id) => [id, `data-${id}`]))
+    },
     loadData: async (ids: readonly string[]) => {
       loaded.push(ids)
       return new Map(ids.map((id) => [id, `data-${id}`] as const))
@@ -35,7 +40,7 @@ describe('syncPublishedContent', () => {
   it('downloads data for new entries and stores the manifest', async () => {
     const { deps, loaded, cache } = setup(async () => [a, b])
     const items = await syncPublishedContent(deps)
-    expect(loaded).toEqual([['a', 'b']])
+    expect(loaded).toEqual([[], ['a', 'b']])
     expect(items.map((i) => [i.contentId, i.data, i.retired])).toEqual([
       ['a', 'data-a', false],
       ['b', 'data-b', false],
@@ -44,6 +49,22 @@ describe('syncPublishedContent', () => {
     expect(entry?.source).toBe('vividhanzi-content-v1')
     expect(entry?.fetchedAt).toBe(1000)
     expect(entry?.data).toEqual(items)
+  })
+
+  it('a first visit gets the courses ahead of the rest, and keeps them when the rest fails', async () => {
+    const course = { ...a, contentId: 'c', kind: 'course' as const, slug: 'c' }
+    const { deps } = setup(async () => [a, course])
+    const seen: string[][] = []
+    const onCourses = (items: PublishedContent[]) => seen.push(items.map((item) => item.contentId))
+    const inOrder = await syncPublishedContent({ ...deps, cache: createMemoryCache(), onCourses })
+    expect(seen).toEqual([['c']])
+    expect(inOrder.map((item) => item.contentId)).toEqual(['a', 'c'])
+
+    const loadKind = deps.loadKind
+    deps.loadKind = async (which) => (which === 'rest' ? Promise.reject(new Error('slow')) : loadKind(which))
+    expect((await syncPublishedContent(deps)).map((item) => item.contentId)).toEqual(['c'])
+    // The next visit asks only for what is missing
+    expect((await syncPublishedContent(deps)).map((item) => item.data)).toEqual(['data-a', 'data-c'])
   })
 
   it('does not download unchanged entries', async () => {

@@ -26,6 +26,7 @@ import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, s
 import { buildLessonSteps, type LessonSection } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
 import type { LanguageCode } from '../../languages/index.ts'
+import { usePublishedContent } from '../content/contentContext.ts'
 import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 
 const SECTION_LABELS: Record<LessonSection, MessageKey> = {
@@ -58,6 +59,7 @@ export function LessonPlayer(props: LessonPlayerProps) {
   const { lesson } = props
   const meanings = useLessonMeanings(lesson)
   const [attempt, setAttempt] = useState(0)
+  if (usePublishedContent().partial) return <FrameLoading label={t('lesson.loading')} onExit={props.onExit} />
   return (
     <LoadEntries itemIds={lesson.words} fallback={<FrameLoading label={t('lesson.loading')} onExit={props.onExit} />}>
       <WaitForVoices onExit={props.onExit}>

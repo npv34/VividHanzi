@@ -261,6 +261,21 @@ describe('Lesson page', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading lesson…')
   })
 
+  it('on a first visit waits for the grammar notes, which come after the courses', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const slowRest = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('kind=neq.course')) await gate
+      return publishedFetch(input, init)
+    }) as typeof fetch
+    open(memoryStorage(), '/courses/hsk1/lessons/l1~v1', slowRest)
+    expect(await screen.findByRole('dialog', { name: 'Loading lesson…' })).toBeInTheDocument()
+    await act(() => new Promise((done) => setTimeout(done, 50)))
+    expect(screen.queryByText(/ · Step 1 of /)).not.toBeInTheDocument()
+    release()
+    expect(await screen.findAllByText(/ · Step 1 of /)).not.toHaveLength(0)
+  })
+
   it('a comprehension question runs through the player', async () => {
     open(memoryStorage())
     await play(userEvent.setup())

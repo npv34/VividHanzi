@@ -20,6 +20,19 @@ export function getSupabaseConfig(env: Record<string, unknown> = import.meta.env
   return { url, publishableKey }
 }
 
+/** Where supabase-js keeps the session; its name carries the project. */
+export const isSessionKey = (key: string | null) => key !== null && /^sb-.+-auth-token$/.test(key)
+
+/** Someone may be signed in here, or is coming back from signing in: only then is the library worth loading at startup. */
+export function mayHaveSession(): boolean {
+  if (new URLSearchParams(window.location.search).has('code')) return true
+  try {
+    return Object.keys(localStorage).some(isSessionKey)
+  } catch {
+    return false
+  }
+}
+
 let clientPromise: Promise<SupabaseClient> | null = null
 
 export function loadSupabaseClient(config: SupabaseConfig): Promise<SupabaseClient> {

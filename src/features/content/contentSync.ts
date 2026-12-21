@@ -10,6 +10,10 @@ const MANIFEST_SOURCE = 'vividhanzi-content-v1'
 export interface SyncDeps {
   loadIndex: () => Promise<PublishedIndexEntry[]>
   loadData: (contentIds: readonly string[]) => Promise<Map<string, unknown>>
+  /** Without ids: with nothing cached, waiting for the index first only costs a round trip. */
+  loadKind: (which: 'courses' | 'rest') => Promise<Map<string, unknown>>
+  /** The courses of a first visit, ahead of the rest. */
+  onCourses?: (items: PublishedContent[]) => void
   cache: DictionaryCache
   now: () => number
 }
@@ -26,6 +30,7 @@ export async function readManifest(cache: DictionaryCache): Promise<PublishedCon
  */
 export async function syncPublishedContent(deps: SyncDeps): Promise<PublishedContent[]> {
   const cached = await readManifest(deps.cache)
+  if (cached.length === 0) return firstSync(deps)
   let index: PublishedIndexEntry[]
   try {
     index = await deps.loadIndex()
@@ -64,11 +69,29 @@ export async function syncPublishedContent(deps: SyncDeps): Promise<PublishedCon
     if (!listed.has(old.contentId)) items.push({ ...old, retired: true })
   }
 
-  await deps.cache.set({
-    key: MANIFEST_KEY,
-    data: items,
-    fetchedAt: deps.now(),
-    source: MANIFEST_SOURCE,
-  })
+  await save(deps, items)
+  return items
+}
+
+const save = ({ cache, now }: SyncDeps, items: PublishedContent[]) => cache.set({ key: MANIFEST_KEY, data: items, fetchedAt: now(), source: MANIFEST_SOURCE })
+
+/** Nothing cached: the courses first, which Home waits for, then the grammar notes, topics and readings. */
+async function firstSync(deps: SyncDeps): Promise<PublishedContent[]> {
+  let index: PublishedIndexEntry[]
+  let data: Map<string, unknown>
+  try {
+    ;[index, data] = await Promise.all([deps.loadIndex(), deps.loadKind('courses')])
+  } catch {
+    return []
+  }
+  const itemsOf = () => index.flatMap((entry) => (data.has(entry.contentId) ? [{ ...entry, data: data.get(entry.contentId), retired: false }] : []))
+  deps.onCourses?.(itemsOf())
+  try {
+    data = new Map([...data, ...(await deps.loadKind('rest'))])
+  } catch {
+    // The courses are kept; the next sync downloads what is missing
+  }
+  const items = itemsOf()
+  await save(deps, items)
   return items
 }

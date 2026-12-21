@@ -1,6 +1,7 @@
-import { useId, useMemo, useState, type Ref } from 'react'
+import { useEffect, useId, useMemo, useState, type Ref } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { t } from '../../../i18n/index.ts'
+import { readJson, writeJson } from '../../../lib/storage.ts'
 import { useDictionaryStore } from '../dictionaryContext.ts'
 import { useDictionarySearch } from '../useDictionarySearch.ts'
 import { getStudyItemId, type StudyItem } from '../studyItem.ts'
@@ -11,6 +12,9 @@ import { EntryLink, type EntryOpener } from './EntryLink.tsx'
 
 /** Results shown at once; the rest, with "Show more". */
 const PAGE_SIZE = 50
+
+/** Set once the full dictionary has been downloaded here: it is stored, so from then on every search can use it. */
+const FULL_DICTIONARY_KEY = 'hanzivocab.fullDictionary'
 
 type DictionarySearchProps = {
   /** Only characters or only words; without it, both. */
@@ -27,9 +31,8 @@ type DictionarySearchProps = {
 
 /**
  * Dictionary search box: hanzi, pinyin (with or without tones) or English. Used
- * by the Dictionary page and the study sessions panel. When searching starts
- * the full dictionary is downloaded (once) and, until it arrives, HSK 1-4
- * is searched. Searches run when typing stops (useDictionarySearch).
+ * by the Dictionary page and the study sessions panel. HSK 1-4 is searched, and the
+ * full dictionary (about 5 MB) only once the learner asks for it, then always. Searches run when typing stops (useDictionarySearch).
  */
 export function DictionarySearch({
   kind,
@@ -43,7 +46,12 @@ export function DictionarySearch({
   const inputId = useId()
   const hasQuery = query.trim() !== ''
   const { baseItems } = useDictionaryStore()
-  const search = useDictionarySearch(query, { kind, level })
+  const [whole, setWhole] = useState(() => readJson(FULL_DICTIONARY_KEY) === true)
+  const search = useDictionarySearch(query, { kind, level, whole })
+  const downloaded = whole && search.dictionary === 'complete'
+  useEffect(() => {
+    if (downloaded) writeJson(FULL_DICTIONARY_KEY, true)
+  }, [downloaded])
   const allItems = useMemo(
     () => (listAllWhenEmpty ? browseItems(baseItems, { kind, level }) : []),
     [baseItems, kind, level, listAllWhenEmpty],
@@ -86,13 +94,21 @@ export function DictionarySearch({
         <p className="text-sm text-ink-muted" aria-live="polite">
           {results.length === 0
             ? level === undefined
-              ? t('dictionary.noResults')
+              ? t(search.dictionary === 'hsk' ? 'dictionary.noResultsHsk' : 'dictionary.noResults')
               : t('dictionary.noResultsLevel', { level })
             : t(hasQuery || level !== undefined ? 'dictionary.showing' : 'dictionary.showingHsk', { count: Math.min(count, results.length), total: results.length })}
         </p>
       )}
       {!hasQuery && !listAllWhenEmpty && <p className="text-sm text-ink-muted">{t('dictionary.typeToSearch')}</p>}
-      {hasQuery && level === undefined && search.dictionary !== 'complete' && (
+      {level === undefined && search.dictionary === 'hsk' && search.status !== 'idle' && search.status !== 'too-short' && (
+        <div className="flex flex-col items-start gap-1">
+          <Button variant="secondary" onClick={() => setWhole(true)}>
+            {t('dictionary.searchAll')}
+          </Button>
+          <p className="text-sm text-ink-muted">{t('dictionary.searchAllHint')}</p>
+        </div>
+      )}
+      {hasQuery && level === undefined && (search.dictionary === 'loading' || search.dictionary === 'error') && (
         <p className="text-sm text-ink-muted" role="status">
           {t(search.dictionary === 'loading' ? 'dictionary.loadingFull' : 'dictionary.fullUnavailable')}
         </p>

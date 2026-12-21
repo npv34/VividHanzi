@@ -79,8 +79,8 @@ function useReleased(available: boolean): boolean {
  * CONTENT_WAIT_MS, so a slow connection never blocks them.
  */
 function WaitForContent({ children }: { children: ReactNode }) {
-  const { status, cacheRead, items } = usePublishedContent()
-  const released = useReleased(status === 'ready' || (cacheRead && items.length > 0))
+  const { status, cacheRead, items, partial } = usePublishedContent()
+  const released = useReleased(status === 'ready' || (cacheRead && items.length > 0 && !partial))
   if (!released) {
     return <Loading label={t('dictionary.loadingEntries')} shape="step" />
   }
