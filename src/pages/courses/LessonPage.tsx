@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { courseLanguage } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { useClassCourses } from '../../features/classes/useClassCourses.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
@@ -43,7 +44,7 @@ function LessonPartPage({ loading }: { loading: ReactNode }) {
   const after = nextPart(course, withLegacyParts(course, progress[courseSlug]), lesson.id)
   const nextId = after && ('part' in after ? after.part.id : after.group.id)
   // Nothing left in the intro (progress as it is once this part is done): the button leads on to the next course
-  const afterIntro = course.intro && nextId === undefined && !continueLesson(course, withLegacyParts(course, progress[courseSlug])) ? pickCourseAfterIntro(progress, courses.filter((c) => isOpen(c.slug)), fromClasses) : null
+  const afterIntro = course.intro && nextId === undefined && !continueLesson(course, withLegacyParts(course, progress[courseSlug])) ? pickCourseAfterIntro(progress, courses.filter((c) => isOpen(c.slug) && courseLanguage(c.course) === courseLanguage(course)), fromClasses) : null
   const lessonPage = `/courses/${courseSlug}/lessons/${lessonIdOf(lesson.id)}`
   const title = pickLocalized(lesson.title, meaningLanguage)
   const player = (

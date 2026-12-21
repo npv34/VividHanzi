@@ -1,6 +1,7 @@
 import { createContext, use } from 'react'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
 import type { HskLevel } from '../dictionary/types.ts'
+import type { LanguageCode } from '../../languages/types.ts'
 import type { ExerciseResult } from '../practice/types.ts'
 import type { LeveledItem } from './progress.ts'
 import type { ProgressData } from './types.ts'
@@ -10,8 +11,8 @@ export interface ProgressContextValue {
   recordAnswer: (itemId: StudyItemId, correct: boolean) => void
   /** Saves an exercise's answer: writing ones to writing progress, the rest to recognition. */
   recordResult: (result: ExerciseResult) => void
-  /** Counts an answer about no item for the day (see recordStudy in progress.ts). */
-  recordStudy: (correct: boolean) => void
+  /** Counts an answer about no item for the day, in the language of its lesson (see recordStudy in progress.ts). */
+  recordStudy: (correct: boolean, language: LanguageCode) => void
   /** Saves the first answer of a session to a lesson question (see recordQuestionAnswer in mistakes.ts). */
   recordQuestion: (key: string, correct: boolean) => void
   /** Marks an item as learned (Learn session). */

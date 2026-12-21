@@ -4,6 +4,7 @@ import { t } from '../../i18n/index.ts'
 import { getStudyItemId } from '../dictionary/studyItem.ts'
 import { SessionFrame } from '../practice/components/SessionFrame.tsx'
 import { SessionSummary } from '../practice/components/SessionSummary.tsx'
+import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 import { useProgress } from '../progress/progressContext.ts'
 import type { ProgressData } from '../progress/types.ts'
 import { useCheckIn } from '../progress/useCheckIn.tsx'
@@ -35,6 +36,7 @@ export function ReviewSession({ steps, onRestart, onExit }: ReviewSessionProps) 
   const [shown, setShown] = useState({ state, progress })
   if (shown.state !== state) setShown({ state, progress })
   const navigate = useNavigate()
+  const { code } = useLanguagePack()
   const checkIn = useCheckIn()
   // A double tap must not answer the next step too
   const handled = useRef<LessonSessionState>(undefined)
@@ -79,7 +81,7 @@ export function ReviewSession({ steps, onRestart, onExit }: ReviewSessionProps) 
       record?.()
       if (question !== undefined) {
         // Like a word's answer, each one counts for the day; only the first counts for the book
-        recordStudy(correct)
+        recordStudy(correct, code)
         if (!retry) recordQuestion(question, correct)
       }
       setAnswered([...answered, { state, progress: shown.progress }])

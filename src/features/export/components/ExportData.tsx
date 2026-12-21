@@ -7,6 +7,8 @@ import { useCustomSets } from '../../customSets/customSetsContext.ts'
 import { useDictionaryStore } from '../../dictionary/dictionaryContext.ts'
 import { useProgress } from '../../progress/progressContext.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
+import { useLanguagePack } from '../../../languages/LanguagePackContext.ts'
+import { activityInLanguage, progressInLanguage } from '../../../languages/practice.ts'
 import { loadItemDescriber } from '../describeItems.ts'
 import { buildDataExport, buildStudySummary } from '../exportData.ts'
 
@@ -19,15 +21,18 @@ type Status = 'idle' | 'copied' | 'copyFailed' | 'downloaded'
 export function ExportData() {
   const { progress } = useProgress()
   const { settings } = useSettings()
+  const { code } = useLanguagePack()
   const { customSets } = useCustomSets()
   const store = useDictionaryStore()
   const [status, setStatus] = useState<Status>('idle')
   const today = toDateKey(new Date())
 
-  /** The summary, after loading the entries of items outside HSK 1-4 (custom sets). */
+  /** The summary, of the language being studied (the JSON has everything), after loading the entries of items outside HSK 1-4 (custom sets). */
   const buildSummary = async () => {
-    const describe = await loadItemDescriber(store, progress, customSets)
-    return buildStudySummary(progress, settings, customSets, describe, new Date())
+    const studied = { ...progressInLanguage(progress, code), activity: activityInLanguage(progress.activity, code) }
+    const sets = code === 'zh' ? customSets : []
+    const describe = await loadItemDescriber(store, studied, sets)
+    return buildStudySummary(studied, settings, sets, describe, new Date(), { language: code, allActivity: progress.activity })
   }
 
   const copySummary = async () => {

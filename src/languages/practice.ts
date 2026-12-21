@@ -24,6 +24,17 @@ export function progressInLanguage(progress: ProgressData, code: LanguageCode): 
   return { ...progress, items: only(progress.items, code), writing: only(progress.writing, code), excluded: only(progress.excluded, code), mistakes }
 }
 
+/** The answers given in one language. The streak and the daily goal are the learner's, whatever they study: those use the whole activity. */
+export function activityInLanguage(activity: ProgressData['activity'], code: LanguageCode): ProgressData['activity'] {
+  const none = { answers: 0, correct: 0 }
+  return Object.fromEntries(
+    Object.entries(activity).flatMap(([day, { answers, correct, ko = none }]) => {
+      const own = code === 'ko' ? { answers: ko.answers, correct: ko.correct } : { answers: answers - ko.answers, correct: correct - ko.correct }
+      return own.answers > 0 ? [[day, own]] : []
+    }),
+  )
+}
+
 /** The chosen exercise types the language offers; none of them, all of its own. */
 export function exerciseTypesFor(pack: LanguagePack, chosen: readonly ExerciseType[]): ExerciseType[] {
   const kept = chosen.filter((type) => pack.exerciseTypes.includes(type))

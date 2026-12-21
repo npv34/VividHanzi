@@ -2,9 +2,11 @@ import { toDateKey } from '../../lib/dates.ts'
 import type { HskLevel } from '../dictionary/types.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
 import { isReviewDue, MAX_MASTERY_LEVEL, scheduleFirstReview, scheduleKnownItem, scheduleNextReview, type ReviewSchedule } from '../srs/srs.ts'
+import { itemLanguage } from '../../languages/koreanWords.ts'
+import type { LanguageCode } from '../../languages/types.ts'
 import { restoreMistakes } from './mistakes.ts'
 import { nextSkillStats, type RecognitionSkill, type SkillResults } from './skills.ts'
-import type { ItemProgress, ProgressData } from './types.ts'
+import type { DailyActivity, ItemProgress, ProgressData } from './types.ts'
 
 /**
  * Level from which an item counts as mastered: its next review is 14 or
@@ -47,13 +49,13 @@ export function recordAnswer(
   return {
     ...progress,
     items: { ...progress.items, [itemId]: answeredRecord(progress.items[itemId], itemId, correct, now, skills) },
-    activity: addToActivity(progress.activity, correct, now),
+    activity: addToActivity(progress.activity, correct, now, itemLanguage(itemId)),
   }
 }
 
 /** An answer about no item (a lecture's question): only the day's activity, so the goal and the streak. */
-export function recordStudy(progress: ProgressData, correct: boolean, now: Date): ProgressData {
-  return { ...progress, activity: addToActivity(progress.activity, correct, now) }
+export function recordStudy(progress: ProgressData, correct: boolean, now: Date, language: LanguageCode = 'zh'): ProgressData {
+  return { ...progress, activity: addToActivity(progress.activity, correct, now, language) }
 }
 
 /**
@@ -69,7 +71,7 @@ export function recordWritingAnswer(progress: ProgressData, itemId: StudyItemId,
   return {
     ...progress,
     writing: { ...progress.writing, [itemId]: { ...answeredRecord(previous, itemId, correct, now), ...(lastWrong && { lastWrong: true as const }) } },
-    activity: addToActivity(progress.activity, correct, now),
+    activity: addToActivity(progress.activity, correct, now, itemLanguage(itemId)),
   }
 }
 
@@ -106,10 +108,14 @@ function answeredRecord(
   }
 }
 
-function addToActivity(activity: ProgressData['activity'], correct: boolean, now: Date): ProgressData['activity'] {
+const plusAnswer = ({ answers, correct }: { answers: number; correct: number }, right: boolean) => ({ answers: answers + 1, correct: correct + (right ? 1 : 0) })
+
+function addToActivity(activity: ProgressData['activity'], correct: boolean, now: Date, language: LanguageCode): ProgressData['activity'] {
   const day = toDateKey(now)
-  const today = activity[day] ?? { answers: 0, correct: 0 }
-  return { ...activity, [day]: { answers: today.answers + 1, correct: today.correct + (correct ? 1 : 0) } }
+  const none = { answers: 0, correct: 0 }
+  const today: DailyActivity = activity[day] ?? none
+  const ko = language === 'ko' ? plusAnswer(today.ko ?? none, correct) : today.ko
+  return { ...activity, [day]: { ...plusAnswer(today, correct), ...(ko && { ko }) } }
 }
 
 /**

@@ -1,4 +1,5 @@
 import { toDateKey } from '../../lib/dates.ts'
+import type { LanguageCode } from '../../languages/types.ts'
 import type { CustomSet } from '../customSets/types.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
 import { getItemStatus, isDue, MASTERED_LEVEL } from '../progress/progress.ts'
@@ -56,7 +57,11 @@ export function buildStudySummary(
   customSets: readonly CustomSet[],
   describe: DescribeItem,
   now: Date,
+  /** `allActivity`: the days studied in any language, for the streak. */
+  { language = 'zh', allActivity = progress.activity }: { language?: LanguageCode; allActivity?: ProgressData['activity'] } = {},
 ): string {
+  const korean = language === 'ko'
+  const word = korean ? 'Word' : 'Hanzi'
   const label = (itemId: StudyItemId): ItemLabel =>
     describe(itemId) ?? { hanzi: itemId.slice(itemId.indexOf(':') + 1), pinyin: '', meaning: '' }
   const records = Object.values(progress.items).filter((item) => item !== undefined)
@@ -66,24 +71,26 @@ export function buildStudySummary(
   const lines: string[] = []
 
   lines.push(
-    '# My Chinese study data (VividHanzi)',
+    `# My ${korean ? 'Korean' : 'Chinese'} study data (VividHanzi)`,
     '',
-    `Exported on ${toDateKey(now)}. VividHanzi is a spaced repetition app for Chinese words and characters (HSK 2.0, simplified).`,
+    `Exported on ${toDateKey(now)}. VividHanzi is a spaced repetition app for ${korean ? 'Korean words' : 'Chinese words and characters (HSK 2.0, simplified)'}.`,
     '',
     '## How to read this',
     '',
     `- **Level** is the spaced repetition level (0-${MAX_MASTERY_LEVEL}). After a correct answer an item goes up one level; a miss sends it back to 0. The next review comes ${REVIEW_INTERVAL_DAYS.join(' / ')} days later for levels 0 to ${MAX_MASTERY_LEVEL}. Level ${MASTERED_LEVEL} or more counts as mastered.`,
-    '- **Skills**: meaning, pinyin and tones are tracked apart for each item; writing (stroke by stroke) has its own level.',
+    korean
+      ? '- **Skills**: writing (stroke by stroke) has its own level.'
+      : '- **Skills**: meaning, pinyin and tones are tracked apart for each item; writing (stroke by stroke) has its own level.',
     '- **Difficult**: missed at least 3 times and right less than 60% of the time.',
     '',
     '## Overview',
     '',
-    `- My HSK level: ${settings.hskLevel === null ? 'not set' : `HSK ${settings.hskLevel}`}`,
+    ...(korean ? [] : [`- My HSK level: ${settings.hskLevel === null ? 'not set' : `HSK ${settings.hskLevel}`}`]),
     `- Daily goal: ${settings.dailyGoal} answers`,
     `- Items studied: ${records.length} (${count(records, (item) => getItemStatus(item) === 'learning')} learning, ${count(records, (item) => getItemStatus(item) === 'mastered')} mastered)`,
     `- Due for review now: ${count(records, (item) => isDue(item, now))}`,
     `- Answers: ${totals.answers} total, ${formatAccuracy(totals.accuracy)} correct`,
-    `- Days studied: ${Object.values(progress.activity).filter((day) => day.answers > 0).length}; current streak ${getCurrentStreak(progress.activity, now)} days, longest ${getLongestStreak(progress.activity)} days`,
+    `- Days studied: ${Object.values(progress.activity).filter((day) => day.answers > 0).length}; current streak ${getCurrentStreak(allActivity, now)} days, longest ${getLongestStreak(allActivity)} days (in any language)`,
     `- Last 7 days (answers per day, oldest first): ${lastWeek.map((day) => day.answers).join(', ')}`,
   )
   const fromLevel = records.length - listed.length
@@ -98,7 +105,7 @@ export function buildStudySummary(
 
   const difficult = getDifficultItems(progress)
   if (difficult.length > 0) {
-    lines.push('', '## Difficult items', '', '| Hanzi | Pinyin | Meaning | Right | Wrong |', '| --- | --- | --- | --- | --- |')
+    lines.push('', '## Difficult items', '', `| ${word} | Pinyin | Meaning | Right | Wrong |`, '| --- | --- | --- | --- | --- |')
     for (const item of difficult) {
       const { hanzi, pinyin, meaning } = label(item.itemId)
       lines.push(row([hanzi, pinyin, meaning, item.timesCorrect, item.timesWrong]))
@@ -112,7 +119,7 @@ export function buildStudySummary(
       '',
       'Weakest first. "Weak skills" are skills with more misses than correct answers, or missed last time.',
       '',
-      '| Hanzi | Pinyin | Meaning | Type | Level | Right | Wrong | Next review | Weak skills |',
+      `| ${word} | Pinyin | Meaning | Type | Level | Right | Wrong | Next review | Weak skills |`,
       '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     )
     const sorted = listed.toSorted(
@@ -138,7 +145,7 @@ export function buildStudySummary(
 
   const writing = Object.values(progress.writing).filter((item) => item !== undefined)
   if (writing.length > 0) {
-    lines.push('', '## Writing', '', '| Hanzi | Level | Right | Wrong | Next review |', '| --- | --- | --- | --- | --- |')
+    lines.push('', '## Writing', '', `| ${word} | Level | Right | Wrong | Next review |`, '| --- | --- | --- | --- | --- |')
     for (const item of writing.toSorted((a, b) => a.masteryLevel - b.masteryLevel)) {
       lines.push(
         row([label(item.itemId).hanzi, item.masteryLevel, item.timesCorrect, item.timesWrong, toDateKey(new Date(item.nextReviewAt))]),

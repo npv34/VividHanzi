@@ -59,6 +59,18 @@ describe('recordWritingAnswer', () => {
   })
 })
 
+describe('activity by language', () => {
+  it('keeps the Korean part of a day apart, whatever records the answer', () => {
+    let progress = recordAnswer(createEmptyProgress(), 'word:你好', false, monday)
+    expect(Object.values(progress.activity)[0]).toEqual({ answers: 1, correct: 0 })
+    progress = recordAnswer(progress, 'word:사과', true, monday)
+    progress = recordWritingAnswer(progress, 'word:사과', false, monday)
+    progress = recordStudy(progress, true, monday, 'ko')
+    progress = recordStudy(progress, true, monday, 'zh')
+    expect(Object.values(progress.activity)[0]).toEqual({ answers: 5, correct: 3, ko: { answers: 3, correct: 2 } })
+  })
+})
+
 describe('recordStudy', () => {
   it('counts for the day, and nothing else changes', () => {
     const before = recordAnswer(createEmptyProgress(), 'word:谢谢', true, monday)

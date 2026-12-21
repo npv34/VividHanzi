@@ -27,6 +27,7 @@ import type { ProgressData } from '../features/progress/types.ts'
 import { formatPercent, formatShortDay, t, tCount, type MessageKey } from '../i18n/index.ts'
 import { fromDateKey } from '../lib/dates.ts'
 import { useLanguagePack } from '../languages/LanguagePackContext.ts'
+import { activityInLanguage } from '../languages/practice.ts'
 import { useLanguageWords, useStudyProgress } from '../languages/useStudyProgress.ts'
 
 /** Days in the answers chart. */
@@ -44,9 +45,11 @@ const MAX_DIFFICULT_SHOWN = 10
 
 export function ProgressPage() {
   const { progress } = useProgress()
-  // Answers and activity count both languages; words, skills and difficult ones are the language being studied
+  // Only the streak, the goal and its calendar count both languages
   const studied = useStudyProgress()
-  const totals = getAnswerTotals(progress.activity)
+  const { code } = useLanguagePack()
+  const answers = activityInLanguage(progress.activity, code)
+  const totals = getAnswerTotals(answers)
 
   return (
     <>
@@ -56,16 +59,17 @@ export function ProgressPage() {
           <ButtonLink to="/study/practice">{t('dashboard.startSession')}</ButtonLink>
         </Card>
       ) : (
-        <Statistics progress={studied} totals={totals} now={new Date()} />
+        <Statistics progress={studied} answers={answers} totals={totals} now={new Date()} />
       )}
     </>
   )
 }
 
-type StatisticsProps = { progress: ProgressData; totals: AnswerTotals; now: Date }
+type StatisticsProps = { progress: ProgressData; /** The activity in the language being studied; `progress.activity` is all of it. */ answers: ProgressData['activity']; totals: AnswerTotals; now: Date }
 
-function Statistics({ progress, totals, now }: StatisticsProps) {
+function Statistics({ progress, answers, totals, now }: StatisticsProps) {
   const { dailyGoal } = useSettings().settings
+  const oneLanguage = getAnswerTotals(progress.activity).answers === totals.answers
   const { features } = useLanguagePack()
   const { words } = useLanguageWords()
   // HSK counts are Chinese; Korean counts the words of its published courses
@@ -104,16 +108,16 @@ function Statistics({ progress, totals, now }: StatisticsProps) {
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
         <StatsSection id="stats-last-days" title={t('stats.lastDays')}>
           <BarChart
-            bars={getRecentActivity(progress.activity, now, RECENT_DAYS).map((day) => ({ date: day.date, value: day.answers }))}
+            bars={getRecentActivity(answers, now, RECENT_DAYS).map((day) => ({ date: day.date, value: day.answers }))}
             label={t('stats.lastDays')}
             valueLabel={t('stats.answers')}
-            goal={dailyGoal}
-            goalLabel={t('charts.goalLine', { goal: dailyGoal })}
+            // The goal counts both languages: the line would be wrong over one of them
+            {...(oneLanguage && { goal: dailyGoal, goalLabel: t('charts.goalLine', { goal: dailyGoal }) })}
           />
         </StatsSection>
 
         <StatsSection id="stats-accuracy" title={t('charts.accuracyByWeek')}>
-          <AccuracyChart weeks={getWeeklyAccuracy(progress.activity, now)} />
+          <AccuracyChart weeks={getWeeklyAccuracy(answers, now)} />
         </StatsSection>
       </div>
 

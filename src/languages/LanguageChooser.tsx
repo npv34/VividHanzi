@@ -16,7 +16,7 @@ export function LanguageChooser() {
   const { offered, set } = useStudyLanguage()
   const { enabled, user } = useAccount()
   const { courses } = usePublishedCourses({ anyLanguage: true })
-  const ofClasses = classLanguage(useClassCourses().map((c) => c.course))
+  const ofClasses = classLanguage(useClassCourses({ anyLanguage: true }).map((c) => c.course))
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const toast = useToast()

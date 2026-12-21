@@ -19,6 +19,8 @@ import { getSetProgress } from '../features/studySets/setProgress.ts'
 import { getStudySet } from '../features/studySets/studySets.ts'
 import { StudyLanguageCard } from '../languages/StudyLanguageCard.tsx'
 import { useLanguagePack } from '../languages/LanguagePackContext.ts'
+import { activityInLanguage } from '../languages/practice.ts'
+import { useLanguageWords } from '../languages/useStudyProgress.ts'
 import { formatDate, formatPercent, t } from '../i18n/index.ts'
 
 /**
@@ -29,11 +31,14 @@ import { formatDate, formatPercent, t } from '../i18n/index.ts'
 export function ProfilePage() {
   const { progress } = useProgress()
   const account = useAccount()
-  const hsk = useLanguagePack().features.has('hskStats')
+  const { code, features } = useLanguagePack()
+  const hsk = features.has('hskStats')
+  const { words } = useLanguageWords()
   const { myStudies } = useMyStudies()
   const studySets = useStudySets()
   const now = new Date()
-  const overall = summarizeItems(hskWordItems, progress, now)
+  // HSK 1-4 in Chinese; in Korean, the words of its published courses
+  const overall = summarizeItems(words, progress, now)
   const studyingSets = myStudies.sets
     .map(({ setId }) => getStudySet(studySets, setId))
     .filter((set) => set !== undefined)
@@ -51,20 +56,14 @@ export function ProfilePage() {
           </h2>
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {hsk && (
-              <>
-                <StatCard
-                  label={t('profile.charactersMastered')}
-                  value={summarizeCharacters(hskCharacterItems, hskWordItems, progress, now).mastered}
-                  detail={t('stats.studiedOf', { total: hskCharacterItems.length })}
-                />
-                <StatCard
-                  label={t('profile.wordsMastered')}
-                  value={summarizeItems(hskWordItems, progress, now).mastered}
-                  detail={t('stats.studiedOf', { total: hskWordItems.length })}
-                />
-              </>
+              <StatCard
+                label={t('profile.charactersMastered')}
+                value={summarizeCharacters(hskCharacterItems, hskWordItems, progress, now).mastered}
+                detail={t('stats.studiedOf', { total: hskCharacterItems.length })}
+              />
             )}
-            <StatCard label={t('profile.reviews')} value={getAnswerTotals(progress.activity).answers} />
+            <StatCard label={t('profile.wordsMastered')} value={overall.mastered} detail={t('stats.studiedOf', { total: words.length })} />
+            <StatCard label={t('profile.reviews')} value={getAnswerTotals(activityInLanguage(progress.activity, code)).answers} />
             <StatCard label={t('stats.streak')} value={getCurrentStreak(progress.activity, now)} />
           </dl>
           {hsk && (

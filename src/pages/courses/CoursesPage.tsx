@@ -18,6 +18,9 @@ import { continueLesson, groupsOf, groupStatus, withLegacyParts } from '../../fe
 import { useActiveCourse } from '../../features/courses/useActiveCourse.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { useSettings } from '../../features/settings/settingsContext.ts'
+import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
+import { languageName, otherLanguage } from '../../languages/studyLanguage.ts'
+import { SwitchLanguageButton } from '../../languages/SwitchLanguageButton.tsx'
 import { t } from '../../i18n/index.ts'
 
 /** How many lessons "Up next" lists under the current one. */
@@ -28,6 +31,9 @@ export function CoursesPage() {
   const { courses: all, status } = usePublishedCourses()
   const courses = all.filter((c) => !c.retired)
   const fromClasses = useClassCourses()
+  // Their class can also give courses of the other language: said, not mixed in
+  const { code } = useLanguagePack()
+  const otherOfClass = useClassCourses({ anyLanguage: true }).some((c) => courseLanguage(c.course) !== code)
   const { lockOf, isOpen } = useCourseLocks()
   const active = useActiveCourse(courses.filter((c) => isOpen(c.slug)), { fallbackToFirst: true })
   const classNamesOf = (slug: string) => fromClasses.find((c) => c.slug === slug)?.classNames
@@ -53,6 +59,12 @@ export function CoursesPage() {
         {others.map(({ slug, course }) => (
           <CourseCard key={slug} slug={slug} course={course} lockedBy={lockOf(slug)} />
         ))}
+        {otherOfClass && (
+          <Card className="flex flex-col items-start gap-3">
+            <p>{t('courses.classOtherLanguage', { language: languageName(otherLanguage(code)) })}</p>
+            <SwitchLanguageButton then="/courses">{t('studyLanguage.switchTo', { to: languageName(otherLanguage(code)) })}</SwitchLanguageButton>
+          </Card>
+        )}
       </div>
     </>
   )
