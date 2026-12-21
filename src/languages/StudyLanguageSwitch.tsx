@@ -21,7 +21,7 @@ export function StudyLanguageSwitch() {
           type="button"
           aria-pressed={c === code}
           onClick={() => set(c)}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium ${c === code ? 'bg-accent-soft text-accent-strong' : 'text-ink-muted hover:text-ink'}`}
+          className={`rounded-lg min-h-11 px-3 py-1.5 text-sm md:min-h-0 font-medium ${c === code ? 'bg-accent-soft text-accent-strong' : 'text-ink-muted hover:text-ink'}`}
         >
           {getLanguagePack(c).name[locale] ?? getLanguagePack(c).name.vi}
         </button>

@@ -112,7 +112,7 @@ function StudySetsOfItem({ item }: { item: StudyItem }) {
           <li key={set.id}>
             <Link
               to={getSetPath(set)}
-              className="inline-block rounded-full border border-line bg-paper px-3 py-1 hover:border-accent"
+              className="inline-flex min-h-11 items-center rounded-full border border-line bg-paper px-3 py-1 md:min-h-0 hover:border-accent"
             >
               {set.name}
             </Link>

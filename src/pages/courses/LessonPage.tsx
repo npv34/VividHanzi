@@ -61,7 +61,7 @@ function LessonPartPage({ loading }: { loading: ReactNode }) {
   return (
     <>
       <title>{`${title} · ${t('app.name')}`}</title>
-      {partKind(lesson.id) === 'lecture' ? <LectureAskProvider key={`${courseSlug}/${lesson.id}`} lesson={title}>{player}</LectureAskProvider> : player}
+      {partKind(lesson.id) === 'lecture' ? <LectureAskProvider key={`${courseSlug}/${lesson.id}`} lesson={title} inviteOn={lesson.lecture?.at(-1)}>{player}</LectureAskProvider> : player}
     </>
   )
 }

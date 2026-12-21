@@ -158,6 +158,20 @@ html[data-theme='dark'] {
   }
 }
 
+/* Touch targets are 44px (Apple's minimum) also with the smaller root font of phones: 2.75rem would be 41px there */
+@media (width < 48rem) {
+  .touch-target,
+  .min-h-11,
+  .size-11 {
+    min-height: 44px;
+  }
+
+  .min-w-11,
+  .size-11 {
+    min-width: 44px;
+  }
+}
+
 /* The ring around the microphone while recording: empty to full in the longest recording (PronunciationPractice) */
 @keyframes record-ring {
   from {

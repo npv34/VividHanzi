@@ -95,7 +95,7 @@ const settings = (saved: object) => memoryStorage({ 'hanzivocab.settings': JSON.
 const show = (over: Partial<SayBlock> = {}, storage = memoryStorage(), onContinue = () => {}) =>
   renderWithProviders(<LectureStep block={{ ...block, ...over }} onContinue={onContinue} />, { storage })
 const texts = () => spoken.map((u) => u.text)
-const toggle = () => screen.getByRole('button', { name: /^Teacher's voice/ })
+const toggle = () => screen.getByRole('switch', { name: 'Read automatically' })
 const arrive = (list: typeof voices) => {
   voices = list
   act(() => voicesChanged.forEach((fn) => fn()))
@@ -157,18 +157,18 @@ describe('LectureStep', () => {
     spoken = []
     show({ ...english, examples: [] })
     expect(spoken).toEqual([])
-    expect(screen.queryByRole('button', { name: /^Teacher's voice/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Read automatically' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Listen to the teacher' })).not.toBeInTheDocument()
   })
 
   it('the button stops the voice and reads again, and the choice is saved', async () => {
     const storage = memoryStorage()
     show({}, storage)
-    expect(toggle()).toHaveAccessibleName("Teacher's voice: On")
+    expect(toggle()).toBeChecked()
     cancel.mockClear()
     await userEvent.click(toggle())
     expect(cancel).toHaveBeenCalled()
-    expect(toggle()).toHaveAccessibleName("Teacher's voice: Off")
+    expect(toggle()).not.toBeChecked()
     expect(loadSettings(storage).lectureVoice).toBe(false)
     expect(spoken).toHaveLength(1)
     await userEvent.click(toggle())
@@ -193,7 +193,7 @@ describe('LectureStep', () => {
     view.unmount()
     voices = []
     show()
-    expect(screen.queryByRole('button', { name: /^Teacher's voice/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Read automatically' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Listen to the teacher' })).not.toBeInTheDocument()
   })
 
@@ -233,7 +233,7 @@ describe('LectureStep', () => {
     expect(cancel).toHaveBeenCalled()
     await screen.findByRole('button', { name: 'Stop' })
     await userEvent.click(toggle())
-    expect(toggle()).toHaveAccessibleName("Teacher's voice: On")
+    expect(toggle()).toBeChecked()
     expect(spoken).toHaveLength(1)
   })
 

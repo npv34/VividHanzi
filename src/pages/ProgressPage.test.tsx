@@ -39,7 +39,7 @@ describe('ProgressPage', () => {
 
     // Answers and Day streak are on the Overview tab
     expect(getStat('Accuracy')).toBe('50%')
-    expect(getStat('Longest streak')).toBe('2')
+    expect(getStat('Longest streak')).toBe('2 days')
 
     const lastDays = screen.getByRole('table', { name: 'Last 30 days' })
     // Header + 30 days; the last one is today, with 3 answers

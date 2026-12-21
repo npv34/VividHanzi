@@ -19,6 +19,7 @@ export function AskTeacher({ block }: { block: LectureBlock }) {
   const ask = useLectureAsk()
   if (!ask || ask.status !== 'on') return null // loading, or off: no flicker of a button that goes away
   if (ask.signedIn) return <Panel block={block} />
+  if (ask.inviteOn && ask.inviteOn !== block) return null
   if (!ask.online) return <Button variant="secondary" className="min-h-11 w-full" disabled>{t('lesson.ask.offline')}</Button>
   return <SignInLink className="min-h-11 w-full" />
 }

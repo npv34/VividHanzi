@@ -180,6 +180,23 @@ describe('AskTeacher: whether there is a button', () => {
     expect(invoke).toHaveBeenCalledTimes(1)
   })
 
+  it('invites a guest to sign in on one block only; someone signed in can ask on every block', async () => {
+    const both = (signedIn: boolean) => (
+      <AccountContext value={account(signedIn)}>
+        <LectureAskProvider lesson="L" inviteOn={second}>
+          <div data-testid="first"><AskTeacher block={first} /></div>
+          <div data-testid="second"><AskTeacher block={second} /></div>
+        </LectureAskProvider>
+      </AccountContext>
+    )
+    const guest = renderWithProviders(both(false))
+    expect(await within(screen.getByTestId('second')).findByRole('link', { name: 'Đăng nhập để hỏi giảng viên' })).toBeInTheDocument()
+    expect(screen.getByTestId('first')).toBeEmptyDOMElement()
+    guest.unmount()
+    renderWithProviders(both(true))
+    expect(await screen.findAllByRole('button', { name: 'Hỏi giảng viên' })).toHaveLength(2)
+  })
+
   it('in a quiz appears only after checking', async () => {
     const user = userEvent.setup()
     renderWithProviders(

@@ -40,7 +40,7 @@ export function CustomItemList({ set, items }: { set: StudySet; items: readonly 
                   <Link
                     to={getCustomEntryPath(item, set)}
                     aria-label={t('custom.openNamed', { hanzi })}
-                    className="inline-flex items-center rounded-xl px-3 py-1.5 text-sm font-medium text-accent-strong hover:bg-accent-soft"
+                    className="inline-flex items-center rounded-xl min-h-11 px-3 py-1.5 text-sm md:min-h-0 font-medium text-accent-strong hover:bg-accent-soft"
                   >
                     {t('custom.openInDictionary')}
                   </Link>

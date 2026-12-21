@@ -22,7 +22,7 @@ Giảng viên chỉ đọc lời giảng rồi dừng: các chữ ví dụ khôn
 
 ## Màn hình
 
-- Đang đọc tới từ nào thì từ đó có **nền xanh**, trong lời giảng, `note` và chữ Hán của ví dụ. Giọng không báo vị trí thì tô cả đoạn đang đọc. Không chỉ dùng màu: ví dụ đang giảng có thêm khung.
+- (**Sửa 21/12, chủ dự án duyệt:** nền đỏ nhạt thay cho nền xanh, vì xanh là màu của câu đúng và thanh 3.) Đang đọc tới từ nào thì từ đó có **nền xanh**, trong lời giảng, `note` và chữ Hán của ví dụ. Giọng không báo vị trí thì tô cả đoạn đang đọc. Không chỉ dùng màu: ví dụ đang giảng có thêm khung.
 - Ví dụ đang giảng tự cuộn vào tầm nhìn.
 - `note` hiện thành chữ dưới ví dụ.
 - Một nút chính: đang giảng là **Dừng**; dừng giữa chừng là **Nghe tiếp** (từ đầu đoạn đang dở); xong là **Giảng lại**. Nút bật/tắt giọng giữ như cũ.
