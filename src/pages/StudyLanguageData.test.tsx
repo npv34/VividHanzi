@@ -16,6 +16,9 @@ import { renderWithProviders } from '../test/renderWithProviders.tsx'
 
 vi.mock('../features/classes/useMyClasses.ts', async (original) => ({ ...(await original<typeof import('../features/classes/useMyClasses.ts')>()), useMyClasses: vi.fn() }))
 
+// It draws with colors jsdom can't resolve
+vi.mock('hanzi-writer', () => ({ default: { create: () => new Proxy({}, { get: () => () => Promise.resolve() }) } }))
+
 /** One learner with data in both languages: whichever is studied, nothing of the other may show. */
 const lecture = (prompt: string) => [{ type: 'ask', question: { prompt: { vi: prompt }, options: [{ vi: 'Đúng' }, { vi: 'Sai' }], answer: 0 } }]
 const course = (title: string, id: string, language?: 'ko', extra = {}) => ({
