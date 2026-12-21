@@ -45,7 +45,8 @@ describe('LessonPlayer, a lecture part', () => {
     await next(user)
     await answer(user, 'Sai')
     await answer(user, 'Đúng')
-    expect(screen.getAllByText('Try again · Step 4 of 4').length).toBeGreaterThan(0)
+    // Counted apart: the lesson's own total stays 3
+    expect(screen.getAllByText('Redoing 1 of 1').length).toBeGreaterThan(0)
     await answer(user, 'Đúng') // the missed one again
 
     expect(await screen.findByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()

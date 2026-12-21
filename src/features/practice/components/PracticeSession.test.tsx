@@ -62,12 +62,12 @@ describe('PracticeSession', () => {
     await answer(user, 'Neither')
     // The missed card comes back at the end; the retry doesn't change the score
     expect(screen.getByText('Once more: you missed this one earlier.')).toBeInTheDocument()
-    expect(screen.getByText('Card 3 of 3')).toBeInTheDocument()
+    expect(screen.getByText('Redoing 1 of 1')).toBeInTheDocument()
     await answer(user, 'Both')
 
     expect(screen.getByRole('heading', { name: 'Session complete' })).toBeInTheDocument()
     expect(playSound).toHaveBeenLastCalledWith('finish')
-    expect(screen.getByText('You knew 1 of 2.')).toBeInTheDocument()
+    expect(screen.getByText('Right the first time: 1 of 2.')).toBeInTheDocument()
     expect(screen.getByText('To review')).toBeInTheDocument()
     expect(screen.getByText('谢谢')).toBeInTheDocument()
     expect(screen.queryByText('你')).not.toBeInTheDocument()
@@ -108,7 +108,7 @@ describe('PracticeSession', () => {
     await user.click(screen.getByRole('button', { name: 'Check' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
-    expect(screen.getByText('You knew 0 of 1.')).toBeInTheDocument()
+    expect(screen.getByText('Right the first time: 0 of 1.')).toBeInTheDocument()
     expect(screen.getByText('你')).toBeInTheDocument()
   })
 

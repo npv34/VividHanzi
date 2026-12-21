@@ -59,7 +59,7 @@ export function SessionFrame({ progressText, value, max, loading = false, count,
 
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0
-  }, [value])
+  }, [value, progressText])
 
   // Focus must not stray into the navigation under the session: everything else is inert
   useEffect(() => {

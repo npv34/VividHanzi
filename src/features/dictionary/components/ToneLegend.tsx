@@ -26,6 +26,15 @@ export function ToneLegend({ className = '' }: { className?: string }) {
       <h2 id={titleId} className="mb-2 font-semibold">
         {t('tones.title')}
       </h2>
+      <ToneList />
+    </section>
+  )
+}
+
+/** The legend without its title, to go inside something that has one. */
+export function ToneList() {
+  return (
+    <>
       <ul className="flex flex-wrap gap-x-5 gap-y-2">
         {TONES.map((tone) => (
           <li key={tone} className="inline-flex items-center gap-2">
@@ -36,6 +45,6 @@ export function ToneLegend({ className = '' }: { className?: string }) {
         ))}
       </ul>
       <p className="mt-2 text-sm text-ink-muted">{t('tones.explanation')}</p>
-    </section>
+    </>
   )
 }

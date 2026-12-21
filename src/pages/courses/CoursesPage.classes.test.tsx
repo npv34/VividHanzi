@@ -185,6 +185,7 @@ describe('a course that needs another one first', () => {
     expect(await screen.findByRole('link', { name: 'Placement test' })).toHaveAttribute('href', '/courses/school/placement')
     first.unmount()
     openPlacement()
+    await userEvent.click(await screen.findByRole('button', { name: 'Start' }))
     expect(await screen.findByRole('button', { name: 'Đúng' })).toBeInTheDocument()
     expect(screen.queryByText(reason)).not.toBeInTheDocument()
   })
@@ -196,6 +197,7 @@ describe('a course that needs another one first', () => {
     const user = userEvent.setup()
     const storage = memoryStorage()
     openPlacement(storage)
+    await user.click(await screen.findByRole('button', { name: 'Start' }))
     const end = () => screen.queryByRole('link', { name: opens ? 'Start learning' : 'Go to Khoá HSK 1' })
     for (let i = 0; i < 40 && !end(); i++) {
       const choice = await waitFor(() => screen.queryByRole('button', { name: option }) ?? screen.queryByRole('button', { name: 'Continue' }) ?? end()!)

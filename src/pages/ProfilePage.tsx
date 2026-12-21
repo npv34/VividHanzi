@@ -132,11 +132,6 @@ export function ProfilePage() {
           </>
         )}
 
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink to="/settings" variant="secondary">
-            {t('nav.settings')}
-          </ButtonLink>
-        </div>
         {!account.enabled && <p className="text-sm text-ink-muted">{t('profile.localNote')}</p>}
       </div>
     </>

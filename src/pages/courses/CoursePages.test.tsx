@@ -51,6 +51,7 @@ async function answer(user: User, done: () => boolean, wrong = false) {
       // Pick, then Check, then Continue
       const check = screen.queryByRole<HTMLButtonElement>('button', { name: 'Check' })
       const b =
+        screen.queryByRole('button', { name: 'Start' }) ??
         screen.queryByRole('button', { name: 'Continue' }) ??
         (check && !check.disabled ? check : null) ??
         screen.queryByRole('button', { name: wrong ? 'Sai' : 'Đúng' })
@@ -327,8 +328,20 @@ describe('Test-out', () => {
   it('failing marks nothing', async () => {
     const storage = memoryStorage()
     open('/courses/hsk1/lessons/l1~d/test', storage)
-    await answer(userEvent.setup(), () => screen.queryByText(/Not passed/) !== null, true)
+    const user = userEvent.setup()
+    // First what it is for; no question yet
+    expect(await screen.findByRole('heading', { name: 'Test out' })).toBeInTheDocument()
+    expect(screen.getByText(/With 80% or more/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sai' })).not.toBeInTheDocument()
+    await answer(user, () => screen.queryByText(/Not passed/) !== null, true)
     expect(loadCourseProgress(storage)).toEqual({})
+    expect(screen.getByText(/^0 of \d+ right\.$/)).toBeInTheDocument()
+
+    // Another try can still pass, and then there is nothing left to retry
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await answer(user, () => screen.queryByText(/You passed/) !== null)
+    expect(Object.keys(loadCourseProgress(storage).hsk1!.lessons).sort()).toEqual(req('l1'))
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 })
 
@@ -337,6 +350,8 @@ describe('Placement', () => {
     const storage = memoryStorage()
     open('/courses/hsk1/placement', storage)
     await answer(userEvent.setup(), () => screen.queryByText("You've finished this course.") !== null)
+    expect(screen.getByText(/^Chapters passed: (\d+) of \1\.$/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
     expect(Object.keys(loadCourseProgress(storage).hsk1!.lessons).sort()).toEqual(req('l1', 'l2', 'l3', 'l4').sort())
     expect(loadProgress(storage).items).toEqual({})
   })
@@ -345,6 +360,8 @@ describe('Placement', () => {
     const storage = memoryStorage()
     open('/courses/hsk1/placement', storage)
     await answer(userEvent.setup(), () => screen.queryByText("You'll start at: Bài l1 · Bài khoá") !== null, true)
+    expect(screen.getByText(/^Chapters passed: 0 of /)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(loadCourseProgress(storage).hsk1?.lessons).toEqual({})
     expect(screen.getByRole('link', { name: 'Start learning' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1~d')
   })

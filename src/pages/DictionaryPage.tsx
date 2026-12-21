@@ -3,7 +3,7 @@ import { useLocation, useSearchParams } from 'react-router'
 import { FilterChips } from '../components/ui/FilterChips.tsx'
 import { PageHeader } from '../components/ui/PageHeader.tsx'
 import { DictionarySearch } from '../features/dictionary/components/DictionarySearch.tsx'
-import { ToneLegend } from '../features/dictionary/components/ToneLegend.tsx'
+import { ToneLegend, ToneList } from '../features/dictionary/components/ToneLegend.tsx'
 import type { StudyItem } from '../features/dictionary/studyItem.ts'
 import type { HskLevel } from '../features/dictionary/types.ts'
 import { HSK_LEVELS } from '../features/studySets/studySets.ts'
@@ -84,6 +84,16 @@ export function DictionaryPage() {
               onSelect={(value) => update({ level: value })}
             />
           </div>
+          {/* On a phone the legend would come after every result: folded above them instead */}
+          <details className="rounded-xl border border-line bg-surface px-4 text-sm lg:hidden">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+              <span aria-hidden="true">▾</span>
+              {t('tones.title')}
+            </summary>
+            <div className="pb-3">
+              <ToneList />
+            </div>
+          </details>
           <DictionarySearch
             kind={kind === 'all' ? undefined : kind}
             level={level}
@@ -93,7 +103,7 @@ export function DictionaryPage() {
             listAllWhenEmpty
           />
         </div>
-        <ToneLegend className="rounded-2xl border border-line bg-surface p-4 sm:p-5 lg:sticky lg:top-6 lg:w-72" />
+        <ToneLegend className="hidden rounded-2xl border border-line bg-surface p-4 sm:p-5 lg:sticky lg:top-6 lg:block lg:w-72" />
       </div>
     </>
   )

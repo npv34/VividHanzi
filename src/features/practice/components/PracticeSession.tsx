@@ -57,7 +57,8 @@ export function PracticeSession({ exercises, dictionary, onResult, onRestart, on
       dispatch({ type: 'back' })
     })
 
-  const total = state.exercises.length
+  // The exercises asked again are counted apart, so the total never grows
+  const total = state.firstAttemptCount
   if (!exercise) {
     const firstAttempts = getFirstAttemptResults(state)
     const missedItems = firstAttempts.flatMap((result, index) =>
@@ -74,27 +75,29 @@ export function PracticeSession({ exercises, dictionary, onResult, onRestart, on
     )
   }
 
-  const current = state.currentIndex + 1
+  const retry = isRetry(state)
+  const index = state.currentIndex - (retry ? total : 0)
+  const max = retry ? state.exercises.length - total : total
 
   return (
     <SessionFrame
-      progressText={t('practice.progress', { current, total })}
-      value={state.currentIndex}
-      max={total}
+      progressText={t(retry ? 'session.retryProgress' : 'practice.progress', { current: index + 1, total: max })}
+      value={index}
+      max={max}
       onExit={onExit}
       onUndo={undo}
       notice={notice}
     >
       {(lookUp) => (
         <>
-          {isRetry(state) && <p className="text-center text-sm text-ink-muted">{t('practice.retry')}</p>}
+          {retry && <p className="text-center text-sm text-ink-muted">{t('practice.retry')}</p>}
           {/* key: each exercise is a new component, so its state (e.g. "revealed") starts from scratch */}
           <ExerciseView
             key={state.currentIndex}
             exercise={exercise}
             dictionary={dictionary}
             onAnswer={(correct, skills) => {
-              onResult({ ...createExerciseResult(exercise, correct, skills), ...(isRetry(state) && { retry: true as const }) })
+              onResult({ ...createExerciseResult(exercise, correct, skills), ...(retry && { retry: true as const }) })
               dispatch({ type: 'answer', correct, skills, progress: shown.progress })
             }}
             onSkip={() => dispatch({ type: 'skip' })}
