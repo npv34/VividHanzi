@@ -53,7 +53,7 @@ export function ProgressProvider({ children, storage }: ProgressProviderProps) {
             : recordAnswer(current, itemId, correct, new Date(), skills ?? { [skill]: correct }),
         )
       },
-      recordStudy: (correct) => setProgress((current) => recordStudy(current, correct, new Date())),
+      recordStudy: (correct, language) => setProgress((current) => recordStudy(current, correct, new Date(), language)),
       recordQuestion: (key, correct) =>
         setProgress((current) => ({ ...current, mistakes: recordQuestionAnswer(current.mistakes, key, correct, new Date()) })),
       introduceItem: (itemId) => setProgress((current) => introduceItem(current, itemId, new Date())),

@@ -53,6 +53,8 @@ export interface ExcludedItem {
 export interface DailyActivity {
   answers: number
   correct: number
+  /** The part of it that was Korean; the rest is Chinese. Days from before this was kept count as Chinese. */
+  ko?: { answers: number; correct: number }
 }
 
 /** A lesson question the user got wrong (see mistakes.ts). */

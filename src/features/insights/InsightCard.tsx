@@ -4,10 +4,7 @@ import { Card } from '../../components/ui/Card.tsx'
 import { Loading } from '../../components/ui/Loading.tsx'
 import { t } from '../../i18n/index.ts'
 import { useMyClasses } from '../classes/useMyClasses.ts'
-import { useCourseLocks } from '../courses/courseLock.ts'
-import { useCourseProgress } from '../courses/courseProgressContext.ts'
-import { activeCourseSlug, continueLesson, withLegacyParts } from '../courses/path.ts'
-import { usePublishedCourses } from '../courses/usePublishedCourses.ts'
+import { useNextPart } from '../courses/useNextPart.ts'
 import type { ActionCode } from './summary.ts'
 import { useWeeklyInsight } from './useWeeklyInsight.ts'
 
@@ -21,9 +18,8 @@ const PRACTICE: Partial<Record<ActionCode, string>> = {
 export function InsightCard() {
   const { insight, pending } = useWeeklyInsight()
   const inClass = useMyClasses().classes.some((c) => c.status === 'member')
-  const { isOpen } = useCourseLocks()
-  const courses = usePublishedCourses({ anyLanguage: true }).courses.filter((c) => isOpen(c.slug))
-  const { progress } = useCourseProgress()
+  // In the language being studied: another course's lesson would only offer to switch
+  const next = useNextPart()
   if (!insight) {
     return pending ? (
       <Card className="flex flex-col gap-3">
@@ -33,11 +29,8 @@ export function InsightCard() {
     ) : null
   }
 
-  const slug = activeCourseSlug(progress, courses.map((c) => c.slug))
-  const active = courses.find((c) => c.slug === slug)
-  const next = active && continueLesson(active.course, withLegacyParts(active.course, progress[active.slug]))
   const links = insight.actions.flatMap((code) => {
-    const to = code === 'next_lesson' ? next && `/courses/${active.slug}/lessons/${next.id}` : PRACTICE[code]
+    const to = code === 'next_lesson' ? next?.to : PRACTICE[code]
     return to ? [{ code, to }] : []
   })
 

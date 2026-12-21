@@ -14,6 +14,8 @@ Các điểm này thay cho phần tương ứng trong đặc tả gốc bên dư
 - Chỉ một ngôn ngữ có khoá: dùng luôn ngôn ngữ đó, chưa lưu là đã chọn. Khi có ngôn ngữ thứ hai, người chưa học gì sẽ được hỏi. Hồ sơ và Cài đặt vẫn ghi đang học gì.
 - Chưa có khoá nào (hoặc không tải được): app chạy như trước, không có màn chặn.
 - Chuỗi ngày học vẫn dùng chung cho cả hai ngôn ngữ (chốt 20/12).
+- **Số liệu theo ngôn ngữ (chủ dự án chốt 21/12):** số câu đã trả lời, độ chính xác và biểu đồ tính riêng từng ngôn ngữ. Chuỗi ngày, mục tiêu ngày và lịch hoạt động vẫn tính chung. Mỗi ngày lưu thêm phần tiếng Hàn (`DailyActivity.ko`); ngày cũ chưa có phần này tính là tiếng Trung.
+- Từ, câu sai, luyện viết, khoá của lớp, bản tóm tắt để xuất: chỉ của ngôn ngữ đang học. Tệp JSON là bản sao lưu nên có đủ cả hai.
 - Trang riêng của tiếng Trung nói rõ và cho chuyển; chuyển xong ở lại trang đó.
 - Khoá đã gỡ của ngôn ngữ kia vẫn mở để xem như trước.
 - Câu chữ dùng "mục Tôi" thay cho "Hồ sơ", theo tên trang trong app.

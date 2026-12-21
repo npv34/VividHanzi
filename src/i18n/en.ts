@@ -825,6 +825,7 @@ export const en = {
   'courses.description': 'Follow a course lesson by lesson.',
   'courses.empty': 'No courses yet.',
   'courses.classCourses': 'Your class courses',
+  'courses.classOtherLanguage': 'Your class also has {language} courses.',
   'courses.fromClass': 'Class: {names}',
   'courses.allCourses': 'All courses',
   'today.focus': "Today's focus: {points}",

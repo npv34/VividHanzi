@@ -145,14 +145,15 @@ export function createDictionaryStore(base: Dictionary, loadChunk: LoadChunk): D
       longest: () => longestHanzi,
     },
     addWords: (list) => {
-      const fresh = list.filter((word) => !words.has(word.id))
-      if (fresh.length === 0) return
-      for (const word of fresh) {
+      const before = added.length
+      for (const word of list) {
+        // Also one that comes twice in this list: two courses can teach the same word
+        if (words.has(word.id)) continue
         words.set(word.id, word)
         addToIndex({ kind: 'word', entry: word })
         added.push(word)
       }
-      snapshot = { characters, words }
+      if (added.length > before) snapshot = { characters, words }
     },
     notify: () => {
       for (const listener of listeners) listener()

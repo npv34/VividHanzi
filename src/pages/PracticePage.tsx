@@ -565,7 +565,7 @@ function LessonWriting({ slug, lessonId }: { slug: string; lessonId: string }) {
  * It doesn't depend on the Settings switch, which is about Study sessions.
  */
 function WritingPractice({ source }: { source: WritingSource }) {
-  const { progress } = useProgress()
+  const progress = useStudyProgress()
   const [itemIds] = useState(() =>
     source.kind === 'lesson'
       ? source.itemIds
@@ -598,7 +598,8 @@ function WritingPractice({ source }: { source: WritingSource }) {
 function WritingSession({ itemIds, source }: { itemIds: readonly StudyItemId[]; source: WritingSource }) {
   const exitSession = useExitSession()
   const dictionary = useDictionary()
-  const { progress, recordResult } = useProgress()
+  const { recordResult } = useProgress()
+  const progress = useStudyProgress()
   const { sessionSize } = useSettings().settings
   const newMeanings = useMeaningResolverFactory(null)
   const createSession = (current: ProgressData) => {

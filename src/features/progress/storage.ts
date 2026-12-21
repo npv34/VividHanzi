@@ -80,7 +80,8 @@ function isString(value: unknown): value is string {
 }
 
 function isDailyActivity(value: unknown): value is DailyActivity {
-  return isRecord(value) && typeof value.answers === 'number' && typeof value.correct === 'number'
+  const isCount = (count: unknown) => isRecord(count) && typeof count.answers === 'number' && typeof count.correct === 'number'
+  return isRecord(value) && isCount(value) && (value.ko === undefined || isCount(value.ko))
 }
 
 function isExcludedItem(value: unknown): value is ExcludedItem {

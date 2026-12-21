@@ -823,6 +823,7 @@ export const vi: Record<MessageKey, string> = {
   'courses.description': 'Học theo từng bài của một khoá.',
   'courses.empty': 'Chưa có khoá học nào.',
   'courses.classCourses': 'Khoá của lớp bạn',
+  'courses.classOtherLanguage': 'Lớp của bạn còn có khoá {language}.',
   'courses.fromClass': 'Lớp: {names}',
   'courses.allCourses': 'Tất cả khoá học',
   'today.focus': 'Hôm nay tập trung: {points}',

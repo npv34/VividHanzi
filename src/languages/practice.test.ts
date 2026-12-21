@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { questionKey } from '../features/progress/mistakes.ts'
 import { createEmptyProgress, recordAnswer } from '../features/progress/progress.ts'
 import { getLanguagePack } from './index.ts'
-import { exerciseTypesFor, progressInLanguage } from './practice.ts'
+import { activityInLanguage, exerciseTypesFor, progressInLanguage } from './practice.ts'
 
 const now = new Date(2026, 11, 20)
 const mistake = { wrong: 1, wrongAt: now.toISOString(), changedAt: now.toISOString() }
@@ -35,5 +35,13 @@ describe('exerciseTypesFor', () => {
     expect(exerciseTypesFor(getLanguagePack('ko'), ['tone-choice', 'writing'])).toEqual(['writing'])
     expect(exerciseTypesFor(getLanguagePack('ko'), ['tone-choice', 'pinyin-choice'])).toEqual(['flashcard', 'meaning-choice', 'hanzi-choice', 'match-meaning', 'writing'])
     expect(exerciseTypesFor(getLanguagePack('zh'), ['tone-choice', 'writing'])).toEqual(['tone-choice', 'writing'])
+  })
+})
+
+describe('activityInLanguage', () => {
+  it('splits each day, and leaves out the days without the language', () => {
+    const activity = { '2026-12-19': { answers: 4, correct: 4 }, '2026-12-20': { answers: 10, correct: 6, ko: { answers: 3, correct: 1 } }, '2026-12-21': { answers: 2, correct: 2, ko: { answers: 2, correct: 2 } } }
+    expect(activityInLanguage(activity, 'zh')).toEqual({ '2026-12-19': { answers: 4, correct: 4 }, '2026-12-20': { answers: 7, correct: 5 } })
+    expect(activityInLanguage(activity, 'ko')).toEqual({ '2026-12-20': { answers: 3, correct: 1 }, '2026-12-21': { answers: 2, correct: 2 } })
   })
 })

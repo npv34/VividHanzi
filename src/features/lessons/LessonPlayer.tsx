@@ -203,7 +203,7 @@ function LessonSessionBody({
   useEffect(() => {
     if (!finished || finishedOnce.current) return
     finishedOnce.current = true
-    if (countsAtEnd) recordStudy(true)
+    if (countsAtEnd) recordStudy(true, language)
     if (course !== undefined) {
       if (passed) {
         markLessonDone(course, lesson.id, finalScore)
@@ -213,7 +213,7 @@ function LessonSessionBody({
       }
     }
     onFinished?.(finalScore)
-  }, [finished, finalScore, passed, countsAtEnd, course, lesson, teaches, markLessonDone, clearCurrent, introduceItem, recordStudy, onFinished])
+  }, [finished, finalScore, passed, countsAtEnd, language, course, lesson, teaches, markLessonDone, clearCurrent, introduceItem, recordStudy, onFinished])
 
   useEffect(() => stopSpeaking, [])
 
@@ -258,7 +258,7 @@ function LessonSessionBody({
   const answer = (correct: boolean, record?: () => void) =>
     once(() => {
       record?.()
-      if (persist && step.kind === 'lecture-ask' && !retry) recordStudy(correct)
+      if (persist && step.kind === 'lecture-ask' && !retry) recordStudy(correct, language)
       const key = course !== undefined && !retry && keyOfStep(step, course, lesson.id)
       if (key) recordQuestion(key, correct)
       advance(answerStep(state, correct))
