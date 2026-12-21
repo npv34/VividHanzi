@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
+import { FilterChips } from '../components/ui/FilterChips.tsx'
 import { PageHeader } from '../components/ui/PageHeader.tsx'
 import { DictionarySearch } from '../features/dictionary/components/DictionarySearch.tsx'
 import { ToneLegend } from '../features/dictionary/components/ToneLegend.tsx'
@@ -95,31 +96,5 @@ export function DictionaryPage() {
         <ToneLegend className="rounded-2xl border border-line bg-surface p-4 sm:p-5 lg:sticky lg:top-6 lg:w-72" />
       </div>
     </>
-  )
-}
-
-type FilterChipsProps<T> = {
-  name: string
-  legend: string
-  options: readonly { value: T; label: string }[]
-  selected: T
-  onSelect: (value: T) => void
-}
-
-/** One filter as a row of chips: radio buttons, exactly one chosen. */
-function FilterChips<T extends string | number | undefined>({ name, legend, options, selected, onSelect }: FilterChipsProps<T>) {
-  return (
-    <fieldset className="flex flex-wrap gap-2">
-      <legend className="sr-only">{legend}</legend>
-      {options.map(({ value, label }) => (
-        <label
-          key={label}
-          className="flex min-h-11 cursor-pointer items-center rounded-full border border-line bg-surface px-3 text-sm has-checked:border-accent has-checked:bg-accent-soft has-checked:text-accent-strong has-focus-visible:outline-2 has-focus-visible:outline-accent sm:min-h-8"
-        >
-          <input type="radio" name={name} checked={selected === value} onChange={() => onSelect(value)} className="sr-only" />
-          {label}
-        </label>
-      ))}
-    </fieldset>
   )
 }

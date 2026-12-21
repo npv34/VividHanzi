@@ -140,6 +140,42 @@ describe('Set page', () => {
     expect(screen.getByText(/· 0 of 51 mastered$/)).toBeInTheDocument()
   })
 
+  describe('finding items', () => {
+    const vocabulary = () => within(screen.getByRole('region', { name: 'Vocabulary' })).getAllByRole('link')
+    const studied = () => {
+      const storage = memoryStorage()
+      saveProgress(recordAnswer(createEmptyProgress(), 'word:苹果', true, new Date()), storage)
+      return storage
+    }
+
+    it('filters by status', async () => {
+      const user = userEvent.setup()
+      renderAt('/study/sets/hsk-1', studied())
+      expect(screen.queryByRole('radio', { name: 'Not learning' })).not.toBeInTheDocument()
+      await user.click(screen.getByRole('radio', { name: 'Learning' }))
+      expect(vocabulary()).toHaveLength(1)
+      expect(vocabulary()[0]).toHaveTextContent('苹果')
+      expect(screen.getByText('1 of 150 match.')).toBeInTheDocument()
+      await user.click(screen.getByRole('radio', { name: 'Mastered' }))
+      expect(screen.getByText('Nothing in this set matches.')).toBeInTheDocument()
+      await user.click(screen.getByRole('radio', { name: 'All' }))
+      expect(vocabulary()).toHaveLength(100)
+    })
+
+    it.each(['苹果', 'pingguo', 'apple', 'quả táo'])('finds a word by "%s"', async (query) => {
+      renderAt('/study/sets/hsk-1')
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Find in this set' }), query)
+      expect(vocabulary()[0]).toHaveTextContent('苹果')
+    })
+
+    it('is read from the URL, so coming back from an entry keeps it', async () => {
+      renderAt('/study/sets/hsk-1?q=apple&status=learning', studied())
+      expect(screen.getByRole('searchbox', { name: 'Find in this set' })).toHaveValue('apple')
+      expect(screen.getByRole('radio', { name: 'Learning' })).toBeChecked()
+      expect(vocabulary()).toHaveLength(1)
+    })
+  })
+
   it('the Learn and Study actions count using real progress', () => {
     const storage = memoryStorage()
     const now = new Date()
