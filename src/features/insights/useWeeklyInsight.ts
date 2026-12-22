@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAccount } from '../account/accountContext.ts'
 import { getSupabaseConfig, loadSupabaseClient } from '../account/supabase.ts'
 import { useCourseLocks } from '../courses/courseLock.ts'
 import { useCourseProgress } from '../courses/courseProgressContext.ts'
 import { usePublishedCourses } from '../courses/usePublishedCourses.ts'
+import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
+import { activityInLanguage, progressInLanguage } from '../../languages/practice.ts'
+import type { LanguageCode } from '../../languages/types.ts'
 import { formatPinyin, getMeanings } from '../dictionary/dictionary.ts'
 import { useDictionary } from '../dictionary/dictionaryContext.ts'
 import { getStudyItem } from '../dictionary/studyItem.ts'
@@ -16,7 +19,7 @@ import { asActions, clearCachedInsight, loadCachedInsight, saveCachedInsight, ty
 import { buildInsightSummary, weekOf } from './summary.ts'
 
 /** Set (to the local day) after a call where the AI may have been billed and failed: no second try that day. */
-const attemptKey = (userId: string) => `hanzivocab.insightAttempt.${userId}`
+const attemptKey = (userId: string, studied: LanguageCode) => `hanzivocab.insightAttempt.${userId}${studied === 'ko' ? '.ko' : ''}`
 
 /**
  * This week's AI note, always through the function (so turning the feature off hides it):
@@ -27,20 +30,24 @@ const attemptKey = (userId: string) => `hanzivocab.insightAttempt.${userId}`
 export function useWeeklyInsight(): { insight?: WeeklyInsight; pending: boolean } {
   const { enabled, user, loading } = useAccount()
   const userId = user?.id
-  const { progress } = useProgress()
+  // The note is about the language being studied: its words, answers and courses
+  const { code } = useLanguagePack()
+  const { progress: all } = useProgress()
+  const progress = useMemo(() => ({ ...progressInLanguage(all, code), activity: activityInLanguage(all.activity, code) }), [all, code])
   const { progress: courseProgress } = useCourseProgress()
-  const { courses: published, status } = usePublishedCourses({ anyLanguage: true })
+  const { courses: published, status } = usePublishedCourses()
   const { isOpen } = useCourseLocks()
   const courses = published.filter((c) => isOpen(c.slug))
   const dictionary = useDictionary()
   const language = useMeaningLanguage()
   const [saved, setSaved] = useState(loadCachedInsight)
   const [asked, setAsked] = useState(false)
-  const started = useRef(false)
+  // Asked once per mount and per language: a switch on Home keeps it mounted
+  const started = useRef<LanguageCode>(undefined)
   // The effect reads the latest values without re-running (and re-calling) when they change
-  const latest = useRef({ progress, courseProgress, courses, dictionary, language })
+  const latest = useRef({ progress, courseProgress, courses, dictionary, language, code })
   useEffect(() => {
-    latest.current = { progress, courseProgress, courses, dictionary, language }
+    latest.current = { progress, courseProgress, courses, dictionary, language, code }
   })
   const ready = status === 'ready'
   const keep = (next: CachedInsight | undefined) => {
@@ -56,8 +63,8 @@ export function useWeeklyInsight(): { insight?: WeeklyInsight; pending: boolean 
 
   useEffect(() => {
     const config = getSupabaseConfig()
-    if (!enabled || !userId || !config || !ready || started.current) return
-    started.current = true // once per mount, also under StrictMode: a late result sets state harmlessly
+    if (!enabled || !userId || !config || !ready || started.current === code) return
+    started.current = code // once per mount, also under StrictMode: a late result sets state harmlessly
     void (async () => {
       try {
         const client = await loadSupabaseClient(config)
@@ -68,6 +75,7 @@ export function useWeeklyInsight(): { insight?: WeeklyInsight; pending: boolean 
           courseProgress: v.courseProgress,
           courses: v.courses,
           language: v.language,
+          studied: v.code,
           now,
           describe: (id) => {
             const item = getStudyItem(v.dictionary, id)
@@ -75,27 +83,28 @@ export function useWeeklyInsight(): { insight?: WeeklyInsight; pending: boolean 
           },
         })
         const today = toDateKey(now)
-        const ask = summary !== null && readJson(attemptKey(userId)) !== today
-        const { data, error } = await client.functions.invoke<{ text?: unknown; actions?: unknown }>('learner-insight', { body: ask ? summary : { peek: true } })
+        const ask = summary !== null && readJson(attemptKey(userId, v.code)) !== today
+        const { data, error } = await client.functions.invoke<{ text?: unknown; actions?: unknown }>('learner-insight', { body: ask ? summary : { peek: true, studied: v.code } })
         if (error) {
           // A 4xx (disabled, no provider, bad request) never reached the AI; a 5xx or no response may have
           const status = (error as { context?: { status?: unknown } }).context?.status
-          if (status === 409) keep({ userId, off: true }) // turned off, or no provider
-          if (ask && !(typeof status === 'number' && status < 500)) writeJson(attemptKey(userId), today)
+          if (status === 409) keep({ userId, studied: v.code, off: true }) // turned off, or no provider
+          if (ask && !(typeof status === 'number' && status < 500)) writeJson(attemptKey(userId, v.code), today)
           return
         }
         if (typeof data?.text !== 'string') return keep(undefined)
-        keep({ userId, week: weekOf(now), text: data.text, actions: asActions(data.actions) })
+        keep({ userId, studied: v.code, week: weekOf(now), text: data.text, actions: asActions(data.actions) })
       } catch {
         // No note is better than a broken Home
       } finally {
         setAsked(true)
       }
     })()
-  }, [enabled, userId, ready])
+  }, [enabled, userId, ready, code])
 
   // Until the session is known, what is saved is from whoever is signed in: signing out clears it
-  const mine = enabled && saved && (userId ? saved.userId === userId : loading) ? saved : undefined
+  const ofCode = saved && ('off' in saved || (saved.studied ?? 'zh') === code) ? saved : undefined
+  const mine = enabled && ofCode && (userId ? ofCode.userId === userId : loading) ? ofCode : undefined
   if (mine && 'text' in mine && mine.week === weekOf(new Date())) return { insight: mine, pending: false }
   const mayComeSoon = getSupabaseConfig() !== null && enabled && !asked && (userId || mine) && !(mine && 'off' in mine)
   return { pending: Boolean(mayComeSoon) && hasEnoughToNote(progress) }

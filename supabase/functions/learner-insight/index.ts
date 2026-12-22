@@ -3,7 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { createProviderCaller, loadActiveProvider } from '../_shared/aiProvider.ts'
 import { readJsonBody } from '../_shared/readBody.ts'
-import { buildInsightRequest, isOverWeeklyLimit, isPeekRequest, parseInsightReply, parseInsightSummary, weekOf } from './insight.ts'
+import { buildInsightRequest, isOverWeeklyLimit, isPeekRequest, parseInsightReply, parseInsightSummary, studiedOf, weekOf } from './insight.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -35,15 +35,16 @@ Deno.serve(async (request: Request) => {
   if (settingsError) return respond(500, { error: 'server_error' })
   if (settings?.learner_insights !== true) return respond(409, { error: 'disabled' })
 
-  const week = weekOf(new Date())
-  const readRow = () => admin.from('learner_insights').select('text, actions, week').eq('user_id', userId).eq('week', week).maybeSingle()
-  const { data: existing, error: existingError } = await readRow()
-  if (existingError) return respond(500, { error: 'server_error' })
-  if (existing) return respond(200, existing)
-
   const read = await readJsonBody(request)
   if ('tooLarge' in read) return respond(413, { error: 'too_large' })
   const { body } = read
+  // One note per week and per language studied; an older app sends none and means Chinese
+  const studied = studiedOf(body)
+  const week = weekOf(new Date())
+  const readRow = () => admin.from('learner_insights').select('text, actions, week, studied').eq('user_id', userId).eq('week', week).eq('studied', studied).maybeSingle()
+  const { data: existing, error: existingError } = await readRow()
+  if (existingError) return respond(500, { error: 'server_error' })
+  if (existing) return respond(200, existing)
   if (isPeekRequest(body)) return respond(200, { none: true })
   const parsed = parseInsightSummary(body)
   if (!parsed.ok) return respond(400, { error: 'bad_request' })
@@ -64,7 +65,7 @@ Deno.serve(async (request: Request) => {
   // Two calls at once (two tabs): the first insert wins and both return the stored row.
   const { error: insertError } = await admin
     .from('learner_insights')
-    .upsert({ user_id: userId, week, ...outcome.result }, { onConflict: 'user_id,week', ignoreDuplicates: true })
+    .upsert({ user_id: userId, week, studied, ...outcome.result }, { onConflict: 'user_id,week,studied', ignoreDuplicates: true })
   if (insertError) return respond(500, { error: 'server_error' })
   const { data: stored, error: storedError } = await readRow()
   if (storedError || !stored) return respond(500, { error: 'server_error' })
