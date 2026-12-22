@@ -1,4 +1,6 @@
+import { Suspense } from 'react'
 import { Outlet } from 'react-router'
+import { Loading } from '../../components/ui/Loading.tsx'
 import { UpdateBanner } from '../../features/install/components/UpdateBanner.tsx'
 import { InstallBanner } from '../../features/install/components/InstallBanner.tsx'
 import { HskGate } from '../../features/dictionary/HskGate.tsx'
@@ -27,7 +29,10 @@ export function AppLayout() {
       >
         <div className="mx-auto max-w-5xl">
           <HskGate>
-            <Outlet />
+            {/* The pages load on their own (see AppRoutes) */}
+            <Suspense fallback={<Loading label={t('courses.loading')} shape="list" />}>
+              <Outlet />
+            </Suspense>
           </HskGate>
         </div>
       </main>

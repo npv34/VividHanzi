@@ -1,40 +1,61 @@
+import { useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { DashboardPage } from '../pages/DashboardPage.tsx'
-import { DictionaryPage } from '../pages/DictionaryPage.tsx'
-import { EntryDetailPage } from '../pages/EntryDetailPage.tsx'
 import { NotFoundPage } from '../pages/NotFoundPage.tsx'
-import { PracticePage } from '../pages/PracticePage.tsx'
-import { ProfilePage } from '../pages/ProfilePage.tsx'
-import { ProfileLayout } from '../pages/ProfileLayout.tsx'
-import { ProgressPage } from '../pages/ProgressPage.tsx'
-import { ReadingPage } from '../pages/readings/ReadingPage.tsx'
-import { ReadingsPage } from '../pages/readings/ReadingsPage.tsx'
-import { StreakPage } from '../pages/StreakPage.tsx'
-import { SettingsListPage } from '../pages/settings/SettingsListPage.tsx'
-import { SettingsSectionPage } from '../pages/settings/SettingsSectionPage.tsx'
-import { CoursePage } from '../pages/courses/CoursePage.tsx'
-import { CoursesPage } from '../pages/courses/CoursesPage.tsx'
-import { PlacementPage } from '../pages/courses/PlacementPage.tsx'
-import { TestOutPage } from '../pages/courses/TestOutPage.tsx'
-import { LessonPage } from '../pages/courses/LessonPage.tsx'
-import { CreateCustomSetPage } from '../pages/study/CreateCustomSetPage.tsx'
-import { CustomSetListPage } from '../pages/study/CustomSetListPage.tsx'
-import { ImportCustomSetPage } from '../pages/study/ImportCustomSetPage.tsx'
-import { MistakesPage } from '../pages/study/MistakesPage.tsx'
-import { SetDetailPage } from '../pages/study/SetDetailPage.tsx'
-import { SetListPage } from '../pages/study/SetListPage.tsx'
-import { StudyLayout } from '../pages/study/StudyLayout.tsx'
-import { StudyPage } from '../pages/study/StudyPage.tsx'
 import { ToastProvider } from '../components/ui/ToastProvider.tsx'
+import { usePublishedContent } from '../features/content/contentContext.ts'
+import { useDictionary, useDictionaryStore } from '../features/dictionary/dictionaryContext.ts'
 import { StudyLanguageGate } from '../languages/StudyLanguageGate.tsx'
 import { AppLayout } from './layout/AppLayout.tsx'
 import { FeatureRoute } from './FeatureRoute.tsx'
+import { loadAllPages, page } from './pages.ts'
+
+/** The pages Home does not need, each in its own file: loaded when opened, and after the first screen (usePreloadPages). */
+const DictionaryPage = page(() => import('../pages/DictionaryPage.tsx'), 'DictionaryPage')
+const EntryDetailPage = page(() => import('../pages/EntryDetailPage.tsx'), 'EntryDetailPage')
+const PracticePage = page(() => import('../pages/PracticePage.tsx'), 'PracticePage')
+const ProfilePage = page(() => import('../pages/ProfilePage.tsx'), 'ProfilePage')
+const ProfileLayout = page(() => import('../pages/ProfileLayout.tsx'), 'ProfileLayout')
+const ProgressPage = page(() => import('../pages/ProgressPage.tsx'), 'ProgressPage')
+const ReadingPage = page(() => import('../pages/readings/ReadingPage.tsx'), 'ReadingPage')
+const ReadingsPage = page(() => import('../pages/readings/ReadingsPage.tsx'), 'ReadingsPage')
+const StreakPage = page(() => import('../pages/StreakPage.tsx'), 'StreakPage')
+const SettingsListPage = page(() => import('../pages/settings/SettingsListPage.tsx'), 'SettingsListPage')
+const SettingsSectionPage = page(() => import('../pages/settings/SettingsSectionPage.tsx'), 'SettingsSectionPage')
+const CoursePage = page(() => import('../pages/courses/CoursePage.tsx'), 'CoursePage')
+const CoursesPage = page(() => import('../pages/courses/CoursesPage.tsx'), 'CoursesPage')
+const PlacementPage = page(() => import('../pages/courses/PlacementPage.tsx'), 'PlacementPage')
+const TestOutPage = page(() => import('../pages/courses/TestOutPage.tsx'), 'TestOutPage')
+const LessonPage = page(() => import('../pages/courses/LessonPage.tsx'), 'LessonPage')
+const CreateCustomSetPage = page(() => import('../pages/study/CreateCustomSetPage.tsx'), 'CreateCustomSetPage')
+const CustomSetListPage = page(() => import('../pages/study/CustomSetListPage.tsx'), 'CustomSetListPage')
+const ImportCustomSetPage = page(() => import('../pages/study/ImportCustomSetPage.tsx'), 'ImportCustomSetPage')
+const MistakesPage = page(() => import('../pages/study/MistakesPage.tsx'), 'MistakesPage')
+const SetDetailPage = page(() => import('../pages/study/SetDetailPage.tsx'), 'SetDetailPage')
+const SetListPage = page(() => import('../pages/study/SetListPage.tsx'), 'SetListPage')
+const StudyLayout = page(() => import('../pages/study/StudyLayout.tsx'), 'StudyLayout')
+const StudyPage = page(() => import('../pages/study/StudyPage.tsx'), 'StudyPage')
+
+/**
+ * Loads every page in the background once the first screen has what it needs (the courses, the HSK data): the next
+ * page then opens at once. Before that they would share a slow network with it.
+ */
+function usePreloadPages(): void {
+  const contentReady = usePublishedContent().status === 'ready'
+  const store = useDictionaryStore()
+  useDictionary()
+  const ready = contentReady && store.hasBase()
+  useEffect(() => {
+    if (ready) void loadAllPages()
+  }, [ready])
+}
 
 /**
  * The app's route map. It is kept separate from <App> so tests can
  * exercise it with a MemoryRouter instead of the browser router.
  */
 export function AppRoutes() {
+  usePreloadPages()
   // Chinese-only pages (see FeatureRoute) tell a Korean learner so
   return (
     <ToastProvider>
