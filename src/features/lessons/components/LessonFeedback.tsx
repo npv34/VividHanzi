@@ -15,11 +15,13 @@ type LessonFeedbackProps = {
   translation?: string
   /** What "listen again" reads; no buttons without it. */
   speakText?: string
+  /** The listen buttons under the answer, not beside it: a whole sentence needs the width on a phone. */
+  sentence?: boolean
   onContinue: () => void
 }
 
 /** Shown right after an answer: right or wrong, the answer, its translation, listen again, "Continue". */
-export function LessonFeedback({ correct, title, labelAnswer = true, answer, translation, speakText, onContinue }: LessonFeedbackProps) {
+export function LessonFeedback({ correct, title, labelAnswer = true, answer, translation, speakText, sentence = false, onContinue }: LessonFeedbackProps) {
   const continueRef = useRef<HTMLButtonElement>(null)
   const feedbackId = useId()
   useFeedbackSound(correct ? 'correct' : 'wrong')
@@ -48,8 +50,9 @@ export function LessonFeedback({ correct, title, labelAnswer = true, answer, tra
             {!correct && labelAnswer && <p className="mt-1 text-sm text-ink-muted">{t('lesson.correctAnswer')}</p>}
             <p className="mt-1 text-xl">{answer}</p>
             {translation && <p className="mt-1 text-ink-muted">{translation}</p>}
+            {speakText && sentence && <SpeakButtons text={speakText} className="mt-2" start />}
           </div>
-          {speakText && <SpeakButtons text={speakText} />}
+          {speakText && !sentence && <SpeakButtons text={speakText} />}
         </div>
         <button
           ref={continueRef}

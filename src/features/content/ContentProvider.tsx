@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getSupabaseConfig, type SupabaseConfig } from '../account/supabase.ts'
+import { loadHsk, openedOnPage } from '../dictionary/hskData.ts'
 import { useRuntimeSources } from '../dictionary/runtime/runtimeSourcesContext.ts'
 import { ContentContext, type PublishedContentState } from './contentContext.ts'
 import { readManifest, syncPublishedContent } from './contentSync.ts'
@@ -49,7 +50,10 @@ export function ContentProvider({ children, config }: ContentProviderProps) {
         () => active && setState(({ partial: _partial, ...current }) => ({ ...current, status: 'ready' })),
       )
     }
-    sync()
+    // Opened on a page, the HSK dataset first: on a slow network the two would share it, and a page such as the
+    // dictionary needs no courses. Home's first screen needs the courses first (see DictionaryProvider).
+    if (openedOnPage()) void loadHsk().catch(() => {}).then(() => active && sync())
+    else sync()
     window.addEventListener('online', sync)
     return () => {
       active = false
