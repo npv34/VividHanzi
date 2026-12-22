@@ -73,7 +73,8 @@ export function DictationQuestion({ exercise, onAnswer }: Props) {
             </>
           }
           translation={pickLocalized(sentence.translation, meaningLanguage)}
-          // No listen buttons here: the question's are just above, and a whole sentence needs the width
+          speakText={full}
+          sentence
           onContinue={() => onAnswer(correct)}
         />
       ) : (

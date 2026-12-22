@@ -74,6 +74,7 @@ export function SentenceOrderQuestion({ exercise, onAnswer }: Props) {
           answer={<HanziText>{full}</HanziText>}
           translation={translation}
           speakText={full}
+          sentence
           onContinue={() => onAnswer(correct)}
         />
       ) : (

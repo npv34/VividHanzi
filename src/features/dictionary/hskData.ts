@@ -28,3 +28,12 @@ export function hsk(): HskData {
   if (!data) throw new Error('The HSK dataset is used before it loaded (see loadHsk and HskGate)')
   return data
 }
+
+/**
+ * Whether the app was opened on a page other than Home (a link to the dictionary, a word, a lesson). Every page waits
+ * for the dataset; only Home's first screen (the language chooser) does without it.
+ */
+export function openedOnPage(): boolean {
+  const path = window.location.pathname.slice(import.meta.env.BASE_URL.length - 1)
+  return path !== '' && path !== '/'
+}
