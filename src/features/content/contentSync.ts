@@ -12,6 +12,8 @@ export interface SyncDeps {
   loadData: (contentIds: readonly string[]) => Promise<Map<string, unknown>>
   /** Without ids: with nothing cached, waiting for the index first only costs a round trip. */
   loadKind: (which: 'courses' | 'rest') => Promise<Map<string, unknown>>
+  /** The index of a first visit, ahead of the courses: what languages they teach. */
+  onIndex?: (index: PublishedIndexEntry[]) => void
   /** The courses of a first visit, ahead of the rest. */
   onCourses?: (items: PublishedContent[]) => void
   cache: DictionaryCache
@@ -75,12 +77,18 @@ export async function syncPublishedContent(deps: SyncDeps): Promise<PublishedCon
 
 const save = ({ cache, now }: SyncDeps, items: PublishedContent[]) => cache.set({ key: MANIFEST_KEY, data: items, fetchedAt: now(), source: MANIFEST_SOURCE })
 
-/** Nothing cached: the courses first, which Home waits for, then the grammar notes, topics and readings. */
+/**
+ * Nothing cached: the index, which is enough for the language chooser; the courses, which Home waits for; then the
+ * grammar notes, topics and readings.
+ */
 async function firstSync(deps: SyncDeps): Promise<PublishedContent[]> {
   let index: PublishedIndexEntry[]
   let data: Map<string, unknown>
   try {
-    ;[index, data] = await Promise.all([deps.loadIndex(), deps.loadKind('courses')])
+    const indexRequest = deps.loadIndex()
+    // Its failure is the one below
+    indexRequest.then((entries) => deps.onIndex?.(entries), () => {})
+    ;[index, data] = await Promise.all([indexRequest, deps.loadKind('courses')])
   } catch {
     return []
   }

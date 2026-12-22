@@ -42,6 +42,12 @@ export function ContentProvider({ children, config }: ContentProviderProps) {
         loadIndex: () => fetchPublishedIndex(resolved, fetchFn),
         loadData: (ids) => fetchPublishedData(resolved, fetchFn, ids),
         loadKind: (which) => fetchPublishedKind(resolved, fetchFn, which),
+        onIndex: (index) =>
+          active &&
+          setState((current) => ({
+            ...current,
+            courseLanguages: [...new Set(index.filter((entry) => entry.kind === 'course').map((entry) => entry.language ?? 'zh'))],
+          })),
         onCourses: (items) => active && setState((current) => ({ ...current, items, cacheRead: true, partial: true })),
         cache,
         now: () => Date.now(),

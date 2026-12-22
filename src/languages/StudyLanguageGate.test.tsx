@@ -58,6 +58,34 @@ describe('a newcomer', () => {
     expect(loadSettings(storage).studyLanguage).toBe('ko')
   })
 
+  it('chooses from the index while the courses are still on their way', async () => {
+    const user = userEvent.setup()
+    // The courses never arrive here
+    const fetchFn = (async (input: RequestInfo | URL) =>
+      /select=content_id,kind/.test(String(input))
+        ? jsonResponse([{ content_id: 'hsk1', kind: 'course', slug: 'hsk1', version: 1, language: null }, { content_id: 'han1', kind: 'course', slug: 'han1', version: 1, language: 'ko' }])
+        : new Promise<Response>(() => {})) as typeof fetch
+    const storage = open('/', { fetchFn })
+    await chooser()
+    expect(screen.getAllByRole('radio')).toHaveLength(2)
+    await user.click(screen.getByRole('radio', { name: /Chinese/ }))
+    await user.click(screen.getByRole('button', { name: 'Start learning Chinese' }))
+    expect(await screen.findByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
+    expect(loadSettings(storage).studyLanguage).toBe('zh')
+  })
+
+  it('who studied already is not asked before the courses arrive', async () => {
+    const storage = memoryStorage()
+    saveProgress(recordAnswer(createEmptyProgress(), 'word:你好', true, new Date()), storage)
+    const fetchFn = (async (input: RequestInfo | URL) =>
+      /select=content_id,kind/.test(String(input))
+        ? jsonResponse([{ content_id: 'hsk1', kind: 'course', slug: 'hsk1', version: 1 }, { content_id: 'han1', kind: 'course', slug: 'han1', version: 1, language: 'ko' }])
+        : new Promise<Response>(() => {})) as typeof fetch
+    open('/', { storage, fetchFn })
+    await waitFor(() => expect(screen.getByRole('status')).toBeInTheDocument())
+    expect(screen.queryByRole('heading', { name: 'Which language do you want to learn?' })).not.toBeInTheDocument()
+  })
+
   it('is not asked with courses in one language only', async () => {
     const storage = open('/', { fetchFn: published('han1') })
     expect(await screen.findByRole('heading', { name: 'Start learning Korean' })).toBeInTheDocument()

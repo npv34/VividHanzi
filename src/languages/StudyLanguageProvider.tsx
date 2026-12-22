@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { courseLanguage } from '../features/content/course.ts'
+import { usePublishedContent } from '../features/content/contentContext.ts'
 import { usePublishedCourses } from '../features/courses/usePublishedCourses.ts'
 import { useSettings } from '../features/settings/settingsContext.ts'
 import type { KeyValueStorage } from '../lib/storage.ts'
@@ -14,7 +15,15 @@ export function StudyLanguageProvider({ children, storage }: { children: ReactNo
   const { courses } = usePublishedCourses({ anyLanguage: true })
   const [accountNotice, setAccountNotice] = useState(() => loadAccountLanguageNotice(storage))
   const chosen = settings.studyLanguage ?? null
-  const offered = useMemo(() => LANGUAGE_CODES.filter((code) => courses.some((c) => !c.retired && courseLanguage(c.course) === code)), [courses])
+  // Before the courses of a first visit arrive, the languages the index names
+  const { courseLanguages } = usePublishedContent()
+  const offered = useMemo(
+    () =>
+      LANGUAGE_CODES.filter((code) =>
+        courses.length > 0 ? courses.some((c) => !c.retired && courseLanguage(c.course) === code) : (courseLanguages?.includes(code) ?? false),
+      ),
+    [courses, courseLanguages],
+  )
   const code = chosen ?? (offered.length === 1 ? offered[0]! : 'zh')
   const study = useMemo<StudyLanguage>(
     () => ({

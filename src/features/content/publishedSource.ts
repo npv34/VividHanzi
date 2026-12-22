@@ -6,6 +6,8 @@ export interface PublishedIndexEntry {
   kind: ContentKind
   slug: string
   version: number
+  /** A course's language, as its data says (unset is Chinese): the language chooser needs no more. */
+  language?: string
 }
 
 async function getRows(config: SupabaseConfig, fetchFn: typeof fetch, query: string): Promise<unknown[]> {
@@ -26,17 +28,19 @@ export async function fetchPublishedIndex(
   config: SupabaseConfig,
   fetchFn: typeof fetch,
 ): Promise<PublishedIndexEntry[]> {
-  const rows = (await getRows(config, fetchFn, 'select=content_id,kind,slug,version')) as {
+  const rows = (await getRows(config, fetchFn, 'select=content_id,kind,slug,version,language:data->>language')) as {
     content_id: string
     kind: ContentKind
     slug: string
     version: number
+    language?: string | null
   }[]
   return rows.map((row) => ({
     contentId: row.content_id,
     kind: row.kind,
     slug: row.slug,
     version: row.version,
+    ...(typeof row.language === 'string' && { language: row.language }),
   }))
 }
 
