@@ -3,6 +3,10 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { offlineFetch } from './fakeFetch.ts'
+import { loadHsk } from '../features/dictionary/hskData.ts'
+
+// In the app the pages wait for the dataset (HskGate); tests start with it, as on a visit after the first
+await loadHsk()
 
 beforeEach(() => {
   // Tests never go to the internet: without a fake fetch, everything is "offline"

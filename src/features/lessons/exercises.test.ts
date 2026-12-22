@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { seededRandom } from '../../lib/random.ts'
 import type { LessonSentence } from '../content/course.ts'
-import type { StudyItem } from '../dictionary/studyItem.ts'
+import { hskDictionary } from '../dictionary/hskDictionary.ts'
+import { getStudyItem, type StudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
 import {
+  buildDictation,
   buildFillBlank,
   buildListenChoice,
+  buildListenTones,
   buildPictureChoice,
   buildSentenceOrder,
   isChoiceCorrect,
+  isDictationCorrect,
   isSentenceOrderCorrect,
+  tonePairOf,
 } from './exercises.ts'
 import type { LessonExercise } from './types.ts'
 
@@ -179,5 +184,66 @@ describe('Korean sentences', () => {
   it('orders the Hangul words of a sentence, not its punctuation', () => {
     const exercise = order(sentence(['사과를', '먹어요', '.']))
     expect([...exercise.tiles].sort()).toEqual(['먹어요', '사과를'])
+  })
+})
+
+describe('listening for tones', () => {
+  const word = (id: StudyItemId) => getStudyItem(hskDictionary, id)!
+
+  it('asks the tones of two-syllable words, not those said with other tones', () => {
+    expect(tonePairOf(word('word:老师'))).toBe('3-1')
+    expect(tonePairOf(word('word:谢谢'))).toBe('4-5')
+    // Said 2-3; 不 and 一 follow the next tone
+    expect(tonePairOf(word('word:可以'))).toBeUndefined()
+    expect(tonePairOf(word('word:不过'))).toBeUndefined()
+    expect(tonePairOf(word('word:一起'))).toBeUndefined()
+    expect(tonePairOf(word('word:水'))).toBeUndefined()
+    expect(tonePairOf(word('word:不客气'))).toBeUndefined()
+  })
+
+  it('offers pairs one tone away, never 3-3 (heard as 2-3)', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const exercise = buildListenTones(word('word:朋友'), seededRandom(seed))
+      if (exercise?.type !== 'listen-tones') throw new Error('not built')
+      expect(exercise.answer).toBe('2-5')
+      expect(new Set(exercise.options).size).toBe(4)
+      expect(exercise.options).toContain('2-5')
+      expect(exercise.options).not.toContain('3-3')
+      for (const option of exercise.options) expect(option.startsWith('2-') || option.endsWith('-5')).toBe(true)
+      expect(isChoiceCorrect(exercise, '2-5')).toBe(true)
+      expect(isChoiceCorrect(exercise, exercise.options.find((o) => o !== '2-5')!)).toBe(false)
+    }
+    const nextTo33 = buildListenTones(word('word:老师'), seededRandom(3))
+    if (nextTo33?.type !== 'listen-tones') throw new Error('not built')
+    expect(nextTo33.options).not.toContain('3-3')
+  })
+})
+
+describe('dictation', () => {
+  const said: LessonSentence = {
+    words: [{ text: '我', pinyin: 'wǒ' }, { text: '喝', pinyin: 'hē' }, { text: '绿茶', pinyin: 'lǜ chá' }, { text: '。' }],
+    translation: { vi: 'Tôi uống trà xanh.' },
+  }
+
+  it('takes the characters, or the pinyin with or without tones', () => {
+    for (const typed of ['我喝绿茶', '我 喝 绿茶。', 'wǒ hē lǜ chá', 'wo he lv cha', 'Wo3 he1 lu4 cha2', 'wohelucha'])
+      expect(isDictationCorrect(said, typed), typed).toBe(true)
+    for (const typed of ['我喝红茶', '我喝', 'wo he cha', '', '   ']) expect(isDictationCorrect(said, typed), typed).toBe(false)
+  })
+
+  it('wants the characters when a word has no pinyin, and Hangul in Korean', () => {
+    const noPinyin = { ...said, words: said.words.map(({ text }) => ({ text })) }
+    expect(isDictationCorrect(noPinyin, 'wo he lv cha')).toBe(false)
+    expect(isDictationCorrect(noPinyin, '我喝绿茶')).toBe(true)
+    const korean: LessonSentence = { words: [{ text: '사과를' }, { text: '먹어요' }, { text: '.' }], translation: { vi: 'Ăn táo.' } }
+    expect(isDictationCorrect(korean, '사과를 먹어요')).toBe(true)
+    expect(isDictationCorrect(korean, '사과 먹어요')).toBe(false)
+  })
+
+  it('is asked of sentences short enough to keep in mind', () => {
+    expect(buildDictation(said)).toEqual({ type: 'dictation', sentence: said })
+    const long = { ...said, words: Array.from('我们今天下午一起去图书馆看书').map((text) => ({ text })) }
+    expect(buildDictation(long)).toBeNull()
+    expect(buildDictation({ ...said, words: [{ text: '好' }, { text: '。' }] })).toBeNull()
   })
 })

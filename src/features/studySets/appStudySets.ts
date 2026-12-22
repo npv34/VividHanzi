@@ -1,6 +1,11 @@
 import { topicDefinitions } from '../../data/topics.ts'
-import { hskDictionary } from '../dictionary/hskDictionary.ts'
+import { hsk } from '../dictionary/hskData.ts'
 import { createStudySets } from './studySets.ts'
 
-/** The app's sets, built once from the dataset. */
-export const appStudySets = createStudySets(hskDictionary, topicDefinitions)
+let sets: ReturnType<typeof createStudySets> | undefined
+
+/** The app's sets, built once from the dataset (after it loaded: see hskData.ts). */
+export function getAppStudySets() {
+  sets ??= createStudySets(hsk().hskDictionary, topicDefinitions)
+  return sets
+}

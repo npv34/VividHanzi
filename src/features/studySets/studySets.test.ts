@@ -5,7 +5,9 @@ import { setUiLocale } from '../../i18n/index.ts'
 import { createDictionary } from '../dictionary/dictionary.ts'
 import { hskDictionary } from '../dictionary/hskDictionary.ts'
 import { testCharacters, testWords } from '../dictionary/testData.ts'
-import { appStudySets } from './appStudySets.ts'
+import { getAppStudySets } from './appStudySets.ts'
+
+const appStudySets = getAppStudySets()
 import {
   countSetItems,
   createHskSet,

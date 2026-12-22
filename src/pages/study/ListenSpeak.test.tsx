@@ -101,17 +101,35 @@ describe('Listening', () => {
     const storage = open('/study/practice?focus=listening')
     expect(await screen.findByText('Card 1 of 2')).toBeInTheDocument()
     const kinds = new Set<string>()
-    // Each is answered wrong once: the word by another option, the sentence by one tile
+    // Each is answered wrong once, in whichever kind it is asked
     for (let i = 0; i < 2; i++) {
-      const tiles = screen.queryByRole('button', { name: '学生' }) && screen.queryByRole('button', { name: '是' })
-      kinds.add(tiles ? 'order' : 'choice')
-      if (tiles) for (const text of ['学生', '是', '我']) await user.click(screen.getByRole('button', { name: text }))
-      else await user.click(within(screen.getByRole('list', { name: 'Options' })).getAllByRole('button').find((b) => !b.textContent?.includes('学生'))!)
+      const body = within(screen.getByTestId('session-body'))
+      if (body.queryByRole('textbox')) {
+        kinds.add('dictation')
+        await user.type(body.getByRole('textbox'), 'wo shi')
+      } else if (body.queryByRole('button', { name: '是' })) {
+        kinds.add('order')
+        for (const text of ['学生', '是', '我']) await user.click(body.getByRole('button', { name: text }))
+      } else if (body.queryByText('Which tones does the word you hear have?')) {
+        kinds.add('tones')
+        await user.click(body.getAllByRole('button').find((b) => /Tone/.test(b.textContent ?? '') && !b.textContent?.includes('Tone 2, then tone neutral'))!)
+      } else {
+        kinds.add('choice')
+        await user.click(within(body.getByRole('list', { name: 'Options' })).getAllByRole('button').find((b) => !b.textContent?.includes('学生'))!)
+      }
       await user.click(screen.getByRole('button', { name: 'Check' }))
       await user.click(screen.getByRole('button', { name: 'Continue' }))
     }
-    expect([...kinds].toSorted()).toEqual(['choice', 'order'])
-    await waitFor(() => expect(Object.keys(loadProgress(storage).mistakes).map((key) => JSON.parse(key)[0]).toSorted()).toEqual(['listen-choice', 'listen-order']))
+    // A sentence (put in order or typed) and a word (its hanzi or its tones)
+    expect(kinds.has('order') !== kinds.has('dictation')).toBe(true)
+    expect(kinds.has('choice') !== kinds.has('tones')).toBe(true)
+    const missed = await waitFor(() => {
+      const found = Object.keys(loadProgress(storage).mistakes).map((key) => JSON.parse(key)[0] as string)
+      expect(found).toHaveLength(2)
+      return found
+    })
+    expect(missed.filter((kind) => ['listen-order', 'dictation'].includes(kind))).toHaveLength(1)
+    expect(missed.filter((kind) => ['listen-choice', 'listen-tones'].includes(kind))).toHaveLength(1)
     expect(Object.values(loadProgress(storage).activity)[0]?.answers).toBe(2)
   })
 

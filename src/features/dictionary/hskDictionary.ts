@@ -3,6 +3,9 @@ import { createDictionary } from './dictionary.ts'
 import { createWordList } from './exampleChoice.ts'
 import { listStudyItems } from './studyItem.ts'
 
+/** The dataset's words in their order (Today's Word picks from them). */
+export { allWords }
+
 /** The app's dictionary, built once from the whole dataset. */
 export const hskDictionary = createDictionary(allCharacters, allWords)
 

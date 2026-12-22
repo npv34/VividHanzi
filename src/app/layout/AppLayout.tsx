@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router'
 import { UpdateBanner } from '../../features/install/components/UpdateBanner.tsx'
 import { InstallBanner } from '../../features/install/components/InstallBanner.tsx'
+import { HskGate } from '../../features/dictionary/HskGate.tsx'
 import { t } from '../../i18n/index.ts'
 import { MainNavigation } from './MainNavigation.tsx'
 
@@ -25,7 +26,9 @@ export function AppLayout() {
         className="flex-1 px-4 pt-4 pb-[calc(var(--mobile-nav-height)+2.5rem)] outline-none sm:px-6 sm:pt-6 md:px-10 md:py-10"
       >
         <div className="mx-auto max-w-5xl">
-          <Outlet />
+          <HskGate>
+            <Outlet />
+          </HskGate>
         </div>
       </main>
 

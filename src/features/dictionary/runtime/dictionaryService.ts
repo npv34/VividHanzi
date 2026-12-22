@@ -2,7 +2,7 @@ import { createWordList, rankExamples, type WordList } from '../exampleChoice.ts
 import { hangulStrokeData, HANGUL_STROKE_SOURCE } from '../hangulStrokes.ts'
 import { getExamplesFor, loadExampleSet, MAX_EXAMPLES_SHOWN } from '../examples.ts'
 import type { DictionaryChunk } from '../fullDictionary.ts'
-import { hskDictionary, hskWordList } from '../hskDictionary.ts'
+import { hsk } from '../hskData.ts'
 import type { StrokeData } from '../strokeData.ts'
 import { strokeFileName } from '../strokes.ts'
 import type { StudyItem } from '../studyItem.ts'
@@ -125,8 +125,8 @@ let exampleWords: Promise<WordList> | undefined
  */
 function loadExampleWords(): Promise<WordList> {
   exampleWords ??= import('../../../data/hsk5/words.ts').then(
-    ({ hsk5Words }) => createWordList([...hskDictionary.words.values(), ...hsk5Words].map((word) => word.hanzi)),
-    () => hskWordList,
+    ({ hsk5Words }) => createWordList([...hsk().hskDictionary.words.values(), ...hsk5Words].map((word) => word.hanzi)),
+    () => hsk().hskWordList,
   )
   return exampleWords
 }
@@ -141,9 +141,9 @@ function loadExampleWords(): Promise<WordList> {
 export function pickExamples(
   term: string,
   candidates: readonly ExampleSentence[],
-  words: WordList = hskWordList,
+  words: WordList = hsk().hskWordList,
 ): ExampleSentence[] {
-  knownCharacters ??= new Set([...hskDictionary.characters.values()].map((character) => character.hanzi))
+  knownCharacters ??= new Set([...hsk().hskDictionary.characters.values()].map((character) => character.hanzi))
   const known = knownCharacters
   const readable = (text: string) =>
     Array.from(text).every((symbol) => !/\p{Script=Han}/u.test(symbol) || known.has(symbol) || term.includes(symbol))

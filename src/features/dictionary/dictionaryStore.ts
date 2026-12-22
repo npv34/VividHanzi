@@ -1,7 +1,7 @@
 import type { Dictionary } from './dictionary.ts'
 import { CHUNK_COUNT, getChunkIndex, getChunksFor, type DictionaryChunk } from './fullDictionary.ts'
 import type { WordIndex } from './segmentation.ts'
-import type { Word } from './types.ts'
+import type { Character, Word } from './types.ts'
 import { getStudyItem, listStudyItems, type StudyItem, type StudyItemId } from './studyItem.ts'
 
 export type LoadChunk = (index: number) => Promise<DictionaryChunk>
@@ -17,8 +17,12 @@ export type LoadChunk = (index: number) => Promise<DictionaryChunk>
 export interface DictionaryStore {
   subscribe: (listener: () => void) => () => void
   getSnapshot: () => Dictionary
-  /** The HSK 1-4 items, which are always there. */
-  baseItems: readonly StudyItem[]
+  /** The HSK 1-4 items, there once the dataset has loaded (see setBase). */
+  readonly baseItems: readonly StudyItem[]
+  /** Whether the HSK 1-4 dataset is in. */
+  hasBase: () => boolean
+  /** Adds the HSK 1-4 dataset, which loads after the first screen (see hskData.ts). Only the first call counts. */
+  setBase: (base: Dictionary) => void
   /** All loaded items, computed once per dictionary version. */
   getItems: () => readonly StudyItem[]
   /** Whether all these items can be shown yet. */
@@ -52,12 +56,14 @@ function getChunksOfText(text: string): number[] {
   return [...new Set(hanzi.map(getChunkIndex))]
 }
 
-export function createDictionaryStore(base: Dictionary, loadChunk: LoadChunk): DictionaryStore {
-  // Copies: the bundled HSK dictionary is left untouched
-  const characters = new Map(base.characters)
-  const words = new Map(base.words)
+/** `base` is the HSK 1-4 dictionary, or null when it has not loaded yet (see setBase). */
+export function createDictionaryStore(base: Dictionary | null, loadChunk: LoadChunk): DictionaryStore {
+  // Copies: the HSK dictionary is left untouched
+  const characters = new Map<string, Character>()
+  const words = new Map<string, Word>()
   let snapshot: Dictionary = { characters, words }
-  const baseItems = listStudyItems(base)
+  let baseItems: StudyItem[] = []
+  let hasBase = false
   let items: { for: Dictionary; list: StudyItem[] } | undefined
   const requests = new Map<number, Promise<void>>()
   const loaded = new Map<number, DictionaryChunk>()
@@ -72,7 +78,17 @@ export function createDictionaryStore(base: Dictionary, loadChunk: LoadChunk): D
     else byHanzi.set(item.entry.hanzi, [item])
     longestHanzi = Math.max(longestHanzi, Array.from(item.entry.hanzi).length)
   }
-  baseItems.forEach(addToIndex)
+
+  const addBase = (dictionary: Dictionary) => {
+    hasBase = true
+    baseItems = listStudyItems(dictionary)
+    // A chunk that loaded first keeps its entry, as it does when it loads after
+    for (const [id, character] of dictionary.characters) if (!characters.has(id)) characters.set(id, character)
+    for (const [id, word] of dictionary.words) if (!words.has(id)) words.set(id, word)
+    baseItems.forEach(addToIndex)
+    snapshot = { characters, words }
+  }
+  if (base) addBase(base)
 
   function load(index: number): Promise<void> {
     let request = requests.get(index)
@@ -115,7 +131,15 @@ export function createDictionaryStore(base: Dictionary, loadChunk: LoadChunk): D
       return () => listeners.delete(listener)
     },
     getSnapshot: () => snapshot,
-    baseItems,
+    get baseItems() {
+      return baseItems
+    },
+    hasBase: () => hasBase,
+    setBase: (dictionary) => {
+      if (hasBase) return
+      addBase(dictionary)
+      for (const listener of listeners) listener()
+    },
     // HSK first, then the chunks in order, whichever arrives first: results don't change order
     getItems: () => {
       if (items?.for !== snapshot) {

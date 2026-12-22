@@ -3,7 +3,7 @@ import { toStudySet } from '../customSets/customSets.ts'
 import { useCustomSets } from '../customSets/customSetsContext.ts'
 import { usePublishedContent } from '../content/contentContext.ts'
 import { useSettings } from '../settings/settingsContext.ts'
-import { appStudySets } from './appStudySets.ts'
+import { getAppStudySets } from './appStudySets.ts'
 import { mergeTopicSets, publishedTopicSets } from './mergeTopicSets.ts'
 import type { StudySet } from './types.ts'
 
@@ -15,7 +15,7 @@ export function useStudySets(): readonly StudySet[] {
   const language = settings.meaningLanguage
   return useMemo(
     () => [
-      ...mergeTopicSets(appStudySets, publishedTopicSets(items, language)),
+      ...mergeTopicSets(getAppStudySets(), publishedTopicSets(items, language)),
       ...customSets.map(toStudySet),
     ],
     [customSets, items, language],
