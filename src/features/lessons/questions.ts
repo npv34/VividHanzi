@@ -16,7 +16,7 @@ import { getStudyItemId, type StudyItem, type StudyItemId } from '../dictionary/
 import { hanziOfId } from '../practice/writing.ts'
 import { getMistakesToReview, parseQuestionKey, questionKey, type QuestionRef } from '../progress/mistakes.ts'
 import type { Mistakes } from '../progress/types.ts'
-import { buildFillBlank, buildListenChoice, buildPictureChoice, buildSentenceOrder } from './exercises.ts'
+import { buildDictation, buildFillBlank, buildListenChoice, buildListenTones, buildPictureChoice, buildSentenceOrder } from './exercises.ts'
 import { reorderQuestion } from './session.ts'
 import { sentenceText, type StudiedSentence } from './studiedSentences.ts'
 import type { LessonStep } from './steps.ts'
@@ -32,8 +32,10 @@ export type QuestionKind =
   | 'comprehension'
   | 'lecture-ask'
   | 'lecture-listen'
+  | 'listen-tones'
+  | 'dictation'
 
-const LISTENING: ReadonlySet<string> = new Set<QuestionKind>(['listen-choice', 'listen-order', 'lecture-listen'])
+const LISTENING: ReadonlySet<string> = new Set<QuestionKind>(['listen-choice', 'listen-order', 'lecture-listen', 'listen-tones', 'dictation'])
 
 const blankWord = ({ words, blank }: LessonSentence) => (blank === undefined ? '' : (words[blank]?.text ?? ''))
 /** The blank is marked in place and its word follows: one sentence can be asked with different blanks. */
@@ -50,8 +52,11 @@ function refOfStep(step: LessonStep): { kind: QuestionKind; text: string } | und
   const { exercise } = step
   switch (exercise.type) {
     case 'listen-choice':
+    case 'listen-tones':
     case 'picture-choice':
       return { kind: exercise.type, text: getStudyItemId(exercise.item) }
+    case 'dictation':
+      return { kind: 'dictation', text: sentenceText(exercise.sentence) }
     case 'sentence-order':
       return { kind: exercise.listen ? 'listen-order' : 'sentence-order', text: sentenceText(exercise.sentence) }
     case 'fill-blank':
@@ -61,7 +66,7 @@ function refOfStep(step: LessonStep): { kind: QuestionKind; text: string } | und
   }
 }
 
-const isAboutWord = (kind: string) => kind === 'listen-choice' || kind === 'picture-choice'
+const isAboutWord = (kind: string) => kind === 'listen-choice' || kind === 'listen-tones' || kind === 'picture-choice'
 
 /** The key of a step's question, the same whichever part of the lesson asks it; about a word, whichever lesson. */
 export function keyOfStep(step: LessonStep, course: string, lessonId: string): string | undefined {
@@ -69,11 +74,21 @@ export function keyOfStep(step: LessonStep, course: string, lessonId: string): s
   return ref && questionKey(isAboutWord(ref.kind) ? ref : { ...ref, course, lesson: lessonIdOf(lessonId) })
 }
 
-/** Questions to hear, as in the lessons: a model sentence to put in order (dialogue lines are not asked), a word to pick. */
+/**
+ * Questions to hear: a model sentence (dialogue lines are not asked) to put in order or to type, a word to pick or
+ * whose tones to pick. Each sentence and word comes in every kind: the session asks it in one (see askedAbout).
+ */
 export const listeningQuestions = (sentences: readonly StudiedSentence[], words: readonly StudyItemId[]) => ({
-  sentences: sentences.filter(({ dialogue }) => !dialogue).map(({ slug, lesson, sentence }) => questionKey({ kind: 'listen-order', text: sentenceText(sentence), course: slug, lesson })),
-  words: words.map((text) => questionKey({ kind: 'listen-choice', text })),
+  sentences: sentences
+    .filter(({ dialogue }) => !dialogue)
+    .flatMap(({ slug, lesson, sentence }) =>
+      (['listen-order', 'dictation'] as const).map((kind) => questionKey({ kind, text: sentenceText(sentence), course: slug, lesson })),
+    ),
+  words: words.flatMap((text) => (['listen-choice', 'listen-tones'] as const).map((kind) => questionKey({ kind, text }))),
 })
+
+/** What a question asks about, whatever its kind: two keys with the same one ask about the same sentence or word. */
+export const askedAbout = (key: string): string | undefined => parseQuestionKey(key)?.text
 
 export const isListeningQuestion = (key: string): boolean => LISTENING.has(parseQuestionKey(key)?.kind ?? '')
 
@@ -95,6 +110,7 @@ function findSource({ kind, text, course: slug, lesson }: QuestionRef, courses: 
   switch (kind as QuestionKind) {
     case 'sentence-order':
     case 'listen-order':
+    case 'dictation':
     case 'fill-blank': {
       const textOf = kind === 'fill-blank' ? blankText : sentenceText
       const sentence = parts.flatMap((part) => part.sentences).find((s) => textOf(s) === text)
@@ -148,6 +164,7 @@ export function rebuildQuestion(key: string, { courses, items, pool, learned, ca
     const item = items(id)
     if (!item) return null
     if (ref.kind === 'picture-choice') return asStep(buildPictureChoice(item, pool, random))
+    if (ref.kind === 'listen-tones') return asStep(buildListenTones(item, random))
     // Words of any level would be easy to rule out
     return asStep(buildListenChoice(item, pool, random, [lessonWordsWith(id, courses).flatMap((word) => items(word) ?? []), learned]))
   }
@@ -162,6 +179,7 @@ export function rebuildQuestion(key: string, { courses, items, pool, learned, ca
     case 'sentence': {
       const { sentence, words } = source
       if (ref.kind === 'fill-blank') return asStep(buildFillBlank(sentence, words, random))
+      if (ref.kind === 'dictation') return asStep(buildDictation(sentence))
       const listen = ref.kind === 'listen-order'
       // No distractor tiles by ear, as in the lesson
       return asStep(buildSentenceOrder(sentence, listen ? [] : words, random, listen))

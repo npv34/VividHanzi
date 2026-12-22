@@ -5,7 +5,7 @@ import { DataTable } from '../components/ui/DataTable.tsx'
 import { StatCard } from '../components/ui/StatCard.tsx'
 import { EntryLabel } from '../features/dictionary/components/EntryLabel.tsx'
 import { useDictionary, useLoadItems } from '../features/dictionary/dictionaryContext.ts'
-import { hskCharacterItems, hskWordItems } from '../features/dictionary/hskDictionary.ts'
+import { hsk as hskData } from '../features/dictionary/hskData.ts'
 import { getStudyItem } from '../features/dictionary/studyItem.ts'
 import { useProgress } from '../features/progress/progressContext.ts'
 import { AccuracyChart, ActivityCalendar, BarChart } from '../features/progress/components/ProgressCharts.tsx'
@@ -75,8 +75,8 @@ function Statistics({ progress, answers, totals, now }: StatisticsProps) {
   // HSK counts are Chinese; Korean counts the words of its published courses
   const byKind = features.has('hskStats')
     ? [
-        { label: t('dashboard.characters'), summary: summarizeCharacters(hskCharacterItems, hskWordItems, progress, now) },
-        { label: t('dashboard.words'), summary: summarizeItems(hskWordItems, progress, now) },
+        { label: t('dashboard.characters'), summary: summarizeCharacters(hskData().hskCharacterItems, hskData().hskWordItems, progress, now) },
+        { label: t('dashboard.words'), summary: summarizeItems(hskData().hskWordItems, progress, now) },
       ]
     : [{ label: t('dashboard.words'), summary: summarizeItems(words, progress, now) }]
   const writing = summarizeWriting(progress)

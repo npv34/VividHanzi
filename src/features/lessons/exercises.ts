@@ -1,11 +1,14 @@
-import { shuffle, type RandomFn } from '../../lib/random.ts'
+import { removeToneMarks } from '../../lib/pinyin.ts'
+import { sample, shuffle, type RandomFn } from '../../lib/random.ts'
+import { getSyllableTone, splitSyllables } from '../../lib/tones.ts'
 import { getStudyItemId, type StudyItem } from '../dictionary/studyItem.ts'
 import { CHOICE_OPTION_COUNT, pickDistractors, sharesReading } from '../practice/choiceExercises.ts'
 import { WORD_IMAGES } from '../../data/wordImages.ts'
 import type { LessonSentence } from '../content/course.ts'
+import { getToneReading } from '../practice/toneExercises.ts'
 import type { LessonExercise } from './types.ts'
 
-import { STUDY_TEXT, STUDY_WORD } from '../../languages/script.ts'
+import { STUDY_TEXT, STUDY_WORD, textLanguage } from '../../languages/script.ts'
 
 const MIN_TILES = 2
 const MAX_TILES = 12
@@ -31,6 +34,63 @@ export function buildListenChoice(
   )
   if (distractors.length !== CHOICE_OPTION_COUNT - 1) return null
   return { type: 'listen-choice', item, options: shuffle([item, ...distractors], random) }
+}
+
+/** Said alike: two third tones in a row are said 2-3, so hearing 2-3 the learner could not tell them apart. */
+const SAID_AS_2_3 = '3-3'
+
+/**
+ * The tones of a two-syllable Chinese word, such as '3-4' (5 is neutral); undefined for the rest. Words whose tones
+ * change when said are left out: 3-3 (said 2-3), and those with 不 or 一, whose tone follows the next one.
+ */
+export function tonePairOf(item: StudyItem): string | undefined {
+  const { hanzi } = item.entry
+  const reading = textLanguage(hanzi) === 'zh' ? getToneReading(item) : undefined
+  if (!reading || Array.from(hanzi).length !== 2 || /[不一]/u.test(hanzi)) return undefined
+  const tones = splitSyllables(reading).map(getSyllableTone)
+  if (tones.length !== 2 || tones.some((tone) => tone === undefined) || tones[0] === 5) return undefined
+  const pair = tones.join('-')
+  return pair === SAID_AS_2_3 ? undefined : pair
+}
+
+/** Hear a word, pick its tones among pairs that differ from them in one syllable. */
+export function buildListenTones(item: StudyItem, random: RandomFn): LessonExercise | null {
+  const answer = tonePairOf(item)
+  if (!answer) return null
+  const [first, second] = answer.split('-').map(Number) as [number, number]
+  const others = [
+    ...[1, 2, 3, 4].map((tone) => `${tone}-${second}`),
+    ...[1, 2, 3, 4, 5].map((tone) => `${first}-${tone}`),
+  ].filter((pair) => pair !== answer && pair !== SAID_AS_2_3)
+  return { type: 'listen-tones', item, answer, options: shuffle([answer, ...sample(others, CHOICE_OPTION_COUNT - 1, random)], random) }
+}
+
+/** Longer sentences are hard to keep in mind and slow to type. */
+const MAX_DICTATION_SYMBOLS = 12
+
+/** Hear a sentence of a lesson, type it. */
+export function buildDictation(sentence: LessonSentence): LessonExercise | null {
+  const length = Array.from(hanTexts(sentence).join('')).length
+  return length >= MIN_TILES && length <= MAX_DICTATION_SYMBOLS ? { type: 'dictation', sentence } : null
+}
+
+const studyText = (text: string) => Array.from(text).filter((symbol) => STUDY_TEXT.test(symbol)).join('')
+/** Letters only: no tone marks or numbers, spaces or punctuation; ü typed as u or v. */
+const pinyinLetters = (text: string) =>
+  removeToneMarks(text.toLowerCase())
+    .replace(/[üv]/gu, 'u')
+    .replace(/[^a-z]/gu, '')
+
+/**
+ * The sentence was typed right: its characters (punctuation and spaces aside) or, when every word has its pinyin,
+ * that pinyin with or without tones (most phones have no Chinese keyboard).
+ */
+export function isDictationCorrect(sentence: LessonSentence, typed: string): boolean {
+  if (STUDY_TEXT.test(typed)) return studyText(typed) === studyText(hanTexts(sentence).join(''))
+  const words = sentence.words.filter((word) => STUDY_TEXT.test(word.text))
+  if (words.some((word) => !word.pinyin)) return false
+  const letters = pinyinLetters(typed)
+  return letters !== '' && letters === pinyinLetters(words.map((word) => word.pinyin).join(''))
 }
 
 /** Hear and read a word, pick its picture. Needs 4 pictured items, no two sharing a picture (晴 and 太阳 are both the sun). */
@@ -94,7 +154,7 @@ export function buildFillBlank(
 
 /** Option is a StudyItem (listen-choice), a text (fill-blank) or an index (comprehension). */
 export function isChoiceCorrect(
-  exercise: Exclude<LessonExercise, { type: 'sentence-order' }>,
+  exercise: Exclude<LessonExercise, { type: 'sentence-order' | 'dictation' }>,
   choice: StudyItem | string | number,
 ): boolean {
   switch (exercise.type) {
@@ -102,6 +162,7 @@ export function isChoiceCorrect(
     case 'picture-choice':
       return typeof choice === 'object' && getStudyItemId(choice) === getStudyItemId(exercise.item)
     case 'fill-blank':
+    case 'listen-tones':
       return choice === exercise.answer
     case 'comprehension':
       return choice === exercise.question.answer

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { t, tCount } from '../../../i18n/index.ts'
-import { hskWordItems } from '../../dictionary/hskDictionary.ts'
+import { hsk } from '../../dictionary/hskData.ts'
 import { getStudyItemId } from '../../dictionary/studyItem.ts'
 import type { HskLevel } from '../../dictionary/types.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
@@ -11,9 +11,10 @@ import { countHskLevelChanges, type LeveledItem } from '../progress.ts'
 import { useProgress } from '../progressContext.ts'
 
 /** All HSK words with their level (characters are learned through them). */
-const leveledItems: LeveledItem[] = hskWordItems.flatMap((item) =>
-  item.entry.hskLevel === undefined ? [] : [{ itemId: getStudyItemId(item), hskLevel: item.entry.hskLevel }],
-)
+const leveledItems = (): LeveledItem[] =>
+  hsk().hskWordItems.flatMap((item) =>
+    item.entry.hskLevel === undefined ? [] : [{ itemId: getStudyItemId(item), hskLevel: item.entry.hskLevel }],
+  )
 
 /**
  * The user states their HSK level and progress adjusts (see applyHskLevel).
@@ -33,11 +34,11 @@ export function HskLevelCard() {
   }, [step])
 
   const apply = (level: HskLevel | null) => {
-    applyHskLevel(leveledItems, level)
+    applyHskLevel(leveledItems(), level)
     updateSettings({ hskLevel: level })
     setSelected(level)
   }
-  const changes = step === 'confirming' ? describeChanges(countHskLevelChanges(progress, leveledItems, selected, new Date())) : []
+  const changes = step === 'confirming' ? describeChanges(countHskLevelChanges(progress, leveledItems(), selected, new Date())) : []
 
   return (
     <Card className="flex flex-col gap-3">

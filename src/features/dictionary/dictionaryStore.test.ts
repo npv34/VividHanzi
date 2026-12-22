@@ -102,4 +102,21 @@ describe('createDictionaryStore', () => {
     // Called while rendering: subscribers read the new snapshot as they render, so none is called
     expect(heard).toEqual([])
   })
+
+  it('takes the HSK dataset when it arrives after the first screen', () => {
+    const store = createDictionaryStore(null, createChunkLoader())
+    let calls = 0
+    store.subscribe(() => calls++)
+    expect(store.hasBase()).toBe(false)
+    expect(store.hasItems(['word:谢谢'])).toBe(false)
+
+    store.setBase(base)
+    store.setBase(base)
+
+    expect(store.hasBase()).toBe(true)
+    expect(store.hasItems(['char:你', 'word:谢谢'])).toBe(true)
+    expect(store.baseItems).toHaveLength(base.characters.size + base.words.size)
+    expect(store.wordIndex.find('谢谢')).toHaveLength(1)
+    expect(calls).toBe(1)
+  })
 })

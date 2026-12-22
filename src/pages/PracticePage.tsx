@@ -22,7 +22,7 @@ import { findGroup } from '../features/courses/path.ts'
 import { usePublishedCourses } from '../features/courses/usePublishedCourses.ts'
 import { pickLocalized } from '../features/content/localized.ts'
 import { useMeaningResolverFactory } from '../features/meanings/useMeaningResolver.ts'
-import { isListeningQuestion, listeningQuestions, rebuildQuestion, wordOfQuestion } from '../features/lessons/questions.ts'
+import { askedAbout, isListeningQuestion, listeningQuestions, rebuildQuestion, wordOfQuestion } from '../features/lessons/questions.ts'
 import { WaitForVoices } from '../features/lessons/LessonPlayer.tsx'
 import { ReviewSession, type ReviewStep } from '../features/lessons/ReviewSession.tsx'
 import type { LessonStep } from '../features/lessons/steps.ts'
@@ -404,8 +404,11 @@ function QuickReview({ from }: { from: ReviewSource }) {
       // Missed ones first; the rest change from one session to the next
       const missed = new Set(toReview.filter(isListeningQuestion))
       const inTurn = (keys: string[]) => shuffle(keys).toSorted((a, b) => Number(missed.has(b)) - Number(missed.has(a)))
-      const sentences = firstThat(canAsk, inTurn(heard.sentences), LISTENING_SENTENCES)
-      return [...sentences, ...firstThat(canAsk, inTurn(heard.words), DEFAULT_SESSION_SIZE - sentences.length)]
+      // A sentence or word is asked once, in one of its kinds (put in order or typed; its hanzi or its tones)
+      const asked = new Set<string>()
+      const newAndAskable = (key: string) => !asked.has(askedAbout(key) ?? key) && canAsk(key) && Boolean(asked.add(askedAbout(key) ?? key))
+      const sentences = firstThat(newAndAskable, inTurn(heard.sentences), LISTENING_SENTENCES)
+      return [...sentences, ...firstThat(newAndAskable, inTurn(heard.words), DEFAULT_SESSION_SIZE - sentences.length)]
     }
     const { questions, words } = from !== 'review'
       ? { questions: from === 'mistakes' ? firstThat(canAsk, toReview, DEFAULT_SESSION_SIZE) : pickListening(), words: [] }

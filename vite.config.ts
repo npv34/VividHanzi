@@ -13,10 +13,10 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            // The dataset (src/data) goes in its own file: it rarely changes, so
-            // the browser reuses it from its cache even when the code changes.
-            // HSK 5 stays out: only Today's Word loads it, on demand.
-            { name: 'dataset', test: /[\\/]src[\\/]data[\\/](?!hsk5[\\/])/ },
+            // The HSK 1-4 dataset goes in its own file: it rarely changes, so the browser
+            // reuses it from its cache even when the code changes. It is loaded after the
+            // first screen (see hskData.ts); HSK 5 has its own, loaded on demand.
+            { name: 'dataset', test: /[\\/]src[\\/]data[\\/](hsk[1-4][\\/]|index\.ts)/ },
           ],
         },
       },

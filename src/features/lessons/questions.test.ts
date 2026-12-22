@@ -9,7 +9,7 @@ import { createMeaningResolver, buildMeaningIndex } from '../meanings/resolveMea
 import { parseQuestionKey, questionKey } from '../progress/mistakes.ts'
 import type { Mistakes } from '../progress/types.ts'
 import { isSentenceOrderCorrect } from './exercises.ts'
-import { isQuestionAvailable, keyOfStep, rebuildQuestion, weakPoints } from './questions.ts'
+import { askedAbout, describeQuestion, isListeningQuestion, isQuestionAvailable, keyOfStep, listeningQuestions, rebuildQuestion, weakPoints } from './questions.ts'
 import { buildLessonSteps, type LessonStep } from './steps.ts'
 
 const sentence = (text: string, blank?: number): LessonSentence => ({
@@ -109,6 +109,36 @@ describe('rebuildQuestion', () => {
     expect(step.exercise.listen).toBe(true)
     expect(isSentenceOrderCorrect(step.exercise, ['我', '是', '学生'])).toBe(true)
     expect(step.exercise.tiles.toSorted()).toEqual(['我', '是', '学生'].toSorted())
+  })
+
+  it('asks the tones of a word and has a sentence typed, by ear', () => {
+    const tones = questionKey({ kind: 'listen-tones', text: 'word:老师' })
+    const tonesStep = rebuildQuestion(tones, deps())!
+    if (tonesStep.kind !== 'lesson' || tonesStep.exercise.type !== 'listen-tones') throw new Error('not the question')
+    expect(tonesStep.exercise.answer).toBe('3-1')
+    expect(keyOfStep(tonesStep, 'other', 'l9')).toBe(tones)
+    // Said 2-3: not asked
+    expect(rebuildQuestion(questionKey({ kind: 'listen-tones', text: 'word:可以' }), deps())).toBeNull()
+
+    const typed = questionKey({ kind: 'dictation', text: '我是学生。', course: 'k', lesson: 'l1' })
+    const typedStep = rebuildQuestion(typed, deps())!
+    if (typedStep.kind !== 'lesson' || typedStep.exercise.type !== 'dictation') throw new Error('not the question')
+    expect(keyOfStep(typedStep, 'k', 'l1')).toBe(typed)
+    expect(describeQuestion(typed, published(lesson()), 'vi')).toMatchObject({ kind: 'dictation', prompt: '我是学生。', translation: 'nghĩa 我 是 学生' })
+    expect(describeQuestion(tones, [], 'vi')).toMatchObject({ kind: 'listen-tones', prompt: '老师' })
+
+    for (const key of [tones, typed]) {
+      expect(isListeningQuestion(key)).toBe(true)
+      expect(rebuildQuestion(key, deps(undefined, false))).toBeNull()
+    }
+  })
+
+  it('offers each sentence and word to hear in every kind, about the same thing', () => {
+    const heard = listeningQuestions([{ slug: 'k', lesson: 'l1', sentence: sentence('我 是 学生'), dialogue: false }], ['word:老师'])
+    expect(heard.sentences.map((key) => parseQuestionKey(key)!.kind)).toEqual(['listen-order', 'dictation'])
+    expect(heard.words.map((key) => parseQuestionKey(key)!.kind)).toEqual(['listen-choice', 'listen-tones'])
+    expect(new Set(heard.sentences.map(askedAbout)).size).toBe(1)
+    expect(new Set(heard.words.map(askedAbout)).size).toBe(1)
   })
 
   it('leaves out what was edited, removed, is unknown here, or needs a missing voice', () => {

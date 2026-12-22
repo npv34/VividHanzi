@@ -4,7 +4,7 @@ import { ContentContext } from '../content/contentContext.ts'
 import { parseCourseContent } from '../content/course.ts'
 import { DictionaryStoreContext } from './dictionaryContext.ts'
 import { createDictionaryStore, type LoadChunk } from './dictionaryStore.ts'
-import { hskDictionary } from './hskDictionary.ts'
+import { hsk, isHskLoaded, loadHsk } from './hskData.ts'
 import { loadDictionaryChunk } from './runtime/dictionaryService.ts'
 import { useRuntimeSources } from './runtime/runtimeSourcesContext.ts'
 
@@ -14,14 +14,22 @@ type DictionaryProviderProps = {
   loadChunk?: LoadChunk
 }
 
-/** Gives the whole app the same dictionary: HSK 1-4 plus whatever loads from the full one. */
+/** Gives the whole app the same dictionary: HSK 1-4 (loaded here, after the first screen) plus whatever loads from the full one. */
 export function DictionaryProvider({ children, loadChunk }: DictionaryProviderProps) {
   const sources = useRuntimeSources()
   const [store] = useState(() =>
-    createDictionaryStore(hskDictionary, loadChunk ?? ((index) => loadDictionaryChunk(sources, index))),
+    createDictionaryStore(isHskLoaded() ? hsk().hskDictionary : null, loadChunk ?? ((index) => loadDictionaryChunk(sources, index))),
   )
   // No content provider (a dictionary on its own, in tests): no published courses
-  const items = use(ContentContext)?.items
+  const content = use(ContentContext)
+  const items = content?.items
+  // After the courses, which the first screen needs (the language chooser): on a slow network the two would share
+  // it. A page that needs the dataset asks for it at once (HskGate).
+  const coursesIn = !content || content.status === 'ready' || content.partial === true
+  useEffect(() => {
+    // A failure is retried by HskGate
+    if (coursesIn && !store.hasBase()) loadHsk().then(({ hskDictionary }) => store.setBase(hskDictionary), () => {})
+  }, [store, coursesIn])
   const korean = useMemo(
     () =>
       (items ?? []).flatMap((item) => {

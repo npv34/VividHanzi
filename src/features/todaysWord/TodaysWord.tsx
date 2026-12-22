@@ -2,13 +2,13 @@ import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { Card } from '../../components/ui/Card.tsx'
 import { Loading } from '../../components/ui/Loading.tsx'
-import { allWords } from '../../data/index.ts'
 import { usePublishedContent } from '../content/contentContext.ts'
 import { t } from '../../i18n/index.ts'
 import { toDateKey } from '../../lib/dates.ts'
 import { PinyinText } from '../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../dictionary/components/ToneHanzi.tsx'
 import { getMeanings } from '../dictionary/dictionary.ts'
+import { hsk } from '../dictionary/hskData.ts'
 import { useMeaningLanguage } from '../settings/settingsContext.ts'
 import { SpeakButton } from '../speech/SpeakButton.tsx'
 import { useCanSpeak } from '../speech/useCanSpeak.ts'
@@ -32,7 +32,7 @@ export function TodaysWord({ now }: { now: Date }) {
     if (!contentReady) return
     let active = true
     void import('../../data/hsk5/words.ts').then(({ hsk5Words }) => {
-      if (active) setDaily(getTodaysWord(createDailyWordPool(allWords, hsk5Words), today))
+      if (active) setDaily(getTodaysWord(createDailyWordPool(hsk().allWords, hsk5Words), today))
     })
     return () => {
       active = false

@@ -52,7 +52,7 @@ export function sessionPosition({ queue, index }: LessonSessionState): { retry: 
  */
 function stepItem(step: LessonStep): StudyItem | undefined {
   if (step.kind === 'practice' || step.kind === 'writing') return step.kind === 'practice' ? step.exercise.item : step.item
-  if (step.kind === 'lesson' && (step.exercise.type === 'listen-choice' || step.exercise.type === 'picture-choice')) return step.exercise.item
+  if (step.kind === 'lesson' && (step.exercise.type === 'listen-choice' || step.exercise.type === 'listen-tones' || step.exercise.type === 'picture-choice')) return step.exercise.item
   return undefined
 }
 
@@ -95,6 +95,10 @@ function retryOf(step: QueuedStep, random: RandomFn): QueuedStep {
     case 'listen-choice':
     case 'picture-choice':
       return { ...step, exercise: { ...exercise, options: reorder(exercise.options, random) } }
+    case 'listen-tones':
+      return { ...step, exercise: { ...exercise, options: reorder(exercise.options, random) } }
+    case 'dictation':
+      return step
     case 'fill-blank':
       return { ...step, exercise: { ...exercise, options: reorder(exercise.options, random) } }
     case 'sentence-order':

@@ -5,7 +5,7 @@ import { useAccount } from '../features/account/accountContext.ts'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
 import { Card } from '../components/ui/Card.tsx'
 import { StatCard } from '../components/ui/StatCard.tsx'
-import { hskCharacterItems, hskWordItems } from '../features/dictionary/hskDictionary.ts'
+import { hsk as hskData } from '../features/dictionary/hskData.ts'
 import { getRecentlyStudied } from '../features/myStudies/myStudies.ts'
 import { useMyStudies } from '../features/myStudies/myStudiesContext.ts'
 import { HskLevelCard } from '../features/progress/components/HskLevelCard.tsx'
@@ -58,8 +58,8 @@ export function ProfilePage() {
             {hsk && (
               <StatCard
                 label={t('profile.charactersMastered')}
-                value={summarizeCharacters(hskCharacterItems, hskWordItems, progress, now).mastered}
-                detail={t('stats.studiedOf', { total: hskCharacterItems.length })}
+                value={summarizeCharacters(hskData().hskCharacterItems, hskData().hskWordItems, progress, now).mastered}
+                detail={t('stats.studiedOf', { total: hskData().hskCharacterItems.length })}
               />
             )}
             <StatCard label={t('profile.wordsMastered')} value={overall.mastered} detail={t('stats.studiedOf', { total: words.length })} />
