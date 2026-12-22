@@ -67,6 +67,29 @@ describe('syncPublishedContent', () => {
     expect((await syncPublishedContent(deps)).map((item) => item.data)).toEqual(['data-a', 'data-c'])
   })
 
+  it('a first visit hears of the index before the courses arrive', async () => {
+    const course = { ...a, contentId: 'c', kind: 'course' as const, slug: 'c', language: 'ko' }
+    const { deps } = setup(async () => [a, course])
+    const events: string[] = []
+    let release = () => {}
+    const loadKind = deps.loadKind
+    const slow = async (which: 'courses' | 'rest') => {
+      if (which === 'courses') await new Promise<void>((resolve) => (release = resolve))
+      return loadKind(which)
+    }
+    const sync = syncPublishedContent({
+      ...deps,
+      loadKind: slow,
+      onIndex: (index) => events.push(`index ${index.map((entry) => entry.language ?? '-').join(',')}`),
+      onCourses: () => events.push('courses'),
+    })
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(events).toEqual(['index -,ko'])
+    release()
+    await sync
+    expect(events).toEqual(['index -,ko', 'courses'])
+  })
+
   it('does not download unchanged entries', async () => {
     const { deps, loaded } = setup(async () => [a, b])
     await syncPublishedContent(deps)

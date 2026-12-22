@@ -9,11 +9,18 @@ describe('fetchPublishedIndex', () => {
     const calls: { url: string; init?: RequestInit }[] = []
     const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
       calls.push({ url: String(input), init })
-      return jsonResponse([{ content_id: 'c1', kind: 'topic_set', slug: 'food', version: 3 }])
+      return jsonResponse([
+        { content_id: 'c1', kind: 'topic_set', slug: 'food', version: 3, language: null },
+        { content_id: 'c2', kind: 'course', slug: 'han', version: 1, language: 'ko' },
+      ])
     }) as typeof fetch
     const entries = await fetchPublishedIndex(config, fetchFn)
-    expect(entries).toEqual([{ contentId: 'c1', kind: 'topic_set', slug: 'food', version: 3 }])
-    expect(calls[0]?.url).toBe('https://x.supabase.co/rest/v1/content_published?select=content_id,kind,slug,version')
+    // A course's language comes along (unset: Chinese), for the language chooser
+    expect(entries).toEqual([
+      { contentId: 'c1', kind: 'topic_set', slug: 'food', version: 3 },
+      { contentId: 'c2', kind: 'course', slug: 'han', version: 1, language: 'ko' },
+    ])
+    expect(calls[0]?.url).toBe('https://x.supabase.co/rest/v1/content_published?select=content_id,kind,slug,version,language:data->>language')
     const headers = new Headers(calls[0]?.init?.headers)
     expect(headers.get('apikey')).toBe('pk_test')
     expect(headers.get('Authorization')).toBe('Bearer pk_test')

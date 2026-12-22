@@ -8,6 +8,8 @@ export interface PublishedContentState {
   cacheRead: boolean
   /** A first visit with only the courses here so far: a lesson would come out without its grammar notes. */
   partial?: true
+  /** A first visit before the courses arrive: the languages they teach, from the index (see the language chooser). */
+  courseLanguages?: readonly string[]
 }
 
 export const ContentContext = createContext<PublishedContentState | null>(null)

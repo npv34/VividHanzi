@@ -4,6 +4,7 @@ import { Loading } from '../components/ui/Loading.tsx'
 import { ModalDialog } from '../components/ui/ModalDialog.tsx'
 import { useToast } from '../components/ui/toastContext.ts'
 import { useAccount } from '../features/account/accountContext.ts'
+import { usePublishedContent } from '../features/content/contentContext.ts'
 import { usePublishedCourses } from '../features/courses/usePublishedCourses.ts'
 import { useCourseProgress } from '../features/courses/courseProgressContext.ts'
 import { useProgress } from '../features/progress/progressContext.ts'
@@ -21,14 +22,17 @@ export function StudyLanguageGate({ children }: { children: ReactNode }) {
   const { code, chosen, offered, set, accountNotice, clearAccountNotice } = useStudyLanguage()
   const { loading, user, syncStatus } = useAccount()
   const { courses, status } = usePublishedCourses({ anyLanguage: true })
+  const { courseLanguages } = usePublishedContent()
   const { progress } = useProgress()
   const { progress: courseProgress } = useCourseProgress()
   const toast = useToast()
 
   // The account may bring a language: neither ask nor decide before its first sync
   const accountPending = loading || (user !== null && loadSyncState()?.userId !== user.id && (syncStatus === 'idle' || syncStatus === 'syncing'))
-  // Cached courses count: a later sync must never take away the page (and the lesson) being used
-  const contentReady = status === 'ready' || courses.length > 0
+  // Cached courses count: a later sync must never take away the page (and the lesson) being used. A newcomer, who
+  // studied nothing, can choose from the languages of the index while the courses are still on their way
+  const fresh = Object.keys(progress.items).length === 0 && Object.keys(progress.writing).length === 0 && Object.keys(courseProgress).length === 0
+  const contentReady = status === 'ready' || courses.length > 0 || (courseLanguages !== undefined && fresh)
   const studied = chosen === null && contentReady && !accountPending ? languageOfProgress(progress, courseProgress, courses) : null
   const choice = offered.length > 1
   useEffect(() => {
