@@ -8,7 +8,7 @@ import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 import { activityInLanguage, progressInLanguage } from '../../languages/practice.ts'
 import type { LanguageCode } from '../../languages/types.ts'
 import { formatPinyin, getMeanings } from '../dictionary/dictionary.ts'
-import { useDictionary } from '../dictionary/dictionaryContext.ts'
+import { useDictionary, useDictionaryStore } from '../dictionary/dictionaryContext.ts'
 import { getStudyItem } from '../dictionary/studyItem.ts'
 import { useProgress } from '../progress/progressContext.ts'
 import type { ProgressData } from '../progress/types.ts'
@@ -39,6 +39,7 @@ export function useWeeklyInsight(): { insight?: WeeklyInsight; pending: boolean 
   const { isOpen } = useCourseLocks()
   const courses = published.filter((c) => isOpen(c.slug))
   const dictionary = useDictionary()
+  const { hasBase } = useDictionaryStore()
   const language = useMeaningLanguage()
   const [saved, setSaved] = useState(loadCachedInsight)
   const [asked, setAsked] = useState(false)
@@ -49,7 +50,8 @@ export function useWeeklyInsight(): { insight?: WeeklyInsight; pending: boolean 
   useEffect(() => {
     latest.current = { progress, courseProgress, courses, dictionary, language, code }
   })
-  const ready = status === 'ready'
+  // Home shows before the HSK data (see AppLayout): the note names the words, so it waits for it
+  const ready = status === 'ready' && hasBase()
   const keep = (next: CachedInsight | undefined) => {
     if (next) saveCachedInsight(next)
     else clearCachedInsight()

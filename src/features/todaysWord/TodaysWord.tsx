@@ -8,6 +8,7 @@ import { toDateKey } from '../../lib/dates.ts'
 import { PinyinText } from '../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../dictionary/components/ToneHanzi.tsx'
 import { getMeanings } from '../dictionary/dictionary.ts'
+import { useDictionary, useDictionaryStore } from '../dictionary/dictionaryContext.ts'
 import { hsk } from '../dictionary/hskData.ts'
 import { useMeaningLanguage } from '../settings/settingsContext.ts'
 import { SpeakButton } from '../speech/SpeakButton.tsx'
@@ -25,7 +26,10 @@ export function TodaysWord({ now }: { now: Date }) {
   const titleId = useId()
   const canSpeak = useCanSpeak()
 
-  const contentReady = usePublishedContent().status === 'ready'
+  // After the courses and the HSK data, which Home does not wait for (see AppLayout)
+  const { hasBase } = useDictionaryStore()
+  useDictionary()
+  const contentReady = usePublishedContent().status === 'ready' && hasBase()
 
   useEffect(() => {
     // After the courses: on a slow network this list would hold them back
