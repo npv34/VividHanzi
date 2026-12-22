@@ -9,6 +9,8 @@ import { createEmptyProgress, recordAnswer } from '../progress/progress.ts'
 import { saveCourseProgress } from '../courses/progress.ts'
 import { saveProgress } from '../progress/storage.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
+import { getLanguagePack } from '../../languages/index.ts'
+import { LanguagePackContext } from '../../languages/LanguagePackContext.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
 import { InsightCard } from './InsightCard.tsx'
 import { toDateKey } from '../../lib/dates.ts'
@@ -48,7 +50,7 @@ vi.mock('../courses/usePublishedCourses.ts', () => ({
 vi.mock('../classes/classesApi.ts', () => ({ myClasses: vi.fn(() => Promise.resolve([])) }))
 
 const noop = () => Promise.resolve()
-function renderCard(signedIn = true, answered = 10, loading = false) {
+function renderCard(signedIn = true, answered = 10, loading = false, code: 'zh' | 'ko' = 'zh') {
   const storage = memoryStorage()
   saveCourseProgress({ hsk1: { lessons: {} } }, storage)
   let progress = createEmptyProgress()
@@ -56,9 +58,11 @@ function renderCard(signedIn = true, answered = 10, loading = false) {
   saveProgress(progress, storage)
   renderWithProviders(
     <AccountContext value={{ enabled: true, loading, user: signedIn ? { id: 'u', email: null } : null, syncStatus: 'idle', signInWithGoogle: noop, sendEmailLink: noop, signOut: noop }}>
-      <MyClassesProvider>
-        <InsightCard />
-      </MyClassesProvider>
+      <LanguagePackContext value={getLanguagePack(code)}>
+        <MyClassesProvider>
+          <InsightCard />
+        </MyClassesProvider>
+      </LanguagePackContext>
     </AccountContext>,
     { storage },
   )
@@ -167,7 +171,7 @@ describe('InsightCard', () => {
 
     expect(await screen.findByText('Fresh note')).toBeInTheDocument()
     expect(invoke).toHaveBeenCalledTimes(1)
-    expect(invoke).toHaveBeenCalledWith('learner-insight', { body: expect.objectContaining({ language: 'en', answers: 10, actions: ['quick_review'] }) })
+    expect(invoke).toHaveBeenCalledWith('learner-insight', { body: expect.objectContaining({ language: 'en', studied: 'zh', answers: 10, actions: ['quick_review'] }) })
   })
 
   it('with fewer than 10 answers only peeks, and shows a stored row', async () => {
@@ -176,7 +180,7 @@ describe('InsightCard', () => {
 
     expect(await screen.findByText('Saved note')).toBeInTheDocument()
     expect(invoke).toHaveBeenCalledTimes(1)
-    expect(invoke).toHaveBeenCalledWith('learner-insight', { body: { peek: true } })
+    expect(invoke).toHaveBeenCalledWith('learner-insight', { body: { peek: true, studied: 'zh' } })
   })
 
   it('renders nothing when a peek finds no row', async () => {
@@ -199,7 +203,15 @@ describe('InsightCard', () => {
     invoke.mockClear()
     renderCard()
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
-    expect(invoke).toHaveBeenCalledWith('learner-insight', { body: { peek: true } })
+    expect(invoke).toHaveBeenCalledWith('learner-insight', { body: { peek: true, studied: 'zh' } })
+  })
+
+  it('asks for the note of the language being studied, and does not show the other one', async () => {
+    localStorage.setItem('hanzivocab.insight', JSON.stringify({ userId: 'u', week: weekOf(new Date()), text: 'Chinese note', actions: [] }))
+    invoke.mockResolvedValue({ data: { none: true }, error: null })
+    renderCard(true, 9, false, 'ko')
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('learner-insight', { body: { peek: true, studied: 'ko' } }))
+    expect(screen.queryByText('Chinese note')).not.toBeInTheDocument()
   })
 
   it('sends the summary again the next day', async () => {

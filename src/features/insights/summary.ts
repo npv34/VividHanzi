@@ -1,3 +1,4 @@
+import type { LanguageCode } from '../../languages/types.ts'
 import type { ContentLanguage } from '../content/types.ts'
 import type { CourseContent } from '../content/course.ts'
 import { pickLocalized } from '../content/localized.ts'
@@ -17,6 +18,7 @@ export type ActionCode = (typeof ACTION_CODES)[number]
 
 export type InsightSummary = {
   language: ContentLanguage
+  studied: LanguageCode
   daysActive: number
   answers: number
   skills: { skill: 'meaning' | 'pinyin' | 'tones'; accuracy: number; answers: number }[]
@@ -44,6 +46,8 @@ export function buildInsightSummary(input: {
   courses: PublishedCourse[]
   describe: (id: StudyItemId) => { hanzi: string; pinyin: string; meaning: string } | undefined
   language: ContentLanguage
+  /** The language being studied: `progress` and `courses` must be of it only. */
+  studied?: LanguageCode
   now: Date
 }): InsightSummary | null {
   const { progress, language } = input
@@ -78,5 +82,5 @@ export function buildInsightSummary(input: {
   ]
   if (actions.length === 0) return null
 
-  return { language, daysActive: week.filter((d) => d.answers > 0).length, answers, skills, weakWords, writingMistakes, ...(course && { course }), actions }
+  return { language, studied: input.studied ?? 'zh', daysActive: week.filter((d) => d.answers > 0).length, answers, skills, weakWords, writingMistakes, ...(course && { course }), actions }
 }

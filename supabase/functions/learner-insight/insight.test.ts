@@ -3,6 +3,7 @@ import { MAX_WEEKLY_ATTEMPTS, buildInsightRequest, isOverWeeklyLimit, isPeekRequ
 
 const example = {
   language: 'vi',
+  studied: 'zh',
   daysActive: 4,
   answers: 86,
   skills: [{ skill: 'tones', accuracy: 0.55, answers: 40 }],
@@ -19,6 +20,19 @@ const summaryOf = (body: unknown): InsightSummary => {
 }
 
 describe('parseInsightSummary', () => {
+  it('reads the language studied: Chinese when an older app does not send it, and nothing else', () => {
+    const { studied: _studied, ...older } = example
+    expect(summaryOf(older).studied).toBe('zh')
+    expect(summaryOf({ ...example, studied: 'ko' }).studied).toBe('ko')
+    expect(parseInsightSummary({ ...example, studied: 'ja' }).ok).toBe(false)
+  })
+  it('writes the note about that language only', () => {
+    const korean = buildInsightRequest(summaryOf({ ...example, studied: 'ko' }), 'm', { jsonMode: true })
+    expect(korean.messages[0]!.content).toContain('giáo viên tiếng Hàn')
+    expect(korean.messages[0]!.content).not.toContain('tiếng Trung')
+    expect(korean.messages[1]!.content).not.toContain('studied')
+    expect(buildInsightRequest(summaryOf({ ...example, language: 'en' }), 'm', { jsonMode: true }).messages[0]!.content).toContain('Chinese teacher')
+  })
   it("accepts the spec's example", () => {
     expect(summaryOf(example)).toEqual(example)
   })
@@ -128,11 +142,11 @@ describe('isOverWeeklyLimit', () => {
   })
 
 describe('learners of Korean', () => {
-  it('writes as a language teacher who may meet Korean words, telling languages apart', () => {
+  it('writes as a teacher of Korean, about Korean only', () => {
     for (const language of ['vi', 'en'] as const) {
-      const system = buildInsightRequest({ ...summaryOf(example), language }, 'm', { jsonMode: true }).messages[0]!.content
-      expect(system).toMatch(language === 'vi' ? /tiếng Hàn/ : /Korean/)
-      expect(system).toMatch(language === 'vi' ? /nói riêng từng ngôn ngữ/ : /each language apart/)
+      const system = buildInsightRequest({ ...summaryOf(example), language, studied: 'ko' }, 'm', { jsonMode: true }).messages[0]!.content
+      expect(system).toMatch(language === 'vi' ? /giáo viên tiếng Hàn/ : /Korean teacher/)
+      expect(system).toMatch(language === 'vi' ? /không nói tới ngôn ngữ khác/ : /do not speak of another language/)
     }
   })
 })

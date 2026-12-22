@@ -105,7 +105,7 @@ describe('LectureStep', () => {
   it('shows the talk and each example with its pinyin and meaning, and goes on with Continue', async () => {
     const onContinue = vi.fn()
     show({}, undefined, onContinue)
-    expect(screen.getByText('AI teacher')).toBeInTheDocument()
+    expect(screen.getByText('Teacher')).toBeInTheDocument()
     expect(screen.getByText('Thanh 3 đi xuống rồi lên.')).toBeInTheDocument()
     const [horse, hello] = within(screen.getByRole('list', { name: 'Examples' })).getAllByRole('listitem')
     for (const text of ['马', 'mǎ', 'horse']) expect(within(horse!).getByText(text)).toBeInTheDocument()

@@ -4,6 +4,9 @@ import { t } from '../../../i18n/index.ts'
 import { EntryLabel } from '../../dictionary/components/EntryLabel.tsx'
 import { formatPinyin } from '../../dictionary/dictionary.ts'
 import { getStudyItemId } from '../../dictionary/studyItem.ts'
+import { useDictionaryStore } from '../../dictionary/dictionaryContext.ts'
+import { SearchAllButton } from '../../dictionary/components/DictionarySearch.tsx'
+import { useWholeDictionary } from '../../dictionary/useWholeDictionary.ts'
 import { useDictionarySearch } from '../../dictionary/useDictionarySearch.ts'
 import type { StudySet } from '../../studySets/types.ts'
 import { useCustomSets } from '../customSetsContext.ts'
@@ -13,14 +16,15 @@ const RESULT_LIMIT = 20
 
 /**
  * Search box to add items to a custom set. It uses the same search as the
- * dictionary, over the whole dictionary (HSK 1-4 and the rest of CC-CEDICT),
+ * dictionary: HSK 1-4, and the rest of CC-CEDICT once asked for (see useWholeDictionary),
  * and adds the item's id: never a copy.
  */
 export function AddVocabulary({ set }: { set: StudySet }) {
   const { addItem } = useCustomSets()
   const [query, setQuery] = useState('')
   const inputId = useId()
-  const { results, status, dictionary } = useDictionarySearch(query, { limit: RESULT_LIMIT })
+  const [whole, askForWhole] = useWholeDictionary(useDictionaryStore().isComplete())
+  const { results, status, dictionary } = useDictionarySearch(query, { limit: RESULT_LIMIT, whole })
 
   return (
     <section aria-labelledby={`${inputId}-title`} className="flex flex-col gap-3">
@@ -41,7 +45,8 @@ export function AddVocabulary({ set }: { set: StudySet }) {
         className="w-full rounded-xl border border-line bg-surface px-4 py-2.5"
       />
       {status === 'too-short' && <p className="text-sm text-ink-muted">{t('dictionary.queryTooShort')}</p>}
-      {status !== 'idle' && dictionary !== 'complete' && (
+      {status === 'ready' && dictionary === 'hsk' && <SearchAllButton onClick={askForWhole} />}
+      {status !== 'idle' && (dictionary === 'loading' || dictionary === 'error') && (
         <p className="text-sm text-ink-muted" role="status">
           {t(dictionary === 'loading' ? 'dictionary.loadingFull' : 'dictionary.fullUnavailable')}
         </p>

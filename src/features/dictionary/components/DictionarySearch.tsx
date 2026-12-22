@@ -1,9 +1,9 @@
-import { useEffect, useId, useMemo, useState, type Ref } from 'react'
+import { useId, useMemo, useState, type Ref } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { t } from '../../../i18n/index.ts'
-import { readJson, writeJson } from '../../../lib/storage.ts'
 import { useDictionaryStore } from '../dictionaryContext.ts'
 import { useDictionarySearch } from '../useDictionarySearch.ts'
+import { useWholeDictionary } from '../useWholeDictionary.ts'
 import { getStudyItemId, type StudyItem } from '../studyItem.ts'
 import type { HskLevel } from '../types.ts'
 import { browseItems } from '../search.ts'
@@ -13,8 +13,17 @@ import { EntryLink, type EntryOpener } from './EntryLink.tsx'
 /** Results shown at once; the rest, with "Show more". */
 const PAGE_SIZE = 50
 
-/** Set once the full dictionary has been downloaded here: it is stored, so from then on every search can use it. */
-const FULL_DICTIONARY_KEY = 'hanzivocab.fullDictionary'
+/** The button that asks for the whole dictionary, while only HSK 1-4 has been searched. */
+export function SearchAllButton({ onClick }: { onClick: () => void }) {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Button variant="secondary" onClick={onClick}>
+        {t('dictionary.searchAll')}
+      </Button>
+      <p className="text-sm text-ink-muted">{t('dictionary.searchAllHint')}</p>
+    </div>
+  )
+}
 
 type DictionarySearchProps = {
   /** Only characters or only words; without it, both. */
@@ -46,12 +55,8 @@ export function DictionarySearch({
   const inputId = useId()
   const hasQuery = query.trim() !== ''
   const { baseItems } = useDictionaryStore()
-  const [whole, setWhole] = useState(() => readJson(FULL_DICTIONARY_KEY) === true)
+  const [whole, askForWhole] = useWholeDictionary(useDictionaryStore().isComplete())
   const search = useDictionarySearch(query, { kind, level, whole })
-  const downloaded = whole && search.dictionary === 'complete'
-  useEffect(() => {
-    if (downloaded) writeJson(FULL_DICTIONARY_KEY, true)
-  }, [downloaded])
   const allItems = useMemo(
     () => (listAllWhenEmpty ? browseItems(baseItems, { kind, level }) : []),
     [baseItems, kind, level, listAllWhenEmpty],
@@ -101,12 +106,7 @@ export function DictionarySearch({
       )}
       {!hasQuery && !listAllWhenEmpty && <p className="text-sm text-ink-muted">{t('dictionary.typeToSearch')}</p>}
       {level === undefined && search.dictionary === 'hsk' && search.status !== 'idle' && search.status !== 'too-short' && (
-        <div className="flex flex-col items-start gap-1">
-          <Button variant="secondary" onClick={() => setWhole(true)}>
-            {t('dictionary.searchAll')}
-          </Button>
-          <p className="text-sm text-ink-muted">{t('dictionary.searchAllHint')}</p>
-        </div>
+        <SearchAllButton onClick={askForWhole} />
       )}
       {hasQuery && level === undefined && (search.dictionary === 'loading' || search.dictionary === 'error') && (
         <p className="text-sm text-ink-muted" role="status">

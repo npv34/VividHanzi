@@ -73,6 +73,8 @@ describe('Custom sets', () => {
     await createSet(user, 'Zoo')
 
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'penguin')
+    // Not in HSK 1-4: only once the whole dictionary is asked for
+    await user.click(await screen.findByRole('button', { name: 'Search the whole dictionary' }))
     await user.click(await screen.findByRole('button', { name: 'Add 企鹅 (qǐ é) to this set' }))
 
     await waitFor(() => expect(loadCustomSets(storage)[0]?.itemIds).toEqual(['word:企鹅']))
