@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { Outlet } from 'react-router'
+import { Outlet, useMatch } from 'react-router'
 import { Loading } from '../../components/ui/Loading.tsx'
 import { UpdateBanner } from '../../features/install/components/UpdateBanner.tsx'
 import { InstallBanner } from '../../features/install/components/InstallBanner.tsx'
@@ -9,6 +9,14 @@ import { MainNavigation } from './MainNavigation.tsx'
 
 /** Layout shared by every page: navigation + content of the current route. */
 export function AppLayout() {
+  // Home shows without the HSK data (its cards that need it wait on their own); the other pages wait for it
+  const home = useMatch('/') !== null
+  // The pages load on their own (see AppRoutes)
+  const page = (
+    <Suspense fallback={<Loading label={t('courses.loading')} shape="list" />}>
+      <Outlet />
+    </Suspense>
+  )
   return (
     <div className="min-h-dvh md:flex">
       {/* First focusable element: lets keyboard users skip the navigation */}
@@ -28,12 +36,7 @@ export function AppLayout() {
         className="flex-1 px-4 pt-4 pb-[calc(var(--mobile-nav-height)+2.5rem)] outline-none sm:px-6 sm:pt-6 md:px-10 md:py-10"
       >
         <div className="mx-auto max-w-5xl">
-          <HskGate>
-            {/* The pages load on their own (see AppRoutes) */}
-            <Suspense fallback={<Loading label={t('courses.loading')} shape="list" />}>
-              <Outlet />
-            </Suspense>
-          </HskGate>
+          {home ? page : <HskGate>{page}</HskGate>}
         </div>
       </main>
 
