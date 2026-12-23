@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useTrack } from '../features/analytics/useTrack.ts'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../components/ui/Button.tsx'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
@@ -143,6 +144,14 @@ export function PracticePage() {
   const studySets = useStudySets()
   const { status: contentStatus } = usePublishedContent()
   const setId = searchParams.get('set')
+  // Anonymous count of the sessions opened, by kind (see analytics/events.ts)
+  const kind = searchParams.get('focus') ?? searchParams.get('type') ?? (setId === null ? null : 'set')
+  const track = useTrack()
+  useEffect(() => {
+    if (kind) track({ event: 'practice_open', detail: kind.slice(0, 40) })
+    // track changes with the language and the setting: not a new session
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind])
   if (searchParams.get('focus') === 'difficult') return <DifficultPractice />
   if (searchParams.get('focus') === 'review') return <QuickReviewPractice from="review" />
   if (searchParams.get('focus') === 'mistakes') return <QuickReviewPractice from="mistakes" />

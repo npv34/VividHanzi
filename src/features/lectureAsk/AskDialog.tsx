@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '../../components/ui/Button.tsx'
+import { TeacherIcon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
 
 /** Within this many pixels of the end, the learner is reading the newest message. */
@@ -82,8 +83,8 @@ export function AskDialog({ opener, subtitle, onClose, children, footer }: AskDi
     <div ref={root} role="dialog" aria-modal="true" aria-label={t('lesson.ask.button')} tabIndex={-1} className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-paper outline-none">
       <header className="shrink-0 border-b border-line bg-surface px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-2xl">
-            👩‍🏫
+          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-strong">
+            <TeacherIcon className="size-6" />
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="font-semibold">{t('lesson.ask.teacher')}</h2>

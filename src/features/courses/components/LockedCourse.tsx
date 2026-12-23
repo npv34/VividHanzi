@@ -2,6 +2,7 @@ import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { t } from '../../../i18n/index.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import type { CourseContent } from '../../content/course.ts'
+import { LockIcon } from '../../../components/ui/icons.tsx'
 import { useSettings } from '../../settings/settingsContext.ts'
 
 /** Why a course is locked, and the way to the course that opens it. */
@@ -10,7 +11,7 @@ export function LockedCourse({ first }: { first: { slug: string; course: CourseC
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="text-ink-muted">
-        <span aria-hidden="true">🔒 </span>
+        <LockIcon />{' '}
         {t('courses.lockedBy', { name })}
       </p>
       {/* relative: above the link stretched over a course card */}

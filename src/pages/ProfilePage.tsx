@@ -3,7 +3,7 @@ import { AccountCard } from '../features/account/components/AccountCard.tsx'
 import { ClassesCard } from '../features/classes/components/ClassesCard.tsx'
 import { useAccount } from '../features/account/accountContext.ts'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
-import { Card } from '../components/ui/Card.tsx'
+import { Card, CardGroup } from '../components/ui/Card.tsx'
 import { StatCard } from '../components/ui/StatCard.tsx'
 import { hsk as hskData } from '../features/dictionary/hskData.ts'
 import { getRecentlyStudied } from '../features/myStudies/myStudies.ts'
@@ -77,17 +77,17 @@ export function ProfilePage() {
           )}
         </section>
 
-        <StudyLanguageCard />
+        {/* About the learner rather than their study: one group, below the numbers */}
+        <CardGroup>
+          <StudyLanguageCard />
+          <AccountCard />
+          <ClassesCard />
+          {/* HSK levels and sets are Chinese */}
+          {hsk && <HskLevelCard />}
+        </CardGroup>
 
-        <AccountCard />
-
-        <ClassesCard />
-
-        {/* HSK levels and sets are Chinese */}
         {hsk && (
           <>
-            <HskLevelCard />
-
             <Card>
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-lg font-semibold">{t('profile.studying')}</h2>

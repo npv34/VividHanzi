@@ -146,6 +146,10 @@ export function DataSettings() {
         <ExportData />
       </section>
       <section className="border-t border-line pt-6">
+        <h2 className="mb-3 text-lg font-semibold">{t('settings.usageTitle')}</h2>
+        <ShareUsageSetting />
+      </section>
+      <section className="border-t border-line pt-6">
         <h2 className="mb-3 text-lg font-semibold">{t('settings.reset')}</h2>
         <ResetProgress />
       </section>
@@ -296,6 +300,19 @@ function ToggleSetting({ setting, label, hint }: ToggleSettingProps) {
   )
 }
 
+/** Anonymous usage counts, on unless turned off (see analytics/events.ts). */
+function ShareUsageSetting() {
+  const { settings, updateSettings } = useSettings()
+  return (
+    <CheckboxRow
+      checked={settings.shareUsage !== false}
+      onChange={(checked) => updateSettings({ shareUsage: checked ? undefined : false })}
+      label={t('settings.shareUsage')}
+      hint={t('settings.shareUsageHint')}
+    />
+  )
+}
+
 /** Resetting progress asks for confirmation in two steps, because it cannot be undone. */
 function ResetProgress() {
   const { resetProgress } = useProgress()
@@ -346,6 +363,7 @@ function UiLanguageSetting() {
   return (
     <fieldset>
       <legend className="mb-2 text-ink-muted">{t('settings.uiLanguage')}</legend>
+      <p className="mb-2 text-sm text-ink-muted">{t('settings.uiLanguageHint')}</p>
       <div className="flex flex-wrap gap-2">
         {LANGUAGE_OPTIONS.map(({ value, label }) => (
           <label key={value} className={SEGMENTED_OPTION_CLASSES}>

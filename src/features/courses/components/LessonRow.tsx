@@ -1,13 +1,15 @@
 import { Link } from 'react-router'
+import type { ReactNode } from 'react'
+import { LockIcon } from '../../../components/ui/icons.tsx'
 import { t, type MessageKey } from '../../../i18n/index.ts'
 
 export type LessonRowStatus = 'done' | 'current' | 'todo' | 'locked'
 
-const GLYPH: Record<LessonRowStatus, { mark: string; className: string }> = {
+const GLYPH: Record<LessonRowStatus, { mark: ReactNode; className: string }> = {
   done: { mark: '✓', className: 'bg-success text-on-accent' },
   current: { mark: '▶', className: 'bg-accent text-on-accent' },
   todo: { mark: '', className: 'border-2 border-line' },
-  locked: { mark: '🔒', className: 'bg-line text-ink-muted' },
+  locked: { mark: <LockIcon className="size-4" />, className: 'bg-line text-ink-muted' },
 }
 const WORD: Record<LessonRowStatus, MessageKey> = {
   done: 'courses.done',

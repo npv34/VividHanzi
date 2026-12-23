@@ -3,6 +3,7 @@ import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { Loading } from '../../components/ui/Loading.tsx'
 import { Card } from '../../components/ui/Card.tsx'
 import { PageHeader } from '../../components/ui/PageHeader.tsx'
+import { ContentLanguageNote } from '../../features/courses/components/ContentLanguageNote.tsx'
 import { useClassCourses } from '../../features/classes/useClassCourses.ts'
 import { courseLanguage, type CourseContent } from '../../features/content/course.ts'
 import { getLanguagePack } from '../../languages/index.ts'
@@ -42,6 +43,7 @@ export function CoursesPage() {
   return (
     <>
       <PageHeader title={t('nav.courses')} description={t('courses.description')} />
+      {courses[0] && <ContentLanguageNote text={courses[0].course.title} className="-mt-2 mb-4" />}
       <div className="flex flex-col gap-4 sm:gap-6">
         {courses.length === 0 && (status === 'ready' ? <p className="text-ink-muted">{t('courses.empty')}</p> : <Loading label={t('courses.loading')} shape="courses" />)}
         {active && <ActiveCourseCard slug={active.slug} course={active.course} classNames={classNamesOf(active.slug)} />}

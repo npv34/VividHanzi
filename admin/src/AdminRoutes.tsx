@@ -19,6 +19,7 @@ import { ToastProvider } from './components/Toast.tsx'
 import { text } from './text.ts'
 import { UserDetailPage } from './users/UserDetailPage.tsx'
 import { UsersPage } from './users/UsersPage.tsx'
+import { LearnerStatsPage } from './usage/LearnerStatsPage.tsx'
 
 /**
  * The admin app's screens. Nothing but sign-in is shown until the user is
@@ -67,6 +68,7 @@ export function AdminRoutes() {
                 }
               />
               <Route path="classes" element={<ClassesPage />} />
+              <Route path="learner-stats" element={<LearnerStatsPage />} />
               <Route path="classes/:classId" element={<ClassDetailPage />} />
               <Route
                 path="users"
