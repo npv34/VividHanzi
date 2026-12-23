@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { courseLanguage } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
+import { useTrack } from '../../features/analytics/useTrack.ts'
 import { useClassCourses } from '../../features/classes/useClassCourses.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { continueLesson, courseLessons, findGroup, nextPart, withLegacyParts } from '../../features/courses/path.ts'
@@ -36,6 +37,17 @@ function LessonPartPage({ loading }: { loading: ReactNode }) {
   const { isOpen } = useCourseLocks()
   const course = courses.find((c) => c.slug === courseSlug)?.course
   const lesson = course && courseLessons(course).find((l) => l.id === lessonId)
+  // Anonymous counts: opened, finished, or left before the end (see analytics/events.ts)
+  const track = useTrack()
+  const finished = useRef(false)
+  const found = lesson !== undefined
+  useEffect(() => {
+    if (!found) return
+    finished.current = false
+    track({ event: 'lesson_open', course: courseSlug, lesson: lessonId })
+    // track changes with the language and the setting: not a new opening
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [found, courseSlug, lessonId])
   if (!lesson) {
     if (status !== 'ready') return loading
     // An old numbered part (l1~2) still opens its lesson
@@ -54,7 +66,14 @@ function LessonPartPage({ loading }: { loading: ReactNode }) {
       lesson={lesson}
       courseSlug={courseSlug}
       persist
-      onExit={() => navigate(lessonPage)}
+      onExit={() => {
+        if (!finished.current) track({ event: 'lesson_exit', course: courseSlug, lesson: lesson.id })
+        navigate(lessonPage)
+      }}
+      onFinished={(score) => {
+        finished.current = true
+        track({ event: 'lesson_finish', course: courseSlug, lesson: lesson.id, score })
+      }}
       onNext={afterIntro ? () => navigate(`/courses/${afterIntro.slug}`) : nextId === undefined ? undefined : () => navigate(`/courses/${courseSlug}/lessons/${nextId}`)}
       nextLabel={afterIntro ? t('today.enterCourse', { name: pickLocalized(afterIntro.course.title, meaningLanguage) }) : undefined}
     />

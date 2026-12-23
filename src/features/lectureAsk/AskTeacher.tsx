@@ -9,6 +9,7 @@ import { stopSpeaking } from '../speech/speech.ts'
 import { AskDialog } from './AskDialog.tsx'
 import { askLecture, blockText, type AskFailure, type Exchange } from './lectureAsk.ts'
 import { useLectureAsk } from './lectureAskContext.ts'
+import { ChatIcon } from '../../components/ui/icons.tsx'
 import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 
 const HISTORY = 2
@@ -103,7 +104,7 @@ function Panel({ block }: { block: LectureBlock }) {
       <Button ref={toggler} variant="secondary" className="min-h-11 w-full" aria-haspopup="dialog" disabled={unavailable && !open} onClick={show}>
         {unavailable && !open ? t('lesson.ask.offline') : (
           <>
-            <span aria-hidden="true">💬 </span>
+            <ChatIcon />{' '}
             {t('lesson.ask.button')}
           </>
         )}

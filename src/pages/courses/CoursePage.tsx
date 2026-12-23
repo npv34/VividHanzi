@@ -1,3 +1,5 @@
+import { ContentLanguageNote } from '../../features/courses/components/ContentLanguageNote.tsx'
+import { LockIcon } from '../../components/ui/icons.tsx'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
@@ -27,12 +29,6 @@ const CheckIcon = () => (
     <path d="m5 12 5 5 9-10" />
   </svg>
 )
-const LockIcon = () => (
-  <svg {...icon} strokeWidth={2.5} className="size-6">
-    <rect x="5" y="11" width="14" height="9" rx="2" />
-    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-  </svg>
-)
 
 function CourseView({ slug, course }: { slug: string; course: Parameters<typeof courseLessons>[0] }) {
   const { progress } = useCourseProgress()
@@ -55,6 +51,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
           <div>
             <title>{`${pickLocalized(course.title, language)} · ${t('app.name')}`}</title>
             <h1 className="text-2xl font-semibold">{pickLocalized(course.title, language)}</h1>
+            <ContentLanguageNote text={course.title} />
             <p className="text-sm text-ink-muted">
               {course.level === null
                 ? t('courses.summaryNoLevel', { lessons: total, chapters: course.chapters.length })
@@ -123,7 +120,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                   const label = isCurrent ? [...first.title.vi].find((ch) => /\p{Script=Han}/u.test(ch)) : undefined
                   const required = requiredParts(group)
                   const inner =
-                    status === 'done' ? <CheckIcon /> : status === 'locked' ? <LockIcon /> : <span className="text-2xl font-bold">{label ?? before + groups.indexOf(group) + 1}</span>
+                    status === 'done' ? <CheckIcon /> : status === 'locked' ? <LockIcon className="size-6" /> : <span className="text-2xl font-bold">{label ?? before + groups.indexOf(group) + 1}</span>
                   return (
                     <li key={group.id} className="flex w-full max-w-sm flex-col items-center gap-2">
                       {isCurrent && next && (

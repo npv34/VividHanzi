@@ -72,6 +72,8 @@ export interface Settings {
   uiLanguage: UiLocale
   /** The language being studied; unset until the learner chooses (see StudyLanguageGate). */
   studyLanguage?: LanguageCode
+  /** `false`: no anonymous usage counts are sent (see analytics/events.ts); unset is on. */
+  shareUsage?: false
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -125,6 +127,7 @@ export function loadSettings(storage?: KeyValueStorage, languages: readonly stri
     // Same browser-language default as the meaning language
     uiLanguage: saved.uiLanguage === 'vi' || saved.uiLanguage === 'en' ? saved.uiLanguage : meaningLanguage,
     ...(isLanguageCode(saved.studyLanguage) && { studyLanguage: saved.studyLanguage }),
+    ...(saved.shareUsage === false && { shareUsage: false as const }),
   }
 }
 

@@ -19,6 +19,7 @@ import { lectureSegments, type LectureSegment } from '../lectureSegments.ts'
 import { PronunciationPractice } from './PronunciationPractice.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { useNarration } from './useNarration.ts'
+import { TeacherIcon } from '../../../components/ui/icons.tsx'
 import { useOwnVoice } from './useOwnVoice.tsx'
 
 // The syllables said: a Han character or a Hangul block
@@ -64,7 +65,7 @@ export function LectureStep({ block, onContinue }: { block: SayBlock; onContinue
     <Card className="flex flex-col gap-4">
       <div className="flex min-h-11 items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">
-          <span aria-hidden="true">👩‍🏫 </span>
+          <TeacherIcon />{' '}
           {t('lesson.lecture.teacher')}
         </h2>
         {canRead && (
