@@ -138,3 +138,12 @@ describe('Listening', () => {
     expect(await screen.findByText(/Nothing to listen to yet/)).toBeInTheDocument()
   })
 })
+
+describe('Today’s session', () => {
+  it('opens with what is due, as long as the daily goal allows', async () => {
+    open('/study/practice?focus=daily')
+    expect(await screen.findByRole('heading', { name: 'Today’s session' })).toBeInTheDocument()
+    // One word learned: the review has it, nothing is left to hear about
+    expect(await screen.findByText('Card 1 of 1')).toBeInTheDocument()
+  })
+})

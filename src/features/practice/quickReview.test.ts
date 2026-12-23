@@ -139,3 +139,19 @@ describe('reviewCandidates', () => {
     expect(candidates).toEqual([...words('q', 10), ...words('due', 10), ...words('later', 10)])
   })
 })
+
+describe('selectQuickReview, its size', () => {
+  const many = Array.from({ length: 40 }, (_, i) => `word:w${i}` as StudyItemId)
+  const progress = many.reduce((p, id, i) => withReview(p, id, daysAgo(i % 2 === 0 ? 1 : -1)), learned(...many))
+
+  it('picks as many as asked (the daily session), due words first', () => {
+    for (const size of [8, 18, 28]) {
+      const words = select(progress, now, { ...anything, size }).words
+      expect(words).toHaveLength(size)
+      expect(new Set(words).size).toBe(size)
+    }
+    // The due ones (every other word) before the rest
+    const first = select(progress, now, { ...anything, size: 8 }).words
+    expect(first.every((id) => Number(id.slice(6)) % 2 === 0)).toBe(true)
+  })
+})

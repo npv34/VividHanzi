@@ -32,6 +32,7 @@ export const text = {
     day: 'Ngày',
     devices: 'Số máy dùng app',
     practiceKinds: {
+      daily: 'Buổi học hôm nay',
       review: 'Ôn nhanh',
       mistakes: 'Sổ lỗi',
       listening: 'Luyện nghe',

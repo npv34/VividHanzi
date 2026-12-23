@@ -135,7 +135,7 @@ describe('CourseToday', () => {
       open(storage, true, introFetch())
       expect(await screen.findByRole('heading', { name: 'Khoá 1' })).toBeInTheDocument()
       expect(await screen.findByRole('link', { name: 'Go to Khoá 1' })).toHaveAttribute('href', '/courses/hsk1')
-      expect(screen.getByRole('link', { name: 'Start review' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Start a 10-minute session' })).toBeInTheDocument()
       expect(screen.queryByText("You've finished this course.")).not.toBeInTheDocument()
     })
 
@@ -161,13 +161,13 @@ describe('CourseToday', () => {
     saveCourseProgress({ hsk1: done(id) }, storage)
     open(storage, true)
     // The review shows while courses load too, then is drawn again once they are in
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Start review' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Start a 10-minute session' })).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: /^Continue/ })).not.toBeInTheDocument()
   })
 
   it('links to the review when words are due', async () => {
     open(memoryStorage(), true)
-    expect(await screen.findByRole('link', { name: 'Start review' })).toHaveAttribute('href', '/study/practice?focus=review')
+    expect(await screen.findByRole('link', { name: 'Start a 10-minute session' })).toHaveAttribute('href', '/study/practice?focus=daily')
   })
 
   describe('the book of mistakes', () => {
@@ -181,7 +181,7 @@ describe('CourseToday', () => {
 
     it('offers the review for a question to ask again, with no word learned', async () => {
       open(withBook(['Hỏi']))
-      expect(await screen.findByRole('link', { name: 'Start review' })).toHaveAttribute('href', '/study/practice?focus=review')
+      expect(await screen.findByRole('link', { name: 'Start a 10-minute session' })).toHaveAttribute('href', '/study/practice?focus=daily')
       expect(screen.queryByText(/^Today's focus/)).not.toBeInTheDocument()
     })
 
@@ -192,7 +192,7 @@ describe('CourseToday', () => {
     ])('offers nothing when the question %s', async (_, storage) => {
       open(storage)
       await screen.findByText('courses loaded')
-      expect(screen.queryByRole('link', { name: 'Start review' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Start a 10-minute session' })).not.toBeInTheDocument()
       expect(screen.queryByText(/^Today's focus/)).not.toBeInTheDocument()
     })
 
@@ -225,7 +225,7 @@ describe('CourseToday', () => {
     it('has no link when there are none', async () => {
       open(memoryStorage(), true)
       await screen.findByText('courses loaded')
-      expect(screen.getByRole('link', { name: 'Start review' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Start a 10-minute session' })).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: /Written wrong/ })).not.toBeInTheDocument()
     })
 

@@ -154,6 +154,7 @@ export function PracticePage() {
   }, [kind])
   if (searchParams.get('focus') === 'difficult') return <DifficultPractice />
   if (searchParams.get('focus') === 'review') return <QuickReviewPractice from="review" />
+  if (searchParams.get('focus') === 'daily') return <QuickReviewPractice from="daily" />
   if (searchParams.get('focus') === 'mistakes') return <QuickReviewPractice from="mistakes" />
   if (searchParams.get('focus') === 'listening') return <QuickReviewPractice from="listening" />
   if (searchParams.get('focus') === 'speaking') return <SpeakingPractice />
@@ -354,14 +355,17 @@ function DifficultPractice() {
   )
 }
 
-type ReviewSource = 'review' | 'mistakes' | 'listening'
+type ReviewSource = 'review' | 'mistakes' | 'listening' | 'daily'
 const REVIEW_TEXTS = {
   review: { title: 'practice.reviewTitle', description: 'practice.reviewDescription', empty: 'practice.reviewEmpty' },
+  daily: { title: 'daily.title', description: 'daily.description', empty: 'practice.reviewEmpty' },
   mistakes: { title: 'mistakes.title', description: 'mistakes.description', empty: 'mistakes.doneToday' },
   listening: { title: 'listening.title', description: 'listening.description', empty: 'listening.empty' },
 } as const satisfies Record<ReviewSource, Record<string, MessageKey>>
 /** Sentences in a listening session; the rest are words. */
 const LISTENING_SENTENCES = 5
+/** Questions by ear in the daily session: the skill learners find hardest. */
+const DAILY_EAR_QUESTIONS = 2
 /** Sentences in a speaking session. */
 const SPEAKING_SENTENCES = 8
 
@@ -372,7 +376,7 @@ function QuickReviewPractice({ from }: { from: ReviewSource }) {
   // Follows the answers: "again" finds the entries of the next words loaded
   const itemIds = useMemo(() => reviewCandidates(progress, new Date(), wordOfQuestion), [progress])
   // Phones list their voices late: without one, questions to listen to are left out
-  const [listens] = useState(() => from === 'listening' || getMistakesToReview(progress.mistakes, new Date()).some(isListeningQuestion))
+  const [listens] = useState(() => from === 'listening' || from === 'daily' || getMistakesToReview(progress.mistakes, new Date()).some(isListeningQuestion))
   // Entries that are slow or can't be loaded don't stop the review: it goes on without those words
   const loaded = useReleased(useLoadItems(itemIds) !== 'loading')
   const loading = t('dictionary.loadingEntries')
@@ -419,13 +423,23 @@ function QuickReview({ from }: { from: ReviewSource }) {
       const sentences = firstThat(newAndAskable, inTurn(heard.sentences), LISTENING_SENTENCES)
       return [...sentences, ...firstThat(newAndAskable, inTurn(heard.words), DEFAULT_SESSION_SIZE - sentences.length)]
     }
-    const { questions, words } = from !== 'review'
-      ? { questions: from === 'mistakes' ? firstThat(canAsk, toReview, DEFAULT_SESSION_SIZE) : pickListening(), words: [] }
-      : selectQuickReview(current, new Date(), { questionWord: wordOfQuestion, hasEntry: (id) => items(id) !== undefined, canAsk })
+    // The daily session: as many as the daily goal, a couple of them by ear (see pickByEar)
+    const ear = from === 'daily' && deps.canSpeak ? DAILY_EAR_QUESTIONS : 0
+    const { questions, words } = from === 'review' || from === 'daily'
+      ? selectQuickReview(current, new Date(), { questionWord: wordOfQuestion, hasEntry: (id) => items(id) !== undefined, canAsk, size: (from === 'daily' ? settings.dailyGoal : DEFAULT_SESSION_SIZE) - ear })
+      : { questions: from === 'mistakes' ? firstThat(canAsk, toReview, DEFAULT_SESSION_SIZE) : pickListening(), words: [] }
+    // By ear, about learned words not already in the session: their hanzi or their tones
+    const pickByEar = () => {
+      const taken = new Set<string>([...words, ...questions.flatMap((key) => wordOfQuestion(key) ?? [])])
+      const heard = shuffle(listeningQuestions([], learned.map(getStudyItemId)).words)
+      return firstThat((key) => !taken.has(askedAbout(key) ?? key) && canAsk(key) && Boolean(taken.add(askedAbout(key) ?? key)), heard, ear)
+    }
+    const byEar = ear > 0 ? pickByEar() : []
     const { exercises, ...session } = createPracticeSession(words.flatMap((id) => items(id) ?? []), current, settings, newMeanings(), lang, words.length)
     const steps = shuffle<ReviewStep>([
       ...exercises.map((exercise) => ({ step: { kind: 'practice' as const, exercise, section: 'check' as const } })),
       ...questions.map((question) => ({ step: rebuilt.get(question)!, question })),
+      ...byEar.map((question) => ({ step: rebuilt.get(question)!, question, byEar: true as const })),
     ])
     return { ...session, steps }
   }
@@ -459,7 +473,7 @@ function QuickReview({ from }: { from: ReviewSource }) {
 
   return (
     <MeaningResolverContext value={session.meanings}>
-      <ReviewSession key={session.id} steps={session.steps} onRestart={() => setSession(createSession(progress))} onExit={exitSession} />
+      <ReviewSession key={session.id} steps={session.steps} recap={from === 'daily'} onRestart={() => setSession(createSession(progress))} onExit={exitSession} />
     </MeaningResolverContext>
   )
 }

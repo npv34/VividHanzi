@@ -34,7 +34,7 @@ describe('Study', () => {
   it('leads someone who has learned nothing to the courses, and links what else there is', () => {
     renderAt('/study')
     expect(screen.getByRole('link', { name: 'Go to Courses' })).toHaveAttribute('href', '/courses')
-    expect(screen.queryByRole('link', { name: 'Start review' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Start a 10-minute session' })).not.toBeInTheDocument()
     expect(region('Practise one thing')).not.toBeInTheDocument()
     expect(region('My Studies')).not.toBeInTheDocument()
     expect(within(region('Learn more')!).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/study/hsk', '/study/topics', '/study/custom'])
@@ -57,7 +57,7 @@ describe('Study', () => {
     saveProgress(progress, storage)
     renderAt('/study', storage)
     expect(screen.getByText('Words due: 2')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Start review' })).toHaveAttribute('href', '/study/practice?focus=review')
+    expect(screen.getByRole('link', { name: 'Start a 10-minute session' })).toHaveAttribute('href', '/study/practice?focus=daily')
     const tiles = within(region('Practise one thing')!)
     expect(tiles.getByRole('link', { name: 'Difficult words (1)' })).toHaveAttribute('href', '/study/practice?focus=difficult')
     expect(tiles.getByRole('link', { name: 'Written wrong (1)' })).toHaveAttribute('href', '/study/practice?focus=writing-mistakes')

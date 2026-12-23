@@ -4,6 +4,7 @@ import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { Chevron } from '../../../components/ui/LinkRow.tsx'
 import { t } from '../../../i18n/index.ts'
+import { useSettings } from '../../settings/settingsContext.ts'
 import { useReviewToday } from '../useReviewToday.ts'
 
 type ReviewCardProps = {
@@ -17,6 +18,8 @@ type ReviewCardProps = {
 /** What there is to review today, and the button that starts it. */
 export function ReviewCard({ title, empty, withWritingMistakes = false }: ReviewCardProps) {
   const { hasLearned, due, questions, writingMistakes, focus } = useReviewToday()
+  // 10 answers take about 5 minutes (see the daily goal)
+  const minutes = useSettings().settings.dailyGoal / 2
   const canReview = hasLearned || questions > 0
   const miswritten = withWritingMistakes ? writingMistakes : 0
   if (!canReview && miswritten === 0 && !empty) return null
@@ -32,8 +35,9 @@ export function ReviewCard({ title, empty, withWritingMistakes = false }: Review
               t('study.nothingDue')}
           </p>
           {focus.length > 0 && <p className="text-sm text-ink-muted">{t('today.focus', { points: focus.join(' · ') })}</p>}
-          <ButtonLink to="/study/practice?focus=review" variant={pending ? 'primary' : 'secondary'} className="w-full sm:w-auto sm:self-start">
-            {t(pending ? 'study.startReview' : 'study.reviewMore')}
+          {/* Something to review: the daily session, as long as the daily goal; else a plain review for more */}
+          <ButtonLink to={pending ? '/study/practice?focus=daily' : '/study/practice?focus=review'} variant={pending ? 'primary' : 'secondary'} className="w-full sm:w-auto sm:self-start">
+            {pending ? t('daily.start', { minutes }) : t('study.reviewMore')}
           </ButtonLink>
         </>
       ) : (

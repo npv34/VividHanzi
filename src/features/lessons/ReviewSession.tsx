@@ -12,23 +12,21 @@ import { stopSpeaking } from '../speech/speech.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { SpeechStuckNote } from './LessonPlayer.tsx'
 import { answerStep, isFinished, sessionPosition, skipStep, startLessonSession, type LessonSessionState } from './session.ts'
-import type { LessonStep } from './steps.ts'
+import { recapOf, type ReviewStep } from './reviewRecap.ts'
 
-/** A step of the review; `question` is its key in the book of mistakes, without one it is a word's exercise. */
-export interface ReviewStep {
-  step: LessonStep
-  question?: string
-}
+export type { ReviewStep } from './reviewRecap.ts'
 
 type ReviewSessionProps = {
   steps: readonly ReviewStep[]
   onRestart: () => void
+  /** The summary says what the session did (the daily session). */
+  recap?: boolean
   /** The ✕ button: leaves the session. */
   onExit: () => void
 }
 
 /** Home's quick review: word exercises and lesson questions in one session, the missed ones asked again until right. */
-export function ReviewSession({ steps, onRestart, onExit }: ReviewSessionProps) {
+export function ReviewSession({ steps, onRestart, onExit, recap = false }: ReviewSessionProps) {
   const [state, setState] = useState(() => startLessonSession(steps.map(({ step }) => step)))
   // Before each answer, to undo them one by one: the session, and the progress when the step was shown
   const [answered, setAnswered] = useState<{ state: LessonSessionState; progress: ProgressData }[]>([])
@@ -65,7 +63,13 @@ export function ReviewSession({ steps, onRestart, onExit }: ReviewSessionProps) 
       <SessionFrame progressText={t('practice.progress', { current: total, total })} value={total} max={total} onExit={onExit} onUndo={checkIn.screen ? undefined : undo}>
         {() =>
           checkIn.screen ?? (
-            <SessionSummary summary={{ total: graded, correct, wrong: graded - correct }} missedItems={state.missed} onRestart={onRestart} onLeave={(to) => checkIn.leave(() => navigate(to))} />
+            <SessionSummary
+              summary={{ total: graded, correct, wrong: graded - correct }}
+              missedItems={state.missed}
+              recap={recap ? recapOf(steps) : undefined}
+              onRestart={onRestart}
+              onLeave={(to) => checkIn.leave(() => navigate(to))}
+            />
           )
         }
       </SessionFrame>
