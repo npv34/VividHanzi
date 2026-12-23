@@ -125,7 +125,7 @@ describe('DashboardPage', () => {
     renderDashboard(recordAnswer(createEmptyProgress(), 'word:朋友', false, new Date())) // due today
 
     expect(screen.getByText('Words due: 1')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Start review' })).toHaveAttribute('href', '/study/practice?focus=review')
+    expect(screen.getByRole('link', { name: 'Start a 10-minute session' })).toHaveAttribute('href', '/study/practice?focus=daily')
   })
 
   it('offers a quick review when words are learned but none is due', () => {

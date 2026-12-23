@@ -16,6 +16,8 @@ interface Available {
   /** Asked only for the questions about to be chosen: rebuilding one takes work. */
   canAsk: (key: string) => boolean
   hasEntry: (id: StudyItemId) => boolean
+  /** How many to pick; Home's quick review by default, the daily goal for the daily session. */
+  size?: number
 }
 
 /** What the review picks from, each in its order; `rest` is what is neither due nor difficult. */
@@ -57,13 +59,13 @@ export function reviewCandidates(progress: ProgressData, now: Date, questionWord
  * words, then the soonest upcoming, basic ones (known from the HSK level)
  * last. Learned words only, each once, the one a question is about included.
  */
-export function selectQuickReview(progress: ProgressData, now: Date, { questionWord, canAsk, hasEntry }: Available): { questions: string[]; words: StudyItemId[] } {
+export function selectQuickReview(progress: ProgressData, now: Date, { questionWord, canAsk, hasEntry, size = DEFAULT_SESSION_SIZE }: Available): { questions: string[]; words: StudyItemId[] } {
   const { mistakes, difficult, due, rest } = sources(progress, now, hasEntry)
 
   const questions = new Set<string>()
   const words = new Set<StudyItemId>()
   const asked = new Set<StudyItemId>()
-  const seatsLeft = () => DEFAULT_SESSION_SIZE - questions.size - words.size
+  const seatsLeft = () => size - questions.size - words.size
   const takeQuestions = (seats: number) => {
     for (const key of mistakes) {
       if (seats <= 0) return
@@ -83,9 +85,11 @@ export function selectQuickReview(progress: ProgressData, now: Date, { questionW
       seats -= 1
     }
   }
-  takeQuestions(QUESTION_SEATS)
-  takeWords(difficult, DIFFICULT_SEATS)
-  takeWords(due, DUE_SEATS)
+  // The seats are for a session of the default size: a shorter or longer one has them in proportion
+  const seats = (n: number) => Math.min(seatsLeft(), Math.round((n * size) / DEFAULT_SESSION_SIZE))
+  takeQuestions(seats(QUESTION_SEATS))
+  takeWords(difficult, seats(DIFFICULT_SEATS))
+  takeWords(due, seats(DUE_SEATS))
   takeWords(due, seatsLeft())
   takeQuestions(seatsLeft())
   takeWords(difficult, seatsLeft())

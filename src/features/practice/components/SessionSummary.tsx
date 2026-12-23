@@ -18,11 +18,13 @@ type SessionSummaryProps = {
   summary: Summary
   /** Items the user did not know, to review them at a glance. */
   missedItems: readonly StudyItem[]
+  /** What the session did, under the score (the daily session). */
+  recap?: string
   onRestart: () => void
   onLeave: (to: string) => void
 }
 
-export function SessionSummary({ summary, missedItems, onRestart, onLeave }: SessionSummaryProps) {
+export function SessionSummary({ summary, missedItems, recap, onRestart, onLeave }: SessionSummaryProps) {
   const meanings = useMeaning()
   const language = useMeaningLanguage()
   const next = useNextPart()
@@ -34,6 +36,7 @@ export function SessionSummary({ summary, missedItems, onRestart, onLeave }: Ses
         <p className="mt-2 text-lg text-ink-muted">
           {t('practice.summary.score', { correct: summary.correct, total: summary.total })}
         </p>
+        {recap && <p className="mt-1">{t('daily.recap', { recap })}</p>}
       </div>
 
       {missedItems.length > 0 ? (
