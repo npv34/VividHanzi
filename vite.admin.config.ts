@@ -10,9 +10,9 @@ const publicDir = fileURLToPath(new URL('public', import.meta.url))
 const outDir = fileURLToPath(new URL('dist-admin', import.meta.url))
 
 /**
- * The admin build gets only the example sentences (examples/hsk1..4.json) of
- * the learner app's public/: not its strokes, icons or the original author's
- * site verification file.
+ * The admin build gets only the example sentences (examples/hsk1..4.json) and
+ * the tab icon (favicon.svg) of the learner app's public/: not its strokes,
+ * install icons or the original author's site verification file.
  */
 function copyExamples(): Plugin {
   return {
@@ -20,6 +20,7 @@ function copyExamples(): Plugin {
     apply: 'build',
     closeBundle() {
       cpSync(`${publicDir}/examples`, `${outDir}/examples`, { recursive: true })
+      cpSync(`${publicDir}/favicon.svg`, `${outDir}/favicon.svg`)
     },
   }
 }
