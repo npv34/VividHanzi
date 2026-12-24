@@ -30,8 +30,8 @@
   /* Scrim behind a panel that opens over the content */
   --color-backdrop: rgb(31 29 26 / 0.3);
 
-  /* Answer states */
-  --color-success: #2f7d4f;
+  /* Answer states: "Correct!" is 4.5:1 or more on its soft background */
+  --color-success: #2b744a;
   --color-danger: #b3261e;
   --color-success-soft: #e3f1e8;
   --color-danger-soft: #fbe5e3;
@@ -47,10 +47,10 @@
   --color-tone-4: #1565c0;
   --color-tone-5: #6b7280;
 
-  /* HSK level of a word in the readings (underline): 1 red, 2 teal, 3 amber, 4 blue, 5 purple */
+  /* HSK level of a word in the readings (underline, 3:1 or more on the card): 1 red, 2 teal, 3 amber, 4 blue, 5 purple */
   --color-hsk-1: #d64545;
   --color-hsk-2: #2a9d8f;
-  --color-hsk-3: #d39e00;
+  --color-hsk-3: #a87d00;
   --color-hsk-4: #3b6fd4;
   --color-hsk-5: #8e5bc9;
 
