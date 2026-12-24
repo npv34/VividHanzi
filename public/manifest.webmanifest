@@ -1,7 +1,7 @@
 {
-  "name": "VividHanzi",
-  "short_name": "VividHanzi",
-  "description": "Learn and practice Chinese characters and vocabulary.",
+  "name": "Bút Son",
+  "short_name": "Bút Son",
+  "description": "Học tiếng Trung và tiếng Hàn theo giáo trình của trung tâm.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

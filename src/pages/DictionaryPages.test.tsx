@@ -204,7 +204,7 @@ describe('EntryDetailPage', () => {
   it('gives an entry a descriptive tab title for search engines', async () => {
     renderWithProviders(<AppRoutes />, { path: '/characters/学' })
 
-    await waitFor(() => expect(document.title).toMatch(/^学 xué: .* – meaning and stroke order \| VividHanzi$/))
+    await waitFor(() => expect(document.title).toMatch(/^学 xué: .* – meaning and stroke order \| Bút Son$/))
   })
 
   it('shows which sets the item is in (it can be in several)', () => {

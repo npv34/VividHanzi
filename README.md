@@ -1,6 +1,12 @@
-# VividHanzi
+# Bút Son
 
-**A free, open-source web app for learning Chinese characters and vocabulary.**
+**A teaching centre's app for learning Chinese and Korean with its own curriculum.**
+
+Bút Son is built on [VividHanzi](https://github.com/ItsCogo-lab/VividHanzi), the
+free, open-source app by Arnau (ItsCogo-lab), under the MIT License (see
+[LICENSE](LICENSE)). The original description follows.
+
+**VividHanzi: a free, open-source web app for learning Chinese characters and vocabulary.**
 Spaced repetition, stroke-by-stroke writing practice, tone-colored pinyin and a
 full Chinese-English dictionary, in a clean interface that works on desktop and
 phone.

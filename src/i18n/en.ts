@@ -6,7 +6,7 @@
  * TypeScript checks it.
  */
 export const en = {
-  'app.name': 'VividHanzi',
+  'app.name': 'Bút Son',
   'app.tagline': 'Learn and practice Chinese characters and vocabulary.',
   'app.skipToContent': 'Skip to content',
   'app.mainNavigation': 'Main navigation',
@@ -361,7 +361,7 @@ export const en = {
   'grammar.title': 'Grammar',
   'grammar.learnMore': 'Learn more in the Chinese Grammar Wiki:',
   'grammar.learnMoreOther': 'Learn more:',
-  'grammar.credits': 'Explanations written for VividHanzi, following the Chinese Grammar Wiki by AllSet Learning. Example sentences from Tatoeba, licensed CC BY 2.0 FR.',
+  'grammar.credits': 'Explanations written for the VividHanzi project, following the Chinese Grammar Wiki by AllSet Learning. Example sentences from Tatoeba, licensed CC BY 2.0 FR.',
   'dictionary.yourProgress': 'Your progress',
   'dictionary.notStudied': 'Not studied yet. It will come up in your practice sessions.',
   'dictionary.excluded': "You chose not to learn this, so Learn won't offer it.",
@@ -409,7 +409,7 @@ export const en = {
   'settings.aboutExamples': 'Example sentences',
   'settings.aboutWordImages': 'Word pictures',
   'settings.aboutLicense': 'Each source keeps its own license. The word and character data derived from CC-CEDICT and CVDICT is shared under CC BY-SA 4.0. Details in docs/DATA_SOURCES.md.',
-  'settings.aboutSourceCode': 'VividHanzi is open source under the MIT License. Source code on',
+  'settings.aboutSourceCode': 'Bút Son is built on VividHanzi, open-source software by Arnau (ItsCogo-lab) under the MIT License. Source code on',
   'nav.study': 'Study',
   'nav.dictionary': 'Dictionary',
   'nav.profile': 'Profile',
@@ -668,7 +668,7 @@ export const en = {
   'notFound.search': 'Search the dictionary',
   'notFound.searchWord': 'Search “{word}” in the dictionary',
 
-  'install.title': 'Install VividHanzi',
+  'install.title': 'Install Bút Son',
   'install.description': 'Add it to your home screen to open it like an app, full screen and in one tap.',
   'install.install': 'Install',
   'install.notNow': 'Not now',
@@ -676,7 +676,7 @@ export const en = {
   'install.gotIt': 'Got it',
   'install.iosStepShare': 'Tap the Share button in Safari.',
   'install.iosStepAdd': 'Choose "Add to Home Screen".',
-  'install.installed': 'VividHanzi is installed on this device.',
+  'install.installed': 'Bút Son is installed on this device.',
   'install.unavailable': 'This browser cannot install web apps. Try Chrome on Android or Safari on iPhone.',
   'update.title': 'A new version is ready',
   'update.reload': 'Reload',

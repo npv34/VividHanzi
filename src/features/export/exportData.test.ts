@@ -40,7 +40,7 @@ describe('buildStudySummary', () => {
   const summary = buildStudySummary(exampleProgress(), DEFAULT_SETTINGS, [exampleSet], describeItem, now)
 
   it('gives an overview of answers and items', () => {
-    expect(summary).toContain('# My Chinese study data (VividHanzi)')
+    expect(summary).toContain('# My Chinese study data (Bút Son)')
     expect(summary).toContain('- Items studied: 2 (2 learning, 0 mastered)')
     expect(summary).toContain('- Answers: 6 total, 50% correct')
     expect(summary).toContain('- My HSK level: not set')

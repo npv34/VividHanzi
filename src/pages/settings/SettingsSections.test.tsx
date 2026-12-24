@@ -47,7 +47,7 @@ describe('settings sections', () => {
 
     expect(await screen.findByText('Summary copied. Paste it into your chat.')).toBeInTheDocument()
     const summary = await navigator.clipboard.readText()
-    expect(summary).toContain('# My Chinese study data (VividHanzi)')
+    expect(summary).toContain('# My Chinese study data (Bút Son)')
     expect(summary).toContain('| 学习 | xué xí | to learn; to study |')
   })
 

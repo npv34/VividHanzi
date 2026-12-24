@@ -45,13 +45,13 @@ export function ExportData() {
   }
 
   const downloadSummary = async () => {
-    downloadTextFile(`vividhanzi-summary-${today}.md`, await buildSummary(), 'text/markdown')
+    downloadTextFile(`but-son-summary-${today}.md`, await buildSummary(), 'text/markdown')
     setStatus('downloaded')
   }
 
   const downloadJson = () => {
     const data = buildDataExport(progress, settings, customSets, new Date())
-    downloadTextFile(`vividhanzi-data-${today}.json`, JSON.stringify(data, null, 2), 'application/json')
+    downloadTextFile(`but-son-data-${today}.json`, JSON.stringify(data, null, 2), 'application/json')
     setStatus('downloaded')
   }
 

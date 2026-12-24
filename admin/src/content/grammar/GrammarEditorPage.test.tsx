@@ -151,7 +151,7 @@ describe('GrammarEditorPage', () => {
     expect(within(banner).getByRole('button', { name: 'Gửi duyệt' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Kiểm tra', selected: true })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Xem trước' })).toBeInTheDocument()
-    await waitFor(() => expect(document.title).toBe('Câu chữ 把 · VividHanzi'))
+    await waitFor(() => expect(document.title).toBe('Câu chữ 把 · Bút Son'))
   })
 
   it('shows errors only in the check tab', async () => {

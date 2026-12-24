@@ -100,7 +100,7 @@ describe('ReadingEditorPage', () => {
     expect(within(banner).getByRole('button', { name: 'Gửi duyệt' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Kiểm tra', selected: true })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Xem trước' })).toBeInTheDocument()
-    await waitFor(() => expect(document.title).toBe('去 · VividHanzi'))
+    await waitFor(() => expect(document.title).toBe('去 · Bút Son'))
   })
 
   it('shows errors only in the check tab', async () => {

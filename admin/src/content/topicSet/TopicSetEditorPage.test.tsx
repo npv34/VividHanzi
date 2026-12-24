@@ -122,7 +122,7 @@ describe('TopicSetEditorPage', () => {
     expect(within(banner).getByRole('button', { name: 'Gửi duyệt' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Kiểm tra', selected: true })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Xem trước' })).toBeInTheDocument()
-    await waitFor(() => expect(document.title).toBe('Chào hỏi · VividHanzi'))
+    await waitFor(() => expect(document.title).toBe('Chào hỏi · Bút Son'))
   })
 
   it('shows errors only in the check tab', async () => {

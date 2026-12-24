@@ -53,7 +53,7 @@ describe('buildEntryPage', () => {
 
     expect(page.file).toBe('vocabulary/了/index.html')
     expect(page.url).toBe(`${SITE}/vocabulary/${encodeURIComponent('了')}/`)
-    expect(page.html).toContain('<title>了 le: (completed action marker) – HSK 1 Chinese word | VividHanzi</title>')
+    expect(page.html).toContain('<title>了 le: (completed action marker) – HSK 1 Chinese word | Bút Son</title>')
     expect(page.html).toContain(`href="${SITE}/characters/${encodeURIComponent('了')}/"`)
     expect(page.html).toContain('Grammar: Completed actions with 了')
   })

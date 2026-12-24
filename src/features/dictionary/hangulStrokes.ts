@@ -195,7 +195,7 @@ const medianPoints = (stroke: Stroke): number[][] => stroke.map(toWriter)
 /** The medians of a block's letters (initial, vowel, final) in Hanzi Writer's box; for tests of the layout. */
 export const blockLetters = (ch: string): number[][][][] | null => partsOf(ch)?.map((letter) => letter.map(medianPoints)) ?? null
 
-export const HANGUL_STROKE_SOURCE = 'VividHanzi Hangul'
+export const HANGUL_STROKE_SOURCE = 'Bút Son (Hangul)'
 
 export const isHangulWritable = (ch: string): boolean => glyphOf(ch) !== null
 

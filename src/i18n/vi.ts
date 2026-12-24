@@ -5,7 +5,7 @@ import type { MessageKey } from './en.ts'
  * The type enforces exactly the same keys as en.ts.
  */
 export const vi: Record<MessageKey, string> = {
-  'app.name': 'VividHanzi',
+  'app.name': 'Bút Son',
   'app.tagline': 'Học và luyện tập chữ Hán cùng từ vựng tiếng Trung.',
   'app.skipToContent': 'Chuyển đến nội dung',
   'app.mainNavigation': 'Điều hướng chính',
@@ -360,7 +360,7 @@ export const vi: Record<MessageKey, string> = {
   'grammar.title': 'Ngữ pháp',
   'grammar.learnMore': 'Tìm hiểu thêm trên Chinese Grammar Wiki:',
   'grammar.learnMoreOther': 'Tìm hiểu thêm:',
-  'grammar.credits': 'Phần giải thích được viết cho VividHanzi, dựa theo Chinese Grammar Wiki của AllSet Learning. Câu ví dụ từ Tatoeba, theo giấy phép CC BY 2.0 FR.',
+  'grammar.credits': 'Phần giải thích được viết cho dự án VividHanzi, dựa theo Chinese Grammar Wiki của AllSet Learning. Câu ví dụ từ Tatoeba, theo giấy phép CC BY 2.0 FR.',
   'dictionary.yourProgress': 'Tiến độ của bạn',
   'dictionary.notStudied': 'Chưa học. Mục này sẽ xuất hiện trong các buổi luyện tập của bạn.',
   'dictionary.excluded': 'Bạn đã chọn không học mục này nên Học sẽ không đề xuất nó.',
@@ -408,7 +408,7 @@ export const vi: Record<MessageKey, string> = {
   'settings.aboutExamples': 'Câu ví dụ',
   'settings.aboutWordImages': 'Hình minh họa từ',
   'settings.aboutLicense': 'Mỗi nguồn giữ giấy phép riêng. Dữ liệu từ và chữ Hán lấy từ CC-CEDICT và CVDICT được chia sẻ theo giấy phép CC BY-SA 4.0. Chi tiết trong docs/DATA_SOURCES.md.',
-  'settings.aboutSourceCode': 'VividHanzi là phần mềm mã nguồn mở theo Giấy phép MIT. Mã nguồn trên',
+  'settings.aboutSourceCode': 'Bút Son dựa trên VividHanzi, phần mềm mã nguồn mở của Arnau (ItsCogo-lab) theo Giấy phép MIT. Mã nguồn trên',
   'nav.study': 'Luyện tập',
   'nav.dictionary': 'Từ điển',
   'nav.profile': 'Tôi',
@@ -666,7 +666,7 @@ export const vi: Record<MessageKey, string> = {
   'notFound.search': 'Tìm trong Từ điển',
   'notFound.searchWord': 'Tìm “{word}” trong Từ điển',
 
-  'install.title': 'Cài đặt VividHanzi',
+  'install.title': 'Cài đặt Bút Son',
   'install.description': 'Thêm vào màn hình chính để mở như một ứng dụng, toàn màn hình và chỉ với một lần chạm.',
   'install.install': 'Cài đặt',
   'install.notNow': 'Để sau',
@@ -674,7 +674,7 @@ export const vi: Record<MessageKey, string> = {
   'install.gotIt': 'Đã hiểu',
   'install.iosStepShare': 'Nhấn nút Chia sẻ trong Safari.',
   'install.iosStepAdd': 'Chọn "Thêm vào Màn hình chính".',
-  'install.installed': 'VividHanzi đã được cài đặt trên thiết bị này.',
+  'install.installed': 'Bút Son đã được cài đặt trên thiết bị này.',
   'install.unavailable': 'Trình duyệt này không thể cài đặt ứng dụng web. Hãy thử Chrome trên Android hoặc Safari trên iPhone.',
   'update.title': 'Có bản mới',
   'update.reload': 'Tải lại',
