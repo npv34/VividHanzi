@@ -18,6 +18,13 @@ export const WRITING_MIN_LEVEL = 1
 /** Misses on one stroke after which Hanzi Writer shows it as a hint. */
 export const AUTO_HINT_AFTER_MISSES = 3
 
+/**
+ * How far a drawn stroke may stray from the model and still count (Hanzi Writer's default is 1, strict for a
+ * finger on a phone). Tried in Chrome on 十 and 三: 1.3 takes strokes drawn 25 px off, bent or short on a 300 px
+ * pad, and still refuses the wrong order, direction or place; 1.5 took a stroke a third of the pad away.
+ */
+export const STROKE_LENIENCY = 1.3
+
 // Chinese characters, or Hangul blocks and letters (their strokes are made in hangulStrokes.ts)
 const HAN_ONLY = /^[\p{Script=Han}\uac00-\ud7a3\u3131-\u3163]+$/u
 
