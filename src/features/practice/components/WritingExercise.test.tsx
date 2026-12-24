@@ -19,6 +19,7 @@ import { WritingExercise } from './WritingExercise.tsx'
  * user had drawn the strokes.
  */
 type QuizOptions = {
+  leniency: number
   showHintAfterMisses: number
   onMistake: (stroke: { mistakesOnStroke: number; isBackwards?: boolean }) => void
   onCorrectStroke: (stroke: { strokeNum: number }) => void
@@ -351,6 +352,8 @@ describe('WritingExercise', () => {
     const guided = await writerFor(1)
     expect(guided.options.showOutline).toBe(false)
     expect(guided.quizOptions!.showHintAfterMisses).toBe(1)
+    // Lenient enough for a finger on a phone
+    expect(guided.quizOptions!.leniency).toBe(1.3)
     // Help while learning doesn't count
     await user.click(screen.getByRole('button', { name: /Hint/ }))
     await write(1)

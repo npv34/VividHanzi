@@ -5,7 +5,7 @@ import { useStrokeData } from '../../dictionary/useStrokeData.ts'
 import { getWriterColors } from '../../dictionary/writerColors.ts'
 import { PEN_COLOR_VARS, PEN_WIDTHS } from '../../settings/settings.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
-import { AUTO_HINT_AFTER_MISSES } from '../writing.ts'
+import { AUTO_HINT_AFTER_MISSES, STROKE_LENIENCY } from '../writing.ts'
 
 /** What the exercise can ask of the pad. */
 export interface WritingPadHandle {
@@ -149,6 +149,7 @@ export function WritingPad({ hanzi, mode = 'memory', hasLocalCopy, size, ref, on
           if (isTracing && writerRef.current === writer) void writer.highlightStroke(nextStrokeRef.current)
         }
         void writer.quiz({
+          leniency: STROKE_LENIENCY,
           showHintAfterMisses: mode === 'memory' ? AUTO_HINT_AFTER_MISSES : 1,
           onMistake: (stroke) => callbacksRef.current.onMistake(stroke.mistakesOnStroke, stroke.isBackwards),
           onCorrectStroke: (stroke) => {
