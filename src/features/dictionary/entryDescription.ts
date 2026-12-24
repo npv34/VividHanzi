@@ -16,13 +16,13 @@ export function describeEntry(item: StudyItem): { title: string; description: st
 
   if (item.kind === 'character') {
     return {
-      title: `${entry.hanzi} ${pinyin}: ${shortMeaning} – meaning and stroke order | VividHanzi`,
-      description: `${entry.hanzi} (${pinyin}) means "${allMeanings}". ${level}Chinese character: stroke order, radical, components and words that use it. Learn it free with VividHanzi.`,
+      title: `${entry.hanzi} ${pinyin}: ${shortMeaning} – meaning and stroke order | Bút Son`,
+      description: `${entry.hanzi} (${pinyin}) means "${allMeanings}". ${level}Chinese character: stroke order, radical, components and words that use it. Learn it on Bút Son.`,
     }
   }
   return {
-    title: `${entry.hanzi} ${pinyin}: ${shortMeaning} – ${level}Chinese word | VividHanzi`,
-    description: `${entry.hanzi} (${pinyin}) means "${allMeanings}". ${level}word with its characters and example sentences. Practice it free with spaced repetition on VividHanzi.`,
+    title: `${entry.hanzi} ${pinyin}: ${shortMeaning} – ${level}Chinese word | Bút Son`,
+    description: `${entry.hanzi} (${pinyin}) means "${allMeanings}". ${level}word with its characters and example sentences. Practice it with spaced repetition on Bút Son.`,
   }
 }
 

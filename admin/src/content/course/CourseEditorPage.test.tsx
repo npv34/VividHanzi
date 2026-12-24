@@ -361,7 +361,7 @@ describe('CourseEditorPage validation', () => {
   it('names the browser tab after the course', async () => {
     setup('/content/c1', { row: { ...baseRow, draft: liveDraft } })
     await screen.findByRole('navigation', { name: text.course.chapters })
-    await waitFor(() => expect(document.title).toBe('Khoá một · VividHanzi'))
+    await waitFor(() => expect(document.title).toBe('Khoá một · Bút Son'))
   })
 
   it('keeps half-typed text of a lesson when visiting other items and coming back', async () => {

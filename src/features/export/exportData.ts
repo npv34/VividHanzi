@@ -15,6 +15,7 @@ export const EXPORT_VERSION = 1
 
 /** Everything the user has saved, as one plain JSON object (see buildDataExport). */
 export interface DataExport {
+  /** The format's name, kept from before the app was renamed: files exported before and after read the same. */
   app: 'VividHanzi'
   version: typeof EXPORT_VERSION
   exportedAt: string
@@ -71,9 +72,9 @@ export function buildStudySummary(
   const lines: string[] = []
 
   lines.push(
-    `# My ${korean ? 'Korean' : 'Chinese'} study data (VividHanzi)`,
+    `# My ${korean ? 'Korean' : 'Chinese'} study data (Bút Son)`,
     '',
-    `Exported on ${toDateKey(now)}. VividHanzi is a spaced repetition app for ${korean ? 'Korean words' : 'Chinese words and characters (HSK 2.0, simplified)'}.`,
+    `Exported on ${toDateKey(now)}. Bút Son is a spaced repetition app for ${korean ? 'Korean words' : 'Chinese words and characters (HSK 2.0, simplified)'}.`,
     '',
     '## How to read this',
     '',

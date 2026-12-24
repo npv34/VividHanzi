@@ -69,7 +69,7 @@ describe('InstallBanner', () => {
 
     expect(event.prompt).toHaveBeenCalledOnce()
     // Each event can only be used once: the banner disappears
-    expect(screen.queryByRole('complementary', { name: 'Install VividHanzi' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'Install Bút Son' })).not.toBeInTheDocument()
   })
 
   it("doesn't show again once dismissed", async () => {
@@ -87,7 +87,7 @@ describe('InstallBanner', () => {
     vi.stubGlobal('navigator', { ...navigator, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' })
     renderBanner()
 
-    expect(screen.getByRole('complementary', { name: 'Install VividHanzi' })).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Install Bút Son' })).toBeInTheDocument()
     // Folded at first: it would cover much of a small screen
     expect(screen.queryByText('Choose "Add to Home Screen".')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument()

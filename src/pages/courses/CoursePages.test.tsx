@@ -184,7 +184,7 @@ describe('Course page', () => {
     open('/courses/hsk1')
     await screen.findByRole('link', { name: /Bài l1/ })
     expect(screen.getByText('Mô tả khoá')).toBeInTheDocument()
-    await waitFor(() => expect(document.title).toBe('Khoá HSK 1 · VividHanzi'))
+    await waitFor(() => expect(document.title).toBe('Khoá HSK 1 · Bút Son'))
   })
 
   it('leaves out HSK when the course has no level', async () => {

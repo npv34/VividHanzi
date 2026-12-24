@@ -10,7 +10,7 @@ type PageHeaderProps = {
   actions?: ReactNode
   /** The actions are small: on a phone too they stay on the title's line, or go below it together when they don't fit. */
   inlineActions?: boolean
-  /** Tab title, when it should say more than the heading. Defaults to "title · VividHanzi". */
+  /** Tab title, when it should say more than the heading. Defaults to "title · Bút Son" (the app's name). */
   documentTitle?: string
 }
 

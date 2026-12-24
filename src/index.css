@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * VividHanzi design tokens.
+ * Bút Son design tokens.
  * Tailwind v4 generates utilities from these variables:
  * --color-ink → text-ink, bg-ink, border-ink...
  * Changing the visual identity = changing these values, not the components.

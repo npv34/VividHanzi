@@ -104,7 +104,7 @@ afterEach(() => {
 describe('Lesson page', () => {
   it('names the lesson in the tab title', async () => {
     open(memoryStorage())
-    await waitFor(() => expect(document.title).toBe('Bài · Từ vựng 1 · VividHanzi'))
+    await waitFor(() => expect(document.title).toBe('Bài · Từ vựng 1 · Bút Son'))
   })
   it('plays every step, shows the summary and saves the lesson as done with its words introduced', async () => {
     const storage = memoryStorage()
