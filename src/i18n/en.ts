@@ -179,6 +179,7 @@ export const en = {
   'lesson.dialogueLines': 'Listen to each line',
   'lesson.stopListening': 'Stop',
   'lesson.listenFromStart': 'Listen from the start',
+  'lesson.showLatin': 'Show the reading in Latin letters',
   'lesson.nextLine': 'Next line',
   'lesson.showAllLines': 'Show the whole dialogue',
   'lesson.linesLeft': '{n} more lines',

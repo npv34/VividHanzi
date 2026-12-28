@@ -443,3 +443,29 @@ export function koreanSentenceTarget(sentence: LessonSentence): PronunciationTar
     return null
   }
 }
+
+// ---------------------------------------------------------------- romanization
+
+const LEAD_LATIN = ['g', 'kk', 'n', 'd', 'tt', 'r', 'm', 'b', 'pp', 's', 'ss', '', 'j', 'jj', 'ch', 'k', 't', 'p', 'h']
+const VOWEL_LATIN = ['a', 'ae', 'ya', 'yae', 'eo', 'e', 'yeo', 'ye', 'o', 'wa', 'wae', 'oe', 'yo', 'u', 'wo', 'we', 'wi', 'yu', 'eu', 'ui', 'i']
+const CODA_LATIN: Record<string, string> = { ㄱ: 'k', ㄴ: 'n', ㄷ: 't', ㄹ: 'l', ㅁ: 'm', ㅂ: 'p', ㅇ: 'ng' }
+
+function romanizeWord(word: string): string {
+  const raw = [...word].map((ch) => decompose(ch)!)
+  const said = raw.map((syllable) => [...syllable] as Jamo)
+  apply(said)
+  return said
+    .map(([lead, vowel, tail], i) => {
+      // The standard does not write tensing: 학교 is hakgyo
+      const onset = TENSE[raw[i]![0]] === lead ? raw[i]![0] : lead
+      return (onset === 'ㄹ' && said[i - 1]?.[2] === 'ㄹ' ? 'l' : LEAD_LATIN[L.indexOf(onset)]!) + VOWEL_LATIN[V.indexOf(vowel)]! + (tail && CODA_LATIN[tail]!)
+    })
+    .join('')
+}
+
+/** Korean text in Latin letters as it is said (Revised Romanization): 있습니다 → itseumnida. Everything else, single consonants included, stays. */
+export const romanizeKorean = (text: string): string =>
+  text.replace(/[\uac00-\ud7a3]+|[ㅏ-ㅣ]/gu, (run, at: number) => {
+    if (HANGUL_SYLLABLE.test(run)) return (/[ㅏ-ㅣ]/u.test(text[at - 1] ?? '') ? '-' : '') + romanizeWord(run)
+    return VOWEL_LATIN[V.indexOf(run)]!
+  })

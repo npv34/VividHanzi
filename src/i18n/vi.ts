@@ -178,6 +178,7 @@ export const vi: Record<MessageKey, string> = {
   'lesson.dialogueLines': 'Nghe từng câu',
   'lesson.stopListening': 'Dừng nghe',
   'lesson.listenFromStart': 'Nghe từ đầu',
+  'lesson.showLatin': 'Hiện phiên âm Latinh',
   'lesson.nextLine': 'Câu tiếp',
   'lesson.showAllLines': 'Hiện cả bài',
   'lesson.linesLeft': 'Còn {n} câu',
