@@ -113,10 +113,10 @@ describe('InsightCard', () => {
 
     invoke.mockResolvedValue({ data: null, error: Object.assign(new Error('409'), { context: new Response('{}', { status: 409 }) }) })
     renderCard()
-    await vi.waitFor(() => expect(screen.queryByText("This week's note")).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.queryByText('Tips for this week')).not.toBeInTheDocument())
     cleanup()
     renderCard()
-    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+    expect(screen.queryByText('Tips for this week')).not.toBeInTheDocument()
   })
 
   it.each([
@@ -132,17 +132,17 @@ describe('InsightCard', () => {
 
   it('keeps its place while the first note of the week is written, unless none can be', async () => {
     renderCard()
-    expect(screen.getByText("Preparing this week's note…")).toBeInTheDocument()
+    expect(screen.getByText("Preparing your tips for this week…")).toBeInTheDocument()
     expect(await screen.findByText('Fresh note')).toBeInTheDocument()
-    expect(screen.queryByText("Preparing this week's note…")).not.toBeInTheDocument()
+    expect(screen.queryByText("Preparing your tips for this week…")).not.toBeInTheDocument()
     cleanup()
     localStorage.clear()
     renderCard(true, 9)
-    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+    expect(screen.queryByText('Tips for this week')).not.toBeInTheDocument()
     cleanup()
     // Not signed in before here: nothing to wait for
     renderCard(false, 10, true)
-    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+    expect(screen.queryByText('Tips for this week')).not.toBeInTheDocument()
   })
 
   it('cuts a long note, and shows the rest on demand', async () => {
@@ -188,7 +188,7 @@ describe('InsightCard', () => {
     renderCard(true, 9)
 
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
-    await vi.waitFor(() => expect(screen.queryByText("This week's note")).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.queryByText('Tips for this week')).not.toBeInTheDocument())
   })
 
   it.each([
@@ -231,7 +231,7 @@ describe('InsightCard', () => {
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
     await new Promise((r) => setTimeout(r, 20))
     expect(localStorage.getItem('hanzivocab.insightAttempt.u')).toBeNull()
-    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+    expect(screen.queryByText('Tips for this week')).not.toBeInTheDocument()
   })
 
   it('renders nothing when the call fails or the feature is disabled', async () => {
@@ -239,7 +239,7 @@ describe('InsightCard', () => {
     renderCard()
 
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
-    await vi.waitFor(() => expect(screen.queryByText("This week's note")).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.queryByText('Tips for this week')).not.toBeInTheDocument())
   })
 
   it('makes no request without account config, or signed out', async () => {
@@ -250,7 +250,7 @@ describe('InsightCard', () => {
 
     await new Promise((r) => setTimeout(r, 20))
     expect(invoke).not.toHaveBeenCalled()
-    expect(screen.queryByText("This week's note")).not.toBeInTheDocument()
+    expect(screen.queryByText('Tips for this week')).not.toBeInTheDocument()
   })
 
   it('calls once under StrictMode', async () => {
