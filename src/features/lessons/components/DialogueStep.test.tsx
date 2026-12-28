@@ -34,13 +34,22 @@ beforeEach(() => {
 })
 
 describe('DialogueStep', () => {
-  it.each(['Listen from the start', 'Next line', 'Show the whole dialogue'])('the button says it skips the dialogue until "%s"', async (name) => {
+  it('the main button is the next line, then Continue once all are there', async () => {
+    const user = userEvent.setup()
     render()
-    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Skip the dialogue' })).toBeEnabled()
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(name) }))
+    for (let i = 0; i < 3; i++) {
+      expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Skip the dialogue' })).toBeEnabled()
+      await user.click(screen.getByRole('button', { name: 'Next line' }))
+    }
     expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Skip the dialogue' })).not.toBeInTheDocument()
+  })
+
+  it('keeps punctuation on the line of its word', async () => {
+    render()
+    await showAll(userEvent.setup())
+    expect(within(items()[2]!).getByText('！').closest('.whitespace-nowrap')).toHaveTextContent('好')
   })
 
   it('offers no pinyin for a Korean dialogue', () => {

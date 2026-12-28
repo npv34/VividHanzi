@@ -70,6 +70,26 @@ describe('useDictionarySearch', () => {
   })
 })
 
+describe('useDictionarySearch without the whole dictionary', () => {
+  const search = (query: string, learned?: Record<string, unknown>) => renderHook(() => useDictionarySearch(query, { whole: false, learned }), { wrapper })
+  const hanzi = (view: ReturnType<typeof search>) => view.result.current.results.map((item) => item.entry.hanzi)
+
+  it('finds a word outside HSK by its characters', async () => {
+    const view = search('企鹅')
+    await vi.waitFor(() => expect(hanzi(view)).toContain('企鹅'))
+    expect(view.result.current.dictionary).toBe('hsk')
+  })
+
+  it('finds it by pinyin once learned, not before', async () => {
+    const learned = { 'word:企鹅': {} }
+    const view = search('qi e', learned)
+    await vi.waitFor(() => expect(hanzi(view)).toContain('企鹅'))
+    const before = search('qi e')
+    await vi.waitFor(() => expect(before.result.current.status).toBe('ready'))
+    expect(hanzi(before)).not.toContain('企鹅')
+  })
+})
+
 describe('cachedSearch', () => {
   it('repeating a recent search does not walk the dictionary again', () => {
     const spy = vi.spyOn(search, 'searchItems')

@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { Card } from '../components/ui/Card.tsx'
 import { PageHeader } from '../components/ui/PageHeader.tsx'
+import { SignInNudge } from '../features/account/components/SignInNudge.tsx'
 import { useMyClasses } from '../features/classes/useMyClasses.ts'
 import { ContinueCard } from '../features/courses/components/ContinueCard.tsx'
 import { StreakChip } from '../features/courses/components/StreakChip.tsx'
@@ -60,6 +61,7 @@ export function DashboardPage() {
         <CourseToday />
         <ReviewCard title={t('today.reviewTitle')} withWritingMistakes />
         <GoalCard now={now} />
+        <SignInNudge />
         <InsightCard />
         {features.has('todaysWord') && <TodaysWord now={now} />}
       </div>

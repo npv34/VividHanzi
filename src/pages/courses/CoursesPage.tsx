@@ -15,8 +15,8 @@ import { useCourseLocks } from '../../features/courses/courseLock.ts'
 import { courseProgress, partName } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { lessonIdOf } from '../../features/courses/lessonParts.ts'
-import { continueLesson, groupsOf, groupStatus, withLegacyParts } from '../../features/courses/path.ts'
-import { useActiveCourse } from '../../features/courses/useActiveCourse.ts'
+import { continueLesson, groupsOf, groupStatus, isStarted, withLegacyParts } from '../../features/courses/path.ts'
+import { pickCourseAfterIntro, useActiveCourse } from '../../features/courses/useActiveCourse.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
 import { useSettings } from '../../features/settings/settingsContext.ts'
 import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
@@ -36,7 +36,12 @@ export function CoursesPage() {
   const { code } = useLanguagePack()
   const otherOfClass = useClassCourses({ anyLanguage: true }).some((c) => courseLanguage(c.course) !== code)
   const { lockOf, isOpen } = useCourseLocks()
-  const active = useActiveCourse(courses.filter((c) => isOpen(c.slug)), { fallbackToFirst: true })
+  const { progress } = useCourseProgress()
+  const open = courses.filter((c) => isOpen(c.slug))
+  const studied = useActiveCourse(open, { fallbackToFirst: true })
+  // A finished course gives its place to the next one to learn, when there is one
+  const finished = studied !== null && !continueLesson(studied.course, withLegacyParts(studied.course, progress[studied.slug]))
+  const active = (finished && pickCourseAfterIntro(progress, open, fromClasses)) || studied
   const classNamesOf = (slug: string) => fromClasses.find((c) => c.slug === slug)?.classNames
   const classOthers = fromClasses.filter((c) => c.slug !== active?.slug)
   const others = courses.filter((c) => c.slug !== active?.slug && !fromClasses.some((k) => k.slug === c.slug))
@@ -93,8 +98,6 @@ function ActiveCourseCard({ slug, course, classNames }: { slug: string; course: 
   const next = continueLesson(course, state)
   const index = next ? groups.findIndex((g) => g.id === lessonIdOf(next.id)) : -1
   const group = groups[index]
-  // Any finished part counts: whole lessons alone would read Start halfway through lesson 1
-  const started = Object.keys(state?.lessons ?? {}).length > 0 || state?.current !== undefined
   const base = `/courses/${slug}`
   const lessonTitle = (i: number) => t('courses.continueLesson', { n: i + 1, title: pickLocalized(groups[i]!.title, language) })
   const upNext = index < 0 ? [] : groups.slice(index + 1, index + 1 + UP_NEXT)
@@ -115,7 +118,7 @@ function ActiveCourseCard({ slug, course, classNames }: { slug: string; course: 
         <CourseProgressLine done={done} total={total} unit="lessons" />
         {next && group ? (
           <ButtonLink to={`${base}/lessons/${next.id}`} className="w-full">
-            {started ? t('lessonOverview.continue', { part: partName(next, language) }) : t('courses.start', { title: pickLocalized(group.title, language) })}
+            {isStarted(state) ? t('lessonOverview.continue', { part: partName(next, language) }) : t('courses.start', { title: pickLocalized(group.title, language) })}
           </ButtonLink>
         ) : (
           <ButtonLink to={base} variant="secondary" className="w-full">

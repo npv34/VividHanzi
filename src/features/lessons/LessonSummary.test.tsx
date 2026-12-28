@@ -54,6 +54,13 @@ describe('LessonSummary', () => {
     expect(screen.queryByRole('button', { name: 'Redo lesson' })).not.toBeInTheDocument()
   })
 
+  it('lists the missed questions with their answers, and no words tile for a part that teaches none', () => {
+    renderWithProviders(<LessonSummary score={0.5} newWords={0} missed={[]} missedQuestions={[{ kind: 'comprehension', prompt: 'Ai chào trước?', answer: 'Lý' }]} onRetry={vi.fn()} onExit={vi.fn()} />)
+    expect(screen.getByText('Ai chào trước?')).toBeInTheDocument()
+    expect(screen.getByText('Lý')).toBeInTheDocument()
+    expect(screen.queryByText('New words')).not.toBeInTheDocument()
+  })
+
   it('plays the finish sound once when shown', () => {
     vi.mocked(playSound).mockClear()
     renderWithProviders(<LessonSummary score={1} newWords={0} missed={[]} onRetry={vi.fn()} onExit={vi.fn()} />)

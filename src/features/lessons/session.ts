@@ -14,6 +14,8 @@ export interface LessonSessionState {
   /** Only the first attempt of each graded step counts. */
   firstTry: { correct: number; graded: number }
   missed: StudyItem[]
+  /** Steps (by origin) answered wrong and not yet redone right. */
+  wrong: number[]
 }
 
 const MAX_RETRIES = 2
@@ -25,14 +27,30 @@ export function startLessonSession(
   steps: LessonStep[],
   startAt = 0,
   firstTry: LessonSessionState['firstTry'] = { correct: 0, graded: 0 },
+  /** Missed before the session was left: asked again at the end. */
+  wrong: readonly number[] = [],
+  random: RandomFn = Math.random,
 ): LessonSessionState {
-  const queue = steps.map((step, origin): QueuedStep => ({ ...step, origin })).slice(startAt)
-  return { queue, index: 0, attempts: {}, firstTry: { ...firstTry }, missed: [] }
+  const all = steps.map((step, origin): QueuedStep => ({ ...step, origin }))
+  const again = wrong.flatMap((origin) => all[origin] ?? [])
+  return {
+    queue: [...all.slice(startAt), ...again.map((step) => ({ ...retryOf(step, random), retry: true as const }))],
+    index: 0,
+    attempts: Object.fromEntries(again.map((step) => [step.origin, 1])),
+    firstTry: { ...firstTry },
+    missed: [],
+    wrong: again.map((step) => step.origin),
+  }
 }
 
 export const isFinished = (state: LessonSessionState): boolean => state.index >= state.queue.length
 
-export const continueStep = (state: LessonSessionState): LessonSessionState => ({ ...state, index: state.index + 1 })
+/** Moves on without an answer; a redone step that is skipped (writing) no longer has to be right. */
+export const continueStep = (state: LessonSessionState): LessonSessionState => ({
+  ...state,
+  index: state.index + 1,
+  wrong: state.wrong.filter((origin) => origin !== state.queue[state.index]?.origin),
+})
 
 /** Takes the current step out: it can't be done, so it doesn't count (the review). */
 export const skipStep = (state: LessonSessionState): LessonSessionState => ({ ...state, queue: state.queue.filter((_, index) => index !== state.index) })
@@ -116,7 +134,9 @@ export function answerStep(state: LessonSessionState, correct: boolean, random: 
   if (retries === 0) {
     next.firstTry = { correct: state.firstTry.correct + (correct ? 1 : 0), graded: state.firstTry.graded + 1 }
   }
+  next.wrong = state.wrong.filter((origin) => origin !== step.origin)
   if (correct) return next
+  next.wrong.push(step.origin)
   const item = stepItem(step)
   if (item && !state.missed.some((m) => m.entry.id === item.entry.id)) next.missed = [...state.missed, item]
   if (retries < maxRetries) {

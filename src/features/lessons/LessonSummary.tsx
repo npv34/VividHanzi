@@ -5,6 +5,7 @@ import { PinyinText } from '../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../dictionary/components/ToneHanzi.tsx'
 import { formatPinyin } from '../dictionary/dictionary.ts'
 import type { StudyItem } from '../dictionary/studyItem.ts'
+import type { QuestionText } from './questions.ts'
 import { ActionBar } from '../practice/components/ActionBar.tsx'
 import { useMeaning } from '../meanings/meaningContext.ts'
 import { useProgress } from '../progress/progressContext.ts'
@@ -34,6 +35,10 @@ type LessonSummaryProps = {
   passed?: boolean
   newWords: number
   missed: readonly StudyItem[]
+  /** Questions about a sentence or the dialogue answered wrong. */
+  missedQuestions?: readonly QuestionText[]
+  /** The lesson's test: only the score counts, not the redone questions. */
+  isTest?: boolean
   onRetry: () => void
   onExit: () => void
   /** Plan 4 wires "next lesson"; without it the button is not shown. */
@@ -42,15 +47,15 @@ type LessonSummaryProps = {
   nextLabel?: string
 }
 
-export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, missed, onRetry, onExit, onNext, nextLabel }: LessonSummaryProps) {
+export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, missed, missedQuestions = [], isTest = false, onRetry, onExit, onNext, nextLabel }: LessonSummaryProps) {
   const meanings = useMeaning()
   const { progress } = useProgress()
   const streak = getCurrentStreak(progress.activity, new Date())
   useFeedbackSound('finish')
   const tiles = [
     { label: t('lesson.summary.accuracyLabel'), value: `${Math.round(score * 100)}%` },
-    // Not passed: its words were not added to the reviews
-    { label: t(passed || newWords === 0 ? 'lesson.summary.newWordsLabel' : 'lesson.summary.wordsLabel'), value: String(newWords) },
+    // Not passed: its words were not added to the reviews. A part that teaches none has no tile
+    ...(newWords > 0 ? [{ label: t(passed ? 'lesson.summary.newWordsLabel' : 'lesson.summary.wordsLabel'), value: String(newWords) }] : []),
     { label: t('lesson.summary.streak'), value: String(streak) },
   ]
   return (
@@ -63,9 +68,9 @@ export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, m
           {passed ? <TrophyIcon /> : <FlexIcon />}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">{t(passed ? 'lesson.summary.title' : 'lesson.summary.failedTitle')}</h1>
-        {!passed && <p className="mt-2 text-ink-muted">{t('lesson.summary.retryHint')}</p>}
+        {!passed && <p className="mt-2 text-ink-muted">{t(isTest ? 'lesson.summary.retryHintTest' : 'lesson.summary.retryHint')}</p>}
       </div>
-      <dl className="grid grid-cols-3 gap-3">
+      <dl className={`grid gap-3 ${tiles.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {tiles.map((tile) => (
           <div key={tile.label} className="flex flex-col-reverse rounded-xl bg-paper px-2 py-3 text-center">
             <dt className="text-sm text-ink-muted">{tile.label}</dt>
@@ -73,7 +78,7 @@ export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, m
           </div>
         ))}
       </dl>
-      {missed.length > 0 && (
+      {(missed.length > 0 || missedQuestions.length > 0) && (
         <section>
           <h2 className="mb-3 font-medium">{t('lesson.summary.hard')}</h2>
           <ul className="divide-y divide-line">
@@ -82,6 +87,17 @@ export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, m
                 <ToneHanzi entry={item.entry} className="text-2xl" />
                 <PinyinText pinyin={formatPinyin(item.entry)} className="text-accent-strong" />
                 <span className="text-ink-muted">{meanings(item).text}</span>
+              </li>
+            ))}
+            {missedQuestions.map((question) => (
+              <li key={`${question.kind}:${question.prompt}:${question.answer ?? ''}`} className="py-2">
+                <p>{question.prompt}</p>
+                {question.translation && <p className="text-sm text-ink-muted">{question.translation}</p>}
+                {question.answer && (
+                  <p className="text-sm">
+                    {t('lesson.correctAnswer')}: <span className="font-medium text-success">{question.answer}</span>
+                  </p>
+                )}
               </li>
             ))}
           </ul>

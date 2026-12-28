@@ -648,3 +648,7 @@ export function sentenceTarget(sentence: LessonSentence): PronunciationTarget | 
     return null
   }
 }
+
+/** The tone each syllable is said with, after tone sandhi (你好: 2, 3), as the checker expects it; undefined when it cannot be read. */
+export const spokenTones = (sentence: LessonSentence): (number | null)[] | undefined =>
+  sentence.words.some((w) => w.pinyin) ? sentenceTarget(sentence)?.words.flatMap((w) => w.syllables.map((s) => s.tone)) : undefined

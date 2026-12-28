@@ -334,7 +334,7 @@ describe('Lesson page', () => {
       await play(userEvent.setup())
       expect(loadCourseProgress(storage).hsk1?.lessons[`l1~${suffix}`]?.score).toBe(1)
       expect(introduceItem).not.toHaveBeenCalled()
-      expect(screen.getByText('New words').parentElement).toHaveTextContent('0')
+      expect(screen.queryByText('New words')).not.toBeInTheDocument()
     })
 
     it('a required part with no steps is marked done once and offers Next', async () => {
@@ -402,7 +402,7 @@ describe('Lesson navigation', () => {
       open(storage, '/courses/intro/lessons/i1~b', fetchFn)
       await finish(user)
       await user.click(await screen.findByRole('button', { name: 'Next part' }))
-      await user.click(await screen.findByRole('link', { name: /^Continue/ }))
+      await user.click(await screen.findByRole('link', { name: /^Start: / }))
       await finish(user)
       await user.click(await screen.findByRole('button', { name: 'Go to Khoá Một' }))
       expect(await screen.findByRole('heading', { level: 1, name: 'Khoá Một' })).toBeInTheDocument()

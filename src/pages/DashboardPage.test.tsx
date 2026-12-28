@@ -178,7 +178,7 @@ describe('DashboardPage', () => {
     const card = await screen.findByRole('region', { name: "Today's Word" })
     const link = await within(card).findByRole('link')
     expect(link.getAttribute('href')).toMatch(/^\/(vocabulary|characters)\//)
-    expect(within(card).getByText(/^HSK [345]$/)).toBeInTheDocument()
+    expect(within(card).getByText(/^HSK [12]$/)).toBeInTheDocument()
   })
 
   it('on day one with a course offers its first lesson and the placement test', async () => {

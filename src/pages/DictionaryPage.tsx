@@ -65,35 +65,6 @@ export function DictionaryPage() {
       <PageHeader title={t('nav.dictionary')} description={t('dictionary.description')} />
       <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <FilterChips
-              name="dictionary-kind"
-              legend={t('dictionary.kind.label')}
-              options={KIND_FILTERS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
-              selected={kind}
-              onSelect={(value) => update({ kind: value })}
-            />
-            <FilterChips
-              name="dictionary-level"
-              legend={t('dictionary.hskLevel')}
-              options={[
-                { value: undefined, label: t('dictionary.anyLevel') },
-                ...HSK_LEVELS.map((value) => ({ value, label: t('dictionary.hskLevelValue', { level: value }) })),
-              ]}
-              selected={level}
-              onSelect={(value) => update({ level: value })}
-            />
-          </div>
-          {/* On a phone the legend would come after every result: folded above them instead */}
-          <details className="rounded-xl border border-line bg-surface px-4 text-sm lg:hidden">
-            <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
-              <span aria-hidden="true">▾</span>
-              {t('tones.title')}
-            </summary>
-            <div className="pb-3">
-              <ToneList />
-            </div>
-          </details>
           <DictionarySearch
             kind={kind === 'all' ? undefined : kind}
             level={level}
@@ -101,7 +72,37 @@ export function DictionaryPage() {
             onQueryChange={(q) => update({ q })}
             opener={{ getHref: getEntryPath }}
             listAllWhenEmpty
-          />
+          >
+            <div className="flex flex-col gap-2">
+              <FilterChips
+                name="dictionary-kind"
+                legend={t('dictionary.kind.label')}
+                options={KIND_FILTERS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
+                selected={kind}
+                onSelect={(value) => update({ kind: value })}
+              />
+              <FilterChips
+                name="dictionary-level"
+                legend={t('dictionary.hskLevel')}
+                options={[
+                  { value: undefined, label: t('dictionary.anyLevel') },
+                  ...HSK_LEVELS.map((value) => ({ value, label: t('dictionary.hskLevelValue', { level: value }) })),
+                ]}
+                selected={level}
+                onSelect={(value) => update({ level: value })}
+              />
+            </div>
+            {/* On a phone the legend would come after every result: folded above them instead */}
+            <details className="rounded-xl border border-line bg-surface px-4 text-sm lg:hidden">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+                <span aria-hidden="true">▾</span>
+                {t('tones.title')}
+              </summary>
+              <div className="pb-3">
+                <ToneList />
+              </div>
+            </details>
+          </DictionarySearch>
         </div>
         <ToneLegend className="hidden rounded-2xl border border-line bg-surface p-4 sm:p-5 lg:sticky lg:top-6 lg:block lg:w-72" />
       </div>

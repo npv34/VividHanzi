@@ -44,7 +44,7 @@ phone.
 - **Tone colors** for hanzi and pinyin, **dark mode**, installable as an app
   on your home screen.
 - **Progress:** daily goal, activity calendar, streaks, accuracy charts,
-  per-skill stats, difficult words and a Today's Word card (HSK 3-5).
+  per-skill stats, difficult words and a Today's Word card (HSK 1-2 for beginners, then HSK 3-5).
 - **Your data stays yours.** Progress is saved in your browser. Optionally
   sign in (Google or an email link) to sync it across devices.
 

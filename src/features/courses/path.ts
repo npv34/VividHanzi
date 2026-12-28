@@ -9,6 +9,9 @@ export const PLACEMENT_QUESTIONS = 15
 export const PLACEMENT_MIN_PER_CHAPTER = 3
 export const PLACEMENT_MAX_WRONG = 0.4
 
+/** Any finished or half-played part counts: whole lessons alone would read Start halfway through lesson 1. */
+export const isStarted = (state: CourseState | undefined): boolean => Object.keys(state?.lessons ?? {}).length > 0 || state?.current !== undefined
+
 export function courseLessons(course: CourseContent): LessonContent[] {
   return course.chapters.flatMap((chapter) => chapter.lessons)
 }

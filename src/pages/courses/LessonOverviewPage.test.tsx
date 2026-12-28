@@ -56,7 +56,7 @@ describe('Lesson page', () => {
   it('shows the speaking part when it can record, without counting it', async () => {
     vi.mocked(canRecord).mockReturnValueOnce(true).mockReturnValue(true)
     open('/courses/k/lessons/l1')
-    expect(await screen.findByRole('link', { name: 'Luyện nói, not started, optional, 1 sentences' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Luyện nói, not started, optional, 1 sentences · 1 min' })).toBeInTheDocument()
     expect(screen.getByText('0/5 parts')).toBeInTheDocument()
     vi.mocked(canRecord).mockReturnValue(false)
   })
@@ -70,11 +70,11 @@ describe('Lesson page', () => {
     open('/courses/k/lessons/l1')
     expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 1 · Bài một' })).toBeInTheDocument()
     // The first part is the current one, the others not started; each with its count
-    expect(screen.getByRole('link', { name: /^Từ vựng 1, in progress, .*, 5 words$/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /^Từ vựng 2, not started, .*, 5 words$/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Từ vựng 1, in progress, .*, 5 words · 5 min$/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Từ vựng 2, not started, .*, 5 words · 5 min$/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Ngữ pháp, not started/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Bài khoá, not started, Dialogue, 3 sentences' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /^Kiểm tra, not started, .*10 sentences$/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Bài khoá, not started, Dialogue, 3 sentences · 2 min' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Kiểm tra, not started, .*10 sentences · 5 min$/ })).toBeInTheDocument()
     expect(screen.getByText('0/5 parts')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '← Khoá K' })).toHaveAttribute('href', '/courses/k')
     expect(screen.getByText('一, 二, 三, 四, 五')).toBeInTheDocument()
@@ -109,9 +109,9 @@ describe('Lesson page', () => {
         [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: lecture }])],
       ]).fetch,
     })
-    expect(await screen.findByRole('link', { name: /^Bài giảng, in progress, A short talk before you practise, 3 parts$/ })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Bài giảng, in progress, A short talk before you practise, 3 parts · 3 min$/ })).toBeInTheDocument()
     expect(screen.getByText('0/5 parts')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Continue: Bài giảng' })).toHaveAttribute('href', '/courses/k/lessons/l1~l')
+    expect(screen.getByRole('link', { name: 'Start: Bài giảng' })).toHaveAttribute('href', '/courses/k/lessons/l1~l')
   })
 
   it('a locked lesson says so and has no part links', async () => {
