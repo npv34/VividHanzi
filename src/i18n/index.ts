@@ -62,9 +62,9 @@ export function formatMonth(date: Date): string {
   return new Intl.DateTimeFormat(intlLocale(), { month: 'short' }).format(date)
 }
 
-/** Short weekday in the active language: "Mon". */
-export function formatWeekday(date: Date): string {
-  return new Intl.DateTimeFormat(intlLocale(), { weekday: 'short' }).format(date)
+/** Weekday in the active language: "Mon", "Thứ 2"; narrow, for small spaces: "M", "T2". */
+export function formatWeekday(date: Date, weekday: 'short' | 'narrow' = 'short'): string {
+  return new Intl.DateTimeFormat(intlLocale(), { weekday }).format(date)
 }
 
 /** Day and month in the active language: "Sep 28". */

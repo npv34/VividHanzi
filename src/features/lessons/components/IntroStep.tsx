@@ -65,7 +65,7 @@ export function IntroStep({ item, onContinue }: { item: StudyItem; onContinue: (
           ownVoice={ownVoice}
         />
       )}
-      {item.kind === 'character' && <StrokeOrder hanzi={entry.hanzi} hasLocalCopy={item.entry.hskLevel !== undefined} />}
+      {item.kind === 'character' && <StrokeOrder hanzi={entry.hanzi} hasLocalCopy={item.entry.hskLevel !== undefined} centered />}
       <ActionBar>
         <Button className="min-h-11 w-full" onClick={onContinue}>
           {t('practice.continue')}

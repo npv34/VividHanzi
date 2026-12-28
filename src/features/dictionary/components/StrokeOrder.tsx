@@ -13,7 +13,7 @@ const SIZE = 180
  * service) and the library load only when the entry page opens. If the source
  * doesn't have the character, nothing is shown; if it couldn't be fetched, it says so.
  */
-export function StrokeOrder({ hanzi, hasLocalCopy }: { hanzi: string; hasLocalCopy: boolean }) {
+export function StrokeOrder({ hanzi, hasLocalCopy, centered = false }: { hanzi: string; hasLocalCopy: boolean; centered?: boolean }) {
   const strokes = useStrokeData(hanzi, hasLocalCopy)
   const data = strokes.status === 'ready' ? strokes.data : undefined
   const targetRef = useRef<HTMLDivElement>(null)
@@ -58,7 +58,7 @@ export function StrokeOrder({ hanzi, hasLocalCopy }: { hanzi: string; hasLocalCo
   return (
     <section>
       <h2 className="mb-2 text-lg font-semibold">{t('dictionary.strokeOrder')}</h2>
-      <div className="flex flex-wrap items-center gap-4">
+      <div className={`flex flex-wrap items-center gap-4 ${centered ? 'justify-center' : ''}`}>
         <div
           ref={targetRef}
           className="rounded-xl border border-line bg-paper text-ink"
