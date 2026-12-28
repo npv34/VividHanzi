@@ -87,7 +87,7 @@ export function ActivityCalendar({ activity, today, goal }: ActivityCalendarProp
               className="text-[10px] leading-[14px] text-ink-muted"
               style={{ gridRow: weekday + 2, gridColumn: 1 }}
             >
-              {formatWeekday(addDays(firstMonday, weekday))}
+              {formatWeekday(addDays(firstMonday, weekday), 'narrow')}
             </span>
           ))}
           {weeks.map((week, index) =>
