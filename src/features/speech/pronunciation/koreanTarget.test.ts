@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { koreanSentenceTarget, referenceFromHangul } from './koreanTarget.ts'
+import { koreanSentenceTarget, referenceFromHangul, romanizeKorean } from './koreanTarget.ts'
 import fixtures from './koreanTarget.fixtures.json'
 
 describe('referenceFromHangul (port of pronunciada/text/ko.py)', () => {
@@ -20,4 +20,23 @@ describe('koreanSentenceTarget', () => {
     expect(koreanSentenceTarget(sentence('你好'))).toBeNull()
     expect(koreanSentenceTarget(sentence('!'))).toBeNull()
   })
+})
+
+describe('romanizeKorean', () => {
+  it.each([
+    ['안녕하세요.', 'annyeonghaseyo.'],
+    ['한국어', 'hangugeo'],
+    ['있습니다', 'itseumnida'],
+    ['좋아요', 'joayo'],
+    ['학교', 'hakgyo'],
+    ['신라', 'silla'],
+    ['읽어요', 'ilgeoyo'],
+    ['책입니다', 'chaegimnida'],
+    ['오빠', 'oppa'],
+    ['같이', 'gachi'],
+    ['밥과 옷이', 'bapgwa osi'],
+    ['ㅏ, ㅓ', 'a, eo'],
+    ['이 글자는 ㅏ예요.', 'i geuljaneun a-yeyo.'],
+    ['A: con chó', 'A: con chó'],
+  ])('%s → %s', (text, latin) => expect(romanizeKorean(text)).toBe(latin))
 })

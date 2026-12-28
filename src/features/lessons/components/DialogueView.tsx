@@ -13,6 +13,7 @@ import { StopIcon } from '../../speech/icons.tsx'
 import { SpeakerIcon } from '../../speech/SpeakerIcon.tsx'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { dialogueTurns, wordAt } from '../dialogueLayout.ts'
+import { romanizeKorean } from '../../speech/pronunciation/koreanTarget.ts'
 import { speakerRole } from '../../tts/clips.ts'
 import { HANGUL } from '../../../languages/script.ts'
 
@@ -35,6 +36,8 @@ export function DialogueView({ content, allLines = false, onContinue }: { conten
   useLoadText(readingText(asReading))
   const store = useDictionaryStore()
   const [allPinyin, setAllPinyin] = useState(false)
+  // shortcut: on for every Korean dialogue, as the only Korean course is the beginners' one; off by default in a later course
+  const [showLatin, setShowLatin] = useState(true)
   // Shown from the start in Korean: its words have no reading or meaning to tap, so a beginner has nothing else to go by
   const [showTranslations, setShowTranslations] = useState(korean)
   const [selected, setSelected] = useState<{ turn: number; word: number } | null>(null)
@@ -134,12 +137,10 @@ export function DialogueView({ content, allLines = false, onContinue }: { conten
         <Button variant="secondary" onClick={() => setShowTranslations((shown) => !shown)}>
           {t(showTranslations ? 'lesson.hideTranslations' : 'lesson.showTranslations')}
         </Button>
-        {!korean && (
-          <label className="flex min-h-11 items-center gap-2 text-sm text-ink-muted">
-            <input type="checkbox" checked={allPinyin} onChange={(event) => setAllPinyin(event.target.checked)} />
-            {t('readings.showAllPinyin')}
-          </label>
-        )}
+        <label className="flex min-h-11 items-center gap-2 text-sm text-ink-muted">
+          <input type="checkbox" checked={korean ? showLatin : allPinyin} onChange={(event) => (korean ? setShowLatin : setAllPinyin)(event.target.checked)} />
+          {t(korean ? 'lesson.showLatin' : 'readings.showAllPinyin')}
+        </label>
       </div>
       {visible === 0 && <p className="text-ink-muted">{t('lesson.revealHint')}</p>}
       <ol aria-label={t('lesson.dialogueLines')} aria-live="polite" className="flex flex-col gap-2">
@@ -173,11 +174,11 @@ export function DialogueView({ content, allLines = false, onContinue }: { conten
                 </span>
               )}
               <div className="flex items-end justify-between gap-2">
-                <p lang="zh-Hans" className="font-hanzi text-xl leading-[2.4]">
-                  {/* Punctuation stays with its word: a line never starts with a comma. Korean has no pinyin to group by and wraps on its own */}
+                <p lang={korean ? 'ko' : 'zh-Hans'} className={`font-hanzi text-xl ${korean ? 'leading-relaxed break-keep' : 'leading-[2.4]'}`}>
+                  {/* Punctuation stays with its word: a line never starts with a comma. Korean wraps at its spaces */}
                   {(korean ? sentence.words.map((word, index) => [{ word, index }]) : groupWords(sentence.words)).map((group) => (
                     <Fragment key={group[0]!.index}>
-                      <wbr />
+                      {!korean && <wbr />}
                       <span className={korean ? undefined : 'whitespace-nowrap'}>
                         {group.map(({ word, index: w }) => {
                           const highlighted = current && reading.word === w
@@ -215,6 +216,11 @@ export function DialogueView({ content, allLines = false, onContinue }: { conten
                   </div>
                 )}
               </div>
+              {korean && showLatin && (
+                <p lang="ko-Latn" className="text-sm text-ink-muted">
+                  {romanizeKorean(turn.text)}
+                </p>
+              )}
               {showTranslations && <p className="text-ink-muted">{sentence.translation}</p>}
             </li>
           )

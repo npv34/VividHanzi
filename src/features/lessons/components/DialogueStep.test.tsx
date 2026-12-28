@@ -64,8 +64,16 @@ describe('DialogueStep', () => {
     renderWithProviders(<DialogueStep content={korean as never} onContinue={() => {}} />)
     await showAll(user)
     expect(screen.getByText('Xin chào')).toBeInTheDocument()
+    // Breaks only at spaces, never inside a word or before its punctuation
+    const said = screen.getByText('안녕하세요').closest('p')!
+    expect(said).toHaveClass('break-keep')
+    expect(said.querySelector('wbr')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Hide translations' }))
     expect(screen.queryByText('Xin chào')).not.toBeInTheDocument()
+    // How it is read, in Latin letters, can be hidden too
+    expect(screen.getByText('annyeonghaseyo')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Show the reading in Latin letters' }))
+    expect(screen.queryByText('annyeonghaseyo')).not.toBeInTheDocument()
   })
 
   it('shows each line once, as a bubble; the second speaker on the other side; names on a paragraph first line', async () => {
