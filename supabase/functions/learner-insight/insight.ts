@@ -1,5 +1,6 @@
 /** Plain TypeScript (no Deno APIs) so that vitest can test it. */
 import { extractJson, type ChatRequest } from '../_shared/aiProvider.ts'
+import { cutAtSentence } from '../_shared/cutAtSentence.ts'
 
 export const ACTION_CODES = ['quick_review', 'difficult', 'writing_mistakes', 'next_lesson'] as const
 export type ActionCode = (typeof ACTION_CODES)[number]
@@ -79,33 +80,45 @@ export function parseInsightSummary(body: unknown): { ok: true; summary: Insight
 
 const NAMES = { vi: { zh: 'tiếng Trung', ko: 'tiếng Hàn' }, en: { zh: 'Chinese', ko: 'Korean' } } as const
 
+/** What each button opens, so that the note's advice is about the buttons under it. */
+const ACTION_MEANING: Record<'vi' | 'en', Record<ActionCode, string>> = {
+  vi: { quick_review: 'ôn các từ đến hạn', difficult: 'ôn các từ hay sai', writing_mistakes: 'viết lại các chữ viết sai', next_lesson: 'học bài tiếp theo của khoá' },
+  en: { quick_review: 'review the words that are due', difficult: 'practise the often-missed words', writing_mistakes: 'rewrite the characters written wrong', next_lesson: 'study the next lesson of the course' },
+}
+/** Home already has big cards for the review and the next lesson, so these come first. */
+const PREFERRED: readonly ActionCode[] = ['difficult', 'writing_mistakes']
+
 const PROMPT = {
-  vi: (codes: string, studied: Studied) => `Bạn là giáo viên ${NAMES.vi[studied]}, viết nhận xét học tập hằng tuần cho một học viên đang học ${NAMES.vi[studied]}.
+  vi: (codes: string, preferred: string, studied: Studied) => `Bạn là giáo viên ${NAMES.vi[studied]}, viết nhận xét học tập hằng tuần cho một học viên đang học ${NAMES.vi[studied]}.
 Dữ liệu là bản tóm tắt JSON:
 - "daysActive" (số ngày có học) và "answers" (số câu đã trả lời) tính trong 7 ngày qua.
 - "skills" là độ chính xác từng kỹ năng (meaning: nghĩa, pinyin, tones: thanh điệu) tính từ trước tới nay, không phải riêng tuần này; "accuracy" từ 0 đến 1.
 - "weakWords" là các từ hay sai ("wrong" là số lần sai), "writingMistakes" là các chữ viết sai, "course" là khoá đang học ("done"/"total" bài, "next" là bài tiếp theo).
 - Mọi số liệu chỉ là của ${NAMES.vi[studied]}: không nói tới ngôn ngữ khác.
-Viết 2–3 câu tiếng Việt, tổng cộng dưới 600 ký tự, giọng khích lệ và cụ thể. Chỉ nói về số liệu có trong bản tóm tắt, không bịa thêm.
-Chọn tối đa 2 mã gợi ý, chỉ trong các mã: ${codes}.
+Viết đúng 2 câu tiếng Việt, tổng cộng dưới 200 ký tự, giọng khích lệ và cụ thể: câu đầu nói việc nên làm tuần này, câu sau nói số liệu là lý do. Chỉ nói về số liệu có trong bản tóm tắt, không bịa thêm.
+Chọn 1–2 mã gợi ý, chỉ trong các mã: ${codes}.${preferred && ` Ưu tiên: ${preferred}.`}
+Việc nên làm trong nhận xét phải đúng là việc của các mã đã chọn; không viết tên mã vào nhận xét.
 Chỉ trả về JSON đúng dạng {"text":"…","actions":["…"]}, không thêm chữ nào khác.`,
-  en: (codes: string, studied: Studied) => `You are a ${NAMES.en[studied]} teacher writing a weekly study note for one learner of ${NAMES.en[studied]}.
+  en: (codes: string, preferred: string, studied: Studied) => `You are a ${NAMES.en[studied]} teacher writing a weekly study note for one learner of ${NAMES.en[studied]}.
 The data is a JSON summary:
 - "daysActive" (days studied) and "answers" (questions answered) cover the last 7 days.
 - "skills" is the accuracy per skill (meaning, pinyin, tones) over all time (all-time, not just this week); "accuracy" is from 0 to 1.
 - "weakWords" are often-missed words ("wrong" is the number of mistakes), "writingMistakes" are characters written wrong, "course" is the current course ("done"/"total" lessons, "next" is the next lesson).
 - Every number is about ${NAMES.en[studied]} only: do not speak of another language.
-Write 2–3 sentences in English, under 600 characters in total, encouraging and specific. Only mention numbers that are in the summary; do not invent any.
-Pick at most 2 action codes, only from: ${codes}.
+Write exactly 2 sentences in English, under 200 characters in total, encouraging and specific: first what to do this week, then the numbers that are the reason. Only mention numbers that are in the summary; do not invent any.
+Pick 1 or 2 action codes, only from: ${codes}.${preferred && ` Prefer: ${preferred}.`}
+What the note says to do must be what the picked codes do; do not write the code names in the note.
 Return only JSON shaped exactly {"text":"…","actions":["…"]}, with no other words.`,
 }
 
 export function buildInsightRequest(summary: InsightSummary, model: string, opts: { jsonMode: boolean }): ChatRequest {
   const { actions, language, studied, ...data } = summary
+  const codes = actions.map((code) => `${code} (${ACTION_MEANING[language][code]})`).join(', ')
+  const preferred = PREFERRED.filter((code) => actions.includes(code)).join(', ')
   const request: ChatRequest = {
     model,
     messages: [
-      { role: 'system', content: PROMPT[language](actions.join(', '), studied) },
+      { role: 'system', content: PROMPT[language](codes, preferred, studied) },
       { role: 'user', content: JSON.stringify(data) },
     ],
     max_tokens: 1000,
@@ -113,14 +126,15 @@ export function buildInsightRequest(summary: InsightSummary, model: string, opts
   return opts.jsonMode ? { ...request, response_format: { type: 'json_object' } } : request
 }
 
+/** What the table accepts. The prompt asks for much less; a longer reply is cut, not thrown away: it was paid for. */
 export const INSIGHT_MAX_TEXT = 600
 
 export function parseInsightReply(reply: unknown, allowed: readonly ActionCode[]): { text: string; actions: ActionCode[] } | null {
   const content = (reply as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content
   if (typeof content !== 'string') return null
   const json = extractJson(content) as { text?: unknown; actions?: unknown } | null
-  const text = typeof json?.text === 'string' ? json.text.trim() : ''
-  if (text === '' || text.length > INSIGHT_MAX_TEXT) return null
+  const text = typeof json?.text === 'string' ? cutAtSentence(json.text.trim(), INSIGHT_MAX_TEXT) : ''
+  if (text === '') return null
   const raw = Array.isArray(json?.actions) ? json.actions : []
   const actions = [...new Set(raw.filter((a): a is ActionCode => allowed.includes(a as ActionCode)))].slice(0, 2)
   return { text, actions }

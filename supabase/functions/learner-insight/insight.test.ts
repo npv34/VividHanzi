@@ -91,10 +91,16 @@ describe('buildInsightRequest', () => {
     expect(text).not.toContain('quick_review')
     expect(text).not.toContain('writing_mistakes')
   })
-  it('states the 600-character limit in both languages', () => {
-    expect(all).toContain('dưới 600 ký tự')
+  it('asks for a note that fits the card in both languages', () => {
+    expect(all).toContain('dưới 200 ký tự')
     const en = buildInsightRequest({ ...summaryOf(example), language: 'en' }, 'm', { jsonMode: true })
-    expect(en.messages.map((m) => m.content).join('\n')).toContain('under 600 characters')
+    expect(en.messages.map((m) => m.content).join('\n')).toContain('under 200 characters')
+  })
+  it('says what each code does, and prefers the mistakes when there are any', () => {
+    expect(all).toContain('difficult (ôn các từ hay sai)')
+    expect(all).toContain('Ưu tiên: difficult, writing_mistakes.')
+    const none = buildInsightRequest({ ...summaryOf(example), actions: ['quick_review'] }, 'm', { jsonMode: true })
+    expect(none.messages[0]!.content).not.toContain('Ưu tiên')
   })
   it('contains no user or email key', () => {
     expect(all).not.toMatch(/"(user|user_id|userId|email|name)"/)
@@ -117,12 +123,18 @@ describe('parseInsightReply', () => {
     const three = JSON.stringify({ text: 'ok', actions: ['quick_review', 'difficult', 'writing_mistakes'] })
     expect(parseInsightReply(reply(three), ['quick_review', 'difficult', 'writing_mistakes'])?.actions).toEqual(['quick_review', 'difficult'])
   })
-  it('gives null for an empty or 601-character text, or garbage', () => {
+  it('gives null for an empty text or garbage', () => {
     expect(parseInsightReply(reply(JSON.stringify({ text: '  ', actions: [] })), allowed)).toBeNull()
-    expect(parseInsightReply(reply(JSON.stringify({ text: 'x'.repeat(601), actions: [] })), allowed)).toBeNull()
     expect(parseInsightReply(reply(JSON.stringify({ text: 'x'.repeat(600) })), allowed)).toEqual({ text: 'x'.repeat(600), actions: [] })
     expect(parseInsightReply(reply('không có json'), allowed)).toBeNull()
     expect(parseInsightReply(null, allowed)).toBeNull()
+  })
+})
+
+describe('a reply over the limit', () => {
+  it('is cut at its last whole sentence', () => {
+    const content = JSON.stringify({ text: `Ôn từ khó. ${'x'.repeat(600)}`, actions: ['difficult'] })
+    expect(parseInsightReply({ choices: [{ message: { content } }] }, ['difficult'])).toEqual({ text: 'Ôn từ khó.', actions: ['difficult'] })
   })
 })
 
