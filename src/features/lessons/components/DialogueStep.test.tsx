@@ -58,6 +58,16 @@ describe('DialogueStep', () => {
     expect(screen.queryByRole('checkbox', { name: 'Show pinyin for every word' })).not.toBeInTheDocument()
   })
 
+  it('shows the translations of a Korean dialogue from the start; they can be hidden', async () => {
+    const user = userEvent.setup()
+    const korean = { ...content, title: line([word('대화')], 'Hội thoại'), paragraphs: [{ speaker: line([word('민수')], 'Minsu'), sentences: [line([word('안녕하세요')], 'Xin chào')] }] }
+    renderWithProviders(<DialogueStep content={korean as never} onContinue={() => {}} />)
+    await showAll(user)
+    expect(screen.getByText('Xin chào')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Hide translations' }))
+    expect(screen.queryByText('Xin chào')).not.toBeInTheDocument()
+  })
+
   it('shows each line once, as a bubble; the second speaker on the other side; names on a paragraph first line', async () => {
     const user = userEvent.setup()
     render()

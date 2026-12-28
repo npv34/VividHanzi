@@ -35,7 +35,8 @@ export function DialogueView({ content, allLines = false, onContinue }: { conten
   useLoadText(readingText(asReading))
   const store = useDictionaryStore()
   const [allPinyin, setAllPinyin] = useState(false)
-  const [showTranslations, setShowTranslations] = useState(false)
+  // Shown from the start in Korean: its words have no reading or meaning to tap, so a beginner has nothing else to go by
+  const [showTranslations, setShowTranslations] = useState(korean)
   const [selected, setSelected] = useState<{ turn: number; word: number } | null>(null)
   const [reading, setReading] = useState<Reading>(null)
   const [playingAll, setPlayingAll] = useState(false)
