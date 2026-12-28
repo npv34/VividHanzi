@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchableItems, type SearchableItems } from './dictionaryContext.ts'
+import { useDictionary, useDictionaryStore, useLoadItems, useLoadText, useSearchableItems, type SearchableItems } from './dictionaryContext.ts'
 import { filterItems, searchItems, type ItemFilter } from './search.ts'
-import type { StudyItem } from './studyItem.ts'
+import { getStudyItem, getStudyItemId, type StudyItem, type StudyItemId } from './studyItem.ts'
 
 /** Wait after the last keystroke before searching. */
 export const SEARCH_DEBOUNCE_MS = 200
@@ -54,6 +54,29 @@ export function cachedSearch(items: readonly StudyItem[], query: string, limit: 
   return results
 }
 
+const NO_ITEMS: readonly StudyItemId[] = []
+const NOTHING_LEARNED = {}
+
+/**
+ * What is searched besides HSK 1-4 without the whole dictionary: the words learned, and for a search in hanzi the
+ * entries that start with its characters (one small file each). Undefined when that adds nothing.
+ */
+function useNearItems(query: string, active: boolean, learned: Readonly<Record<StudyItemId, unknown>> = NOTHING_LEARNED): readonly StudyItem[] | undefined {
+  const store = useDictionaryStore()
+  const dictionary = useDictionary()
+  const isHanzi = HAN.test(query)
+  const learnedIds = useMemo(() => Object.keys(learned) as StudyItemId[], [learned])
+  useLoadItems(active && !isHanzi && isLongEnough(query) ? learnedIds : NO_ITEMS)
+  useLoadText(active && isHanzi ? query : '')
+  return useMemo(() => {
+    if (!active) return undefined
+    if (isHanzi) return store.getItems()
+    const known = new Set(store.baseItems.map(getStudyItemId))
+    const extra = learnedIds.flatMap((id) => (known.has(id) ? [] : (getStudyItem(dictionary, id) ?? [])))
+    return extra.length > 0 ? [...store.baseItems, ...extra] : undefined
+  }, [active, isHanzi, store, dictionary, learnedIds])
+}
+
 export interface DictionarySearch {
   results: StudyItem[]
   /**
@@ -73,14 +96,15 @@ export interface DictionarySearch {
  */
 export function useDictionarySearch(
   query: string,
-  { kind, level, limit = Infinity, whole = true }: ItemFilter & { limit?: number; /** false: HSK 1-4 only, unless the rest is here already. */ whole?: boolean } = {},
+  { kind, level, limit = Infinity, whole = true, learned }: ItemFilter & { limit?: number; /** false: HSK 1-4 only, unless the rest is here already. */ whole?: boolean; /** Words by id also searched when `whole` is false, even from outside HSK. */ learned?: Readonly<Record<StudyItemId, unknown>> } = {},
 ): DictionarySearch {
   const hasQuery = query.trim() !== ''
   const searchable = useSearchableItems(hasQuery && whole && level === undefined)
   const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS)
+  const near = useNearItems(debouncedQuery, hasQuery && !whole && level === undefined && searchable.status !== 'complete', learned)
   const items = useMemo(
-    () => filterItems(searchable.items, { kind, level }),
-    [searchable.items, kind, level],
+    () => filterItems(near ?? searchable.items, { kind, level }),
+    [near, searchable.items, kind, level],
   )
   const canSearch = isLongEnough(debouncedQuery)
   const results = useMemo(

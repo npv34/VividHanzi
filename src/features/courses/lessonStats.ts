@@ -33,14 +33,14 @@ export function partCount(part: LessonContent, publishedGrammarIds: ReadonlySet<
   }
 }
 
+/** About how long one part takes, not rounded. */
+export function partMinutes(part: LessonContent, publishedGrammarIds: ReadonlySet<string>): number {
+  const kind = partKind(part.id)
+  return (partCount(part, publishedGrammarIds) ?? 0) * (kind === 'vocab' ? MINUTES_PER_WORD : kind === 'lecture' ? MINUTES_PER_LECTURE_BLOCK : MINUTES_PER_ITEM)
+}
+
 /** About how long the required parts take: rounded up to 5 minutes, at least 5. The lecture counts, even when optional; speaking is not counted. */
 export function lessonMinutes(group: LessonGroup, publishedGrammarIds: ReadonlySet<string>): number {
-  let minutes = 0
-  for (const part of group.parts) {
-    const kind = partKind(part.id)
-    if (kind === 'speak') continue
-    const count = partCount(part, publishedGrammarIds) ?? 0
-    minutes += count * (kind === 'vocab' ? MINUTES_PER_WORD : kind === 'lecture' ? MINUTES_PER_LECTURE_BLOCK : MINUTES_PER_ITEM)
-  }
+  const minutes = group.parts.filter((part) => partKind(part.id) !== 'speak').reduce((sum, part) => sum + partMinutes(part, publishedGrammarIds), 0)
   return Math.max(5, Math.ceil(minutes / 5) * 5)
 }

@@ -15,6 +15,7 @@ import { canSpeak, speak } from '../../speech/speech.ts'
 import { canRecord } from '../../speech/recorder.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { getSyllableTone } from '../../../lib/tones.ts'
+import { spokenTones } from '../../speech/pronunciation/target.ts'
 import { toneTip } from '../../speech/pronunciation/tips.ts'
 import { PronunciationPractice } from './PronunciationPractice.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
@@ -37,8 +38,9 @@ export function IntroStep({ item, onContinue }: { item: StudyItem; onContinue: (
   useEffect(() => {
     if (autoSpeak && canSpeak(textLanguage(entry.hanzi))) speak(entry.hanzi)
   }, [autoSpeak, entry.hanzi])
-  // The tip follows the tone of the first syllable; none when it can't be read
-  const firstTone = getSyllableTone(sentence.words[0]?.pinyin?.trim().split(/\s+/)[0] ?? '')
+  const spoken = useMemo(() => spokenTones(sentence), [sentence])
+  // The tip follows the tone the first syllable is said with, the one the checker expects; none when it can't be read
+  const firstTone = spoken?.[0] ?? getSyllableTone(sentence.words[0]?.pinyin?.trim().split(/\s+/)[0] ?? '')
 
   return (
     <Card className="flex flex-col items-center gap-4 text-center">
@@ -47,7 +49,7 @@ export function IntroStep({ item, onContinue }: { item: StudyItem; onContinue: (
       {!pinyinHidden && (
         <>
           <PinyinText pinyin={formatPinyin(entry)} className="text-2xl text-accent-strong" />
-          <ToneChips pinyin={sentence.words[0]?.pinyin ?? ''} />
+          <ToneChips pinyin={sentence.words[0]?.pinyin ?? ''} spoken={spoken} />
         </>
       )}
       <p className="text-xl">{meanings(item).text}</p>

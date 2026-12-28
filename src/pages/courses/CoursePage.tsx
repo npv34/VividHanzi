@@ -10,7 +10,7 @@ import { pickLocalized } from '../../features/content/localized.ts'
 import { getLanguagePack } from '../../languages/index.ts'
 import { courseProgress, groupParts, isGroupDone, partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
-import { continueLesson, courseLessons, groupStatus, placementChunks, withLegacyParts } from '../../features/courses/path.ts'
+import { continueLesson, courseLessons, groupStatus, isStarted, placementChunks, withLegacyParts } from '../../features/courses/path.ts'
 import { useProgress } from '../../features/progress/progressContext.ts'
 import { StreakChip } from '../../features/courses/components/StreakChip.tsx'
 import { DailyGoal } from '../../features/progress/components/DailyGoal.tsx'
@@ -131,14 +131,14 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                           <p className="font-semibold">{title}</p>
                           <div className="my-2 flex gap-1" aria-hidden="true">
                             {required.map((p) => (
-                              <span key={p.id} className={`h-1.5 flex-1 rounded-full ${state?.lessons[p.id] ? 'bg-success' : p.id === next.id ? 'bg-accent' : 'bg-line'}`} />
+                              <span key={p.id} className={`h-1.5 flex-1 rounded-full ${state?.lessons[p.id] ? 'bg-success' : 'bg-line'}`} />
                             ))}
                           </div>
                           <p className="mb-3 text-sm text-ink-muted">
                             {`${partName(next, language)} · ${tCount(required.length, 'lessonOverview.progressOne', 'lessonOverview.progress', { done: required.filter((p) => state?.lessons[p.id]).length, total: required.length })}`}
                           </p>
                           <ButtonLink to={`${base}/lessons/${next.id}`} className="w-full">
-                            {t('courses.continue')}
+                            {t(isStarted(state) ? 'courses.continue' : 'courses.begin')}
                           </ButtonLink>
                           {testOutPart(group) && (
                             <Link to={`${base}/lessons/${group.id}/test`} className="mt-1 flex min-h-11 items-center justify-center text-sm text-ink-muted hover:underline">

@@ -106,7 +106,7 @@ describe.each(['zh', 'ko'] as const)('studying %s', (code) => {
 
   it('before any progress suggests the class course of this language', async () => {
     open('/', code, { progress: createEmptyProgress() })
-    expect(await screen.findByRole('link', { name: 'Continue' })).toHaveAttribute('href', code === 'zh' ? '/courses/hsk1/lessons/z1~l' : '/courses/han1/lessons/k1~l')
+    expect(await screen.findByRole('link', { name: 'Start' })).toHaveAttribute('href', code === 'zh' ? '/courses/hsk1/lessons/z1~l' : '/courses/han1/lessons/k1~l')
   })
 
   it('after the intro goes on to a course of this language', async () => {

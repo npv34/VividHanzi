@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type Ref } from 'react'
+import { useId, useMemo, useState, type ReactNode, type Ref } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { t } from '../../../i18n/index.ts'
 import { useDictionaryStore } from '../dictionaryContext.ts'
@@ -6,6 +6,7 @@ import { useDictionarySearch } from '../useDictionarySearch.ts'
 import { useWholeDictionary } from '../useWholeDictionary.ts'
 import { getStudyItemId, type StudyItem } from '../studyItem.ts'
 import type { HskLevel } from '../types.ts'
+import { useStudyProgress } from '../../../languages/useStudyProgress.ts'
 import { browseItems } from '../search.ts'
 import { EntryLabel } from './EntryLabel.tsx'
 import { EntryLink, type EntryOpener } from './EntryLink.tsx'
@@ -36,11 +37,13 @@ type DictionarySearchProps = {
   /** With no search, lists HSK 1-4 (the page) or shows nothing (the study panel). */
   listAllWhenEmpty?: boolean
   inputRef?: Ref<HTMLInputElement>
+  /** Filters shown between the box and the results. */
+  children?: ReactNode
 }
 
 /**
  * Dictionary search box: hanzi, pinyin (with or without tones) or English. Used
- * by the Dictionary page and the study sessions panel. HSK 1-4 is searched, and the
+ * by the Dictionary page and the study sessions panel. HSK 1-4 and the words learned are searched, and the
  * full dictionary (about 5 MB) only once the learner asks for it, then always. Searches run when typing stops (useDictionarySearch).
  */
 export function DictionarySearch({
@@ -51,12 +54,14 @@ export function DictionarySearch({
   opener,
   listAllWhenEmpty = false,
   inputRef,
+  children,
 }: DictionarySearchProps) {
   const inputId = useId()
   const hasQuery = query.trim() !== ''
   const { baseItems } = useDictionaryStore()
   const [whole, askForWhole] = useWholeDictionary(useDictionaryStore().isComplete())
-  const search = useDictionarySearch(query, { kind, level, whole })
+  const learned = useStudyProgress().items
+  const search = useDictionarySearch(query, { kind, level, whole, learned })
   const allItems = useMemo(
     () => (listAllWhenEmpty ? browseItems(baseItems, { kind, level }) : []),
     [baseItems, kind, level, listAllWhenEmpty],
@@ -88,6 +93,8 @@ export function DictionarySearch({
           className="w-full rounded-xl border border-line bg-surface px-4 py-2.5"
         />
       </div>
+
+      {children}
 
       {search.status === 'too-short' && <p className="text-sm text-ink-muted">{t('dictionary.queryTooShort')}</p>}
       {search.status === 'pending' && results.length === 0 && (

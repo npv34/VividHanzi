@@ -6,8 +6,8 @@ import type { CourseContent, LessonContent } from '../../features/content/course
 import { pickLocalized } from '../../features/content/localized.ts'
 import { partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
-import { partKind } from '../../features/courses/lessonParts.ts'
-import { lessonMinutes, partCount } from '../../features/courses/lessonStats.ts'
+import { lessonIdOf, partKind } from '../../features/courses/lessonParts.ts'
+import { lessonMinutes, partCount, partMinutes } from '../../features/courses/lessonStats.ts'
 import { LessonRow } from '../../features/courses/components/LessonRow.tsx'
 import { groupsOf, findGroup, firstUndone, groupStatus, withLegacyParts } from '../../features/courses/path.ts'
 import { lessonWritingIds } from '../../features/practice/writing.ts'
@@ -38,6 +38,7 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
   const required = requiredParts(group)
   const doneCount = required.filter((p) => state?.lessons[p.id]).length
   const next = firstUndone(group, state)
+  const started = group.parts.some((p) => state?.lessons[p.id]) || (state?.current !== undefined && lessonIdOf(state.current.lessonId) === group.id)
   const test = testOutPart(group)
   const writingCount = lessonWritingIds(group).length
   const publishedGrammar = new Set(notes.map((n) => n.id))
@@ -85,7 +86,7 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
         <>
           {next && (
             <ButtonLink to={`${base}/lessons/${next.id}`} className="self-start">
-              {t('lessonOverview.continue', { part: name(next) })}
+              {started ? t('lessonOverview.continue', { part: name(next) }) : t('courses.start', { title: name(next) })}
             </ButtonLink>
           )}
           {test && (
@@ -121,7 +122,7 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
                   status={rowStatus}
                   title={name(p)}
                   sub={sub(p)}
-                  count={countText}
+                  count={countText && !result ? t('lessonOverview.countMinutes', { count: countText, n: Math.ceil(partMinutes(p, publishedGrammar)) }) : countText}
                   score={result ? `${Math.round(result.score * 100)}%` : undefined}
                   to={locked ? undefined : `${base}/lessons/${p.id}`}
                 />

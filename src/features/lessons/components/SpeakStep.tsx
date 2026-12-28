@@ -16,6 +16,7 @@ import { PronunciationPractice } from './PronunciationPractice.tsx'
 
 const ROUND = 'flex items-center justify-center rounded-full disabled:opacity-50'
 import { SpeakButtons } from './SpeakButtons.tsx'
+import { spokenTones } from '../../speech/pronunciation/target.ts'
 import { PinyinToggle, ToneChips } from './ToneChips.tsx'
 
 
@@ -62,6 +63,7 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
     return audio
   }
   const [playingMine, setPlayingMine] = useState(false)
+  const spoken = useMemo(() => spokenTones(sentence), [sentence])
   const [pinyinHidden, setPinyinHidden] = useState(false)
   const playMine = () => {
     const audio = prepare()
@@ -83,7 +85,7 @@ export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; 
             <p>
               <PinyinText pinyin={pinyin} className="text-lg text-accent-strong" />
             </p>
-            <ToneChips pinyin={pinyin} />
+            <ToneChips pinyin={pinyin} spoken={spoken} />
           </>
         )}
         <p>{translation}</p>

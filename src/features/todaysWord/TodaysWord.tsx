@@ -12,11 +12,12 @@ import { useDictionary, useDictionaryStore } from '../dictionary/dictionaryConte
 import { hsk } from '../dictionary/hskData.ts'
 import { useMeaningLanguage } from '../settings/settingsContext.ts'
 import { SpeakButton } from '../speech/SpeakButton.tsx'
+import { useStudyProgress } from '../../languages/useStudyProgress.ts'
 import { useCanSpeak } from '../speech/useCanSpeak.ts'
-import { createDailyWordPool, getTodaysWord, type DailyWord } from './todaysWord.ts'
+import { BEGINNER_WORDS, createDailyWordPool, getTodaysWord, type DailyWord } from './todaysWord.ts'
 
 /**
- * Home card with today's HSK 3-5 word. The HSK 5 list is loaded on its own
+ * Home card with today's word. The HSK 5 list is loaded on its own
  * so it doesn't weigh on the app's first load.
  */
 export function TodaysWord({ now }: { now: Date }) {
@@ -25,6 +26,7 @@ export function TodaysWord({ now }: { now: Date }) {
   const language = useMeaningLanguage()
   const titleId = useId()
   const canSpeak = useCanSpeak()
+  const beginner = Object.keys(useStudyProgress().items).length < BEGINNER_WORDS
 
   // After the courses and the HSK data, which Home does not wait for (see AppLayout)
   const { hasBase } = useDictionaryStore()
@@ -36,12 +38,12 @@ export function TodaysWord({ now }: { now: Date }) {
     if (!contentReady) return
     let active = true
     void import('../../data/hsk5/words.ts').then(({ hsk5Words }) => {
-      if (active) setDaily(getTodaysWord(createDailyWordPool(hsk().allWords, hsk5Words), today))
+      if (active) setDaily(getTodaysWord(createDailyWordPool(hsk().allWords, hsk5Words, beginner), today))
     })
     return () => {
       active = false
     }
-  }, [today, contentReady])
+  }, [today, contentReady, beginner])
 
   return (
     <Card aria-labelledby={titleId} className="py-3 sm:py-4">

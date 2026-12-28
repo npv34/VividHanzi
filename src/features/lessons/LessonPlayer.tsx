@@ -21,12 +21,14 @@ import { canSpeak, stopSpeaking } from '../speech/speech.ts'
 import { useSpeechStuck } from '../speech/useCanSpeak.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { LessonSummary, PASS_SCORE } from './LessonSummary.tsx'
-import { keyOfStep } from './questions.ts'
+import { describeQuestion, keyOfStep } from './questions.ts'
 import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState, sessionPosition } from './session.ts'
 import { buildLessonSteps, type LessonSection } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
 import type { LanguageCode } from '../../languages/index.ts'
 import { usePublishedContent } from '../content/contentContext.ts'
+import { usePublishedCourses } from '../courses/usePublishedCourses.ts'
+import { useMeaningLanguage } from '../settings/settingsContext.ts'
 import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 
 const SECTION_LABELS: Record<LessonSection, MessageKey> = {
@@ -136,6 +138,8 @@ function LessonSessionBody({
   const { progress: courseProgress, setCurrent, markLessonDone, clearCurrent } = useCourseProgress()
   const { recordResult, recordStudy, recordQuestion, introduceItem } = useProgress()
   const course = persist ? courseSlug : undefined
+  const { courses } = usePublishedCourses({ anyLanguage: true })
+  const meaningLanguage = useMeaningLanguage()
   const checkIn = useCheckIn(persist)
   // Only vocabulary parts teach their words
   const teaches = partKind(lesson.id) === 'vocab'
@@ -162,12 +166,12 @@ function LessonSessionBody({
     if (saved?.lessonId === lesson.id) {
       const resumed = build(saved.seed)
       if (resumed.fingerprint === saved.fingerprint && Number.isInteger(saved.step) && saved.step >= 0 && saved.step <= resumed.steps.length) {
-        return { ...resumed, startAt: saved.step, firstTry: saved.firstTry }
+        return { ...resumed, startAt: saved.step, firstTry: saved.firstTry, wrong: saved.wrong }
       }
     }
-    return { ...build(Math.floor(Math.random() * 2 ** 31)), startAt: 0, firstTry: undefined }
+    return { ...build(Math.floor(Math.random() * 2 ** 31)), startAt: 0, firstTry: undefined, wrong: undefined }
   })
-  const [state, setState] = useState(() => startLessonSession(setup.steps, setup.startAt, setup.firstTry))
+  const [state, setState] = useState(() => startLessonSession(setup.steps, setup.startAt, setup.firstTry, setup.wrong))
   const originalCount = setup.steps.length - setup.startAt
   // A double tap on "Continue" must not skip the next step too
   const handled = useRef(-1)
@@ -179,7 +183,7 @@ function LessonSessionBody({
   const advance = (next: LessonSessionState) => {
     setState(next)
     if (course === undefined || isFinished(next)) return
-    // Leaving during the retry part saves step = steps.length: the score is kept (firstTry), the retries are skipped on resume
+    // Leaving during the retry part saves step = steps.length: only the questions still wrong are asked on resume
     const step = next.index < originalCount ? next.queue[next.index]!.origin : setup.steps.length
     setCurrent(course, {
       lessonId: lesson.id,
@@ -187,6 +191,7 @@ function LessonSessionBody({
       seed: setup.seed,
       fingerprint: setup.fingerprint,
       firstTry: next.firstTry,
+      ...(next.wrong.length > 0 && { wrong: next.wrong }),
       updatedAt: new Date().toISOString(),
     })
   }
@@ -195,8 +200,9 @@ function LessonSessionBody({
   const finished = (setup.steps.length > 0 || (course !== undefined && isRequiredPart(lesson.id))) && isFinished(state)
   // Nothing to play counts as full marks
   const finalScore = setup.steps.length === 0 ? 1 : lessonScore(state)
-  // Reaching the end of a lecture is enough
-  const passed = isLecture || finalScore >= PASS_SCORE
+  const isTest = partKind(lesson.id) === 'review'
+  // A lecture is done at its end; a part that teaches, once every missed question was redone right; the test needs the score
+  const passed = isLecture || finalScore >= PASS_SCORE || (!isTest && state.wrong.length === 0)
   // Its questions count for the day as they are answered; a talk without any counts at the end, nothing to play does not
   const countsAtEnd = persist && isLecture && setup.steps.length > 0 && !setup.steps.some((step) => step.kind === 'lecture-ask')
   const finishedOnce = useRef(false)
@@ -217,6 +223,15 @@ function LessonSessionBody({
 
   useEffect(() => stopSpeaking, [])
 
+  // Every step with an attempt was missed; the ones about a word are in `missed`
+  const missedQuestions = finished && course !== undefined
+    ? Object.keys(state.attempts).flatMap((origin) => {
+        const key = keyOfStep(setup.steps[Number(origin)]!, course, lesson.id)
+        const text = key && describeQuestion(key, courses, meaningLanguage)
+        return text && !text.word ? [text] : []
+      })
+    : []
+
   // The last screens fill the progress bar
   const total = setup.steps.length
   const endFrame = (content: ReactNode) => (
@@ -232,6 +247,8 @@ function LessonSessionBody({
           passed={passed}
           newWords={teaches ? lesson.words.length : 0}
           missed={state.missed}
+          missedQuestions={missedQuestions}
+          isTest={isTest}
           onRetry={onRetry}
           onExit={() => checkIn.leave(onExit)}
           onNext={onNext && (() => checkIn.leave(onNext))}

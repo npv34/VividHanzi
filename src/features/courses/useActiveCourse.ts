@@ -33,7 +33,7 @@ export function pickActiveCourse(
 }
 
 /**
- * Where to go once the intro is done: the unfinished course studied last, else a class course, else the lowest.
+ * Where to go once the intro (or, on the Courses page, any course) is done: the unfinished course studied last, else a class course, else the lowest.
  * Intro and retired courses are skipped (`courses` come in level order); null when nothing is left to learn.
  */
 export function pickCourseAfterIntro(

@@ -43,13 +43,14 @@ export interface LessonStepDeps {
 const MAX_STEPS = 15
 // Whatever the number of words (a textbook lesson has 20-30), room for the dialogue, its questions and grammar
 const MIN_OTHER_STEPS = 9
-const MATCH_EVERY = 3
+// As many words as a match shows: each one is about the words just taught
+const MATCH_EVERY = 4
 const MAX_LISTEN_ORDERS = 2
 // What can be written or said: Chinese characters or Hangul blocks
 const WRITTEN = /[\p{Script=Han}\uac00-\ud7a3\u3131-\u3163]/u
 
 /** Lower is kept first. Intros are never dropped; teacher-written content outranks per-word drills. */
-const RANK = { intro: 0, teacher: 1, grammar: 2, speak: 4, writing: 5, order: 6, drill: 7 } as const
+const RANK = { intro: 0, teacher: 1, grammar: 2, speak: 4, writing: 5, match: 6, order: 7, drill: 8 } as const
 
 export const MAX_SPEAK_STEPS = 5
 
@@ -116,9 +117,10 @@ function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps
     const pair = canSpeak && index % 2 === 1 ? [listen, practice] : [practice, listen]
     const step = pictured ?? pair.reduce<StepBody | null>((found, build) => found ?? build(), null)
     if (step) add(step, pictured ? RANK.order : RANK.drill, 'vocab')
-    const matchFrom = poolFor((p) => matchMeaningDefinition.canBuild(item, p))
-    if ((index + 1) % MATCH_EVERY === 0 && matchMeaningDefinition.canBuild(item, matchFrom)) {
-      add({ kind: 'practice', exercise: matchMeaningDefinition.build(item, matchFrom, random, meanings) }, RANK.drill, 'vocab')
+    // Kept ahead of the drills: the last words of a part would have no exercise when those are cut
+    const matchFrom = [words.slice(Math.max(0, index + 1 - MATCH_EVERY), index + 1), words.slice(0, index + 1)].find((p) => matchMeaningDefinition.canBuild(item, p))
+    if (((index + 1) % MATCH_EVERY === 0 || index === words.length - 1) && matchFrom) {
+      add({ kind: 'practice', exercise: matchMeaningDefinition.build(item, matchFrom, random, meanings) }, RANK.match, 'vocab')
     }
   })
 

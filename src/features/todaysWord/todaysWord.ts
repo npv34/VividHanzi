@@ -1,10 +1,10 @@
-import type { Hsk5Word, Word } from '../dictionary/types.ts'
+import type { Hsk5Word, HskLevel, Word } from '../dictionary/types.ts'
 import { getEntryPathById } from '../dictionary/entryPaths.ts'
 import type { DateKey } from '../../lib/dates.ts'
 import { seededRandom, shuffle } from '../../lib/random.ts'
 
 /**
- * Today's Word: one HSK 3-5 word per calendar day, the same for everyone.
+ * Today's Word: one HSK 3-5 word per calendar day (HSK 1-2 for a beginner), the same for everyone of that level.
  * The words go in a fixed shuffled order and each day takes the next one,
  * so none repeats until the whole list has been shown (about 6 years).
  */
@@ -14,16 +14,19 @@ export interface DailyWord {
   key: string
   /** Hanzi, pinyin and meanings, shaped as a word so the usual components can show it. */
   word: Word
-  level: 3 | 4 | 5
+  level: HskLevel | 5
   /** Entry page to open it in the dictionary. */
   path: string
 }
 
-/** HSK 3 and 4 words from the bundled dataset, plus the HSK 5 list. */
-export function createDailyWordPool(words: readonly Word[], hsk5Words: readonly Hsk5Word[]): DailyWord[] {
+/** Learned words from which Today's Word leaves HSK 1-2: about what those two levels hold. */
+export const BEGINNER_WORDS = 300
+
+/** HSK 3 and 4 words from the bundled dataset, plus the HSK 5 list; for a beginner, HSK 1 and 2 words. */
+export function createDailyWordPool(words: readonly Word[], hsk5Words: readonly Hsk5Word[], beginner = false): DailyWord[] {
   const pool: DailyWord[] = []
   for (const word of words) {
-    if (word.hskLevel !== 3 && word.hskLevel !== 4) continue
+    if (word.hskLevel === undefined || word.hskLevel <= 2 !== beginner) continue
     pool.push({
       key: `${word.hanzi} ${word.pinyin}`,
       word,
@@ -31,6 +34,7 @@ export function createDailyWordPool(words: readonly Word[], hsk5Words: readonly 
       path: getEntryPathById('word', word.id),
     })
   }
+  if (beginner) return pool
   for (const word of hsk5Words) {
     pool.push({
       key: `${word.hanzi} ${word.pinyin}`,

@@ -51,6 +51,14 @@ describe('IntroStep', () => {
   })
 
 
+  it('two third tones: the first is said, and its tip is, as a second tone', () => {
+    const hello = { kind: 'word', entry: { id: '你好', hanzi: '你好', pinyin: 'nǐ hǎo', meanings: { en: ['hello'] } } } as never
+    renderWithProviders(<IntroStep item={hello} onContinue={() => {}} />)
+    expect(screen.getByText('Tone 3, said as tone 2')).toBeInTheDocument()
+    expect(screen.getByText('Tone 3')).toBeInTheDocument()
+    expect(tones.calls.at(-1)?.readyTip).not.toBe('Dip low, then come up a little.')
+  })
+
   it('names the tone of each syllable under the pinyin, and hides both on request', async () => {
     const user = userEvent.setup()
     const sir = { kind: 'word', entry: { id: '先生', hanzi: '先生', pinyin: 'xiān sheng', meanings: { en: ['Mr.'] }, hskLevel: 1 } } as never

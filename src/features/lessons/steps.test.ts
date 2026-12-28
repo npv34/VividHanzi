@@ -62,6 +62,20 @@ describe('buildLessonSteps', () => {
     expect(steps.find((s) => s.kind === 'writing')).toMatchObject({ item: { entry: { hanzi: '사과' } } })
     expect(kinds(steps)).toContain('speak')
   })
+  it('matches the words just taught, never one still to come', () => {
+    const taught = new Set<string>()
+    const matched = new Set<string>()
+    for (const step of run({ ...full, id: 'l1~v1', words: ids(8) })) {
+      if (step.kind === 'intro') taught.add(step.item.entry.id)
+      if (step.kind !== 'practice' || step.exercise.type !== 'match-meaning') continue
+      for (const { entry } of step.exercise.items) {
+        expect(taught).toContain(entry.id)
+        matched.add(entry.id)
+      }
+    }
+    // Every word gets an exercise, the last ones too
+    expect(matched.size).toBe(8)
+  })
   it('is deterministic for the same seed', () => {
     expect(run(full, true, 7)).toEqual(run(full, true, 7))
   })

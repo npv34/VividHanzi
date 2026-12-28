@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
+import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { t } from '../../../i18n/index.ts'
 import { toReading, type ReadingContent } from '../../content/reading.ts'
 import { useDictionaryStore, useLoadText } from '../../dictionary/dictionaryContext.ts'
-import { displayPinyin, readingText } from '../../readings/reading.ts'
+import { displayPinyin, groupWords, readingText } from '../../readings/reading.ts'
 import { getWordHskLevel } from '../../readings/wordEntry.ts'
 import { WordButton, WordDetails } from '../../readings/components/ReadingView.tsx'
 import { useSettings } from '../../settings/settingsContext.ts'
@@ -23,7 +24,7 @@ const SPEAK_BUTTON = 'flex min-h-11 min-w-11 items-center justify-center rounded
 type Reading = { turn: number; word: number } | null
 
 /** The lesson dialogue as chat bubbles: who says what, the line and the word being read highlighted. */
-export function DialogueView({ content, allLines = false, onStart }: { content: ReadingContent; /** Already read once: every line is there from the start. */ allLines?: boolean; /** The learner asked for the first line(s). */ onStart?: () => void }) {
+export function DialogueView({ content, allLines = false, onContinue }: { content: ReadingContent; /** Already read once: every line is there from the start. */ allLines?: boolean; /** Leaves the dialogue; with it, the bottom bar has the next line on its main button, then Continue. */ onContinue?: () => void }) {
   const { meaningLanguage } = useSettings().settings
   const canSpeak = useCanSpeak()
   const turns = dialogueTurns(content)
@@ -84,12 +85,10 @@ export function DialogueView({ content, allLines = false, onStart }: { content: 
       setReading(null)
       return
     }
-    onStart?.()
     setVisible(0)
     read(0, turns.length)
   }
   const nextLine = () => {
-    onStart?.()
     const index = visible
     setVisible(index + 1)
     if (canSpeak) read(index, 1)
@@ -127,17 +126,9 @@ export function DialogueView({ content, allLines = false, onStart }: { content: 
           </Button>
         )}
         {visible < turns.length && (
-          <>
-            <Button variant="secondary" onClick={nextLine}>
-              {t('lesson.nextLine')} <span aria-hidden="true">›</span>
-            </Button>
-            <Button variant="secondary" onClick={() => {
-                onStart?.()
-                setVisible(turns.length)
-              }}>
-              {t('lesson.showAllLines')}
-            </Button>
-          </>
+          <Button variant="secondary" onClick={() => setVisible(turns.length)}>
+            {t('lesson.showAllLines')}
+          </Button>
         )}
         <Button variant="secondary" onClick={() => setShowTranslations((shown) => !shown)}>
           {t(showTranslations ? 'lesson.hideTranslations' : 'lesson.showTranslations')}
@@ -182,27 +173,34 @@ export function DialogueView({ content, allLines = false, onStart }: { content: 
               )}
               <div className="flex items-end justify-between gap-2">
                 <p lang="zh-Hans" className="font-hanzi text-xl leading-[2.4]">
-                  {sentence.words.map((word, w) => {
-                    const highlighted = current && reading.word === w
-                    const active = selected?.turn === index && selected.word === w
-                    const shown = word.pinyin ? (
-                      <WordButton
-                        word={word}
-                        level={getWordHskLevel(store.wordIndex, word, [])}
-                        active={active}
-                        showPinyin={allPinyin || active}
-                        onSelect={() => setSelected({ turn: index, word: w })}
-                      />
-                    ) : (
-                      word.text
-                    )
-                    // Strong colour: the bubbles already use the soft ones
-                    return (
-                      <span key={w} data-reading={highlighted ? 'true' : undefined} className={highlighted ? 'rounded-sm bg-accent text-on-accent [&_button]:text-on-accent [&_button]:hover:bg-transparent [&_rt]:text-on-accent' : undefined}>
-                        {shown}
+                  {/* Punctuation stays with its word: a line never starts with a comma. Korean has no pinyin to group by and wraps on its own */}
+                  {(korean ? sentence.words.map((word, index) => [{ word, index }]) : groupWords(sentence.words)).map((group) => (
+                    <Fragment key={group[0]!.index}>
+                      <wbr />
+                      <span className={korean ? undefined : 'whitespace-nowrap'}>
+                        {group.map(({ word, index: w }) => {
+                          const highlighted = current && reading.word === w
+                          const active = selected?.turn === index && selected.word === w
+                          // Strong colour: the bubbles already use the soft ones
+                          return (
+                            <span key={w} data-reading={highlighted ? 'true' : undefined} className={highlighted ? 'rounded-sm bg-accent text-on-accent [&_button]:text-on-accent [&_button]:hover:bg-transparent [&_rt]:text-on-accent' : undefined}>
+                              {word.pinyin ? (
+                                <WordButton
+                                  word={word}
+                                  level={getWordHskLevel(store.wordIndex, word, [])}
+                                  active={active}
+                                  showPinyin={allPinyin || active}
+                                  onSelect={() => setSelected({ turn: index, word: w })}
+                                />
+                              ) : (
+                                word.text
+                              )}
+                            </span>
+                          )
+                        })}
                       </span>
-                    )
-                  })}
+                    </Fragment>
+                  ))}
                 </p>
                 {canSpeak && (
                   <div className="flex shrink-0 gap-1">
@@ -222,6 +220,20 @@ export function DialogueView({ content, allLines = false, onStart }: { content: 
         })}
       </ol>
       {visible < turns.length && <p className="text-sm text-ink-muted">{t('lesson.linesLeft', { n: turns.length - visible })}</p>}
+      {onContinue && (
+        <ActionBar>
+          <div className="flex flex-col gap-2">
+            {visible < turns.length && (
+              <Button className="min-h-11 w-full" onClick={nextLine}>
+                {t('lesson.nextLine')}
+              </Button>
+            )}
+            <Button variant={visible < turns.length ? 'secondary' : 'primary'} className="min-h-11 w-full" onClick={onContinue}>
+              {t(visible < turns.length ? 'lesson.skipDialogue' : 'practice.continue')}
+            </Button>
+          </div>
+        </ActionBar>
+      )}
     </div>
   )
 }

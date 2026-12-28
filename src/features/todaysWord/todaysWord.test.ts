@@ -24,6 +24,11 @@ describe('createDailyWordPool', () => {
   })
 })
 
+it('a beginner gets HSK 1 and 2 words only', () => {
+  const pool = createDailyWordPool([word('你好', 'nǐ hǎo', 1), word('但是', 'dàn shì', 2), word('环境', 'huán jìng', 3)], [{ hanzi: '唉', pinyin: 'āi', meanings: { en: ['to sigh'] }, entry: { kind: 'character', id: '唉' } }], true)
+  expect(pool.map(({ level }) => level)).toEqual([1, 2])
+})
+
 describe('getTodaysWord', () => {
   const pool: DailyWord[] = createDailyWordPool(
     ['一', '二', '三', '四', '五'].map((hanzi) => word(hanzi, 'x', 3)),

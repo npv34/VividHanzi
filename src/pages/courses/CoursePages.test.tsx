@@ -157,7 +157,7 @@ describe('Retired course', () => {
     expect(screen.queryByText('Khoá HSK 1')).not.toBeInTheDocument()
     list.unmount()
     renderWithProviders(<AppRoutes />, { path: '/courses/hsk1', contentConfig: config, cache, fetchFn: empty })
-    expect(await screen.findByRole('link', { name: 'Continue' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Start' })).toBeInTheDocument()
   })
 })
 
@@ -173,7 +173,7 @@ describe('Course page', () => {
     expect(await screen.findByRole('link', { name: /Bài l1/ })).toHaveAttribute('href', '/courses/hsk1/lessons/l1')
     expect(screen.getByRole('link', { name: /Bài l2.*Locked/ })).toHaveAttribute('href', '/courses/hsk1/lessons/l2')
     expect(screen.getAllByText('Locked')).toHaveLength(3)
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1~d')
+    expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/courses/hsk1/lessons/l1~d')
     expect(screen.getByRole('link', { name: 'Placement test' })).toHaveAttribute('href', '/courses/hsk1/placement')
     expect(screen.getByRole('progressbar', { name: 'Course progress' })).toHaveAttribute('aria-valuenow', '0')
     expect(screen.getByText('0/4 lessons')).toBeInTheDocument()

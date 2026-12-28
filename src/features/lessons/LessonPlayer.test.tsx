@@ -193,16 +193,56 @@ describe('LessonPlayer, the book of mistakes', () => {
   })
 })
 
-it('a text part at 50% is still not done', async () => {
-  const user = userEvent.setup()
+describe('a part passes once every missed question is redone right', () => {
   const question = (prompt: string) => ({ prompt: { vi: prompt }, options: [{ vi: 'Đúng' }, { vi: 'Sai' }], answer: 0 })
   const dialogue = { title: { words: [], translation: { vi: '' } }, level: null, tags: [], paragraphs: [], questions: [], vocabulary: [] }
   const { lecture: _, ...base } = part('l1~d', [])
-  const { storage } = play({ ...base, dialogue, questions: [question('Hỏi 1'), question('Hỏi 2')] })
-  await next(user)
-  await answer(user, 'Sai')
-  await answer(user, 'Đúng')
-  await answer(user, 'Đúng')
-  expect(await screen.findByRole('heading', { name: 'Not quite there yet' })).toBeInTheDocument()
-  expect(done(storage, 'l1~d')).toBeUndefined()
+  const text: LessonContent = { ...base, dialogue, questions: [question('Hỏi 1'), question('Hỏi 2')] }
+
+  it('at 50% the first time, redone right: done, with the first score', async () => {
+    const user = userEvent.setup()
+    const { storage } = play(text)
+    await next(user)
+    await answer(user, 'Sai')
+    await answer(user, 'Đúng')
+    await answer(user, 'Đúng')
+    expect(await screen.findByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
+    expect(done(storage, 'l1~d')?.score).toBe(0.5)
+  })
+
+  it('never redone right: not done', async () => {
+    const user = userEvent.setup()
+    const { storage } = play(text)
+    await next(user)
+    await answer(user, 'Sai')
+    await answer(user, 'Đúng')
+    await answer(user, 'Sai')
+    await answer(user, 'Sai')
+    expect(await screen.findByRole('heading', { name: 'Not quite there yet' })).toBeInTheDocument()
+    expect(done(storage, 'l1~d')).toBeUndefined()
+  })
+
+  it('left before the redo, it asks the missed question again on resuming', async () => {
+    const user = userEvent.setup()
+    const { storage, view } = play(text)
+    await next(user)
+    await answer(user, 'Sai')
+    await answer(user, 'Đúng')
+    expect(loadCourseProgress(storage).c?.current).toMatchObject({ step: 3, wrong: [1] })
+    view.unmount()
+    play(text, storage)
+    expect((await screen.findAllByText('Redoing 1 of 1')).length).toBeGreaterThan(0)
+    await answer(user, 'Đúng')
+    expect(await screen.findByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
+  })
+
+  it('the test still needs 80% the first time', async () => {
+    const user = userEvent.setup()
+    const { storage } = play({ ...text, id: 'l1~t' })
+    await answer(user, 'Sai')
+    await answer(user, 'Đúng')
+    await answer(user, 'Đúng')
+    expect(await screen.findByRole('heading', { name: 'Not quite there yet' })).toBeInTheDocument()
+    expect(done(storage, 'l1~t')).toBeUndefined()
+  })
 })

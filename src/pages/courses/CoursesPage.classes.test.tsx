@@ -99,13 +99,13 @@ describe('ContinueCard with classes', () => {
     classes([member('Lớp A', ['k2'])])
     renderWithProviders(<ContinueCard />, { contentConfig: config, fetchFn })
     expect(await screen.findByText('Course of class Lớp A')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/courses/school/lessons/l1~d')
+    expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/courses/school/lessons/l1~d')
   })
 
   it('is then the only course card on Home', async () => {
     classes([member('Lớp A', ['k2'])])
     renderWithProviders(<><ContinueCard /><CourseToday /></>, { contentConfig: config, fetchFn })
-    expect(await screen.findByRole('link', { name: 'Continue' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Start' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Start the first lesson' })).not.toBeInTheDocument()
   })
 
