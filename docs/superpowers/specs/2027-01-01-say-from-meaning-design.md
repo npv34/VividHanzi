@@ -15,7 +15,7 @@ App đã có bài đọc theo câu mẫu, nhưng chưa có bài nào bắt học
   - Trùng: "Bạn nói đúng rồi!", câu mẫu hiện màu xanh, tiếng "ting".
   - Khác: hiện "Máy nghe được: …" và câu mẫu, những chữ đã nói đúng màu xanh. Không nói là sai, vì một nghĩa có nhiều cách nói: học viên tự bấm "Tôi nói đúng ý" hoặc "Nói lại".
 - **Cuối buổi:** nói được mấy câu, và các câu nên xem lại kèm nút nghe.
-- **Không tính** vào mục tiêu ngày và lịch ôn, giống bài Luyện nói hiện nay.
+- **Tính vào mục tiêu ngày và chuỗi ngày** (chủ dự án đồng ý 01/01): mỗi câu máy nghe được tính một lần; chỉ xem câu mẫu thì không. Không tính vào lịch ôn.
 - **Bộ nhận dạng** tải một lần, khoảng 40 MB mỗi tiếng, khi học viên bấm đồng ý; lưu trong trình duyệt. Chưa tải thì vẫn xem nghĩa, gợi ý và câu mẫu được.
 - Giọng không rời máy, không lưu bản ghi âm.
 

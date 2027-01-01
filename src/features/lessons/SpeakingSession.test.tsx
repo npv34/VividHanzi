@@ -1,8 +1,10 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
 import type { LessonSentence } from '../content/course.ts'
+import { loadProgress } from '../progress/storage.ts'
 import type { ScoreResult } from '../speech/pronunciation/scorer.ts'
 import { SpeakingSession } from './SpeakingSession.tsx'
 
@@ -104,5 +106,23 @@ describe('SpeakingSession', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByText('You practised 2 sentences.')).toBeInTheDocument()
+  })
+
+  it('each sentence checked counts for the day once, and the end shows the goal; one not read does not', async () => {
+    const user = userEvent.setup()
+    const storage = memoryStorage()
+    renderWithProviders(<SpeakingSession sentences={[...two, sentence(['好', 'hǎo'])]} onRestart={() => {}} onExit={() => {}} />, { storage })
+    await say(user, 'Tap to speak', heard(['四', 4, 1], ['是', 4, 4], ['去', 4, 4]))
+    await say(user, 'Say the sentence again', heard(['四', 4, 4], ['是', 4, 4], ['去', 4, 4]))
+    await screen.findAllByText('The whole sentence is right!')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await say(user, 'Tap to speak', heard(['我', 3, 3], ['家', 1, 1]))
+    await screen.findAllByText('The whole sentence is right!')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(Object.values(loadProgress(storage).activity)).toEqual([{ answers: 2, correct: 1 }])
+    expect(await screen.findByRole('progressbar', { name: 'Daily goal: 2 of 20 answers' })).toBeInTheDocument()
+    // Nothing else: no word is reviewed by being read aloud
+    expect(loadProgress(storage).items).toEqual({})
   })
 })

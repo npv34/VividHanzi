@@ -26,10 +26,12 @@ type Heard = SaidComparison & { recording: Blob; text: string }
 /** The same letters, whatever the punctuation. */
 const writtenAlike = (a: string, b: string) => a.replace(/[^\p{L}\p{N}]/gu, '') === b.replace(/[^\p{L}\p{N}]/gu, '')
 
+export type RecallOutcome = 'said' | 'tried' | 'looked'
+
 type RecallStepProps = {
   sentence: LessonSentence
-  /** Goes on; whether the learner said it, by the recognizer or in their own judgement. */
-  onDone: (said: boolean) => void
+  /** Goes on: the learner said it (by the recognizer or in their own judgement), tried and said something else, or only looked. */
+  onDone: (outcome: RecallOutcome) => void
 }
 
 /**
@@ -167,7 +169,7 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
           {phase === 'recording' ? (
             <VoiceMeter ref={mainRef} level={rec.level} onStop={() => void rec.stop()} />
           ) : same ? (
-            <Button ref={mainRef} className="w-full" onClick={() => onDone(true)}>
+            <Button ref={mainRef} className="w-full" onClick={() => onDone('said')}>
               {t('practice.continue')}
             </Button>
           ) : (
@@ -188,12 +190,12 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
           {!same && phase === 'idle' && !working && (
             <div className="flex flex-wrap justify-center gap-x-2">
               {result && (
-                <button type="button" className={TEXT_BUTTON} onClick={() => onDone(true)}>
+                <button type="button" className={TEXT_BUTTON} onClick={() => onDone('said')}>
                   {t('recall.meantIt')}
                 </button>
               )}
               {shown ? (
-                <button ref={ready ? undefined : mainRef} type="button" className={TEXT_BUTTON} onClick={() => onDone(false)}>
+                <button ref={ready ? undefined : mainRef} type="button" className={TEXT_BUTTON} onClick={() => onDone(result ? 'tried' : 'looked')}>
                   {t('practice.continue')}
                 </button>
               ) : (
