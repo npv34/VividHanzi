@@ -15,8 +15,12 @@ export function VoiceMeter({ level, onStop, ref }: { level: number; onStop: () =
       onClick={onStop}
       className="flex h-16 w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-accent bg-accent-soft"
     >
+      {/* With reduced motion: one level, in one place */}
+      <span aria-hidden="true" className="h-2 w-1/2 overflow-hidden rounded-full bg-line motion-safe:hidden">
+        <span className="block h-full rounded-full bg-accent" style={{ width: `${level * 100}%` }} />
+      </span>
       {BARS.map((share, i) => (
-        <span key={i} aria-hidden="true" className="h-11 w-1.5 origin-center rounded-full bg-accent motion-safe:transition-transform" style={{ transform: `scaleY(${Math.max(0.14, level * share)})` }} />
+        <span key={i} aria-hidden="true" className="h-11 w-1.5 origin-center rounded-full bg-accent transition-transform motion-reduce:hidden" style={{ transform: `scaleY(${Math.max(0.14, level * share)})` }} />
       ))}
     </button>
   )

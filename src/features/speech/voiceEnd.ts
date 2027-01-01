@@ -2,9 +2,9 @@
 const FRAME = 320
 const FRAME_S = 0.02
 /** Louder than the background by this much is a voice. */
-const OVER_FLOOR_DB = 10
+const OVER_FLOOR_DB = 7
 /** Quieter than this is silence, however quiet the room. */
-const SILENCE_DB = -60
+const SILENCE_DB = -67
 /** Shorter than this is a click or a knock, not a syllable. */
 const SHORTEST_VOICE_FRAMES = 4
 
@@ -28,7 +28,7 @@ export interface VoiceEnd {
  * Tells when the learner has finished speaking. The background is measured over the whole
  * recording and every moment is judged again with it, so neither a noisy room nor speaking
  * from the first moment (before the background was heard) misleads it.
- * shortcut: a voice less than 10 dB over the noise is not found, upgrade to a voice model if classrooms need it.
+ * shortcut: a voice less than 7 dB over the noise is not found, upgrade to a voice model if classrooms need it.
  */
 export function createVoiceEnd(): VoiceEnd {
   const loudness: number[] = []

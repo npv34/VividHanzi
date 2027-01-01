@@ -82,12 +82,12 @@ export function usePronunciation(sentence: LessonSentence, rec: VoiceRecording, 
 
   // The button just pressed is gone in the next state: focus goes to the one in its place, unless the learner has moved on
   const mainRef = useRef<HTMLButtonElement>(null)
-  const shown = useRef(state)
+  const shown = useRef({ state, looking })
   useEffect(() => {
-    if (shown.current === state) return
-    shown.current = state
+    if (shown.current.state === state && shown.current.looking === looking) return
+    shown.current = { state, looking }
     if (document.activeElement === document.body) mainRef.current?.focus()
-  }, [state])
+  }, [state, looking])
 
   const parts = partsOf(verdict)
   const marks = parts?.map(({ ok }, i): SaidMark => (ok ? 'ok' : fixed.includes(i) ? 'fixed' : 'wrong'))
@@ -115,9 +115,11 @@ export function usePronunciation(sentence: LessonSentence, rec: VoiceRecording, 
           if (!live.working) tooSlowToFollow = true
         },
         unfinished: () => live.working && live.lit < following.words.length,
+        heard: () => live.lit > 0,
       })
     }
-    void rec.record()
+    // Nothing tells how far the learner is: a sentence may always have more to come
+    void rec.record(word ? {} : { unfinished: () => true })
   }
 
   return {

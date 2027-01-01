@@ -2,7 +2,7 @@ import { t } from '../../../i18n/index.ts'
 import type { ToneVerdict } from '../../speech/pronunciation/judge.ts'
 import { isKorean, type Pronunciation } from './usePronunciation.ts'
 
-const tone = (n: number) => (n === 5 || n === 0 ? t('lesson.speak.toneNeutral') : t('lesson.speak.tone', { n }))
+export const tone = (n: number) => (n === 5 || n === 0 ? t('lesson.speak.toneNeutral') : t('lesson.speak.tone', { n }))
 
 export const heardLine = (c: NonNullable<ToneVerdict['chars']>[number]) =>
   t('lesson.speak.heardAs', { char: c.char, pinyin: c.pinyin, heard: tone(c.heard) }) + (c.written !== undefined && c.written !== (c.expected || 5) ? ` (${t('lesson.speak.toneChange')})` : '')

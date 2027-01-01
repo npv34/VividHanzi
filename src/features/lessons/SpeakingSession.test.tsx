@@ -46,14 +46,14 @@ describe('SpeakingSession', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
     expect((await screen.findByText('sentences right')).parentElement).toHaveTextContent('1/2')
-    expect(screen.getByText('characters fixed').parentElement).toHaveTextContent('0')
+    expect(screen.getByText('put right').parentElement).toHaveTextContent('0')
     // Tone 4 was said three times; tones 3 and 1 once each: too few to tell
     expect(screen.getByText('Tone 4').parentElement).toHaveTextContent('2/3')
     expect(screen.queryByText('Tone 3')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Practise these' }))
     await say(user, 'Say 四 again', heard(['四', 4, 4]))
-    await waitFor(() => expect(screen.getByText('characters fixed').parentElement).toHaveTextContent('1'))
+    await waitFor(() => expect(screen.getByText('put right').parentElement).toHaveTextContent('1'))
     expect(screen.queryByText('Say these again')).not.toBeInTheDocument()
   })
 
@@ -65,6 +65,36 @@ describe('SpeakingSession', () => {
     await screen.findAllByText('The whole sentence is right!')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect((await screen.findByText('sentences right')).parentElement).toHaveTextContent('1/1')
+  })
+
+  it('after a second reading, names what was still wrong then', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<SpeakingSession sentences={[two[0]!]} onRestart={() => {}} onExit={() => {}} />)
+    await say(user, 'Tap to speak', heard(['四', 4, 1], ['是', 4, 1], ['去', 4, 4]))
+    await say(user, 'Say the sentence again', heard(['四', 4, 4], ['是', 4, 4], ['去', 4, 1]))
+    await screen.findByRole('button', { name: 'Practise 去' })
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByText('Say these again')
+    expect(screen.getByRole('button', { name: /去/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /四/ })).not.toBeInTheDocument()
+    // The tones are those of the first reading
+    expect(screen.getByText('Tone 4').parentElement).toHaveTextContent('1/3')
+  })
+
+  it('one left aside does not keep the others from being practised', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<SpeakingSession sentences={[two[0]!]} onRestart={() => {}} onExit={() => {}} />)
+    await say(user, 'Tap to speak', heard(['四', 4, 1], ['是', 4, 1], ['去', 4, 4]))
+    await screen.findByRole('button', { name: 'Practise 四' })
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await user.click(await screen.findByRole('button', { name: 'Practise these' }))
+    expect(screen.getByRole('dialog', { name: /^四/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: 'Practise these' }))
+    expect(screen.getByRole('dialog', { name: /^是/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: /四/ }))
+    expect(screen.getByRole('dialog', { name: /^四/ })).toBeInTheDocument()
   })
 
   it('without the checker it only says how many sentences were practised', async () => {

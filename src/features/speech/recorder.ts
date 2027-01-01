@@ -25,14 +25,34 @@ export const STOP_TAIL_MS = 300
  */
 export async function startRecording(maxMs: number, onSamples?: (samples: Float32Array) => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  const release = () => stream.getTracks().forEach((track) => track.stop())
+  try {
+    return await recordStream(stream, maxMs, release, onSamples)
+  } catch (error) {
+    // Never leave the microphone open without a recording
+    release()
+    throw error
+  }
+}
+
+/** The live sound, when the browser can give it: a recording works without. */
+function tryListening(stream: MediaStream, onSamples: (samples: Float32Array) => void): () => void {
+  try {
+    return listenToStream(stream, onSamples)
+  } catch {
+    return () => {}
+  }
+}
+
+async function recordStream(stream: MediaStream, maxMs: number, release: () => void, onSamples?: (samples: Float32Array) => void): Promise<Recording> {
   const recorder = new MediaRecorder(stream)
-  const stopListening = onSamples && listenToStream(stream, onSamples)
+  const stopListening = onSamples && tryListening(stream, onSamples)
   const chunks: Blob[] = []
   recorder.ondataavailable = (event) => chunks.push(event.data)
   const done = new Promise<Blob>((resolve) => {
     recorder.onstop = () => {
       stopListening?.()
-      stream.getTracks().forEach((track) => track.stop())
+      release()
       resolve(new Blob(chunks, { type: recorder.mimeType }))
     }
   })

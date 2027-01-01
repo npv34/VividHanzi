@@ -9,18 +9,26 @@ import { recapOf } from '../speakingRecap.ts'
 import type { CheckedReading } from './SpeakStep.tsx'
 import { SyllableDialog } from './SyllableDialog.tsx'
 
-/** A sentence of the session as it was first read, and whether it was read right later. */
-export type SessionReading = CheckedReading & { sentence: LessonSentence; rightLater: boolean }
+/** How a sentence of the session was read; the recording is that of the last time. */
+export type SessionReading = Pick<CheckedReading, 'recording' | 'parts' | 'fixed'> & { sentence: LessonSentence; latest: CheckedReading['parts']; rightLater: boolean }
+
+type Place = { sentence: number; index: number }
 
 /** What a speaking session showed: how many sentences were right, how each tone went, and the characters to say again right here. */
 export function SpeakingRecap({ readings }: { readings: readonly SessionReading[] }) {
-  const [done, setDone] = useState<readonly { sentence: number; index: number }[]>([])
-  const [practising, setPractising] = useState(false)
-  const withDone = readings.map((reading, sentence) => ({ ...reading, fixed: [...reading.fixed, ...done.flatMap((one) => (one.sentence === sentence ? [one.index] : []))] }))
-  const { total, good, fixed, tones, again } = recapOf(withDone)
+  const [done, setDone] = useState<readonly Place[]>([])
+  const [open, setOpen] = useState<Place>()
+  // Closed without being put right: the others come first
+  const [aside, setAside] = useState<readonly Place[]>([])
+  const at = (places: readonly Place[], place: Place) => places.some(({ sentence, index }) => sentence === place.sentence && index === place.index)
+  const recapWith = (done: readonly Place[]) =>
+    recapOf(readings.map((reading, sentence) => ({ ...reading, fixed: [...new Set([...reading.fixed, ...done.flatMap((one) => (one.sentence === sentence ? [one.index] : []))])] })))
   // One that only makes sense inside its sentence is named, but not practised here
-  const next = again.find(({ sentence, index }) => redoOf(readings[sentence]!.sentence, index))
-  const nextReading = next && readings[next.sentence]!
+  const alone = ({ sentence, index }: Place) => redoOf(readings[sentence]!.sentence, index) !== null
+  const nextOf = (again: readonly Place[], aside: readonly Place[]) => again.find((place) => alone(place) && !at(aside, place)) ?? again.find(alone)
+  const { total, good, fixed, tones, again } = recapWith(done)
+  const next = nextOf(again, aside)
+  const reading = open && readings[open.sentence]!
 
   return (
     <div className="flex flex-col gap-4">
@@ -55,31 +63,45 @@ export function SpeakingRecap({ readings }: { readings: readonly SessionReading[
         <section>
           <h3 className="mb-2 font-medium">{t('speaking.again')}</h3>
           <ul className="flex flex-wrap gap-2">
-            {again.map(({ text, pinyin }) => (
-              <li key={text} className="flex flex-col items-center rounded-xl bg-danger-soft px-4 py-2">
-                {pinyin && <span className="text-sm">{pinyin}</span>}
-                <HanziText className="text-2xl">{text}</HanziText>
+            {again.map(({ text, pinyin, ...place }) => (
+              <li key={text}>
+                <button
+                  type="button"
+                  disabled={!alone(place)}
+                  onClick={() => setOpen(place)}
+                  className="flex min-h-11 flex-col items-center rounded-xl bg-danger-soft px-4 py-2 enabled:hover:bg-accent-soft"
+                >
+                  {pinyin && <span className="text-sm">{pinyin}</span>}
+                  <HanziText className="text-2xl">{text}</HanziText>
+                </button>
               </li>
             ))}
           </ul>
           {next && (
-            <Button variant="secondary" className="mt-3 w-full" onClick={() => setPractising(true)}>
+            <Button variant="secondary" className="mt-3 w-full" onClick={() => setOpen({ sentence: next.sentence, index: next.index })}>
               {t('speaking.practise')}
             </Button>
           )}
         </section>
       )}
-      {practising && next && nextReading && (
+      {open && reading && (
         <SyllableDialog
-          key={`${next.sentence}:${next.index}`}
-          sentence={nextReading.sentence}
-          recording={nextReading.recording}
-          said={nextReading.parts}
-          index={next.index}
-          onFixed={(indexes) => setDone([...done, ...indexes.filter((index) => !nextReading.parts[index]!.ok).map((index) => ({ sentence: next.sentence, index }))])}
+          key={`${open.sentence}:${open.index}`}
+          sentence={reading.sentence}
+          recording={reading.recording}
+          said={reading.latest}
+          index={open.index}
+          onFixed={(indexes) => {
+            const now = [...done, ...indexes.filter((index) => !reading.latest[index]!.ok).map((index) => ({ sentence: open.sentence, index }))]
+            setDone(now)
+            setOpen(nextOf(recapWith(now).again, aside))
+          }}
           // Never offered: only characters that can be said alone get here
-          onSentence={() => setPractising(false)}
-          onClose={() => setPractising(false)}
+          onSentence={() => setOpen(undefined)}
+          onClose={() => {
+            setAside([...aside, open])
+            setOpen(undefined)
+          }}
         />
       )}
     </div>

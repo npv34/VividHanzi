@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { recapOf, type Reading } from './speakingRecap.ts'
 
 const char = (text: string, expected: number, ok = true) => ({ char: text, pinyin: `p${text}`, expected, ok })
-const reading = (...parts: Reading['parts']): Reading => ({ parts, fixed: [] })
+const reading = (...parts: Reading['parts']): Reading => ({ parts, latest: parts, fixed: [] })
 
 describe('recapOf', () => {
   it('counts the sentences right at once and the characters put right since', () => {

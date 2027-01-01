@@ -283,7 +283,7 @@ describe('PronunciationPractice', () => {
       await userEvent.setup().click(screen.getByRole('button', { name: 'Tap to speak' }))
       expect(fake.load).toHaveBeenCalledWith('ko')
       // And is not followed while reading
-      expect(r.record).toHaveBeenCalledWith()
+      expect(r.record).toHaveBeenCalledWith({ unfinished: expect.any(Function) })
     })
 
     it('loads the Korean checker by itself when none is loaded yet', () => {
@@ -300,6 +300,7 @@ describe('PronunciationPractice', () => {
       expect((await screen.findAllByText('Almost: 2 of 3 words')).length).toBeGreaterThan(0)
       expect(fake.score.mock.calls[0]![1]).toMatchObject({ lang: 'ko', text: '주말에 영화를 봐요.' })
       expect(screen.getByText('주말에').closest('[class*=border-b-4]')).toHaveClass('border-danger')
+      expect(screen.getByText('not clear')).toBeInTheDocument()
       expect(screen.getByText('영화를').closest('[class*=border-b-4]')).toHaveClass('text-success')
       expect(screen.getByRole('button', { name: 'Practise 주말에' })).toBeInTheDocument()
       })

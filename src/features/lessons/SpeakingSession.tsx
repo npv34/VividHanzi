@@ -25,9 +25,9 @@ export function SpeakingSession({ sentences, onRestart, onExit }: SpeakingSessio
     setReadings((all) => {
       const first = all[index]
       const next: SessionReading = first
-        ? // Read again: the first time is what counts, with what was put right since
-          { ...first, fixed: [...new Set([...first.fixed, ...now.fixed.filter((at) => !first.parts[at]?.ok)])], rightLater: first.rightLater || (now.good && now.recording !== first.recording) }
-        : { ...now, sentence: sentence!, rightLater: false }
+        ? // Read again: the tones are those of the first time, what to practise those of the last
+          { ...first, recording: now.recording, latest: now.parts, fixed: [...new Set([...first.fixed, ...now.fixed])], rightLater: first.rightLater || now.good }
+        : { recording: now.recording, parts: now.parts, latest: now.parts, fixed: now.fixed, sentence: sentence!, rightLater: now.good }
       return Object.assign([...all], { [index]: next })
     })
   if (!sentence) {

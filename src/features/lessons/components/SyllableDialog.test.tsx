@@ -47,7 +47,7 @@ describe('SyllableDialog', () => {
     show(words(['我', 'wǒ'], ['四', 'sì']))
     await user.click(await screen.findByRole('button', { name: /四.*wrong tone/ }))
     expect(screen.getByRole('dialog', { name: '四 · sì' })).toBeInTheDocument()
-    expect(screen.getByText('四 sì: sounded like tone 1')).toBeInTheDocument()
+    expect(screen.getByText('It should be tone 4. 四 sì: sounded like tone 1')).toBeInTheDocument()
     expect(screen.getByText('Fall quickly and firmly.')).toBeInTheDocument()
     expect(await screen.findByTestId('my-curve')).toBeInTheDocument()
     // Only that character is heard, not the whole recording
@@ -79,6 +79,18 @@ describe('SyllableDialog', () => {
     await sayAgain(user, '四')
     expect((await screen.findAllByText('You fixed them all, well done!')).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /^Practise/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Say it again' })).toHaveFocus()
+  })
+
+  it('plays nothing while it records, or the model would be checked as the learner', async () => {
+    const user = userEvent.setup()
+    fake.score.mockResolvedValue(heard(['我', 3, 3], ['四', 4, 1]))
+    show(words(['我', 'wǒ'], ['四', 'sì']))
+    await user.click(await screen.findByRole('button', { name: 'Practise 四' }))
+    await user.click(screen.getByRole('button', { name: 'Say 四 again' }))
+    await screen.findByRole('button', { name: 'Stop' })
+    expect(screen.getByRole('button', { name: 'Listen to 四' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'My voice' })).toBeDisabled()
   })
 
   it('still wrong, it stays open with what was heard this time', async () => {
@@ -89,7 +101,7 @@ describe('SyllableDialog', () => {
     fake.score.mockResolvedValueOnce(heard(['四', 4, 2]))
     await sayAgain(user, '四')
     expect(await screen.findByText('Not yet, try again')).toBeInTheDocument()
-    expect(await screen.findByText('四 sì: sounded like tone 2')).toBeInTheDocument()
+    expect(await screen.findByText('It should be tone 4. 四 sì: sounded like tone 2')).toBeInTheDocument()
     expect(fake.score.mock.calls[1]![1]).toMatchObject({ text: '四' })
   })
 

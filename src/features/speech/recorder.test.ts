@@ -73,6 +73,24 @@ describe('startRecording', () => {
     expect(stopListening).toHaveBeenCalledOnce()
   })
 
+  it('records without the live sound when Web Audio fails', async () => {
+    vi.mocked(listenToStream).mockImplementationOnce(() => {
+      throw new Error('NotSupportedError')
+    })
+    const pending = startRecording(15_000, vi.fn())
+    await vi.advanceTimersByTimeAsync(0)
+    FakeRecorder.last.onstart?.()
+    await expect(pending).resolves.toBeDefined()
+  })
+
+  it('closes the microphone when it cannot record', async () => {
+    const stop = vi.fn()
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop }] }) } })
+    vi.stubGlobal('MediaRecorder', class { constructor() { throw new Error('NotSupportedError') } })
+    await expect(startRecording(15_000)).rejects.toThrow()
+    expect(stop).toHaveBeenCalledOnce()
+  })
+
   it('says when it stopped by itself at the longest recording', async () => {
     const pending = startRecording(15_000)
     await vi.advanceTimersByTimeAsync(0)
