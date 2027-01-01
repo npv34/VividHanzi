@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 // Read from disk: Vitest gives an empty string for `index.css?raw`
@@ -57,4 +57,16 @@ it('the browser bar and the splash use the paper color', () => {
   const manifest = JSON.parse(read('public/manifest.webmanifest')) as Record<string, string>
   expect(manifest.background_color).toBe(themes.light.paper)
   expect(manifest.theme_color).toBe(themes.light.paper)
+})
+
+it('no text is faded: the accent has no contrast to spare for it', () => {
+  // Except the keyboard hints: mouse users only, and never needed to answer
+  const faded = globSync('src/**/*.tsx').filter((path) => !path.endsWith('Kbd.tsx') && /[ '"`]opacity-[6-9]\d\b/.test(read(path)))
+  expect(faded).toEqual([])
+})
+
+it('a button sinks only where motion is welcome', () => {
+  const [, still, moving] = /^([^]*)@media \(prefers-reduced-motion: no-preference\) \{([^]*?)\n\}/m.exec(css)!
+  expect(still).not.toContain('translate: 0 var(--btn-lip)')
+  expect(moving).toContain('translate: 0 var(--btn-lip)')
 })

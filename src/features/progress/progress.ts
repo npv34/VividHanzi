@@ -53,7 +53,7 @@ export function recordAnswer(
   }
 }
 
-/** An answer about no item (a lecture's question): only the day's activity, so the goal and the streak. */
+/** An answer about no item (a question of a lesson or a lecture): only the day's activity, so the goal and the streak. */
 export function recordStudy(progress: ProgressData, correct: boolean, now: Date, language: LanguageCode = 'zh'): ProgressData {
   return { ...progress, activity: addToActivity(progress.activity, correct, now, language) }
 }
