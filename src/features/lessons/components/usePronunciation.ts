@@ -126,6 +126,7 @@ export function usePronunciation(sentence: LessonSentence, rec: VoiceRecording, 
     starting: phase === 'starting',
     verdict,
     parts,
+    fixed,
     marks,
     /** The next character to work on; undefined when none is left. */
     firstWrong: firstWrong < 0 ? undefined : firstWrong,
