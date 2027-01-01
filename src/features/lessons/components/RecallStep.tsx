@@ -15,6 +15,7 @@ import { recognizer, recognizerInstalled } from '../../speech/recognizer/recogni
 import { stopSpeaking } from '../../speech/speech.ts'
 import { CorrectSound, PlayMine, ScorerStatus } from './PronunciationParts.tsx'
 import { SaidSentence } from './SaidSentence.tsx'
+import { QuestionTitle } from '../../practice/components/QuestionHead.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { useOwnVoice } from './useOwnVoice.ts'
 import { VoiceMeter } from './VoiceMeter.tsx'
@@ -120,7 +121,7 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
 
   return (
     <Card className="flex flex-col gap-4 text-center">
-      <h2 className="text-lg text-ink-muted">{t(lang === 'ko' ? 'recall.titleKo' : 'recall.titleZh')}</h2>
+      <QuestionTitle>{t(lang === 'ko' ? 'recall.titleKo' : 'recall.titleZh')}</QuestionTitle>
       <p ref={meaningRef} tabIndex={-1} className="text-2xl font-semibold outline-none">{pickLocalized(sentence.translation, meaningLanguage)}</p>
       {shown ? (
         <>

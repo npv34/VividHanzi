@@ -6,6 +6,7 @@ import { courseLessons } from '../courses/path.ts'
 import { hskDictionary, hskStudyItems } from '../dictionary/hskDictionary.ts'
 import { getStudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
 import { createMeaningResolver, buildMeaningIndex } from '../meanings/resolveMeaning.ts'
+import type { GrammarNote } from '../grammar/types.ts'
 import { parseQuestionKey, questionKey } from '../progress/mistakes.ts'
 import type { Mistakes } from '../progress/types.ts'
 import { isSentenceOrderCorrect } from './exercises.ts'
@@ -133,9 +134,28 @@ describe('rebuildQuestion', () => {
     }
   })
 
+  it('asks the meaning of a sentence by ear, with other sentences of the course to choose from', () => {
+    const key = questionKey({ kind: 'listen-meaning', text: '我是学生。', course: 'k', lesson: 'l1' })
+    const more = { ...lesson(), id: 'l2', sentences: [sentence('我 爱 你')] }
+    const step = rebuildQuestion(key, deps(published(lesson(), more)))!
+    if (step.kind !== 'lesson' || step.exercise.type !== 'listen-meaning') throw new Error('not the question')
+    expect(step.exercise.options).toHaveLength(4)
+    expect(keyOfStep(step, 'k', 'l1')).toBe(key)
+    expect(isListeningQuestion(key)).toBe(true)
+    expect(describeQuestion(key, published(lesson()), 'vi')).toMatchObject({ kind: 'listen-meaning', prompt: '我是学生。', translation: 'nghĩa 我 是 学生' })
+    // Too few sentences to choose from
+    expect(rebuildQuestion(key, deps())).toBeNull()
+  })
+
+  it('a sentence asked again brings the grammar note of its lesson', () => {
+    const key = [...keysOf(lesson())].find((k) => parseQuestionKey(k)!.kind === 'fill-blank')!
+    const step = rebuildQuestion(key, { ...deps(), grammar: (slug) => (slug === 'le' ? ({ id: 'le', word: '了', pinyin: 'le' } as GrammarNote) : undefined) })
+    expect(step).toMatchObject({ exercise: { type: 'fill-blank', note: { id: 'le' } } })
+  })
+
   it('offers each sentence and word to hear in every kind, about the same thing', () => {
     const heard = listeningQuestions([{ slug: 'k', lesson: 'l1', sentence: sentence('我 是 学生'), dialogue: false }], ['word:老师'])
-    expect(heard.sentences.map((key) => parseQuestionKey(key)!.kind)).toEqual(['listen-order', 'dictation'])
+    expect(heard.sentences.map((key) => parseQuestionKey(key)!.kind)).toEqual(['listen-order', 'dictation', 'listen-meaning'])
     expect(heard.words.map((key) => parseQuestionKey(key)!.kind)).toEqual(['listen-choice', 'listen-tones'])
     expect(new Set(heard.sentences.map(askedAbout)).size).toBe(1)
     expect(new Set(heard.words.map(askedAbout)).size).toBe(1)

@@ -5,6 +5,7 @@ import { getStudyItemId, type StudyItem } from '../dictionary/studyItem.ts'
 import { CHOICE_OPTION_COUNT, pickDistractors, sharesReading } from '../practice/choiceExercises.ts'
 import { WORD_IMAGES } from '../../data/wordImages.ts'
 import type { LessonSentence } from '../content/course.ts'
+import { pickLocalized } from '../content/localized.ts'
 import { getToneReading } from '../practice/toneExercises.ts'
 import type { LessonExercise } from './types.ts'
 
@@ -93,6 +94,32 @@ export function isDictationCorrect(sentence: LessonSentence, typed: string): boo
   return letters !== '' && letters === pinyinLetters(words.map((word) => word.pinyin).join(''))
 }
 
+/** 他, 她 and 它 are said alike, and so are two sentences with the same pinyin. */
+function isSaidAlike(a: LessonSentence, b: LessonSentence): boolean {
+  const heard = (sentence: LessonSentence) => hanTexts(sentence).join('').replace(/[她它]/gu, '他')
+  const reading = (sentence: LessonSentence) => {
+    const words = sentence.words.filter((word) => STUDY_TEXT.test(word.text))
+    return words.every((word) => word.pinyin) ? words.map((word) => word.pinyin).join('').toLowerCase().replace(/\s/gu, '') : undefined
+  }
+  return heard(a) === heard(b) || (reading(a) !== undefined && reading(a) === reading(b))
+}
+
+/** Hear a sentence, pick its meaning among those of `others`, looked through group by group, the nearest first. */
+export function buildListenMeaning(sentence: LessonSentence, others: readonly (readonly LessonSentence[])[], random: RandomFn): LessonExercise | null {
+  // Told apart in both languages: the learner may read either
+  const meaningsOf = ({ translation }: LessonSentence) => (['vi', 'en'] as const).map((language) => pickLocalized(translation, language).trim().toLowerCase())
+  const chosen = [sentence]
+  if (meaningsOf(sentence)[0] === '') return null
+  for (const other of others.flatMap((group) => shuffle(group, random))) {
+    if (chosen.length === CHOICE_OPTION_COUNT) break
+    const meanings = meaningsOf(other)
+    if (meanings[0] === '' || isSaidAlike(sentence, other) || chosen.some((one) => meaningsOf(one).some((text, i) => text === meanings[i]))) continue
+    chosen.push(other)
+  }
+  if (chosen.length < CHOICE_OPTION_COUNT) return null
+  return { type: 'listen-meaning', sentence, options: shuffle(chosen.map(({ translation }) => translation), random) }
+}
+
 /** Hear and read a word, pick its picture. Needs 4 pictured items, no two sharing a picture (晴 and 太阳 are both the sun). */
 export function buildPictureChoice(item: StudyItem, pool: readonly StudyItem[], random: RandomFn): LessonExercise | null {
   const answerCode = WORD_IMAGES[item.entry.hanzi]
@@ -152,7 +179,7 @@ export function buildFillBlank(
   return { type: 'fill-blank', sentence, options, answer }
 }
 
-/** Option is a StudyItem (listen-choice), a text (fill-blank) or an index (comprehension). */
+/** Option is a StudyItem (listen-choice), a text (fill-blank) or an index (comprehension, listen-meaning). */
 export function isChoiceCorrect(
   exercise: Exclude<LessonExercise, { type: 'sentence-order' | 'dictation' }>,
   choice: StudyItem | string | number,
@@ -164,6 +191,8 @@ export function isChoiceCorrect(
     case 'fill-blank':
     case 'listen-tones':
       return choice === exercise.answer
+    case 'listen-meaning':
+      return typeof choice === 'number' && exercise.options[choice] === exercise.sentence.translation
     case 'comprehension':
       return choice === exercise.question.answer
   }

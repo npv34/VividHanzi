@@ -14,7 +14,7 @@ describe('ActionBar', () => {
         )}
       </SessionFrame>,
     )
-    const bar = screen.getByRole('button', { name: 'Go' }).parentElement!
+    const bar = screen.getByRole('button', { name: 'Go' }).parentElement!.parentElement!
     expect(bar).toHaveClass('bg-success-soft', 'pb-[calc(0.75rem+env(safe-area-inset-bottom))]')
     expect(screen.getByTestId('action-bar').className).not.toContain('safe-area-inset-bottom')
   })

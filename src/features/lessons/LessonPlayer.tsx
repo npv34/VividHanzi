@@ -21,7 +21,7 @@ import { canSpeak, stopSpeaking } from '../speech/speech.ts'
 import { useSpeechStuck } from '../speech/useCanSpeak.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { LessonSummary, PASS_SCORE, type Milestone } from './LessonSummary.tsx'
-import { describeQuestion, keyOfStep } from './questions.ts'
+import { aroundLesson, describeQuestion, keyOfStep } from './questions.ts'
 import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState, sessionPosition } from './session.ts'
 import { buildLessonSteps, type LessonSection } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
@@ -153,6 +153,7 @@ function LessonSessionBody({
     // Listening steps only with a voice for the lesson's language
     const speaks = canSpeak(language)
     const pool = listStudyItems(dictionary)
+    const around = aroundLesson(courses, courseSlug, lesson.id)
     const build = (seed: number) => {
       const steps = buildLessonSteps(lesson, {
         items: (id) => getStudyItem(dictionary, id),
@@ -162,6 +163,7 @@ function LessonSessionBody({
         canRecord: canRecord(),
         random: seededRandom(seed),
         meanings,
+        around,
       })
       return { steps, seed, speaks, fingerprint: lessonFingerprint(steps, speaks) }
     }

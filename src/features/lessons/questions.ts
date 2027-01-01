@@ -5,7 +5,7 @@
  */
 import { WORD_IMAGES } from '../../data/wordImages.ts'
 import type { RandomFn } from '../../lib/random.ts'
-import { hasDuplicateOptions, type CourseContent, type LessonQuestion, type LessonSentence } from '../content/course.ts'
+import { hasDuplicateOptions, type CourseContent, type LessonContent, type LessonQuestion, type LessonSentence } from '../content/course.ts'
 import type { AskBlock } from '../content/lecture.ts'
 import { pickLocalized } from '../content/localized.ts'
 import type { ContentLanguage } from '../content/types.ts'
@@ -13,13 +13,14 @@ import type { ReadingContent } from '../content/reading.ts'
 import { lessonIdOf } from '../courses/lessonParts.ts'
 import { courseLessons, findGroup } from '../courses/path.ts'
 import { getStudyItemId, type StudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
+import type { GrammarNote } from '../grammar/types.ts'
 import { hanziOfId } from '../practice/writing.ts'
 import { getMistakesToReview, parseQuestionKey, questionKey, type QuestionRef } from '../progress/mistakes.ts'
 import type { Mistakes } from '../progress/types.ts'
-import { buildDictation, buildFillBlank, buildListenChoice, buildListenTones, buildPictureChoice, buildSentenceOrder } from './exercises.ts'
+import { buildDictation, buildFillBlank, buildListenChoice, buildListenMeaning, buildListenTones, buildPictureChoice, buildSentenceOrder } from './exercises.ts'
 import { reorderQuestion } from './session.ts'
 import { sentenceText, type StudiedSentence } from './studiedSentences.ts'
-import type { LessonStep } from './steps.ts'
+import { dialogueSentences, withNote, type LessonAround, type LessonStep } from './steps.ts'
 import type { LessonExercise } from './types.ts'
 
 /** Saved in the learner's progress: never rename one. */
@@ -34,8 +35,9 @@ export type QuestionKind =
   | 'lecture-listen'
   | 'listen-tones'
   | 'dictation'
+  | 'listen-meaning'
 
-const LISTENING: ReadonlySet<string> = new Set<QuestionKind>(['listen-choice', 'listen-order', 'lecture-listen', 'listen-tones', 'dictation'])
+const LISTENING: ReadonlySet<string> = new Set<QuestionKind>(['listen-choice', 'listen-order', 'lecture-listen', 'listen-tones', 'dictation', 'listen-meaning'])
 
 const blankWord = ({ words, blank }: LessonSentence) => (blank === undefined ? '' : (words[blank]?.text ?? ''))
 /** The blank is marked in place and its word follows: one sentence can be asked with different blanks. */
@@ -56,7 +58,8 @@ function refOfStep(step: LessonStep): { kind: QuestionKind; text: string } | und
     case 'picture-choice':
       return { kind: exercise.type, text: getStudyItemId(exercise.item) }
     case 'dictation':
-      return { kind: 'dictation', text: sentenceText(exercise.sentence) }
+    case 'listen-meaning':
+      return { kind: exercise.type, text: sentenceText(exercise.sentence) }
     case 'sentence-order':
       return { kind: exercise.listen ? 'listen-order' : 'sentence-order', text: sentenceText(exercise.sentence) }
     case 'fill-blank':
@@ -75,14 +78,14 @@ export function keyOfStep(step: LessonStep, course: string, lessonId: string): s
 }
 
 /**
- * Questions to hear: a model sentence (dialogue lines are not asked) to put in order or to type, a word to pick or
+ * Questions to hear: a model sentence (dialogue lines are not asked) to put in order, to type or to understand, a word to pick or
  * whose tones to pick. Each sentence and word comes in every kind: the session asks it in one (see askedAbout).
  */
 export const listeningQuestions = (sentences: readonly StudiedSentence[], words: readonly StudyItemId[]) => ({
   sentences: sentences
     .filter(({ dialogue }) => !dialogue)
     .flatMap(({ slug, lesson, sentence }) =>
-      (['listen-order', 'dictation'] as const).map((kind) => questionKey({ kind, text: sentenceText(sentence), course: slug, lesson })),
+      (['listen-order', 'dictation', 'listen-meaning'] as const).map((kind) => questionKey({ kind, text: sentenceText(sentence), course: slug, lesson })),
     ),
   words: words.flatMap((text) => (['listen-choice', 'listen-tones'] as const).map((kind) => questionKey({ kind, text }))),
 })
@@ -99,6 +102,16 @@ export function wordOfQuestion(key: string): StudyItemId | undefined {
 }
 
 type Courses = readonly { slug: string; course: CourseContent }[]
+
+/** What surrounds a part of a lesson: the sentences of its lesson, then of the rest of the course, and its lesson's notes. */
+export function aroundLesson(courses: Courses, slug: string | undefined, partId: string): LessonAround {
+  const course = courses.find((c) => c.slug === slug)?.course
+  const all = course ? courseLessons(course) : []
+  const isNear = (part: LessonContent) => lessonIdOf(part.id) === lessonIdOf(partId)
+  const near = all.filter(isNear)
+  const sentencesOf = (parts: LessonContent[]) => parts.flatMap((part) => [...part.sentences, ...dialogueSentences(part)])
+  return { sentences: [sentencesOf(near), sentencesOf(all.filter((part) => !isNear(part)))], grammar: [...new Set(near.flatMap((part) => part.grammar))] }
+}
 type Source =
   | { type: 'sentence'; sentence: LessonSentence; words: string[] }
   | { type: 'comprehension'; question: LessonQuestion; dialogue: ReadingContent }
@@ -111,6 +124,7 @@ function findSource({ kind, text, course: slug, lesson }: QuestionRef, courses: 
     case 'sentence-order':
     case 'listen-order':
     case 'dictation':
+    case 'listen-meaning':
     case 'fill-blank': {
       const textOf = kind === 'fill-blank' ? blankText : sentenceText
       const sentence = parts.flatMap((part) => part.sentences).find((s) => textOf(s) === text)
@@ -152,10 +166,12 @@ export interface RebuildDeps {
   learned: readonly StudyItem[]
   canSpeak: boolean
   random: RandomFn
+  /** A published note by its slug, to explain a wrong answer. */
+  grammar?: (slug: string) => GrammarNote | undefined
 }
 
 /** The question as a step with its options in another order; null when it was edited or removed, or can't be asked here. */
-export function rebuildQuestion(key: string, { courses, items, pool, learned, canSpeak, random }: RebuildDeps): LessonStep | null {
+export function rebuildQuestion(key: string, { courses, items, pool, learned, canSpeak, random, grammar }: RebuildDeps): LessonStep | null {
   const ref = parseQuestionKey(key)
   if (!ref || (LISTENING.has(ref.kind) && !canSpeak)) return null
   const asStep = (exercise: LessonExercise | null): LessonStep | null => exercise && { kind: 'lesson', exercise, section: 'check' }
@@ -178,11 +194,14 @@ export function rebuildQuestion(key: string, { courses, items, pool, learned, ca
       return asStep({ type: 'comprehension', question: reorderQuestion(source.question, random), dialogue: source.dialogue })
     case 'sentence': {
       const { sentence, words } = source
-      if (ref.kind === 'fill-blank') return asStep(buildFillBlank(sentence, words, random))
+      const around = aroundLesson(courses, ref.course, ref.lesson!)
+      const explained = (exercise: LessonExercise | null) => asStep(exercise && withNote(exercise, around.grammar.flatMap((slug) => grammar?.(slug) ?? [])))
+      if (ref.kind === 'listen-meaning') return asStep(buildListenMeaning(sentence, around.sentences, random))
+      if (ref.kind === 'fill-blank') return explained(buildFillBlank(sentence, words, random))
       if (ref.kind === 'dictation') return asStep(buildDictation(sentence))
       const listen = ref.kind === 'listen-order'
       // No distractor tiles by ear, as in the lesson
-      return asStep(buildSentenceOrder(sentence, listen ? [] : words, random, listen))
+      return explained(buildSentenceOrder(sentence, listen ? [] : words, random, listen))
     }
   }
 }

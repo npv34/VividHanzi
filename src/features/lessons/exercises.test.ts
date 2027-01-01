@@ -7,6 +7,7 @@ import {
   buildDictation,
   buildFillBlank,
   buildListenChoice,
+  buildListenMeaning,
   buildListenTones,
   buildPictureChoice,
   buildSentenceOrder,
@@ -245,5 +246,40 @@ describe('dictation', () => {
     const long = { ...said, words: Array.from('我们今天下午一起去图书馆看书').map((text) => ({ text })) }
     expect(buildDictation(long)).toBeNull()
     expect(buildDictation({ ...said, words: [{ text: '好' }, { text: '。' }] })).toBeNull()
+  })
+})
+
+describe('buildListenMeaning', () => {
+  const said = (text: string, vi: string, pinyin?: string): LessonSentence => ({
+    words: text.split(' ').map((word, i) => ({ text: word, ...(pinyin && { pinyin: pinyin.split(' ')[i]! }) })),
+    translation: { vi },
+  })
+  const target = said('他 是 学生', 'Anh ấy là học sinh')
+  const others = [said('你 好', 'Xin chào'), said('我 喝 茶', 'Tôi uống trà'), said('我 爱 你', 'Tôi yêu bạn'), said('再见', 'Tạm biệt')]
+  const build = (near: LessonSentence[], far: LessonSentence[] = [], of = target) =>
+    buildListenMeaning(of, [near, far], seededRandom(1)) as Extract<LessonExercise, { type: 'listen-meaning' }> | null
+
+  it('offers the meaning of the sentence and three others, one of them right', () => {
+    const ex = build([target, ...others])!
+    expect(ex.options).toHaveLength(4)
+    expect(ex.options.filter((_, index) => isChoiceCorrect(ex, index))).toEqual([target.translation])
+  })
+  it('takes the nearest sentences first', () => {
+    const ex = build(others.slice(0, 2), [said('不 是', 'Không phải')])!
+    expect(ex.options.map((o) => o.vi)).toEqual(expect.arrayContaining(['Xin chào', 'Tôi uống trà', 'Không phải']))
+  })
+  it('never offers a sentence said alike, nor the same meaning twice', () => {
+    const near = [said('她 是 学生', 'Cô ấy là học sinh'), said('他 是 学生 。', 'Khác'), said('您 好', ' xin chào '), ...others]
+    const texts = build(near)!.options.map((o) => o.vi.trim().toLowerCase())
+    expect(texts).not.toContain('cô ấy là học sinh')
+    expect(texts).not.toContain('khác')
+    expect(new Set(texts).size).toBe(4)
+    const shi = said('他 事', 'Việc của anh ấy', 'tā shì')
+    expect(build([shi, ...others.slice(0, 2)], [], said('她 是', 'Là cô ấy', 'tā shì'))).toBeNull()
+  })
+  it('needs a meaning and enough other sentences', () => {
+    expect(build(others.slice(0, 2))).toBeNull()
+    expect(build(others, [], said('他 是 学生', ' '))).toBeNull()
+    expect(build([said('一', ''), ...others.slice(0, 2)])).toBeNull()
   })
 })

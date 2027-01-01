@@ -13,6 +13,7 @@ import { useCanSpeak } from '../../speech/useCanSpeak.ts'
 import { CorrectSound, FixButton, LookAt, PlayMine, ScorerStatus, SpeakStatus } from './PronunciationParts.tsx'
 import { SaidSentence, type SaidMark } from './SaidSentence.tsx'
 import type { SaidUnit } from './saidUnits.ts'
+import { QuestionTitle } from '../../practice/components/QuestionHead.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { PinyinToggle } from './ToneChips.tsx'
 import { useOwnVoice } from './useOwnVoice.ts'
@@ -81,7 +82,7 @@ export function SpeakStep({ sentence, onContinue, onCannotSpeak, onRead }: Speak
   )
   return (
     <Card className="flex flex-col gap-4">
-      <h2 className="text-center text-lg text-ink-muted">{t('lesson.speak.title')}</h2>
+      <QuestionTitle>{t('lesson.speak.title')}</QuestionTitle>
       {/* Nothing is heard while the microphone is open: a tap would read into the recording */}
       <SaidSentence sentence={sentence} marks={said.marks} lit={said.lit} hidePinyin={pinyinHidden} onPick={(state === 'ready' || state === 'result') && !said.starting ? pick : undefined} />
       <p className="text-center">{pickLocalized(sentence.translation, meaningLanguage)}</p>

@@ -26,7 +26,7 @@ type Reading = { turn: number; word: number } | null
 
 /** The lesson dialogue as chat bubbles: who says what, the line and the word being read highlighted. */
 export function DialogueView({ content, allLines = false, onContinue }: { content: ReadingContent; /** Already read once: every line is there from the start. */ allLines?: boolean; /** Leaves the dialogue; with it, the bottom bar has the next line on its main button, then Continue. */ onContinue?: () => void }) {
-  const { meaningLanguage } = useSettings().settings
+  const { meaningLanguage, autoSpeak } = useSettings().settings
   const canSpeak = useCanSpeak()
   const turns = dialogueTurns(content)
   // Korean has no pinyin to show
@@ -44,7 +44,7 @@ export function DialogueView({ content, allLines = false, onContinue }: { conten
   const [reading, setReading] = useState<Reading>(null)
   const [playingAll, setPlayingAll] = useState(false)
   // Lines appear as they are spoken (or with Next line): the newest one is always the one being said
-  const [visible, setVisible] = useState(allLines ? turns.length : 0)
+  const [visible, setVisible] = useState(allLines ? turns.length : 1)
   const bubbles = useRef<(HTMLLIElement | null)[]>([])
   // Each read() gets a number: callbacks of an earlier reading (late cancel events) are ignored
   const generation = useRef(0)
@@ -102,6 +102,11 @@ export function DialogueView({ content, allLines = false, onContinue }: { conten
     }
   }
 
+  // The first line is there, and said, from the start
+  useEffect(() => {
+    if (!allLines && canSpeak && autoSpeak) read(0, 1)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, when the dialogue opens
+
   const selectedWord = selected && sentences[selected.turn]?.words[selected.word]
   return (
     <div className="flex flex-col gap-4">
@@ -142,7 +147,6 @@ export function DialogueView({ content, allLines = false, onContinue }: { conten
           {t(korean ? 'lesson.showLatin' : 'readings.showAllPinyin')}
         </label>
       </div>
-      {visible === 0 && <p className="text-ink-muted">{t('lesson.revealHint')}</p>}
       <ol aria-label={t('lesson.dialogueLines')} aria-live="polite" className="flex flex-col gap-2">
         {turns.slice(0, visible).map((turn, index) => {
           const current = reading?.turn === index

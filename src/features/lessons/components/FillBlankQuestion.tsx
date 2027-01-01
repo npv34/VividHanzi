@@ -9,6 +9,7 @@ import type { LessonExercise } from '../types.ts'
 import { optionColumns } from '../../practice/choiceState.ts'
 import { WordButton } from '../../readings/components/ReadingView.tsx'
 import { AnswerOptions } from './AnswerOptions.tsx'
+import { QuestionHead } from '../../practice/components/QuestionHead.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { WordMeaning } from './WordMeaning.tsx'
 
@@ -33,8 +34,7 @@ export function FillBlankQuestion({ exercise, onAnswer }: Props) {
 
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <h2 className="text-lg text-ink-muted">{t('lesson.fillQuestion')}</h2>
+      <QuestionHead title={t('lesson.fillQuestion')}>
         <HanziText className="text-3xl leading-snug">
           {canTap
             ? sentence.words.map((word, index) =>
@@ -47,7 +47,7 @@ export function FillBlankQuestion({ exercise, onAnswer }: Props) {
             : sentence.words.map((word, index) => (index === sentence.blank ? BLANK : word.text)).join('')}
         </HanziText>
         {translation && <p className="text-ink-muted">{translation}</p>}
-      </div>
+      </QuestionHead>
       {tapped !== undefined && <WordMeaning sentence={sentence} index={tapped} onClose={() => setTapped(undefined)} />}
       <AnswerOptions
         options={options.map((option) => ({
@@ -64,7 +64,9 @@ export function FillBlankQuestion({ exercise, onAnswer }: Props) {
           correct={correct}
           answer={<HanziText>{full}</HanziText>}
           translation={translation}
+          note={exercise.note}
           speakText={full}
+          sentence
           onContinue={() => onAnswer(correct)}
         />
       )}

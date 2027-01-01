@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '../../../components/ui/Button.tsx'
-import { Kbd } from '../../../components/ui/Kbd.tsx'
+import { BareCards } from '../../../components/ui/Card.tsx'
 import { ProgressBar } from '../../../components/ui/ProgressBar.tsx'
 import { t } from '../../../i18n/index.ts'
 import { DictionaryPanel } from '../../dictionary/components/DictionaryPanel.tsx'
@@ -16,7 +16,7 @@ type SessionFrameProps = {
   max: number
   /** Still loading: the progress text is only for screen readers. */
   loading?: boolean
-  /** A short count shown on the right, e.g. "3/12"; the progress text is then for screen readers only. */
+  /** The count beside the bar, when it is not the step out of `max`. */
   count?: string
   /** The ✕ button: leaves the session (answers are already saved). */
   onExit: () => void
@@ -34,12 +34,13 @@ function UndoButton({ onUndo }: { onUndo: () => void }) {
   return (
     <Button
       variant="secondary"
-      className="min-h-11 min-w-11 px-3 py-1.5 text-sm"
+      className="min-h-11 min-w-11 px-3 py-1.5 text-xl"
+      aria-label={t('session.undo')}
       aria-keyshortcuts="Backspace"
       title={t('practice.backHint')}
       onClick={onUndo}
     >
-      {t('session.undo')} <Kbd>⌫</Kbd>
+      <span aria-hidden="true">↩</span>
     </Button>
   )
 }
@@ -87,45 +88,41 @@ export function SessionFrame({ progressText, value, max, loading = false, count,
       tabIndex={-1}
       aria-modal="true"
       aria-label={progressText}
-      className="fixed inset-0 z-30 flex h-dvh flex-col bg-paper outline-none"
+      className="fixed inset-0 z-30 flex h-dvh flex-col bg-surface outline-none"
     >
       {/* The shortcuts (Undo included) are off while the dictionary is open */}
       <ShortcutsEnabledContext value={dictionaryOpen === undefined}>
         <ActionBarSlotContext value={actionSlot ?? undefined}>
-          <div className={`flex shrink-0 flex-col gap-2 px-4 pt-3 ${shift}`}>
-            <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Button variant="secondary" className="min-h-11 min-w-11 px-3 py-1.5 text-sm" aria-label={t('session.exit')} title={t('session.exit')} onClick={onExit}>
-                  <span aria-hidden="true">✕</span>
-                </Button>
-                <p className={loading || count !== undefined ? 'sr-only' : 'text-sm text-ink-muted'} aria-live="polite">
-                  {progressText}
-                </p>
+          <div className={`shrink-0 px-4 pt-3 pb-1 ${shift}`}>
+            <div className="mx-auto flex w-full max-w-xl items-center gap-3">
+              <button type="button" className="-ml-3 flex size-11 shrink-0 items-center justify-center rounded-xl text-2xl text-ink-muted hover:bg-accent-soft" aria-label={t('session.exit')} title={t('session.exit')} onClick={onExit}>
+                <span aria-hidden="true">✕</span>
+              </button>
+              <div className="min-w-0 flex-1 [--bar-height:1rem]">
+                <ProgressBar value={value} max={max} label={progressText} />
               </div>
-              <div className="flex items-center gap-2">
-                {count !== undefined && !loading && (
-                  <span aria-hidden="true" className="text-sm font-medium text-ink-muted tabular-nums">
-                    {count}
-                  </span>
-                )}
-                {onUndo && <UndoButton onUndo={onUndo} />}
-              </div>
-            </div>
-            <div className="mx-auto w-full max-w-xl">
-              <ProgressBar value={value} max={max} label={progressText} />
+              <p className="sr-only" aria-live="polite">
+                {progressText}
+              </p>
+              {!loading && max > 0 && (
+                <span aria-hidden="true" className="text-sm font-medium text-ink-muted tabular-nums">
+                  {count ?? `${Math.min(value + 1, max)}/${max}`}
+                </span>
+              )}
+              {onUndo && <UndoButton onUndo={onUndo} />}
             </div>
           </div>
           <div ref={bodyRef} data-testid="session-body" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:py-4 ${shift}`}>
-            <div className="mx-auto flex w-full max-w-xl flex-col gap-3 sm:gap-4">
+            <div className="mx-auto flex w-full max-w-xl flex-col gap-3 sm:gap-4 md:pt-[6dvh]">
               {notice}
               {/* children wait for the bottom bar, so an ActionBar can take focus on mount */}
-              {actionSlot && children(lookUp)}
+              <BareCards value>{actionSlot && children(lookUp)}</BareCards>
             </div>
           </div>
           <div
             ref={setActionSlot}
             data-testid="action-bar"
-            className={`max-h-[40dvh] shrink-0 overflow-y-auto overscroll-contain ${shift}`}
+            className={`max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain ${shift}`}
           />
         </ActionBarSlotContext>
       </ShortcutsEnabledContext>

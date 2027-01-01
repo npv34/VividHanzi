@@ -27,7 +27,7 @@ const sentence = (texts: string[], blank?: number): LessonSentence => ({
   translation: { vi: 'x' },
   ...(blank === undefined ? {} : { blank }),
 })
-const note = { id: 'g1', title: 'g' } as unknown as GrammarNote
+const note = { id: 'g1', word: '', title: 'g' } as unknown as GrammarNote
 
 const full: LessonContent = {
   id: 'l1',
@@ -199,6 +199,53 @@ describe('buildLessonSteps', () => {
     const orders = steps.flatMap((s) => (s.kind === 'lesson' && s.exercise.type === 'sentence-order' ? [s.exercise] : []))
     expect(orders.filter((o) => o.listen)).toHaveLength(2)
     expect(orders.filter((o) => !o.listen)).toHaveLength(3)
+  })
+})
+
+describe('buildLessonSteps: a sentence heard, its meaning picked', () => {
+  const meant = (texts: string[], vi: string): LessonSentence => ({ words: texts.map((text) => ({ text })), translation: { vi } })
+  const mine = [meant(['他', '爱', '吃'], 'Anh ấy thích ăn'), meant(['好', '书'], 'Sách hay')]
+  const around = { sentences: [[meant(['喝', '茶'], 'Uống trà'), meant(['大', '山'], 'Núi lớn')], []], grammar: [] }
+  const build = (canSpeak: boolean, withAround = true) =>
+    buildLessonSteps({ ...full, id: 'l1~v1', words: ids(2), grammar: [], sentences: mine }, {
+      items: (id) => items.get(id), grammar: () => undefined, pool, canSpeak, random: seededRandom(1), meanings: dictionaryMeanings, ...(withAround && { around }),
+    })
+
+  it('asks the first sentence so before it is shown, in place of putting it in order by ear', () => {
+    const asked = build(true).flatMap((s) => (s.kind === 'lesson' && 'sentence' in s.exercise ? [s.exercise] : []))
+    expect(asked.map((e) => [e.type, e.sentence.translation.vi])).toEqual([
+      ['listen-meaning', 'Anh ấy thích ăn'],
+      ['sentence-order', 'Anh ấy thích ăn'],
+      ['sentence-order', 'Sách hay'],
+      ['sentence-order', 'Sách hay'],
+    ])
+  })
+  it('is kept in a part full of words', () => {
+    const steps = buildLessonSteps({ ...full, id: 'l1~v1', words: ids(8), grammar: [], sentences: mine }, { items: (id) => items.get(id), grammar: () => undefined, pool, canSpeak: true, random: seededRandom(1), meanings: dictionaryMeanings, around })
+    expect(lessonTypes(steps)).toContain('listen-meaning')
+  })
+  it('without other sentences, or without a voice, the lesson is as before', () => {
+    expect(lessonTypes(build(true, false))).not.toContain('listen-meaning')
+    expect(build(true, false)).toHaveLength(build(true).length)
+    expect(lessonTypes(build(false))).not.toContain('listen-meaning')
+  })
+})
+
+describe('buildLessonSteps: the grammar behind a question', () => {
+  const le = { id: 'le', word: '了', pinyin: 'le' } as GrammarNote
+  const build = (patch: Partial<LessonContent>, grammar: string[] = []) =>
+    buildLessonSteps({ ...full, sentences: [sentence(['他', '爱', '了'], 2), sentence(['好', '书'], 1)], ...patch }, {
+      items: (id) => items.get(id), grammar: (slug) => (slug === 'le' ? le : undefined), pool, canSpeak: false, random: seededRandom(1), meanings: dictionaryMeanings, around: { sentences: [], grammar },
+    }).flatMap((s) => (s.kind === 'lesson' && (s.exercise.type === 'fill-blank' || s.exercise.type === 'sentence-order') ? [[s.exercise.type, s.exercise.note?.id]] : []))
+
+  it('goes with the questions whose sentence uses it', () => {
+    const asked = build({ grammar: ['le'] })
+    expect(asked).toContainEqual(['fill-blank', 'le'])
+    expect(asked).toContainEqual(['fill-blank', undefined])
+    expect(asked).toContainEqual(['sentence-order', 'le'])
+  })
+  it('a vocabulary part explains with the notes of its lesson', () => {
+    expect(build({ id: 'l1~v1', grammar: [] }, ['le'])).toContainEqual(['sentence-order', 'le'])
   })
 })
 

@@ -23,6 +23,7 @@ import { findGroup } from '../features/courses/path.ts'
 import { usePublishedCourses } from '../features/courses/usePublishedCourses.ts'
 import { pickLocalized } from '../features/content/localized.ts'
 import { useMeaningResolverFactory } from '../features/meanings/useMeaningResolver.ts'
+import { useGrammarNotes } from '../features/grammar/useGrammarNotes.ts'
 import { askedAbout, isListeningQuestion, listeningQuestions, rebuildQuestion, wordOfQuestion } from '../features/lessons/questions.ts'
 import { WaitForVoices } from '../features/lessons/LessonPlayer.tsx'
 import { ReviewSession, type ReviewStep } from '../features/lessons/ReviewSession.tsx'
@@ -400,13 +401,15 @@ function QuickReview({ from }: { from: ReviewSource }) {
   const { progress: courseProgress } = useCourseProgress()
   const { settings } = useSettings()
   const newMeanings = useMeaningResolverFactory(null)
+  const grammarNotes = useGrammarNotes()
   const lang = useSessionLanguage()
   const createSession = (all: ProgressData) => {
     // Review picks from the language being studied; the answers go into the whole progress
     const current = progressInLanguage(all, lang.code)
     const items = (id: StudyItemId) => getStudyItem(dictionary, id)
     const learned = (Object.keys(current.items) as StudyItemId[]).flatMap((id) => items(id) ?? [])
-    const deps = { courses, items, pool: lang.distractors, learned, canSpeak: canSpeak(lang.code), random: Math.random }
+    const grammar = (slug: string) => grammarNotes.find((note) => note.id === slug)
+    const deps = { courses, items, grammar, pool: lang.distractors, learned, canSpeak: canSpeak(lang.code), random: Math.random }
     const rebuilt = new Map<string, LessonStep>()
     const canAsk = (key: string) => {
       const step = rebuildQuestion(key, deps)

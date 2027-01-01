@@ -22,6 +22,7 @@ import { getCharactersToTeach, gradeWriting, NO_HELP, type WritingHelp } from '.
 import { LessonFeedback } from '../../lessons/components/LessonFeedback.tsx'
 import { ActionBar } from './ActionBar.tsx'
 import { LookUpButtons } from './LookUpButtons.tsx'
+import { QuestionTitle } from './QuestionHead.tsx'
 import { WritingPad, type WritingPadHandle, type WritingPadMode } from './WritingPad.tsx'
 
 /** Below this width (a phone in portrait) only the character being written gets a pad, as big as fits. */
@@ -144,30 +145,31 @@ export function WritingExercise({ exercise, dictionary, onAnswer, onSkip, onLook
         aria-expanded={penOpen}
         aria-controls={penPanelId}
         onClick={() => setPenOpen(!penOpen)}
-        className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-xl border border-line bg-surface hover:bg-accent-soft aria-expanded:border-accent aria-expanded:bg-accent-soft"
+        className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-xl border border-line bg-surface hover:bg-accent-soft aria-expanded:border-accent aria-expanded:bg-accent-soft"
       >
         <PenIcon />
       </button>
+      {/* Clear of the pen button; what was wrong takes the place of the instruction, so the pad does not move */}
+      <div className="min-h-11 pr-14">
+        <div className={wrong ? 'sr-only' : undefined}>
+          <QuestionTitle>{t(lesson ? `writing.${lesson.mode}` : lessons.length > 0 ? 'writing.fromMemory' : 'writing.question')}</QuestionTitle>
+        </div>
+        <p role="status" className="text-2xl leading-snug font-bold tracking-tight text-danger empty:hidden">
+          {wrong && t(wrong)}
+        </p>
+      </div>
       <div className="flex flex-col items-center gap-2 text-center">
         <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">
           {t(item.kind === 'character' ? 'practice.kind.character' : 'practice.kind.word')}
           {lessons.length > 0 && ` · ${t('writing.step', { step: Math.min(lessonIndex, lessons.length) + 1, total: lessons.length + 1 })}`}
         </p>
-        {/* Clear of the pen button */}
-        <p className="px-11 text-2xl font-medium">{meaningLabel}</p>
+        <p className="text-2xl font-medium">{meaningLabel}</p>
         <div className="flex items-center gap-2">
           <PinyinText pinyin={formatPinyin(item.entry)} className="text-lg text-accent-strong" />
           {canSpeak && (
             <SpeakButton text={item.entry.hanzi} label={t('lesson.listen')} className="flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-xl hover:bg-accent-soft" />
           )}
         </div>
-        {/* What was wrong takes the place of the instruction, so the pad does not move */}
-        <h2 className={wrong ? 'sr-only' : 'text-lg text-ink-muted'}>
-          {t(lesson ? `writing.${lesson.mode}` : lessons.length > 0 ? 'writing.fromMemory' : 'writing.question')}
-        </h2>
-        <p role="status" className="text-lg font-medium text-danger empty:hidden">
-          {wrong && t(wrong)}
-        </p>
       </div>
 
       <div id={penPanelId} hidden={!penOpen} className="rounded-xl border border-line bg-paper p-2">

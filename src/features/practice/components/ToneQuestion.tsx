@@ -9,6 +9,7 @@ import { getTonelessReading } from '../toneExercises.ts'
 import type { ToneExercise } from '../types.ts'
 import { getOptionState, optionColumns } from '../choiceState.ts'
 import { AnswerFeedback, CheckBar, OptionButton } from './ChoiceParts.tsx'
+import { QuestionHead } from './QuestionHead.tsx'
 import { useCheckedChoice } from './useCheckedChoice.ts'
 
 type ToneQuestionProps = {
@@ -32,15 +33,11 @@ export function ToneQuestion({ exercise, dictionary, onAnswer, onLookUp }: ToneQ
 
   return (
     <Card className="flex flex-col gap-3 sm:gap-6">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">
-          {t(item.kind === 'character' ? 'practice.kind.character' : 'practice.kind.word')}
-        </p>
+      <QuestionHead title={t('practice.choice.toneQuestion')}>
         {/* Tone colors would give the answer away until it is picked */}
         <ToneHanzi entry={item.entry} showTones={isAnswered} className="text-6xl leading-tight sm:text-8xl" />
         <p className="text-2xl text-ink-muted">{getTonelessReading(item)}</p>
-        <h2 className="text-lg text-ink-muted">{t('practice.choice.toneQuestion')}</h2>
-      </div>
+      </QuestionHead>
 
       <ul aria-label={t('practice.choice.options')} className={`grid gap-3 ${optionColumns(options)}`}>
         {options.map((option, index) => (

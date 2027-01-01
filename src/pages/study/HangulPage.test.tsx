@@ -7,6 +7,7 @@ import { HANGUL_PROGRESS, LETTERS } from '../../features/hangul/hangul.ts'
 import { loadProgress } from '../../features/progress/storage.ts'
 import { DEFAULT_SETTINGS, saveSettings } from '../../features/settings/settings.ts'
 import { memoryStorage } from '../../test/memoryStorage.ts'
+import { seededRandom } from '../../lib/random.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
 
 vi.mock('hanzi-writer', () => ({ default: { create: () => ({ quiz: () => {}, animateStroke: () => {}, highlightStroke: () => {}, showOutline: () => {}, hideOutline: () => {}, cancelQuiz: () => {} }) } }))
@@ -34,6 +35,8 @@ describe('the Korean alphabet', () => {
 
   it('a group: each letter, writing can be skipped, a missed question comes back, and it is saved as done', async () => {
     const user = userEvent.setup()
+    // Syllables are guessed below: with real chance, now and then the guesses never end
+    const chance = vi.spyOn(Math, 'random').mockImplementation(seededRandom(1))
     open('/study/hangul/consonants-2')
     let missed = 0
     for (let i = 0; i < 60 && !screen.queryByRole('heading', { name: 'Well done!' }); i++) {
@@ -57,6 +60,7 @@ describe('the Korean alphabet', () => {
       await user.click(wrong ?? right ?? options[0]!)
       await user.click(screen.getByRole('button', { name: 'Check' }))
     }
+    chance.mockRestore()
     expect(screen.getByRole('heading', { name: 'Well done!' })).toBeInTheDocument()
     expect(missed).toBe(1)
     expect(loadCourseProgress(storage)[HANGUL_PROGRESS]?.lessons['consonants-2']?.status).toBe('done')

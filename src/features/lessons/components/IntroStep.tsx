@@ -18,6 +18,7 @@ import { getSyllableTone } from '../../../lib/tones.ts'
 import { spokenTones } from '../../speech/pronunciation/target.ts'
 import { toneTip } from '../../speech/pronunciation/tips.ts'
 import { PronunciationPractice } from './PronunciationPractice.tsx'
+import { QuestionTitle } from '../../practice/components/QuestionHead.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { PinyinToggle, ToneChips } from './ToneChips.tsx'
 import { useOwnVoice } from './useOwnVoice.ts'
@@ -43,29 +44,32 @@ export function IntroStep({ item, onContinue }: { item: StudyItem; onContinue: (
   const firstTone = spoken?.[0] ?? getSyllableTone(sentence.words[0]?.pinyin?.trim().split(/\s+/)[0] ?? '')
 
   return (
-    <Card className="flex flex-col items-center gap-4 text-center">
-      <WordImage hanzi={entry.hanzi} />
-      <ToneHanzi entry={entry} className="text-6xl leading-tight sm:text-8xl" />
-      {!pinyinHidden && (
-        <>
-          <PinyinText pinyin={formatPinyin(entry)} className="text-2xl text-accent-strong" />
-          <ToneChips pinyin={sentence.words[0]?.pinyin ?? ''} spoken={spoken} />
-        </>
-      )}
-      <p className="text-xl">{meanings(item).text}</p>
-      <SpeakButtons text={entry.hanzi}>
-        {sentence.words[0]?.pinyin && <PinyinToggle hidden={pinyinHidden} onToggle={() => setPinyinHidden(!pinyinHidden)} />}
-      </SpeakButtons>
-      {canRecord() && (
-        <PronunciationPractice
-          word
-          sentence={sentence}
-          rec={rec}
-          readyTip={firstTone === undefined ? undefined : t(toneTip(firstTone))}
-          ownVoice={ownVoice}
-        />
-      )}
-      {item.kind === 'character' && <StrokeOrder hanzi={entry.hanzi} hasLocalCopy={item.entry.hskLevel !== undefined} centered />}
+    <Card className="flex min-h-[60dvh] flex-col items-center gap-4 text-center">
+      <QuestionTitle>{t('lesson.newWord')}</QuestionTitle>
+      <div className="my-auto flex w-full flex-col items-center gap-4">
+        <WordImage hanzi={entry.hanzi} />
+        <ToneHanzi entry={entry} className="text-6xl leading-tight sm:text-8xl" />
+        {!pinyinHidden && (
+          <>
+            <PinyinText pinyin={formatPinyin(entry)} className="text-2xl text-accent-strong" />
+            <ToneChips pinyin={sentence.words[0]?.pinyin ?? ''} spoken={spoken} />
+          </>
+        )}
+        <p className="text-xl">{meanings(item).text}</p>
+        <SpeakButtons text={entry.hanzi}>
+          {sentence.words[0]?.pinyin && <PinyinToggle hidden={pinyinHidden} onToggle={() => setPinyinHidden(!pinyinHidden)} />}
+        </SpeakButtons>
+        {canRecord() && (
+          <PronunciationPractice
+            word
+            sentence={sentence}
+            rec={rec}
+            readyTip={firstTone === undefined ? undefined : t(toneTip(firstTone))}
+            ownVoice={ownVoice}
+          />
+        )}
+        {item.kind === 'character' && <StrokeOrder hanzi={entry.hanzi} hasLocalCopy={item.entry.hskLevel !== undefined} centered />}
+      </div>
       <ActionBar>
         <Button className="min-h-11 w-full" onClick={onContinue}>
           {t('practice.continue')}

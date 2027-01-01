@@ -11,6 +11,7 @@ import { AnswerOptions } from '../lessons/components/AnswerOptions.tsx'
 import { LessonFeedback } from '../lessons/components/LessonFeedback.tsx'
 import { SpeakButtons } from '../lessons/components/SpeakButtons.tsx'
 import { ActionBar } from '../practice/components/ActionBar.tsx'
+import { QuestionHead, QuestionTitle } from '../practice/components/QuestionHead.tsx'
 import { SessionFrame } from '../practice/components/SessionFrame.tsx'
 import { WritingPad } from '../practice/components/WritingPad.tsx'
 import { GoalRing } from '../progress/components/GoalRing.tsx'
@@ -99,7 +100,7 @@ function Write({ letter, onContinue }: { letter: string; onContinue: () => void 
   const [wrong, setWrong] = useState<'writing.wrongStroke' | 'writing.backwards'>()
   return (
     <Card className="flex flex-col items-center gap-3 text-center">
-      <h2 className="text-lg text-ink-muted">{t('hangul.write', { letter, sound: latinOf(letter) })}</h2>
+      <QuestionTitle>{t('hangul.write', { letter, sound: latinOf(letter) })}</QuestionTitle>
       <WritingPad
         hanzi={letter}
         mode="trace"
@@ -139,10 +140,9 @@ function Question({ question, onAnswer }: { question: HangulQuestion; onAnswer: 
   const correct = selected === answer
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <h2 className="text-lg text-ink-muted">{t(heard ? 'hangul.hear' : kind === 'sound' ? 'hangul.sound' : 'hangul.find')}</h2>
-        {heard ? <SpeakButtons text={voice} /> : kind === 'sound' ? <HanziText className="text-8xl leading-tight">{answer}</HanziText> : <p className="text-5xl font-semibold">{latinOf(answer)}</p>}
-      </div>
+      <QuestionHead title={t(heard ? 'hangul.hear' : kind === 'sound' ? 'hangul.sound' : 'hangul.find')}>
+        {heard ? <SpeakButtons text={voice} big /> : kind === 'sound' ? <HanziText className="text-8xl leading-tight">{answer}</HanziText> : <p className="text-5xl font-semibold">{latinOf(answer)}</p>}
+      </QuestionHead>
       <AnswerOptions
         options={options.map((option) => ({
           key: option,
@@ -175,9 +175,9 @@ function Summary({ group, score, onExit }: { group: HangulGroup; score: number; 
   const navigate = useNavigate()
   const following = GROUPS[GROUPS.indexOf(group) + 1]
   return (
-    <Card className="mx-auto flex w-full max-w-xl flex-col gap-5 text-center">
+    <Card className="mx-auto flex w-full min-h-[65dvh] max-w-xl flex-col justify-center gap-5 text-center">
       <Confetti />
-      <h1 className="text-2xl font-semibold tracking-tight">{t(following ? 'hangul.done' : 'hangul.allDone')}</h1>
+      <h1 className="text-3xl font-bold tracking-tight">{t(following ? 'hangul.done' : 'hangul.allDone')}</h1>
       <p className="text-3xl">
         <HanziText>{group.letters.join(' ')}</HanziText>
       </p>
