@@ -235,6 +235,9 @@ html[data-theme='dark'] {
   .anim-shake {
     animation: anim-shake 350ms ease-in-out;
   }
+  .anim-bob {
+    animation: anim-bob 1.8s ease-in-out infinite;
+  }
 }
 @keyframes anim-up {
   from {
@@ -259,5 +262,10 @@ html[data-theme='dark'] {
   }
   50% {
     transform: translateX(6px);
+  }
+}
+@keyframes anim-bob {
+  50% {
+    transform: translateY(-5px);
   }
 }
