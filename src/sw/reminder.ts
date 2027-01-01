@@ -1,4 +1,4 @@
-import { addDays, toDateKey } from '../lib/dates.ts'
+import { toDateKey } from '../lib/dates.ts'
 
 /** Where the app leaves the words of the next reminder for the service worker, which cannot read localStorage. Not "vividhanzi-…": those are cleared with each version (isOldAppCache). */
 export const REMINDER_CACHE = 'butson-reminder'
@@ -13,6 +13,8 @@ export interface SavedReminder {
   studiedText: string
   /** The last day studied, as a date key. */
   studiedOn: string | null
+  /** The last day on which the streak can still be kept. */
+  aliveUntil: string | null
 }
 
 /** What a reminder says when it arrives. The push itself carries no text. */
@@ -20,7 +22,6 @@ export function reminderText(saved: SavedReminder | undefined, now: Date): { tit
   if (!saved) return { title: 'Bút Son', body: 'Dành vài phút học hôm nay nhé.' }
   const { title, studiedOn } = saved
   if (studiedOn === toDateKey(now)) return { title, body: saved.studiedText }
-  // A streak goes over one missed day (features/progress/streak.ts)
-  const alive = studiedOn !== null && studiedOn >= toDateKey(addDays(now, -2))
+  const alive = saved.aliveUntil !== null && toDateKey(now) <= saved.aliveUntil
   return { title, body: alive ? saved.streakText : saved.generalText }
 }
