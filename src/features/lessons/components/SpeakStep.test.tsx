@@ -33,7 +33,7 @@ class FakeAudio {
 }
 
 const sentence: LessonSentence = {
-  words: [{ text: '我', pinyin: 'wǒ' }, { text: '喜欢', pinyin: 'xǐ huan' }, { text: '喝茶', pinyin: 'hē chá' }, { text: '。' }],
+  words: [{ text: '我', pinyin: 'wǒ' }, { text: '喜欢', pinyin: 'xǐ huan', meaning: { vi: 'thích', en: 'to like' } }, { text: '喝茶', pinyin: 'hē chá' }, { text: '。' }],
   translation: { vi: 'Tôi thích uống trà.', en: 'I like drinking tea.' },
 }
 
@@ -120,6 +120,8 @@ describe('SpeakStep', () => {
     voice.speak.mockReset()
     await user.click(screen.getByRole('button', { name: /喜/ }))
     expect(voice.speak).toHaveBeenCalledExactlyOnceWith('喜')
+    // And tells what its word means
+    expect(screen.getByText('to like')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Tap to speak' }))
     await screen.findByText('Listening, it stops when you finish')
     expect(screen.queryByRole('button', { name: /喜/ })).not.toBeInTheDocument()

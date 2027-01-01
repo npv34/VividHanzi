@@ -189,7 +189,7 @@ export function validateReading(content: ReadingContent, pack?: LanguagePack): {
   return { errors, warnings }
 }
 
-function toWord(word: ReadingContentWord, language: ContentLanguage): ReadingWord {
+export function toWord(word: ReadingContentWord, language: ContentLanguage): ReadingWord {
   const meaning = pickLocalized(word.meaning, language)
   return {
     text: word.text,
