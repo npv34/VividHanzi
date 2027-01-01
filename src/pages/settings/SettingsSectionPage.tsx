@@ -12,7 +12,7 @@ export function SettingsSectionPage() {
   const { section: id } = useParams()
   const section = SETTINGS_SECTIONS.find((s) => s.id === id)
   const { features } = useLanguagePack()
-  if (!section) return <NotFoundPage />
+  if (!section || section.available === false) return <NotFoundPage />
   if (section.feature && !features.has(section.feature)) return <OtherLanguageNotice kind="feature" />
   return (
     <>

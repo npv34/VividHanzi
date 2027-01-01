@@ -466,6 +466,10 @@
     // A guest's peek must get through; asking verifies the user itself with auth.getUser()
     "lecture-ask": {
       "verify_jwt": false
+    },
+    // Called by the schedule with its own secret (x-reminder-secret), not by a user
+    "study-reminders": {
+      "verify_jwt": false
     }
   },
 

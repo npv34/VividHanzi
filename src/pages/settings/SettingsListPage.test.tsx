@@ -33,7 +33,7 @@ describe('settings list', () => {
     expect(main().getByRole('link', { name: 'Study 50 answers a day' })).toBeInTheDocument()
   })
 
-  it.each(SETTINGS_SECTIONS.map((s) => s.id))('%s has a title and a way back', (id) => {
+  it.each(SETTINGS_SECTIONS.filter((s) => s.available !== false).map((s) => s.id))('%s has a title and a way back', (id) => {
     renderWithProviders(<AppRoutes />, { path: `/settings/${id}` })
     expect(main().getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(main().getByRole('link', { name: '← Settings' })).toHaveAttribute('href', '/settings')

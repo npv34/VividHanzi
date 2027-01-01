@@ -1,5 +1,6 @@
 import { chooseStrategy, entryPageRedirect } from './routing.ts'
 import { isOldAppCache } from './precache.ts'
+import { REMINDER_CACHE, reminderKey, reminderText, type SavedReminder } from './reminder.ts'
 
 declare const self: ServiceWorkerGlobalScope
 declare const __PRECACHE__: string[]
@@ -33,6 +34,37 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') void self.skipWaiting()
+})
+
+// The daily reminder: the push has no text, the app left the words here
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    savedReminder().then((saved) => {
+      const { title, body } = reminderText(saved, new Date())
+      // One at a time in the tray, but heard each day: without renotify it silently takes the place of one not opened
+      const options: NotificationOptions & { renotify: boolean } = { body, icon: new URL('icons/icon-192.png', scope).href, tag: 'study', renotify: true }
+      return self.registration.showNotification(title, options)
+    }),
+  )
+})
+
+async function savedReminder(): Promise<SavedReminder | undefined> {
+  try {
+    const response = await (await caches.open(REMINDER_CACHE)).match(reminderKey(scope))
+    return response && ((await response.json()) as SavedReminder)
+  } catch {
+    return undefined
+  }
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
+      const app = open.find((client) => client.url.startsWith(scope))
+      return app ? app.focus() : self.clients.openWindow(scope)
+    }),
+  )
 })
 
 self.addEventListener('fetch', (event) => {

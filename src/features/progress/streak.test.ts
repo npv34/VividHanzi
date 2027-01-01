@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DailyActivity } from './types.ts'
-import { getCurrentStreak, getLongestStreak, getRestDays } from './streak.ts'
+import { getCurrentStreak, getLongestStreak, getRestDays, getStreakEnd } from './streak.ts'
 
 /** Activity with one answer on each of the given days. */
 function activityOn(...days: string[]): Record<string, DailyActivity> {
@@ -73,5 +73,14 @@ describe('getRestDays', () => {
 
   it('a day changed by the clock going forward or back is one day', () => {
     expect(getCurrentStreak(activityOn('2026-03-27', '2026-03-28', '2026-03-30'), new Date(2026, 2, 30, 1))).toBe(3)
+  })
+})
+
+describe('getStreakEnd', () => {
+  it('is two days after the last one studied with a rest day to use, one without', () => {
+    expect(getStreakEnd(activityOn('2026-09-27', '2026-09-28'), today)).toBe('2026-09-30')
+    // Rested on the 26th
+    expect(getStreakEnd(activityOn('2026-09-25', '2026-09-27', '2026-09-28'), today)).toBe('2026-09-29')
+    expect(getStreakEnd(activityOn('2026-09-20'), today)).toBeNull()
   })
 })

@@ -54,6 +54,14 @@ export function getLongestStreak(activity: Activity): number {
   return last === undefined ? 0 : readStreaks(activity, fromDateKey(last)).longest
 }
 
+/** The last day on which studying still keeps the streak of today, with a rest day if there is one to use; null without a streak. */
+export function getStreakEnd(activity: Activity, today: Date): DateKey | null {
+  if (getCurrentStreak(activity, today) === 0) return null
+  let day = today
+  while (getCurrentStreak(activity, addDays(day, 1)) > 0) day = addDays(day, 1)
+  return toDateKey(day)
+}
+
 /** The missed days that did not end a streak. */
 export const getRestDays = (activity: Activity, today: Date): ReadonlySet<DateKey> => new Set(readStreaks(activity, today).rests)
 

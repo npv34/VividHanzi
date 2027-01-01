@@ -8,7 +8,7 @@ import { SETTINGS_SECTIONS, type SettingsSection } from './sections.ts'
 
 /** What belongs together on the list; the account is in Profile. */
 const GROUPS: (SettingsSection['id'] | 'account')[][] = [
-  ['studyLanguage', 'language', 'study', 'tones', 'sound', 'appearance'],
+  ['studyLanguage', 'language', 'study', 'reminder', 'tones', 'sound', 'appearance'],
   ['account', 'app', 'data'],
   ['about'],
 ]
@@ -26,6 +26,7 @@ export function SettingsListPage() {
             {group.map((id) => {
               if (id === 'account') return <LinkRow key={id} to="/profile" title={t('account.title')} />
               const section = SETTINGS_SECTIONS.find((s) => s.id === id)!
+              if (section.available === false) return null
               if (section.feature && !features.has(section.feature)) return null
               return <LinkRow key={id} to={`/settings/${id}`} title={t(section.titleKey)} value={id === 'studyLanguage' ? languageTitle(code) : section.value?.(settings)} />
             })}
