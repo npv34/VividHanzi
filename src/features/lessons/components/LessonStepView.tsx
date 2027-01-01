@@ -5,6 +5,7 @@ import { SessionFrame } from '../../practice/components/SessionFrame.tsx'
 import { WritingExercise } from '../../practice/components/WritingExercise.tsx'
 import { createExerciseResult } from '../../practice/session.ts'
 import type { Exercise, ExerciseResult } from '../../practice/types.ts'
+import { RunContext } from '../runContext.ts'
 import type { LessonStep } from '../steps.ts'
 import { ComprehensionQuestion } from './ComprehensionQuestion.tsx'
 import { DialogueStep } from './DialogueStep.tsx'
@@ -35,6 +36,8 @@ type LessonStepViewProps = {
   onExit: () => void
   /** Undoes the last answer (the review only). */
   onUndo?: () => void
+  /** Right answers in a row so far, to praise a run; without it (quiz) none is praised. */
+  run?: number
   /** Shown at the top of the middle part. */
   notice?: ReactNode
   /** Without it (quiz, preview) practice answers are not recorded. */
@@ -42,72 +45,74 @@ type LessonStepViewProps = {
 }
 
 /** One lesson step inside its frame; the caller owns the session state. */
-export function LessonStepView({ step, stepKey, progressText, count, value, max, onAnswer: answer, onContinue: next, onExit, onUndo, notice, recordResult }: LessonStepViewProps) {
+export function LessonStepView({ step, stepKey, progressText, count, value, max, onAnswer: answer, onContinue: next, onExit, onUndo, run, notice, recordResult }: LessonStepViewProps) {
   const dictionary = useDictionary()
   return (
-    <SessionFrame progressText={progressText} count={count} value={value} max={max} onExit={onExit} onUndo={onUndo} notice={notice}>
-      {(lookUp) => {
-        const practice = (exercise: Exercise) => (
-          <ExerciseView
-            exercise={exercise}
-            dictionary={dictionary}
-            onAnswer={(correct, skills) => answer(correct, recordResult && (() => recordResult(createExerciseResult(exercise, correct, skills))))}
-            onSkip={next}
-            onLookUp={lookUp}
-          />
-        )
-        const body = () => {
-          switch (step.kind) {
-            case 'intro':
-              return <IntroStep item={step.item} onContinue={next} />
-            case 'grammar':
-              return <GrammarStep note={step.note} onContinue={next} />
-            case 'dialogue':
-              return <DialogueStep content={step.reading} onContinue={next} />
-            case 'speak':
-              return <SpeakStep sentence={step.sentence} onContinue={next} />
-            case 'lecture':
-              return <LectureStep block={step.block} onContinue={next} />
-            case 'lecture-ask':
-              return <LectureQuestion block={step.block} onAnswer={answer} />
-            case 'practice':
-              return practice(step.exercise)
-            case 'writing': {
-              const exercise = { type: 'writing', item: step.item } as const
-              return (
-                <WritingExercise
-                  exercise={exercise}
-                  dictionary={dictionary}
-                  onAnswer={(correct) => answer(correct, recordResult && (() => recordResult(createExerciseResult(exercise, correct))))}
-                  onSkip={next}
-                  onLookUp={lookUp}
-                  inLesson
-                />
-              )
-            }
-            case 'lesson': {
-              const { exercise } = step
-              switch (exercise.type) {
-                case 'listen-choice':
-                  return <ListenChoiceQuestion exercise={exercise} onAnswer={answer} />
-                case 'listen-tones':
-                  return <ListenTonesQuestion exercise={exercise} onAnswer={answer} />
-                case 'dictation':
-                  return <DictationQuestion exercise={exercise} onAnswer={answer} />
-                case 'picture-choice':
-                  return <PictureChoiceQuestion exercise={exercise} onAnswer={answer} />
-                case 'sentence-order':
-                  return <SentenceOrderQuestion exercise={exercise} onAnswer={answer} />
-                case 'fill-blank':
-                  return <FillBlankQuestion exercise={exercise} onAnswer={answer} />
-                case 'comprehension':
-                  return <ComprehensionQuestion exercise={exercise} onAnswer={answer} />
+    <RunContext value={run}>
+      <SessionFrame progressText={progressText} count={count} value={value} max={max} onExit={onExit} onUndo={onUndo} notice={notice}>
+        {(lookUp) => {
+          const practice = (exercise: Exercise) => (
+            <ExerciseView
+              exercise={exercise}
+              dictionary={dictionary}
+              onAnswer={(correct, skills) => answer(correct, recordResult && (() => recordResult(createExerciseResult(exercise, correct, skills))))}
+              onSkip={next}
+              onLookUp={lookUp}
+            />
+          )
+          const body = () => {
+            switch (step.kind) {
+              case 'intro':
+                return <IntroStep item={step.item} onContinue={next} />
+              case 'grammar':
+                return <GrammarStep note={step.note} onContinue={next} />
+              case 'dialogue':
+                return <DialogueStep content={step.reading} onContinue={next} />
+              case 'speak':
+                return <SpeakStep sentence={step.sentence} onContinue={next} />
+              case 'lecture':
+                return <LectureStep block={step.block} onContinue={next} />
+              case 'lecture-ask':
+                return <LectureQuestion block={step.block} onAnswer={answer} />
+              case 'practice':
+                return practice(step.exercise)
+              case 'writing': {
+                const exercise = { type: 'writing', item: step.item } as const
+                return (
+                  <WritingExercise
+                    exercise={exercise}
+                    dictionary={dictionary}
+                    onAnswer={(correct) => answer(correct, recordResult && (() => recordResult(createExerciseResult(exercise, correct))))}
+                    onSkip={next}
+                    onLookUp={lookUp}
+                    inLesson
+                  />
+                )
+              }
+              case 'lesson': {
+                const { exercise } = step
+                switch (exercise.type) {
+                  case 'listen-choice':
+                    return <ListenChoiceQuestion exercise={exercise} onAnswer={answer} />
+                  case 'listen-tones':
+                    return <ListenTonesQuestion exercise={exercise} onAnswer={answer} />
+                  case 'dictation':
+                    return <DictationQuestion exercise={exercise} onAnswer={answer} />
+                  case 'picture-choice':
+                    return <PictureChoiceQuestion exercise={exercise} onAnswer={answer} />
+                  case 'sentence-order':
+                    return <SentenceOrderQuestion exercise={exercise} onAnswer={answer} />
+                  case 'fill-blank':
+                    return <FillBlankQuestion exercise={exercise} onAnswer={answer} />
+                  case 'comprehension':
+                    return <ComprehensionQuestion exercise={exercise} onAnswer={answer} />
+                }
               }
             }
           }
-        }
-        return <div key={stepKey}>{body()}</div>
-      }}
-    </SessionFrame>
+          return <div key={stepKey}>{body()}</div>
+        }}
+      </SessionFrame>
+    </RunContext>
   )
 }

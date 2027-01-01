@@ -16,6 +16,8 @@ export interface LessonSessionState {
   missed: StudyItem[]
   /** Steps (by origin) answered wrong and not yet redone right. */
   wrong: number[]
+  /** Right answers in a row. Not saved: it starts again when the lesson is resumed. */
+  run: number
 }
 
 const MAX_RETRIES = 2
@@ -40,6 +42,7 @@ export function startLessonSession(
     firstTry: { ...firstTry },
     missed: [],
     wrong: again.map((step) => step.origin),
+    run: 0,
   }
 }
 
@@ -131,6 +134,8 @@ export function answerStep(state: LessonSessionState, correct: boolean, random: 
   if (!step || !isGraded(step)) return continueStep(state)
   const retries = state.attempts[step.origin] ?? 0
   const next: LessonSessionState = { ...state, index: state.index + 1 }
+  // A flashcard is graded by the learner, and shows no verdict
+  if (!(step.kind === 'practice' && step.exercise.type === 'flashcard')) next.run = correct ? state.run + 1 : 0
   if (retries === 0) {
     next.firstTry = { correct: state.firstTry.correct + (correct ? 1 : 0), graded: state.firstTry.graded + 1 }
   }

@@ -1,8 +1,12 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { use, useEffect, useId, useRef, type ReactNode } from 'react'
 import { t } from '../../../i18n/index.ts'
 import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { useFeedbackSound } from '../../sounds/useFeedbackSound.ts'
+import { RunContext } from '../runContext.ts'
 import { SpeakButtons } from './SpeakButtons.tsx'
+
+/** A run of right answers is praised each time it grows by this many. */
+const PRAISE_EVERY = 5
 
 type LessonFeedbackProps = {
   correct: boolean
@@ -24,6 +28,11 @@ type LessonFeedbackProps = {
 export function LessonFeedback({ correct, title, labelAnswer = true, answer, translation, speakText, sentence = false, onContinue }: LessonFeedbackProps) {
   const continueRef = useRef<HTMLButtonElement>(null)
   const feedbackId = useId()
+  const praiseId = useId()
+  // This answer reaches the session only on "Continue": count it here
+  const before = use(RunContext)
+  const run = correct && before !== undefined ? before + 1 : 0
+  const praised = run > 0 && run % PRAISE_EVERY === 0
   useFeedbackSound(correct ? 'correct' : 'wrong')
   useEffect(() => {
     continueRef.current?.focus()
@@ -32,12 +41,18 @@ export function LessonFeedback({ correct, title, labelAnswer = true, answer, tra
 
   return (
     <ActionBar tone={correct ? 'correct' : 'wrong'}>
-      <div data-testid="feedback-panel" className="flex flex-col gap-3">
+      <div data-testid="feedback-panel" className="anim-up flex flex-col gap-3">
+        {praised && (
+          // A row of its own: beside the listen buttons a phone has no room for it
+          <p id={praiseId} className="anim-pop self-center rounded-full bg-gold px-4 py-0.5 font-semibold text-on-gold">
+            {t('lesson.run', { count: run })}
+          </p>
+        )}
         <div className="flex items-start gap-3">
           <span
             data-testid="feedback-icon"
             aria-hidden
-            className={`flex size-10 shrink-0 items-center justify-center rounded-full text-on-accent ${correct ? 'bg-success' : 'bg-danger'}`}
+            className={`anim-pop flex size-10 shrink-0 items-center justify-center rounded-full text-on-accent ${correct ? 'bg-success' : 'bg-danger'}`}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="size-5">
               <path d={correct ? 'M5 12.5l4.5 4.5L19 7.5' : 'M6 6l12 12M18 6L6 18'} />
@@ -57,7 +72,7 @@ export function LessonFeedback({ correct, title, labelAnswer = true, answer, tra
         <button
           ref={continueRef}
           type="button"
-          aria-describedby={feedbackId}
+          aria-describedby={praised ? `${praiseId} ${feedbackId}` : feedbackId}
           className={`raised min-h-11 w-full rounded-xl px-5 py-2.5 text-base font-semibold text-on-accent transition ${correct ? 'bg-success [--edge:var(--color-success-edge)] hover:bg-success/85' : 'bg-danger [--edge:var(--color-danger-edge)] hover:bg-danger/85'}`}
           onClick={onContinue}
         >

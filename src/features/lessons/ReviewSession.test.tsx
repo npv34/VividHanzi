@@ -33,4 +33,28 @@ describe('ReviewSession', () => {
     expect(screen.getByText('Redoing 1 of 1')).toBeInTheDocument()
     expect(screen.getByText('Once more: you missed this one earlier.')).toBeInTheDocument()
   })
+
+  it('praises the fifth right answer in a row; undoing it takes the count back too', async () => {
+    const user = userEvent.setup()
+    const question = (n: number): ReviewStep => ({
+      step: { kind: 'lesson', exercise: { type: 'comprehension', question: { prompt: { vi: `Q${n}` }, options: [{ vi: 'Yes' }, { vi: 'No' }], answer: 0 } }, section: 'check' },
+    })
+    renderWithProviders(<ReviewSession steps={[1, 2, 3, 4, 5, 6].map(question)} onRestart={() => {}} onExit={() => {}} />)
+    const answerRight = async () => {
+      await user.click(screen.getByRole('button', { name: 'Yes' }))
+      await user.click(screen.getByRole('button', { name: 'Check' }))
+    }
+    const next = () => user.click(screen.getByRole('button', { name: 'Continue' }))
+    for (let n = 1; n < 5; n++) {
+      await answerRight()
+      expect(screen.queryByText(/in a row!/)).not.toBeInTheDocument()
+      await next()
+    }
+    await answerRight()
+    expect(screen.getByText('5 in a row!')).toBeInTheDocument()
+    await next()
+    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    await answerRight()
+    expect(screen.getByText('5 in a row!')).toBeInTheDocument()
+  })
 })

@@ -148,8 +148,8 @@ type PairState = 'idle' | 'selected' | 'matched' | 'wrong'
 const PAIR_STATE_CLASSES: Record<PairState, string> = {
   idle: 'border-line bg-surface hover:border-accent hover:bg-accent-soft',
   selected: 'border-accent bg-accent-soft [--edge:var(--color-accent)]',
-  matched: 'border-success bg-success/10 text-ink-muted',
-  wrong: 'border-danger bg-danger/10 [--edge:var(--color-danger)]',
+  matched: 'anim-hop border-success bg-success/10 text-ink-muted',
+  wrong: 'anim-shake border-danger bg-danger/10 [--edge:var(--color-danger)]',
 }
 
 type PairButtonProps = { shortcut: string; state: PairState; onSelect: () => void; children: ReactNode }
