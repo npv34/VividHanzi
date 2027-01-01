@@ -117,20 +117,20 @@ describe('LectureStep', () => {
 
   it('has a recorder and a stroke order only when asked, for the first example only', async () => {
     const first = show()
-    expect(screen.queryByRole('button', { name: 'Record' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tap to speak' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Stroke order' })).not.toBeInTheDocument()
     first.unmount()
 
     show({ repeat: true, strokes: true, examples: [{ zh: '马。', pinyin: 'mǎ' }, { zh: '好', pinyin: 'hǎo' }] })
-    expect(screen.getAllByRole('button', { name: 'Record' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Tap to speak' })).toHaveLength(1)
     expect(await screen.findAllByRole('heading', { name: 'Stroke order' })).toHaveLength(1)
   })
 
   it('plays the learner back after recording', async () => {
     show({ repeat: true })
-    await userEvent.click(screen.getByRole('button', { name: 'Record' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tap to speak' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Stop' }))
-    expect(await screen.findByRole('button', { name: 'Play my voice' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'My voice' })).toBeInTheDocument()
   })
 
   it('reads the Vietnamese talk when shown, in a Vietnamese voice', () => {
@@ -229,7 +229,7 @@ describe('LectureStep', () => {
     expect(spoken).toHaveLength(1)
     await userEvent.click(toggle())
     cancel.mockClear()
-    await userEvent.click(screen.getByRole('button', { name: 'Record' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tap to speak' }))
     expect(cancel).toHaveBeenCalled()
     await screen.findByRole('button', { name: 'Stop' })
     await userEvent.click(toggle())
@@ -330,7 +330,7 @@ describe('LectureStep', () => {
 
     it('recording stops it, and it cannot be started over the recording', async () => {
       show({ ...noted, repeat: true })
-      await press('Record')
+      await press('Tap to speak')
       expect(line).toEqual([])
       expect(screen.getByRole('button', { name: 'Keep listening' })).toBeDisabled()
     })

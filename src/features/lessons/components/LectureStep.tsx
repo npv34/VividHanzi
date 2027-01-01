@@ -20,7 +20,7 @@ import { PronunciationPractice } from './PronunciationPractice.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { useNarration } from './useNarration.ts'
 import { TeacherIcon } from '../../../components/ui/icons.tsx'
-import { useOwnVoice } from './useOwnVoice.tsx'
+import { useOwnVoice } from './useOwnVoice.ts'
 
 // The syllables said: a Han character or a Hangul block
 const SAID = /[\p{Script=Han}\p{Script=Hangul}]/gu

@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { listenToStream } from './micSamples.ts'
 import { STOP_TAIL_MS, startRecording } from './recorder.ts'
+
+const stopListening = vi.hoisted(() => vi.fn())
+vi.mock('./micSamples.ts', () => ({ listenToStream: vi.fn(() => stopListening) }))
 
 /** A MediaRecorder whose start and stop events the test fires. */
 class FakeRecorder {
@@ -55,6 +59,18 @@ describe('startRecording', () => {
     await vi.advanceTimersByTimeAsync(STOP_TAIL_MS)
     expect(FakeRecorder.last.stopCalls).toBe(1)
     expect((await blob).size).toBe(1)
+  })
+
+  it('gives the sound as it comes, until the recording ends', async () => {
+    const onSamples = vi.fn()
+    const pending = startRecording(15_000, onSamples)
+    await vi.advanceTimersByTimeAsync(0)
+    FakeRecorder.last.onstart?.()
+    await pending
+    expect(listenToStream).toHaveBeenCalledWith(expect.anything(), onSamples)
+    expect(stopListening).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(stopListening).toHaveBeenCalledOnce()
   })
 
   it('says when it stopped by itself at the longest recording', async () => {

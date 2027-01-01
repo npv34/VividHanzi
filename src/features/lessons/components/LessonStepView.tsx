@@ -69,7 +69,7 @@ export function LessonStepView({ step, stepKey, progressText, count, value, max,
               case 'dialogue':
                 return <DialogueStep content={step.reading} onContinue={next} />
               case 'speak':
-                return <SpeakStep sentence={step.sentence} onContinue={next} />
+                return <SpeakStep sentence={step.sentence} onContinue={next} onCannotSpeak={onExit} />
               case 'lecture':
                 return <LectureStep block={step.block} onContinue={next} />
               case 'lecture-ask':

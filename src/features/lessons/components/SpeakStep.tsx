@@ -1,123 +1,117 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
-import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
-import { HanziText } from '../../../components/ui/HanziText.tsx'
-import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { t } from '../../../i18n/index.ts'
+import { textLanguage } from '../../../languages/script.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { pickLocalized } from '../../content/localized.ts'
+import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { useSettings } from '../../settings/settingsContext.ts'
-import { textLanguage } from '../../../languages/script.ts'
+import { MicIcon } from '../../speech/icons.tsx'
 import { canSpeak as canSpeakNow, speak, stopSpeaking } from '../../speech/speech.ts'
-import { PlayIcon, StopIcon } from '../../speech/icons.tsx'
-import { useVoiceRecording } from '../../speech/useVoiceRecording.ts'
-import { PronunciationPractice } from './PronunciationPractice.tsx'
-
-const ROUND = 'flex items-center justify-center rounded-full disabled:opacity-50'
+import { useCanSpeak } from '../../speech/useCanSpeak.ts'
+import { CorrectSound, Missed, PlayMine, ScorerStatus, SpeakStatus } from './PronunciationParts.tsx'
+import { SaidSentence } from './SaidSentence.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
-import { spokenTones } from '../../speech/pronunciation/target.ts'
-import { PinyinToggle, ToneChips } from './ToneChips.tsx'
+import { PinyinToggle } from './ToneChips.tsx'
+import { useOwnVoice } from './useOwnVoice.ts'
+import { usePronunciation } from './usePronunciation.ts'
+import { verdictTitle } from './verdictText.ts'
+import { VoiceMeter } from './VoiceMeter.tsx'
 
+const TEXT_BUTTON = 'min-h-11 px-3 text-sm text-ink-muted hover:underline'
 
 /**
- * Say a sentence: listen to the model, record yourself, play both back. The
- * recording can be checked tone by tone on the device (PronunciationPractice); it is not graded.
+ * Read a sentence aloud: one tap, and it ends by itself. The sentence is also the result, each
+ * character in the color of how it was said. Checked on the device; it is not graded.
  */
-export function SpeakStep({ sentence, onContinue }: { sentence: LessonSentence; onContinue: () => void }) {
+export function SpeakStep({ sentence, onContinue, onCannotSpeak }: { sentence: LessonSentence; onContinue: () => void; /** Leaves the speaking, for a learner who cannot talk where they are. */ onCannotSpeak?: () => void }) {
   const { meaningLanguage, autoSpeak } = useSettings().settings
-  const playback = useRef<HTMLAudioElement>(undefined)
-  // The last playback must not end up in the recording
-  const rec = useVoiceRecording(() => playback.current?.pause())
-  const { blob } = rec
-
+  const speaks = useCanSpeak()
+  const { rec, ownVoice, pause } = useOwnVoice()
+  const said = usePronunciation(sentence, rec, false)
+  const { state, verdict, good, mainRef } = said
+  const [pinyinHidden, setPinyinHidden] = useState(false)
   const text = sentence.words.map((word) => word.text).join('')
-  const pinyin = sentence.words.flatMap((word) => (word.pinyin ? [word.pinyin] : [])).join(' ')
-  const translation = pickLocalized(sentence.translation, meaningLanguage)
 
-  // Leaving the step: stop the playback and the voice (the hook releases the microphone)
-  useEffect(
-    () => () => {
-      playback.current?.pause()
-      stopSpeaking()
-    },
-    [],
-  )
+  // Leaving the step: no voice goes on (the hooks stop the playback and release the microphone)
+  useEffect(() => stopSpeaking, [])
   // The sentence to copy is heard first, like a new word
   useEffect(() => {
     if (autoSpeak && canSpeakNow(textLanguage(text))) speak(text)
   }, [autoSpeak, text])
-  const audioUrl = useMemo(() => blob && URL.createObjectURL(blob), [blob])
-  useEffect(
-    () => () => {
-      if (audioUrl) URL.revokeObjectURL(audioUrl)
-    },
-    [audioUrl],
-  )
 
-  /** The element is made during the tap: iOS only lets a page play sound it started from a tap. */
-  const prepare = () => {
-    playback.current?.pause()
-    const audio = new Audio(audioUrl)
-    playback.current = audio
-    return audio
+  const pick = (part: string) => {
+    pause()
+    speak(part)
   }
-  const [playingMine, setPlayingMine] = useState(false)
-  const spoken = useMemo(() => spokenTones(sentence), [sentence])
-  const [pinyinHidden, setPinyinHidden] = useState(false)
-  const playMine = () => {
-    const audio = prepare()
-    const done = () => setPlayingMine(false)
-    audio.addEventListener('ended', done)
-    audio.addEventListener('pause', done)
-    setPlayingMine(true)
-    void audio.play().catch(done)
-  }
+  const again = (
+    <Button ref={good ? undefined : mainRef} variant={good ? 'secondary' : 'primary'} className="w-full" onClick={said.record}>
+      <MicIcon />
+      {t(good ? 'lesson.speak.again' : 'lesson.speak.againSentence')}
+    </Button>
+  )
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <h2 className="text-lg text-ink-muted">{t('lesson.speak.title')}</h2>
-        <p className="text-3xl">
-          <HanziText>{text}</HanziText>
-        </p>
-        {pinyin && !pinyinHidden && (
-          <>
-            <p>
-              <PinyinText pinyin={pinyin} className="text-lg text-accent-strong" />
-            </p>
-            <ToneChips pinyin={pinyin} spoken={spoken} />
-          </>
-        )}
-        <p>{translation}</p>
-        <SpeakButtons text={text}>{pinyin && <PinyinToggle hidden={pinyinHidden} onToggle={() => setPinyinHidden(!pinyinHidden)} />}</SpeakButtons>
-      </div>
-
-      <PronunciationPractice
-        sentence={sentence}
-        rec={rec}
-        readyTip={t('lesson.speak.sentenceTip')}
-        ownVoice={
-          audioUrl && (
-            <>
-              <button
-                type="button"
-                className={`${ROUND} size-12 border ${playingMine ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface'}`}
-                aria-label={t(playingMine ? 'lesson.stopListening' : 'lesson.speak.playMine')}
-                title={t(playingMine ? 'lesson.stopListening' : 'lesson.speak.playMine')}
-                onClick={playingMine ? () => playback.current?.pause() : playMine}
-              >
-                {playingMine ? <StopIcon /> : <PlayIcon />}
-              </button>
-            </>
-          )
-        }
-      />
+      <h2 className="text-center text-lg text-ink-muted">{t('lesson.speak.title')}</h2>
+      {/* Nothing is heard while the microphone is open: a tap would read into the recording */}
+      <SaidSentence sentence={sentence} marks={said.marks} hidePinyin={pinyinHidden} onPick={speaks && (state === 'ready' || state === 'result') && !said.starting ? pick : undefined} />
+      <p className="text-center">{pickLocalized(sentence.translation, meaningLanguage)}</p>
+      {state !== 'recording' && state !== 'analysing' && (
+        <div className="flex flex-wrap justify-center gap-2">
+          <SpeakButtons text={text}>
+            {ownVoice && !said.starting && <PlayMine voice={ownVoice} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 hover:bg-accent-soft" />}
+            {sentence.words.some((word) => word.pinyin) && <PinyinToggle hidden={pinyinHidden} onToggle={() => setPinyinHidden(!pinyinHidden)} />}
+          </SpeakButtons>
+        </div>
+      )}
+      {verdict && <Missed verdict={verdict} />}
+      {said.checkable && <ScorerStatus lang={said.lang} />}
       <p className="text-center text-sm text-ink-muted">{t('lesson.speak.private')}</p>
 
-      <ActionBar>
-        <Button className="min-h-11 w-full" onClick={onContinue}>
-          {t('practice.continue')}
-        </Button>
+      <ActionBar tone={verdict ? (good ? 'correct' : 'wrong') : 'neutral'}>
+        <div className="flex flex-col items-center gap-2 text-center">
+          {good && <CorrectSound />}
+          {verdict ? (
+            <>
+              <p className={`anim-up w-full text-left text-lg font-semibold ${good ? 'text-success' : 'text-danger'}`}>
+                <span aria-hidden="true">{good ? '✓ ' : '✕ '}</span>
+                {verdictTitle(verdict, false)}
+              </p>
+              {good && (
+                <Button ref={mainRef} className="w-full" onClick={onContinue}>
+                  {t('practice.continue')}
+                </Button>
+              )}
+              {again}
+            </>
+          ) : state === 'recording' ? (
+            <VoiceMeter ref={mainRef} level={rec.level} onStop={said.stop} />
+          ) : (
+            <Button ref={mainRef} className="min-h-16 w-full text-lg" disabled={state === 'analysing' || said.starting} onClick={said.record}>
+              <MicIcon />
+              {t('lesson.speak.record')}
+            </Button>
+          )}
+          <SpeakStatus said={said} word={false} heardNothing={rec.heardNothing} />
+          {rec.micBlocked && (
+            <p role="alert" className="text-danger">
+              {t('lesson.speak.micBlocked')}
+            </p>
+          )}
+          {!good && (
+            <div className="flex flex-wrap justify-center gap-x-2">
+              <button type="button" className={TEXT_BUTTON} onClick={onContinue}>
+                {t('practice.continue')}
+              </button>
+              {onCannotSpeak && !verdict && state === 'ready' && (
+                <button type="button" className={TEXT_BUTTON} onClick={onCannotSpeak}>
+                  {t('lesson.speak.cannotNow')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </ActionBar>
     </Card>
   )

@@ -20,7 +20,7 @@ import { toneTip } from '../../speech/pronunciation/tips.ts'
 import { PronunciationPractice } from './PronunciationPractice.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { PinyinToggle, ToneChips } from './ToneChips.tsx'
-import { useOwnVoice } from './useOwnVoice.tsx'
+import { useOwnVoice } from './useOwnVoice.ts'
 import { textLanguage } from '../../../languages/script.ts'
 
 /** A new word: big hanzi, pinyin, meaning, and (for a single character) its strokes. Reads itself once; the learner may read it back and get a tone check. */

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { t } from '../../../i18n/index.ts'
-import { PlayIcon, StopIcon } from '../../speech/icons.tsx'
 import { stopSpeaking } from '../../speech/speech.ts'
 import { useVoiceRecording } from '../../speech/useVoiceRecording.ts'
 
-/** The learner's recording and the button to hear it, for PronunciationPractice. Neither playback nor the model voice ends up in a recording. */
+/** The learner's last recording, to hear it. */
+export type OwnVoice = { playing: boolean; play: () => void; pause: () => void }
+
+/** The learner's recording and how to hear it, for PronunciationPractice and SpeakStep. Neither playback nor the model voice ends up in a recording. */
 export function useOwnVoice() {
   const playback = useRef<HTMLAudioElement>(undefined)
   const [playing, setPlaying] = useState(false)
@@ -30,16 +31,6 @@ export function useOwnVoice() {
     setPlaying(true)
     void audio.play().catch(done)
   }
-  const ownVoice = audioUrl && (
-    <button
-      type="button"
-      className={`flex size-12 items-center justify-center rounded-full border ${playing ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface'}`}
-      aria-label={t(playing ? 'lesson.stopListening' : 'lesson.speak.playMine')}
-      title={t(playing ? 'lesson.stopListening' : 'lesson.speak.playMine')}
-      onClick={playing ? pause : play}
-    >
-      {playing ? <StopIcon /> : <PlayIcon />}
-    </button>
-  )
+  const ownVoice: OwnVoice | undefined = audioUrl === undefined ? undefined : { playing, play, pause }
   return { rec, ownVoice, pause }
 }
