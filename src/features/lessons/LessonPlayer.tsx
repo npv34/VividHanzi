@@ -175,6 +175,7 @@ function LessonSessionBody({
   const originalCount = setup.steps.length - setup.startAt
   // A double tap on "Continue" must not skip the next step too
   const handled = useRef(-1)
+  const readAt = useRef(-1)
   const once = (action: () => void) => {
     if (handled.current === state.index) return
     handled.current = state.index
@@ -271,6 +272,12 @@ function LessonSessionBody({
     )
   }
   const step = state.queue[state.index]!
+  // A sentence read aloud counts for the day once, the first time it is checked
+  const onRead = ({ good }: { good: boolean }) => {
+    if (!persist || readAt.current === state.index) return
+    readAt.current = state.index
+    recordStudy(good, language)
+  }
   const next = () => once(() => advance(continueStep(state)))
   const answer = (correct: boolean, record?: () => void) =>
     once(() => {
@@ -300,6 +307,7 @@ function LessonSessionBody({
       onContinue={next}
       onExit={onExit}
       run={state.run}
+      onRead={onRead}
       notice={setup.speaks ? <SpeechStuckNote /> : <NoVoiceNote />}
       recordResult={course !== undefined ? (result) => recordResult({ ...result, ...(retry && { retry: true as const }) }) : undefined}
     />

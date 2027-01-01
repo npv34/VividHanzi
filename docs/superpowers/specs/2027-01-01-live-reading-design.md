@@ -16,7 +16,7 @@ Mockup chủ dự án đã xem: `.superpowers/brainstorm/25607-1798771030/conten
 
 ## Không làm
 
-- Tính phần đọc vào việc qua bài, mục tiêu ngày hay lịch ôn. Vẫn như hiện nay.
+- Tính phần đọc vào việc qua bài hay lịch ôn. (Mục tiêu ngày và chuỗi ngày: từ 01/01, mỗi câu được chấm tính một lần, theo lần đọc đầu; chủ dự án đồng ý.)
 - Nhận dạng giọng nói của trình duyệt, dịch vụ chấm trả tiền, nói chuyện tự do với AI.
 - Lưu bản ghi âm hoặc lịch sử thanh điệu. Mọi thứ mất khi rời màn hình.
 - Đổi ngưỡng đúng/sai của bộ chấm.

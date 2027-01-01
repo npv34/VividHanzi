@@ -1,8 +1,10 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { memoryStorage } from '../../test/memoryStorage.ts'
 import { renderWithProviders } from '../../test/renderWithProviders.tsx'
 import type { LessonSentence } from '../content/course.ts'
+import { loadProgress } from '../progress/storage.ts'
 import { playSound } from '../sounds/sounds.ts'
 import { RecallSession } from './RecallSession.tsx'
 
@@ -158,5 +160,20 @@ describe('RecallSession', () => {
     await user.click(screen.getByRole('button', { name: 'Show the sentence' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(screen.getByText('I am a student.')).toHaveFocus()
+  })
+
+  it('a sentence said counts for the day, right when it is the sentence or meant the same; one only looked at does not', async () => {
+    const user = userEvent.setup()
+    const storage = memoryStorage()
+    renderWithProviders(<RecallSession sentences={[tea, student, tea]} onRestart={() => {}} onExit={() => {}} />, { storage })
+    await say(user, 'Tap to speak', '她爱喝茶')
+    await user.click(await screen.findByRole('button', { name: 'I said it my way' }))
+    await say(user, 'Tap to speak', '你好')
+    await screen.findByText('We heard: 你好')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await user.click(screen.getByRole('button', { name: 'Show the sentence' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(Object.values(loadProgress(storage).activity)).toEqual([{ answers: 2, correct: 1 }])
+    expect(await screen.findByRole('progressbar', { name: 'Daily goal: 2 of 20 answers' })).toBeInTheDocument()
   })
 })
