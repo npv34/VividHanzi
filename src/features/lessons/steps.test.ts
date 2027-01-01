@@ -220,6 +220,10 @@ describe('buildLessonSteps: a sentence heard, its meaning picked', () => {
       ['sentence-order', 'Sách hay'],
     ])
   })
+  it('is kept in a part full of words', () => {
+    const steps = buildLessonSteps({ ...full, id: 'l1~v1', words: ids(8), grammar: [], sentences: mine }, { items: (id) => items.get(id), grammar: () => undefined, pool, canSpeak: true, random: seededRandom(1), meanings: dictionaryMeanings, around })
+    expect(lessonTypes(steps)).toContain('listen-meaning')
+  })
   it('without other sentences, or without a voice, the lesson is as before', () => {
     expect(lessonTypes(build(true, false))).not.toContain('listen-meaning')
     expect(build(true, false)).toHaveLength(build(true).length)

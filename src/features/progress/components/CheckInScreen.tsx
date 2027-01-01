@@ -16,7 +16,7 @@ export function CheckInScreen({ today, onContinue }: { today: Date; onContinue: 
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus(), [])
   return (
-    <Card className="mx-auto flex max-w-xl flex-col gap-6 text-center">
+    <Card className="mx-auto flex min-h-[65dvh] max-w-xl flex-col justify-center gap-6 text-center">
       <div className="flex flex-col items-center gap-2">
         <FlameIcon className="size-28" />
         <p>
@@ -26,7 +26,7 @@ export function CheckInScreen({ today, onContinue }: { today: Date; onContinue: 
           </span>
           <span className="sr-only">{t('checkIn.count', { count, total: CHALLENGE_DAYS })}</span>
         </p>
-        <h1 ref={title} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
+        <h1 ref={title} tabIndex={-1} className="text-3xl font-bold tracking-tight outline-none">
           {t('checkIn.title')}
         </h1>
         {count === CHALLENGE_DAYS && <p className="text-ink-muted">{t('checkIn.roundDone')}</p>}

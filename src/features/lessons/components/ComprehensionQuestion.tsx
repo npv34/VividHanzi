@@ -6,6 +6,7 @@ import { useSettings } from '../../settings/settingsContext.ts'
 import { isChoiceCorrect } from '../exercises.ts'
 import type { LessonExercise } from '../types.ts'
 import { optionColumns } from '../../practice/choiceState.ts'
+import { QuestionTitle } from '../../practice/components/QuestionHead.tsx'
 import { AnswerOptions } from './AnswerOptions.tsx'
 import { DialogueView } from './DialogueView.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
@@ -25,8 +26,8 @@ export function ComprehensionQuestion({ exercise, onAnswer }: Props) {
   const text = (index: number) => pickLocalized(question.options[index], meaningLanguage)
 
   return (
-    <Card className="flex flex-col gap-4">
-      <h2 className="text-center text-xl font-medium">{pickLocalized(question.prompt, meaningLanguage)}</h2>
+    <Card className="flex flex-col gap-6">
+      <QuestionTitle>{pickLocalized(question.prompt, meaningLanguage)}</QuestionTitle>
       {exercise.dialogue && (
         <details onToggle={(event) => setDialogueOpen(event.currentTarget.open)}>
           <summary className="cursor-pointer py-2.5 text-accent-strong">{t('review.dialogue')}</summary>

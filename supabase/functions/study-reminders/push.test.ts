@@ -29,7 +29,9 @@ describe('sendAll', () => {
       'https://fcm.googleapis.com/down': async () => { throw new TypeError('network') },
     }
     const fetchFn = vi.fn((url: string | URL | Request) => answers[String(url)]!())
-    expect(await sendAll(Object.keys(answers), vapid, fetchFn as typeof fetch)).toEqual({ sent: ['https://fcm.googleapis.com/ok'], failed: ['https://fcm.googleapis.com/busy', 'https://fcm.googleapis.com/down'], gone: ['https://fcm.googleapis.com/gone', 'https://fcm.googleapis.com/unknown'] })
+    const sorted = Object.fromEntries(Object.entries(await sendAll(Object.keys(answers), vapid, fetchFn as typeof fetch)).map(([name, devices]) => [name, [...devices].sort()]))
+    // Sent side by side: the answers come in any order
+    expect(sorted).toEqual({ sent: ['https://fcm.googleapis.com/ok'], failed: ['https://fcm.googleapis.com/busy', 'https://fcm.googleapis.com/down'], gone: ['https://fcm.googleapis.com/gone', 'https://fcm.googleapis.com/unknown'] })
     const init = (fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1]
     expect(init.method).toBe('POST')
     expect(init.body).toBeUndefined()

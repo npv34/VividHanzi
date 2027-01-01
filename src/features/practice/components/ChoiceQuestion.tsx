@@ -11,6 +11,7 @@ import { useMeaningLanguage, useSettings } from '../../settings/settingsContext.
 import { canSpeak, speak } from '../../speech/speech.ts'
 import { SpeakButtons } from '../../lessons/components/SpeakButtons.tsx'
 import { AnswerFeedback, CheckBar, OptionButton } from './ChoiceParts.tsx'
+import { QuestionHead } from './QuestionHead.tsx'
 import { useCheckedChoice } from './useCheckedChoice.ts'
 import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
@@ -56,10 +57,7 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
 
   return (
     <Card className="flex flex-col gap-3 sm:gap-6">
-      <div className="flex flex-col items-center gap-2 text-center sm:gap-3">
-        <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">
-          {t(item.kind === 'character' ? 'practice.kind.character' : 'practice.kind.word')}
-        </p>
+      <QuestionHead title={t(QUESTIONS[type])}>
         {type === 'hanzi-choice' ? (
           <p className="text-2xl font-medium">{meaningText(item, meaningSource, meanings, language)}</p>
         ) : (
@@ -71,8 +69,7 @@ export function ChoiceQuestion({ exercise, dictionary, onAnswer, onLookUp }: Cho
           />
         )}
         {hearFirst && !isAnswered && <SpeakButtons text={hanzi} />}
-        <h2 className="text-lg text-ink-muted">{t(QUESTIONS[type])}</h2>
-      </div>
+      </QuestionHead>
 
       <ul aria-label={t('practice.choice.options')} className={`grid gap-2 sm:gap-3 ${optionColumns(options.map(label))}`}>
         {options.map((option, index) => (

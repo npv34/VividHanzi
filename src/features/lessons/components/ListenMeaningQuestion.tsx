@@ -12,6 +12,7 @@ import { isChoiceCorrect } from '../exercises.ts'
 import { sentenceText } from '../studiedSentences.ts'
 import type { LessonExercise } from '../types.ts'
 import { AnswerOptions } from './AnswerOptions.tsx'
+import { QuestionHead } from '../../practice/components/QuestionHead.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 
@@ -35,10 +36,9 @@ export function ListenMeaningQuestion({ exercise, onAnswer }: Props) {
 
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <h2 className="text-lg text-ink-muted">{t('lesson.meaningListenQuestion')}</h2>
-        <SpeakButtons text={full} />
-      </div>
+      <QuestionHead title={t('lesson.meaningListenQuestion')}>
+        <SpeakButtons text={full} big />
+      </QuestionHead>
       <AnswerOptions
         options={options.map((text, index) => ({
           key: String(index),

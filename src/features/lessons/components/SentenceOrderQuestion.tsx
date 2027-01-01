@@ -8,6 +8,7 @@ import { canSpeak, speak } from '../../speech/speech.ts'
 import { isSentenceOrderCorrect } from '../exercises.ts'
 import type { LessonExercise } from '../types.ts'
 import { CheckBar } from '../../practice/components/ChoiceParts.tsx'
+import { QuestionHead } from '../../practice/components/QuestionHead.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { textLanguage } from '../../../languages/script.ts'
@@ -35,11 +36,10 @@ export function SentenceOrderQuestion({ exercise, onAnswer }: Props) {
 
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <h2 className="text-lg text-ink-muted">{t(listen ? 'lesson.orderListenQuestion' : 'lesson.orderQuestion')}</h2>
-        {listen ? <SpeakButtons text={full} /> : <p className="text-xl">{translation}</p>}
-      </div>
-      <ul aria-label={t('lesson.yourAnswer')} className="flex min-h-16 flex-wrap items-center gap-2 border-b-2 border-line pb-2">
+      <QuestionHead title={t(listen ? 'lesson.orderListenQuestion' : 'lesson.orderQuestion')}>
+        {listen ? <SpeakButtons text={full} big /> : <p className="text-xl">{translation}</p>}
+      </QuestionHead>
+      <ul aria-label={t('lesson.yourAnswer')} className="flex min-h-28 flex-wrap content-start items-start gap-2 border-b-2 border-line pb-2">
         {picked.map((tileIndex) => (
           <li key={tileIndex}>
             <button type="button" className={TILE} disabled={checked} onClick={() => setPicked(picked.filter((i) => i !== tileIndex))}>
@@ -50,7 +50,14 @@ export function SentenceOrderQuestion({ exercise, onAnswer }: Props) {
       </ul>
       <ul aria-label={t('lesson.wordBank')} className="flex flex-wrap justify-center gap-2">
         {tiles.map((tile, tileIndex) =>
-          picked.includes(tileIndex) ? null : (
+          picked.includes(tileIndex) ? (
+            // Its place stays empty, so the others do not move under the finger
+            <li key={tileIndex} aria-hidden="true" className="rounded-xl bg-line/60">
+              <span className="invisible block min-h-11 min-w-11 border-2 px-3 py-1 text-2xl">
+                <HanziText>{tile}</HanziText>
+              </span>
+            </li>
+          ) : (
             <li key={tileIndex}>
               <button
                 type="button"

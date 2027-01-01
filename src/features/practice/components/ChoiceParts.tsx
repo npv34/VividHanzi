@@ -54,7 +54,7 @@ export function OptionButton({ shortcut, state, disabled, onSelect, onEnter, chi
         event.preventDefault()
         onEnter()
       }}
-      className={`raised relative flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border-2 px-4 py-2 text-center transition ${OPTION_STATE_CLASSES[state]}`}
+      className={`raised relative flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 px-4 py-2 text-center transition ${OPTION_STATE_CLASSES[state]}`}
     >
       {!disabled && (
         <span className="absolute top-1.5 left-2">
@@ -86,7 +86,7 @@ function OptionMark({ symbol, label }: { symbol: string; label: string }) {
 export function CheckBar({ disabled, onCheck }: { disabled: boolean; onCheck: () => void }) {
   return (
     <ActionBar>
-      <Button className="min-h-11 w-full" disabled={disabled} onClick={onCheck}>
+      <Button className="min-h-12 w-full font-bold disabled:bg-line disabled:text-ink-muted disabled:opacity-100" disabled={disabled} onClick={onCheck}>
         {t('practice.check')}
       </Button>
     </ActionBar>
@@ -107,8 +107,8 @@ type AnswerFeedbackProps = {
 
 /**
  * Shown once answered. The short part (right or wrong, the answer on one
- * line, "Continue" with focus) goes to the bottom bar; the details (the
- * answer in full, look-up buttons, the other words) stay under the question.
+ * line, "Continue" with focus) goes to the bottom bar; the details (an
+ * example, look-up buttons, the other words) stay under the question.
  */
 export function AnswerFeedback({ item, meaningSource = 'dictionary', isCorrect, dictionary, onLookUp, onContinue, otherItems = [] }: AnswerFeedbackProps) {
   const meanings = useMeaning()
@@ -116,12 +116,6 @@ export function AnswerFeedback({ item, meaningSource = 'dictionary', isCorrect, 
 
   return (
     <div className="flex flex-col items-center gap-4 border-t border-line pt-4 text-center">
-      {/* The {' '} separate the words when read aloud; the visual gap comes from gap */}
-      <p className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
-        <ToneHanzi entry={item.entry} className="text-2xl" />{' '}
-        <PinyinText pinyin={formatPinyin(item.entry)} className="text-accent-strong" />{' '}
-        <span className="text-ink-muted">{meaningText(item, meaningSource, meanings, language)}</span>
-      </p>
       <LessonExample item={item} />
       <LookUpButtons item={item} dictionary={dictionary} onLookUp={onLookUp} />
       {otherItems.length > 0 && (

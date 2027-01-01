@@ -6,6 +6,7 @@ import { AskTeacher } from '../../lectureAsk/AskTeacher.tsx'
 import { optionColumns } from '../../practice/choiceState.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
 import { canSpeak, speak } from '../../speech/speech.ts'
+import { QuestionHead, QuestionTitle } from '../../practice/components/QuestionHead.tsx'
 import { AnswerOptions } from './AnswerOptions.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
@@ -24,11 +25,14 @@ export function LectureQuestion({ block, onAnswer }: { block: AskBlock; onAnswer
   const options = question.options.map((option) => pickLocalized(option, meaningLanguage))
 
   return (
-    <Card className="flex flex-col gap-4">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <h2 className="text-xl font-medium">{pickLocalized(question.prompt, meaningLanguage)}</h2>
-        {listen && <SpeakButtons text={listen} />}
-      </div>
+    <Card className="flex flex-col gap-6">
+      {listen ? (
+        <QuestionHead title={pickLocalized(question.prompt, meaningLanguage)}>
+          <SpeakButtons text={listen} big />
+        </QuestionHead>
+      ) : (
+        <QuestionTitle>{pickLocalized(question.prompt, meaningLanguage)}</QuestionTitle>
+      )}
       <AnswerOptions
         options={options.map((text, index) => ({
           key: String(index),

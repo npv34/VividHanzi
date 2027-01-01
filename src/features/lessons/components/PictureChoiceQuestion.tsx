@@ -11,6 +11,7 @@ import { canSpeak, speak } from '../../speech/speech.ts'
 import { isChoiceCorrect } from '../exercises.ts'
 import type { LessonExercise } from '../types.ts'
 import { AnswerOptions } from './AnswerOptions.tsx'
+import { QuestionHead } from '../../practice/components/QuestionHead.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { textLanguage } from '../../../languages/script.ts'
@@ -32,12 +33,11 @@ export function PictureChoiceQuestion({ exercise, onAnswer }: Props) {
 
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <h2 className="text-lg text-ink-muted">{t('lesson.pictureQuestion')}</h2>
-        <ToneHanzi entry={item.entry} showTones={false} className="text-4xl sm:text-5xl" />
+      <QuestionHead title={t('lesson.pictureQuestion')}>
+        <ToneHanzi entry={item.entry} showTones={false} className="text-5xl" />
         <PinyinText pinyin={formatPinyin(item.entry)} className="text-xl text-accent-strong" />
         <SpeakButtons text={item.entry.hanzi} />
-      </div>
+      </QuestionHead>
       <AnswerOptions
         options={options.map((option) => ({
           key: getStudyItemId(option),

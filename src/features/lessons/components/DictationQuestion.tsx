@@ -11,6 +11,7 @@ import { canSpeak, speak } from '../../speech/speech.ts'
 import { isDictationCorrect } from '../exercises.ts'
 import { sentenceText } from '../studiedSentences.ts'
 import type { LessonExercise } from '../types.ts'
+import { QuestionHead } from '../../practice/components/QuestionHead.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
 
@@ -36,10 +37,9 @@ export function DictationQuestion({ exercise, onAnswer }: Props) {
 
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <h2 className="text-lg text-ink-muted">{t('lesson.dictationQuestion')}</h2>
-        <SpeakButtons text={full} />
-      </div>
+      <QuestionHead title={t('lesson.dictationQuestion')}>
+        <SpeakButtons text={full} big />
+      </QuestionHead>
       <form
         className="flex flex-col gap-2"
         onSubmit={(event) => {

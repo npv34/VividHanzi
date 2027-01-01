@@ -11,6 +11,7 @@ import { useSessionShortcuts, type Shortcuts } from '../shortcuts.ts'
 import type { MatchExercise } from '../types.ts'
 import { useMeaning } from '../../meanings/meaningContext.ts'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
+import { QuestionTitle } from './QuestionHead.tsx'
 import { AnswerFeedback } from './ChoiceParts.tsx'
 import { canSpeak, speak } from '../../speech/speech.ts'
 import { textLanguage } from '../../../languages/script.ts'
@@ -89,9 +90,9 @@ export function MatchQuestion({ exercise, dictionary, onAnswer, onLookUp }: Matc
 
   return (
     <Card className="flex flex-col gap-4 sm:gap-6">
-      <h2 className="text-center text-lg text-ink-muted">
+      <QuestionTitle>
         {t(type === 'match-pinyin' ? 'practice.match.pinyinQuestion' : 'practice.match.meaningQuestion')}
-      </h2>
+      </QuestionTitle>
 
       {/* Subgrid: each row is as tall as its tallest side, so pairs line up */}
       <div className="grid grid-cols-2 grid-rows-4 gap-3">
@@ -120,7 +121,7 @@ export function MatchQuestion({ exercise, dictionary, onAnswer, onLookUp }: Matc
                 {type === 'match-pinyin' ? (
                   <PinyinText pinyin={getPinyinLabel(option)} showTones={isFinished} className="text-lg" />
                 ) : (
-                  <span className="text-sm sm:text-base">{meaningText(option, meaningSource, meanings, language)}</span>
+                  <span className="text-base">{meaningText(option, meaningSource, meanings, language)}</span>
                 )}
               </PairButton>
             </li>
@@ -163,7 +164,7 @@ function PairButton({ shortcut, state, onSelect, children }: PairButtonProps) {
       aria-pressed={state === 'selected'}
       disabled={isMatched}
       onClick={onSelect}
-      className={`raised relative flex h-full min-h-16 w-full items-center justify-center rounded-xl border-2 px-3 py-2 pointer-fine:px-9 text-center transition ${PAIR_STATE_CLASSES[state]}`}
+      className={`raised relative flex h-full min-h-20 w-full items-center justify-center rounded-2xl border-2 px-3 py-2 pointer-fine:px-9 text-center transition ${PAIR_STATE_CLASSES[state]}`}
     >
       {!isMatched && (
         <span className="absolute top-1.5 left-2">

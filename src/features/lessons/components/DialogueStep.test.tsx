@@ -37,7 +37,8 @@ describe('DialogueStep', () => {
   it('the main button is the next line, then Continue once all are there', async () => {
     const user = userEvent.setup()
     render()
-    for (let i = 0; i < 3; i++) {
+    // The first is there from the start
+    for (let i = 0; i < 2; i++) {
       expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Skip the dialogue' })).toBeEnabled()
       await user.click(screen.getByRole('button', { name: 'Next line' }))
@@ -62,7 +63,6 @@ describe('DialogueStep', () => {
     const user = userEvent.setup()
     const korean = { ...content, title: line([word('대화')], 'Hội thoại'), paragraphs: [{ speaker: line([word('민수')], 'Minsu'), sentences: [line([word('안녕하세요')], 'Xin chào')] }] }
     renderWithProviders(<DialogueStep content={korean as never} onContinue={() => {}} />)
-    await showAll(user)
     expect(screen.getByText('Xin chào')).toBeInTheDocument()
     // Breaks only at spaces, never inside a word or before its punctuation
     const said = screen.getByText('안녕하세요').closest('p')!
@@ -160,7 +160,7 @@ describe('DialogueStep', () => {
     render()
     expect(screen.queryByRole('button', { name: /Listen/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Next line/ }))
-    expect(items()).toHaveLength(1)
+    expect(items()).toHaveLength(2)
     expect(speech.speakLines).not.toHaveBeenCalled()
   })
 
@@ -209,20 +209,21 @@ describe('DialogueStep', () => {
   })
 
   describe('lines appear as they are spoken', () => {
-    it('starts with no line and a hint, and counts the hidden ones', () => {
+    it('starts with the first line, read aloud, and counts the hidden ones', () => {
       render()
-      expect(screen.queryAllByRole('listitem')).toHaveLength(0)
-      expect(screen.getByText('Tap the speaker or Next line to begin.')).toBeInTheDocument()
-      expect(screen.getByText('3 more lines')).toBeInTheDocument()
+      expect(items()).toHaveLength(1)
+      expect(speech.speakLines).toHaveBeenCalledTimes(1)
+      expect(speech.speakLines.mock.calls[0]![0]).toEqual([{ text: '你好', speaker: '王', role: 'female' }])
+      expect(screen.getByText('2 more lines')).toBeInTheDocument()
     })
 
     it('Next line shows one more line and reads it', async () => {
       const user = userEvent.setup()
       render()
       await user.click(screen.getByRole('button', { name: /Next line/ }))
-      expect(items()).toHaveLength(1)
-      expect(speech.speakLines.mock.calls.at(-1)![0]).toEqual([{ text: '你好', speaker: '王', role: 'female' }])
-      expect(screen.getByText('2 more lines')).toBeInTheDocument()
+      expect(items()).toHaveLength(2)
+      expect(speech.speakLines.mock.calls.at(-1)![0]).toEqual([expect.objectContaining({ text: '我姓王' })])
+      expect(screen.getByText('1 more lines')).toBeInTheDocument()
     })
 
     it('Listen from the start shows each line as it starts, and a second tap stops keeping what is shown', async () => {

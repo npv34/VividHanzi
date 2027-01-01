@@ -162,7 +162,8 @@ function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps
   ;(has('vocab') ? lesson.sentences : []).forEach((sentence, i) => {
     // Before the sentence is seen: what it means is part of the next question
     const meaning = canSpeak && i === 0 ? buildListenMeaning(sentence, others, random) : null
-    lessonStep(meaning, RANK.order, 'sentences')
+    // Kept like the first sentence to order: a full part would otherwise have nothing but words to hear
+    lessonStep(meaning, RANK.writing, 'sentences')
     const read = buildSentenceOrder(sentence, hanzi, random, false)
     lessonStep(read, read && !hasRead ? RANK.writing : RANK.order, 'sentences')
     if (read) hasRead = true

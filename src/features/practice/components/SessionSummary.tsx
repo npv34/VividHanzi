@@ -32,10 +32,10 @@ export function SessionSummary({ summary, missedItems, recap, onRestart, onLeave
   const next = useNextPart()
   useFeedbackSound('finish')
   return (
-    <Card className="mx-auto flex max-w-xl flex-col gap-4 sm:gap-6">
+    <Card className="mx-auto flex min-h-[65dvh] max-w-xl flex-col justify-center gap-4 sm:gap-6">
       <Confetti />
       <div className="text-center">
-        <h2 className="text-2xl font-semibold tracking-tight">{t('practice.summary.title')}</h2>
+        <h2 className="text-3xl font-bold tracking-tight">{t('practice.summary.title')}</h2>
         <p className="mt-2 text-lg text-ink-muted">
           {t('practice.summary.score', { correct: summary.correct, total: summary.total })}
         </p>

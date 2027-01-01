@@ -63,7 +63,7 @@ export function LessonFeedback({ correct, title, labelAnswer = true, answer, tra
             </svg>
           </span>
           <div id={feedbackId} className="min-w-0 flex-1">
-            <p className={`text-lg font-semibold ${correct ? 'text-success' : 'text-danger'}`}>
+            <p className={`text-xl font-bold ${correct ? 'text-success' : 'text-danger'}`}>
               {title ?? t(correct ? 'practice.choice.correct' : 'practice.choice.incorrect')}
             </p>
             {!correct && labelAnswer && <p className="mt-1 text-sm text-ink-muted">{t('lesson.correctAnswer')}</p>}
@@ -71,7 +71,7 @@ export function LessonFeedback({ correct, title, labelAnswer = true, answer, tra
             {translation && <p className="mt-1 text-ink-muted">{translation}</p>}
             {speakText && sentence && <SpeakButtons text={speakText} className="mt-2" start />}
           </div>
-          {speakText && !sentence && <SpeakButtons text={speakText} />}
+          {speakText && !sentence && <SpeakButtons text={speakText} compact className="shrink-0 flex-nowrap" />}
         </div>
         {!correct && note && (
           // Closed: on a phone the whole explanation would cover the question

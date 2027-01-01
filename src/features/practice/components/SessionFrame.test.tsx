@@ -144,6 +144,6 @@ describe('SessionFrame', () => {
 
   it('has 44px top-bar buttons', () => {
     renderFrame()
-    expect(screen.getByRole('button', { name: /Exit/ })).toHaveClass('min-h-11', 'min-w-11')
+    expect(screen.getByRole('button', { name: /Exit/ })).toHaveClass('size-11')
   })
 })

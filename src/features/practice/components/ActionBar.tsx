@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { ActionBarSlotContext } from '../actionBar.ts'
 
 const tones = {
-  neutral: 'bg-paper',
+  neutral: 'bg-surface',
   correct: 'bg-success-soft',
   wrong: 'bg-danger-soft',
 }
