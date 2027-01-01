@@ -54,4 +54,16 @@ describe('StreakPage', () => {
     expect(stat('In a row').getByText('0 days')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled()
   })
+
+  it('a rest day keeps the streak, is marked in the calendar, and says when there is one again', () => {
+    open({ '2026-12-12': 1, '2026-12-13': 1 })
+    expect(stat('In a row').getByText('2 days')).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '14, rest day' })).toBeInTheDocument()
+    expect(screen.getByText('You rested on Dec 14, and your streak is still going. The next rest day is from Dec 21.')).toBeInTheDocument()
+  })
+
+  it('tells about the rest day before it is used', () => {
+    open({ '2026-12-14': 1, '2026-12-15': 1 })
+    expect(screen.getByText('You can miss one day in seven without losing your streak.')).toBeInTheDocument()
+  })
 })

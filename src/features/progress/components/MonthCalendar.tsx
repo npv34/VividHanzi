@@ -49,12 +49,12 @@ export function MonthCalendar({ activity, today }: { activity: Record<DateKey, D
                 ) : (
                   <td
                     key={toDateKey(day.date)}
-                    aria-label={day.studied ? `${day.date.getDate()}, ${t('checkIn.done')}` : String(day.date.getDate())}
+                    aria-label={day.studied || day.rest ? `${day.date.getDate()}, ${t(day.studied ? 'checkIn.done' : 'streak.rest')}` : String(day.date.getDate())}
                     aria-current={day.today ? 'date' : undefined}
                     className="py-1"
                   >
                     <span
-                      className={`mx-auto flex size-9 items-center justify-center rounded-full ${day.studied ? 'bg-accent font-semibold text-on-accent' : ''} ${day.today ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
+                      className={`mx-auto flex size-9 items-center justify-center rounded-full ${day.studied ? 'bg-accent font-semibold text-on-accent' : day.rest ? 'border-2 border-dashed border-gold bg-gold-soft' : ''} ${day.today ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
                     >
                       {day.date.getDate()}
                     </span>

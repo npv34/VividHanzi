@@ -6,9 +6,9 @@ import { ChallengeDays } from '../features/progress/components/ChallengeDays.tsx
 import { GoalArc } from '../features/progress/components/GoalArc.tsx'
 import { MonthCalendar } from '../features/progress/components/MonthCalendar.tsx'
 import { useProgress } from '../features/progress/progressContext.ts'
-import { getCurrentStreak, getLongestStreak } from '../features/progress/streak.ts'
+import { getCurrentStreak, getLastRest, getLongestStreak } from '../features/progress/streak.ts'
 import { useSettings } from '../features/settings/settingsContext.ts'
-import { t, tCount } from '../i18n/index.ts'
+import { formatDayMonth, t, tCount } from '../i18n/index.ts'
 import { toDateKey } from '../lib/dates.ts'
 
 /** The learner's days: today against the goal, the five-day round, the streaks and a month calendar. */
@@ -17,6 +17,7 @@ export function StreakPage() {
   const { dailyGoal } = useSettings().settings
   const today = new Date()
   const { count, days } = getChallenge(activity, today)
+  const rest = getLastRest(activity, today)
   const inDays = (n: number) => tCount(n, 'courses.streakOne', 'courses.streak')
 
   return (
@@ -39,6 +40,9 @@ export function StreakPage() {
           <StatCard label={t('streak.current')} value={inDays(getCurrentStreak(activity, today))} />
           <StatCard label={t('streak.longest')} value={inDays(getLongestStreak(activity))} />
         </dl>
+        <p className="rounded-xl bg-gold-soft px-4 py-3">
+          {rest ? t('streak.rested', { day: formatDayMonth(rest.day), again: formatDayMonth(rest.again) }) : t('streak.restAvailable')}
+        </p>
         <Card>
           <MonthCalendar activity={activity} today={today} />
         </Card>
