@@ -13,6 +13,8 @@ export type RecordOptions = {
   onSamples?: (samples: Float32Array) => void
   /** True while the sentence is known not to be finished: a pause may then be longer before the recording ends. */
   unfinished?: () => boolean
+  /** True when something was heard that is too quiet to notice here: the recording is kept. */
+  heard?: () => boolean
 }
 
 /**
@@ -50,7 +52,7 @@ export function useVoiceRecording(beforeRecord?: () => void) {
     else setHeardNothing(true)
   }
 
-  const record = async ({ onSamples, unfinished }: RecordOptions = {}) => {
+  const record = async ({ onSamples, unfinished, heard }: RecordOptions = {}) => {
     stopSpeaking()
     beforeRecord?.()
     setMicBlocked(false)
@@ -58,24 +60,27 @@ export function useVoiceRecording(beforeRecord?: () => void) {
     setLevel(0)
     setPhase('starting')
     const end = createVoiceEnd()
+    // Sound can come before the recording is ready
+    let started: Recording | undefined
     try {
-      const started = await startRecording(MAX_RECORD_MS, (samples) => {
+      started = await startRecording(MAX_RECORD_MS, (samples) => {
         if (left.current) return
         end.push(samples)
         setLevel(end.level)
         // Stopping already: the last of the sound still counts for the level, not for the checks
-        if (recording.current !== started) return
+        if (!started || recording.current !== started) return
         onSamples?.(samples)
         const state = end.state(unfinished?.())
-        if (state !== 'listening') void finish(state === 'ended')
+        if (state !== 'listening') void finish(state === 'ended' || heard?.() === true)
       })
       // The learner left while the microphone was opening: close it right away
       if (left.current) return void started.stop()
-      recording.current = started
+      const current = started
+      recording.current = current
       setPhase('recording')
       // Stopped by itself at the longest recording (when it was stopped, finish() has done this already)
       void started.ended.then((recorded) => {
-        if (left.current || recording.current !== started) return
+        if (left.current || recording.current !== current) return
         recording.current = undefined
         setPhase('idle')
         setBlob(recorded)

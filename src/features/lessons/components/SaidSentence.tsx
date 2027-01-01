@@ -1,5 +1,6 @@
 import { HanziText } from '../../../components/ui/HanziText.tsx'
 import { t } from '../../../i18n/index.ts'
+import { HANGUL } from '../../../languages/script.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { saidUnits, type SaidUnit } from './saidUnits.ts'
 
@@ -39,7 +40,7 @@ export function SaidSentence({ sentence, marks, lit = 0, hidePinyin = false, onP
             {unit.pinyin && !hidePinyin && <span className="text-sm">{unit.pinyin}</span>}
             <HanziText className="text-3xl">{unit.text}</HanziText>
             {/* Color is not enough for everyone: the wrong ones are also underlined, and named for screen readers */}
-            {mark && <span className="sr-only">{t(MARK_NAMES[mark])}</span>}
+            {mark && <span className="sr-only">{t(mark === 'wrong' && !unit.pinyin && HANGUL.test(unit.text) ? 'lesson.speak.wordWrong' : MARK_NAMES[mark])}</span>}
           </>
         )
         return onPick && unit.indexes.length > 0 ? (

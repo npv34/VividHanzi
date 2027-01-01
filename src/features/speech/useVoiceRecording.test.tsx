@@ -83,6 +83,16 @@ describe('useVoiceRecording', () => {
     expect(result.current.phase).toBe('recording')
   })
 
+  it('keeps a recording too quiet to notice when the checker heard something in it', async () => {
+    const { result } = renderHook(() => useVoiceRecording())
+    await act(() => result.current.record({ heard: () => true }))
+    await act(async () => mic.hear(silence(6.1)))
+    const audio = new Blob(['a'])
+    await act(async () => mic.end(audio))
+    expect(result.current.heardNothing).toBe(false)
+    expect(result.current.blob).toBe(audio)
+  })
+
   it('leaving while recording closes the microphone', async () => {
     const { result, unmount } = renderHook(() => useVoiceRecording())
     await act(() => result.current.record())

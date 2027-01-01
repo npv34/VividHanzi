@@ -16,17 +16,29 @@ import type { SaidUnit } from './saidUnits.ts'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { PinyinToggle } from './ToneChips.tsx'
 import { useOwnVoice } from './useOwnVoice.ts'
-import { usePronunciation } from './usePronunciation.ts'
+import { usePronunciation, type Pronunciation } from './usePronunciation.ts'
 import { verdictTitle } from './verdictText.ts'
 import { VoiceMeter } from './VoiceMeter.tsx'
 
 const TEXT_BUTTON = 'min-h-11 px-3 text-sm text-ink-muted hover:underline'
 
+/** One reading of the sentence, checked, with the characters put right on their own since. */
+export type CheckedReading = { recording: Blob; parts: NonNullable<Pronunciation['parts']>; fixed: readonly number[]; good: boolean }
+
+type SpeakStepProps = {
+  sentence: LessonSentence
+  onContinue: () => void
+  /** Leaves the speaking, for a learner who cannot talk where they are. */
+  onCannotSpeak?: () => void
+  /** Each time the sentence was read and checked, and again when a character of it is put right. */
+  onRead?: ((reading: CheckedReading) => void) | undefined
+}
+
 /**
  * Read a sentence aloud: one tap, and it ends by itself. The sentence is also the result, each
  * character in the color of how it was said. Checked on the device; it is not graded.
  */
-export function SpeakStep({ sentence, onContinue, onCannotSpeak }: { sentence: LessonSentence; onContinue: () => void; /** Leaves the speaking, for a learner who cannot talk where they are. */ onCannotSpeak?: () => void }) {
+export function SpeakStep({ sentence, onContinue, onCannotSpeak, onRead }: SpeakStepProps) {
   const { meaningLanguage, autoSpeak } = useSettings().settings
   const speaks = useCanSpeak()
   const { rec, ownVoice, pause } = useOwnVoice()
@@ -44,6 +56,14 @@ export function SpeakStep({ sentence, onContinue, onCannotSpeak }: { sentence: L
   useEffect(() => {
     if (autoSpeak && canSpeakNow(textLanguage(text))) speak(text)
   }, [autoSpeak, text])
+
+  const { parts, fixed } = said
+  const { blob } = rec
+  useEffect(() => {
+    if (blob && parts) onRead?.({ recording: blob, parts, fixed, good })
+    // onRead is new at each render: only a new result is told
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blob, parts, fixed, good])
 
   const pick = (unit: SaidUnit, mark: SaidMark | undefined) => {
     if (mark === 'wrong') return said.look(unit.indexes.find((i) => said.marks?.[i] === 'wrong'))

@@ -15,7 +15,7 @@ import { stopSpeaking } from '../../speech/speech.ts'
 import { useVoiceRecording } from '../../speech/useVoiceRecording.ts'
 import { ToneCurve } from './ToneCurve.tsx'
 import { isKorean, usePronunciation } from './usePronunciation.ts'
-import { heardLine } from './verdictText.ts'
+import { heardLine, tone } from './verdictText.ts'
 import { VoiceMeter } from './VoiceMeter.tsx'
 
 const RATE = 16_000
@@ -50,7 +50,10 @@ export function SyllableDialog({ sentence, recording, said, index, onFixed, onSe
   // The pitch of the whole sentence is the learner's own middle; a word said again is drawn around it too
   const sound = useSound(recording)
   const usual = useMemo(() => sound && usualPitch(sound.track), [sound])
-  const shown = useSound(attempt.recording)
+  const later = useSound(attempt.recording === recording ? undefined : attempt.recording)
+  const shown = attempt.recording === recording ? sound : later
+  // Nothing plays while the microphone is open: the checker would hear the model
+  const [recordingAgain, setRecordingAgain] = useState(false)
   const slice = shown && sliceOf(attempt.said, attempt.at, shown.samples.length / RATE)
   const curve = shown && slice && usual ? toneCurve(shown.track, ...slice, usual) : []
 
@@ -72,17 +75,17 @@ export function SyllableDialog({ sentence, recording, said, index, onFixed, onSe
 
   return (
     <ModalDialog sheet title={isChar(current) && current.pinyin ? `${text} · ${current.pinyin}` : text} onClose={onClose}>
-      <p className="text-danger">{isChar(current) ? heardLine(current) : t('lesson.speak.wordUnclear', { word: text })}</p>
+      <p className="text-danger">{isChar(current) ? `${t('lesson.speak.need', { tone: tone(current.expected) })} ${heardLine(current)}` : t('lesson.speak.wordUnclear', { word: text })}</p>
       {isChar(current) && <ToneCurve expected={current.expected} mine={curve} />}
       <p className="rounded-xl bg-gold-soft px-3 py-2 text-sm">{isChar(current) ? t(toneTip(current.expected)) : t('lesson.speak.koreanTarget')}</p>
       <div className="flex flex-wrap gap-2">
         {/* Alone, a character whose tone its neighbours change would be heard with another tone */}
         {redo && (
-          <SpeakButton text={redo.text} className={LISTEN} label={t('lesson.speak.listenChar', { char: redo.text })}>
+          <SpeakButton text={redo.text} disabled={recordingAgain} className={LISTEN} label={t('lesson.speak.listenChar', { char: redo.text })}>
             {t('lesson.speak.listenModel')}
           </SpeakButton>
         )}
-        <button type="button" className={LISTEN} disabled={!shown} onClick={playing ? () => stopMine.current?.() : playMine}>
+        <button type="button" className={LISTEN} disabled={!shown || recordingAgain} onClick={playing ? () => stopMine.current?.() : playMine}>
           {playing ? <StopIcon /> : <PlayIcon />}
           {t(playing ? 'lesson.stopListening' : 'lesson.speak.playMine')}
         </button>
@@ -99,6 +102,7 @@ export function SyllableDialog({ sentence, recording, said, index, onFixed, onSe
             setAttempt({ recording: recorded, said: next, at: next[same] && !next[same].ok ? same : next.findIndex(({ ok }) => !ok) })
           }}
           beforeRecord={() => stopMine.current?.()}
+          onBusy={setRecordingAgain}
         />
       ) : (
         <>
@@ -122,14 +126,18 @@ type AgainProps = {
   onRight: (count: number) => void
   onWrong: (said: readonly (CharVerdict | WordVerdict)[], recording: Blob) => void
   beforeRecord: () => void
+  /** The microphone opens or closes. */
+  onBusy: (busy: boolean) => void
 }
 
 /** Says one word again and hands on how it went. */
-function Again({ text, sentence, onRight, onWrong, beforeRecord }: AgainProps) {
+function Again({ text, sentence, onRight, onWrong, beforeRecord, onBusy }: AgainProps) {
   const rec = useVoiceRecording(beforeRecord)
   const said = usePronunciation(sentence, rec, true)
   const { state, verdict, mainRef } = said
   const { blob } = rec
+  const busy = rec.phase !== 'idle'
+  useEffect(() => onBusy(busy), [onBusy, busy])
   const told = useRef<Blob>(undefined)
   useEffect(() => {
     if (!verdict || verdict === 'error' || !blob || told.current === blob) return
@@ -167,9 +175,10 @@ function Again({ text, sentence, onRight, onWrong, beforeRecord }: AgainProps) {
 }
 
 /** A recording decoded, with its pitch; undefined until then, or when it cannot be read (the rest works without). */
-function useSound(recording: Blob) {
+function useSound(recording: Blob | undefined) {
   const [sound, setSound] = useState<{ recording: Blob; samples: Float32Array<ArrayBuffer>; track: number[] }>()
   useEffect(() => {
+    if (!recording) return
     let stale = false
     decodeRecording(recording).then(
       (samples) => !stale && setSound({ recording, samples: samples as Float32Array<ArrayBuffer>, track: pitchTrack(samples) }),
@@ -179,5 +188,5 @@ function useSound(recording: Blob) {
       stale = true
     }
   }, [recording])
-  return sound?.recording === recording ? sound : undefined
+  return sound && sound.recording === recording ? sound : undefined
 }

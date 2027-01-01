@@ -58,7 +58,7 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
         // Secondary: the card's own "Continue" is the main button
         <Button ref={mainRef} variant="secondary" className="min-h-14 w-full" disabled={state === 'analysing' || said.starting} onClick={said.record}>
           <MicIcon />
-          {t(showsResult ? (good ? 'lesson.speak.again' : 'lesson.speak.tryAgain') : 'lesson.speak.record')}
+          {t(showsResult ? (right ? 'lesson.speak.again' : 'lesson.speak.tryAgain') : 'lesson.speak.record')}
         </Button>
       )}
       <SpeakStatus said={said} word={word} heardNothing={rec.heardNothing} />

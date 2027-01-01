@@ -49,6 +49,14 @@ describe('createVoiceEnd', () => {
     expect(hear(noise(0.5), voice(1), noise(1.3)).state()).toBe('ended')
   })
 
+  it('finds a voice only a little over the noise, and a quiet one in a quiet room', () => {
+    const noise = (seconds: number) => sound(seconds, 0.03)
+    // 8 dB over it
+    const over = sound(1, 0.0617, 200)
+    expect(hear(noise(0.5), over, noise(1.3)).state()).toBe('ended')
+    expect(hear(sound(0.5, 0.0003), sound(1, 0.0035, 200), sound(1.3, 0.0003)).state()).toBe('ended')
+  })
+
   it('six seconds without a voice is nothing: silence, steady noise, a click', () => {
     expect(hear(quiet(5.5)).state()).toBe('listening')
     expect(hear(quiet(6.1)).state()).toBe('nothing')

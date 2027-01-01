@@ -11,12 +11,13 @@ type SpeakButtonProps = {
   label: string
   className: string
   slow?: boolean
+  disabled?: boolean
   /** Beside the icon: a word, or the rate. */
   children?: ReactNode
 }
 
 /** Reads `text` in its language (Chinese or Korean): the files made for it, else the device's voice. While it is heard the button shows Stop, and a tap stops it. */
-export function SpeakButton({ text, rate, label, className, slow = false, children }: SpeakButtonProps) {
+export function SpeakButton({ text, rate, label, className, slow = false, disabled = false, children }: SpeakButtonProps) {
   const [playing, setPlaying] = useState(false)
   const mounted = useRef(true)
   useEffect(() => {
@@ -28,6 +29,7 @@ export function SpeakButton({ text, rate, label, className, slow = false, childr
   return (
     <button
       type="button"
+      disabled={disabled}
       aria-label={playing ? t('lesson.stopListening') : label}
       className={`${className} ${playing ? 'border-accent! bg-accent-soft! text-accent-strong!' : ''}`}
       onClick={() => {
