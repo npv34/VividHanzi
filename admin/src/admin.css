@@ -3,6 +3,30 @@
 /* Also scan the shared components in src/ for Tailwind classes. */
 @source '../../src';
 
+/* The learner app is brighter and has raised buttons; admin keeps its calm look (spec 2027-01-01-bright-learner-style-design §1). */
+@theme {
+  --color-paper: #fbf8f3;
+  --color-ink: #1f1d1a;
+  --color-ink-muted: #5f5a52;
+  --color-line: #e7e1d7;
+  --color-accent: #b4412f;
+  --color-accent-strong: #8f3222;
+  --color-accent-soft: #f6e4df;
+  --color-success: #2b744a;
+  --color-danger: #b3261e;
+  --color-success-soft: #e3f1e8;
+  --color-danger-soft: #fbe5e3;
+  --color-tone-2: #b45309;
+  --color-tone-3: #2e7d32;
+  --color-tone-5: #6b7280;
+  --color-accent-hover: #8f3222;
+}
+:root {
+  --btn-lip: 0px;
+  --bar-height: 0.5rem;
+  --bar-shine: 0;
+}
+
 /* Content status colours, admin only (spec 2026-12-09-admin-ui-design §4). */
 @theme {
   --color-status-draft: #efe7db;

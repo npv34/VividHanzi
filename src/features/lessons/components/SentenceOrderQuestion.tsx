@@ -17,7 +17,7 @@ type Props = {
   onAnswer: (correct: boolean) => void
 }
 
-const TILE = 'min-h-11 min-w-11 rounded-xl border-2 border-line bg-surface px-3 py-1 text-2xl hover:border-accent hover:bg-accent-soft disabled:opacity-60'
+const TILE = 'raised min-h-11 min-w-11 rounded-xl border-2 border-line bg-surface px-3 py-1 text-2xl hover:border-accent hover:bg-accent-soft disabled:opacity-60'
 
 /** Tap tiles to put them on the answer line, tap again to take one back; "Check" grades. */
 export function SentenceOrderQuestion({ exercise, onAnswer }: Props) {

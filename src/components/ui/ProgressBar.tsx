@@ -14,9 +14,12 @@ export function ProgressBar({ value, max, label }: ProgressBarProps) {
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={value}
-      className="h-2 overflow-hidden rounded-full bg-line"
+      className="h-(--bar-height) overflow-hidden rounded-full bg-line"
     >
-      <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${percentage}%` }} />
+      <div className="relative h-full overflow-hidden rounded-full bg-accent transition-[width]" style={{ width: `${percentage}%` }}>
+        {/* The light on its upper part */}
+        <div className="absolute inset-x-1.5 top-[20%] h-1/4 rounded-full bg-white opacity-(--bar-shine)" />
+      </div>
     </div>
   )
 }
