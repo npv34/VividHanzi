@@ -7,7 +7,7 @@ import { ReviewCard } from '../../features/courses/components/ReviewCard.tsx'
 import { useReviewToday } from '../../features/courses/useReviewToday.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { usePublishedCourses } from '../../features/courses/usePublishedCourses.ts'
-import { speakable, studiedSentences } from '../../features/lessons/studiedSentences.ts'
+import { hasMeaning, speakable, studiedSentences } from '../../features/lessons/studiedSentences.ts'
 import { canRecord } from '../../features/speech/recorder.ts'
 import { useCanSpeak } from '../../features/speech/useCanSpeak.ts'
 import { useMyStudies } from '../../features/myStudies/myStudiesContext.ts'
@@ -32,7 +32,9 @@ export function StudyPage() {
   const canListen = useCanSpeak()
   const { courses } = usePublishedCourses()
   const { progress: courseProgress } = useCourseProgress()
-  const canSay = useMemo(() => canRecord() && speakable(studiedSentences(courses, courseProgress)).length > 0, [courses, courseProgress])
+  const toSay = useMemo(() => (canRecord() ? speakable(studiedSentences(courses, courseProgress)) : []), [courses, courseProgress])
+  const canSay = toSay.length > 0
+  const canRecall = toSay.some(({ translation }) => hasMeaning(translation))
   const now = new Date()
 
   return (
@@ -58,6 +60,7 @@ export function StudyPage() {
               {features.has('writing') && writingMistakes > 0 && <Tile to="/study/practice?focus=writing-mistakes" symbol={code === 'ko' ? '틀' : '错'} label={t('study.writingMistakes')} count={writingMistakes} />}
               {canListen && <Tile to="/study/practice?focus=listening" symbol={code === 'ko' ? '듣' : '听'} label={t('listening.title')} />}
               {canSay && <Tile to="/study/practice?focus=speaking" symbol={code === 'ko' ? '말' : '说'} label={t('speaking.title')} />}
+              {canRecall && <Tile to="/study/practice?focus=recall" symbol={code === 'ko' ? '역' : '译'} label={t('recall.title')} />}
               <Tile to="/study/mistakes" symbol={code === 'ko' ? '기' : '记'} label={t('mistakes.title')} />
               <Tile to="/study/practice?focus=difficult" symbol={code === 'ko' ? '난' : '难'} label={t('study.difficult')} count={getDifficultItems(progress).length} />
               {exerciseTypes.includes('tone-choice') && <Tile to="/study/practice?type=tone-choice" symbol="声" label={t('exerciseType.tones')} />}

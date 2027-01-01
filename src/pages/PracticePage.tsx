@@ -28,8 +28,9 @@ import { WaitForVoices } from '../features/lessons/LessonPlayer.tsx'
 import { ReviewSession, type ReviewStep } from '../features/lessons/ReviewSession.tsx'
 import type { LessonStep } from '../features/lessons/steps.ts'
 import { useCourseProgress } from '../features/courses/courseProgressContext.ts'
+import { RecallSession } from '../features/lessons/RecallSession.tsx'
 import { SpeakingSession } from '../features/lessons/SpeakingSession.tsx'
-import { speakable, studiedSentences } from '../features/lessons/studiedSentences.ts'
+import { hasMeaning, speakable, studiedSentences } from '../features/lessons/studiedSentences.ts'
 import { canRecord } from '../features/speech/recorder.ts'
 import { createSessionExercises, DEFAULT_SESSION_SIZE } from '../features/practice/session.ts'
 import { reviewCandidates, selectQuickReview } from '../features/practice/quickReview.ts'
@@ -132,7 +133,7 @@ function createPracticeSession(pool: readonly StudyItem[], progress: ProgressDat
  * (review of what was learned; &scope=all includes what is not due yet).
  * With ?focus=difficult, a session with the difficult items (see isDifficult);
  * with ?focus=mistakes, the lesson questions of the book of mistakes;
- * with ?focus=listening, questions to hear about what was studied; with ?focus=speaking, its sentences to say;
+ * with ?focus=listening, questions to hear about what was studied; with ?focus=speaking, its sentences to say, and with ?focus=recall, to say from their meaning;
  * with ?focus=writing, a writing-only session (see selectWritingItems); with
  * ?type=pinyin-choice (or any other type), a session of that type only.
  * Without a set, the mixed session over all vocabulary. The `key` makes
@@ -158,6 +159,7 @@ export function PracticePage() {
   if (searchParams.get('focus') === 'mistakes') return <QuickReviewPractice from="mistakes" />
   if (searchParams.get('focus') === 'listening') return <QuickReviewPractice from="listening" />
   if (searchParams.get('focus') === 'speaking') return <SpeakingPractice />
+  if (searchParams.get('focus') === 'recall') return <SpeakingPractice recall />
   const type = searchParams.get('type')
   if (searchParams.get('focus') === 'writing-mistakes') return <WritingPractice source={{ kind: 'mistakes' }} />
   const course = searchParams.get('course')
@@ -489,35 +491,37 @@ function firstThat(passes: (key: string) => boolean, keys: readonly string[], co
 }
 
 /** Saying sentences of the lessons studied. */
-function SpeakingPractice() {
+function SpeakingPractice({ recall = false }: { recall?: boolean }) {
   return (
     <>
-      <PageHeader title={t('speaking.title')} description={t('speaking.description')} />
+      <PageHeader title={t(recall ? 'recall.title' : 'speaking.title')} description={t(recall ? 'recall.description' : 'speaking.description')} />
       <WaitForContent>
-        <Speaking />
+        <Speaking recall={recall} />
       </WaitForContent>
     </>
   )
 }
 
-function Speaking() {
+function Speaking({ recall }: { recall: boolean }) {
   const exitSession = useExitSession()
   const { courses } = usePublishedCourses()
   const { progress } = useCourseProgress()
-  const pick = () => shuffle(speakable(studiedSentences(courses, progress))).slice(0, SPEAKING_SENTENCES)
+  // Without a meaning there is nothing to say it from
+  const pick = () => shuffle(speakable(studiedSentences(courses, progress)).filter(({ translation }) => !recall || hasMeaning(translation))).slice(0, SPEAKING_SENTENCES)
   const [session, setSession] = useState(() => ({ id: 0, sentences: pick() }))
   const recorder = canRecord()
   if (session.sentences.length === 0 || !recorder) {
     return (
       <Card className="mx-auto flex max-w-xl flex-col items-start gap-4">
-        <p className="text-lg">{t(recorder ? 'speaking.empty' : 'speaking.noMicrophone')}</p>
+        <p className="text-lg">{t(!recorder ? 'speaking.noMicrophone' : recall ? 'recall.empty' : 'speaking.empty')}</p>
         <ButtonLink to="/courses" variant="secondary">
           {t('nav.courses')}
         </ButtonLink>
       </Card>
     )
   }
-  return <SpeakingSession key={session.id} sentences={session.sentences} onRestart={() => setSession({ id: session.id + 1, sentences: pick() })} onExit={exitSession} />
+  const Session = recall ? RecallSession : SpeakingSession
+  return <Session key={session.id} sentences={session.sentences} onRestart={() => setSession({ id: session.id + 1, sentences: pick() })} onExit={exitSession} />
 }
 
 /** A session over a fixed list of items, or `empty` when none of them can be practiced. */

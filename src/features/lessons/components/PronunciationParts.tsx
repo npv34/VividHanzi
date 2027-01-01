@@ -6,7 +6,7 @@ import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { useFeedbackSound } from '../../sounds/useFeedbackSound.ts'
 import { PlayIcon, StopIcon } from '../../speech/icons.tsx'
-import { scorer, type ScorerLanguage } from '../../speech/pronunciation/scorer.ts'
+import { scorer, type ScorerClient, type ScorerLanguage } from '../../speech/pronunciation/scorer.ts'
 import { useScorer } from '../../speech/pronunciation/useScorer.ts'
 import { SyllableDialog } from './SyllableDialog.tsx'
 import type { OwnVoice } from './useOwnVoice.ts'
@@ -67,13 +67,14 @@ function scorerText(state: ReturnType<typeof useScorer>): string {
 }
 
 /** Download offer, progress, or failure of the on-device checker; nothing once it is ready. */
-export function ScorerStatus({ lang }: { lang: ScorerLanguage }) {
-  const state = useScorer()
-  const retry = () => void scorer.load(lang).catch(() => {})
-  if (state.status === 'idle')
+export function ScorerStatus({ lang, client = scorer, offer = t('lesson.speak.scorer.offer') }: { lang: ScorerLanguage; client?: Pick<ScorerClient, 'subscribe' | 'getState' | 'load'>; offer?: string }) {
+  const state = useScorer(client)
+  const retry = () => void client.load(lang).catch(() => {})
+  // The checker changes language by itself (usePronunciation); for the recognizer that is another download
+  if (state.status === 'idle' || (client !== scorer && state.status === 'ready' && state.lang !== lang))
     return (
       <div className="flex flex-col items-center gap-2 text-sm">
-        <p>{t('lesson.speak.scorer.offer')}</p>
+        <p>{offer}</p>
         <Button className="min-h-11" variant="secondary" onClick={retry}>
           {t('lesson.speak.scorer.download')}
         </Button>

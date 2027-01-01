@@ -1,5 +1,13 @@
 # Third-party notices
 
+## TinyASR
+
+"Say it from memory" recognizes what was said with TinyASR (Apache License 2.0,
+https://github.com/dkaraush/tinyasr). `src/features/speech/recognizer/tinyasr.wasm` is its
+unmodified `web/tinyasr.wasm` at commit `388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454`; the models are
+downloaded from https://huggingface.co/TelegramMessenger/TinyASR, with Silero VAD (MIT).
+The Apache License 2.0 text is at https://www.apache.org/licenses/LICENSE-2.0.
+
 ## Pronunciada
 
 Tone scoring in the "Say this sentence" step uses Pronunciada 1.3.1 (Apache License 2.0,
