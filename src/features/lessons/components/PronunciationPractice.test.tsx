@@ -19,6 +19,7 @@ vi.mock('../../speech/pronunciation/scorer.ts', () => ({
     score: fake.score,
     scoreSamples: fake.scoreSamples,
   },
+  decodeRecording: () => new Promise(() => {}),
   wasInstalled: () => fake.installed,
 }))
 vi.mock('../../speech/speech.ts', () => ({ speak: vi.fn() }))
@@ -91,8 +92,7 @@ describe('PronunciationPractice', () => {
     const r = rec('idle', new Blob(['a']))
     render(<PronunciationPractice sentence={sentence} rec={r} ownVoice={own} />)
     expect((await screen.findAllByText('Almost: 1 of 2 characters')).length).toBeGreaterThan(0)
-    expect(screen.getByText('四 sì: sounded like tone 1')).toBeInTheDocument()
-    expect(screen.getByText('Target: Fall quickly and firmly.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Practise 四' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(r.record).toHaveBeenCalledOnce()
@@ -101,10 +101,12 @@ describe('PronunciationPractice', () => {
     expect(screen.getByRole('button', { name: 'My voice' })).toBeInTheDocument()
   })
 
-  it('without per-character results the target is the general one', async () => {
+  it('without per-character results there is no character to practise, only the whole again', async () => {
     fake.score.mockResolvedValue({ prob: 0.9, words: [{ text: '我四', prob: 0.9, start: 0, end: 0, omitted: false, syllables: [syl('我', 3, 1, 0.02)] }] })
     render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
-    expect(await screen.findByText('Target: Listen to the model, then say each character slowly.')).toBeInTheDocument()
+    expect((await screen.findAllByText('Almost — try again!')).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Practise/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
   it('characters light as they are heard, and the verdict takes their place', async () => {
@@ -212,8 +214,7 @@ describe('PronunciationPractice', () => {
     const ni: LessonSentence = { words: [{ text: '你', pinyin: 'nǐ' }], translation: { vi: '', en: '' } }
     fake.score.mockResolvedValue({ prob: 0.9, words: [{ text: '你', prob: 0.9, start: 0, end: 0, omitted: false, syllables: [syl('你', 2, 3, 0.02)] }] })
     render(<PronunciationPractice sentence={ni} rec={rec('idle', new Blob(['a']))} />)
-    expect(await screen.findByText('你 nǐ: sounded like tone 3 (tone change)')).toBeInTheDocument()
-    expect(screen.getByText('Target: Rise from mid to high, like asking a question.')).toBeInTheDocument()
+    expect(await screen.findByText(/你 nǐ: sounded like tone 3 \(tone change\)/)).toBeInTheDocument()
   })
 
   it('keeps one live region that announces each state and the verdict', async () => {
@@ -298,11 +299,10 @@ describe('PronunciationPractice', () => {
       render(<PronunciationPractice sentence={korean} rec={rec('idle', new Blob(['a']))} ownVoice={own} />)
       expect((await screen.findAllByText('Almost: 2 of 3 words')).length).toBeGreaterThan(0)
       expect(fake.score.mock.calls[0]![1]).toMatchObject({ lang: 'ko', text: '주말에 영화를 봐요.' })
-      expect(screen.getByText('주말에').closest('span[class*=border-b]')).toHaveClass('border-danger')
-      expect(screen.getByText('영화를').closest('span[class*=border-b]')).toHaveClass('text-success')
-      expect(screen.getByText('"주말에" was not clear')).toBeInTheDocument()
-      expect(screen.getByText('Target: Listen to the model, then say each syllable slowly and clearly.')).toBeInTheDocument()
-    })
+      expect(screen.getByText('주말에').closest('[class*=border-b-4]')).toHaveClass('border-danger')
+      expect(screen.getByText('영화를').closest('[class*=border-b-4]')).toHaveClass('text-success')
+      expect(screen.getByRole('button', { name: 'Practise 주말에' })).toBeInTheDocument()
+      })
 
     it('waits for the Korean checker while the Chinese one is loaded', () => {
       render(<PronunciationPractice sentence={korean} rec={rec('idle', new Blob(['a']))} />)

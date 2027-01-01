@@ -22,12 +22,8 @@ export const isKorean = (verdict: Verdict): verdict is KoreanVerdict => 'words' 
 const languageOf = (sentence: LessonSentence): ScorerLanguage => (HANGUL.test(sentence.words.map((w) => w.text).join('')) ? 'ko' : 'zh')
 const targetOf = (sentence: LessonSentence) => (languageOf(sentence) === 'ko' ? koreanSentenceTarget(sentence) : sentenceTarget(sentence))
 
-/** How each character (Korean: word) was said; nothing when the checker could not tell. */
-function marksOf(verdict: Verdict | 'error' | undefined): SaidMark[] | undefined {
-  if (!verdict || verdict === 'error' || verdict.status === 'unclear') return undefined
-  const said = isKorean(verdict) ? verdict.words : verdict.chars
-  return said?.map(({ ok }) => (ok ? 'ok' : 'wrong'))
-}
+/** Each character (Korean: word) with how it was said; nothing when the checker could not tell. */
+const partsOf = (verdict: Verdict | 'error' | undefined) => (!verdict || verdict === 'error' || verdict.status === 'unclear' ? undefined : isKorean(verdict) ? verdict.words : verdict.chars)
 
 /**
  * Saying a word or sentence and having it checked, in four states: ready, recording, analysing and
@@ -36,6 +32,9 @@ function marksOf(verdict: Verdict | 'error' | undefined): SaidMark[] | undefined
 export function usePronunciation(sentence: LessonSentence, rec: VoiceRecording, word: boolean) {
   const scorerState = useScorer()
   const [outcome, setOutcome] = useState<Outcome>()
+  // The ones wrong in the recording that were then said right on their own, and the one being looked at
+  const [fixed, setFixed] = useState<readonly number[]>([])
+  const [looking, setLooking] = useState<number>()
   // "Later" and a new try put the result away until the next recording
   const [dismissedFor, setDismissedFor] = useState<Blob>()
   // How many characters have been heard so far, while reading
@@ -90,10 +89,16 @@ export function usePronunciation(sentence: LessonSentence, rec: VoiceRecording, 
     if (document.activeElement === document.body) mainRef.current?.focus()
   }, [state])
 
+  const parts = partsOf(verdict)
+  const marks = parts?.map(({ ok }, i): SaidMark => (ok ? 'ok' : fixed.includes(i) ? 'fixed' : 'wrong'))
+  const firstWrong = marks?.indexOf('wrong') ?? -1
+
   const dismiss = () => blob && setDismissedFor(blob)
   const record = () => {
     // A new try starts from ready: a blocked microphone must not bring the old verdict back
     dismiss()
+    setFixed([])
+    setLooking(undefined)
     const now = scorer.getState()
     if (target && wasInstalled(localStorage) && now.status === 'ready' && now.lang !== lang) void scorer.load(lang).catch(() => {})
     reader.current?.stop()
@@ -120,7 +125,18 @@ export function usePronunciation(sentence: LessonSentence, rec: VoiceRecording, 
     /** The microphone is opening. */
     starting: phase === 'starting',
     verdict,
-    marks: marksOf(verdict),
+    parts,
+    marks,
+    /** The next character to work on; undefined when none is left. */
+    firstWrong: firstWrong < 0 ? undefined : firstWrong,
+    /** Some were wrong, and every one of them was then said right. */
+    allFixed: marks !== undefined && firstWrong < 0 && marks.includes('fixed'),
+    looking: verdict ? looking : undefined,
+    look: setLooking,
+    fix: (indexes: readonly number[]) => {
+      setFixed([...fixed, ...indexes])
+      setLooking(undefined)
+    },
     /** Characters heard so far, from the first; only while the verdict is not there yet. */
     lit: state === 'recording' || state === 'analysing' ? lit : 0,
     good: verdict !== undefined && verdict !== 'error' && verdict.status === 'good',

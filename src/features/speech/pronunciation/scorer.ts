@@ -138,7 +138,8 @@ export function createScorerClient(deps: {
   return client
 }
 
-async function decode(blob: Blob): Promise<Float32Array> {
+/** A recording as the checker takes it: mono, 16 kHz. */
+export async function decodeRecording(blob: Blob): Promise<Float32Array> {
   const ctx = new AudioContext()
   try {
     const audio = await ctx.decodeAudioData(await blob.arrayBuffer())
@@ -152,7 +153,7 @@ async function decode(blob: Blob): Promise<Float32Array> {
 export const scorer: ScorerClient = createScorerClient({
   makeWorker: () => new Worker(new URL('./scorer.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
   storage: localStorage,
-  decode,
+  decode: decodeRecording,
   onVisibility(cb) {
     const change = () => cb(document.visibilityState === 'hidden')
     const hide = () => cb(true)
