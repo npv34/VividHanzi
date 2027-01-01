@@ -9,7 +9,7 @@ import type { StudyItem } from '../dictionary/studyItem.ts'
 import type { QuestionText } from './questions.ts'
 import { ActionBar } from '../practice/components/ActionBar.tsx'
 import { useMeaning } from '../meanings/meaningContext.ts'
-import { GoalRing } from '../progress/components/GoalRing.tsx'
+import { SessionGains } from '../achievements/components/SessionGains.tsx'
 import { useProgress } from '../progress/progressContext.ts'
 import { useFeedbackSound } from '../sounds/useFeedbackSound.ts'
 import { getCurrentStreak } from '../progress/streak.ts'
@@ -64,7 +64,6 @@ export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, m
         {passed && milestone && <p className="anim-pop mx-auto mt-3 w-fit rounded-full bg-gold px-4 py-1 text-lg font-semibold text-on-gold">{milestone.title}</p>}
         {!passed && <p className="mt-2 text-ink-muted">{t(isTest ? 'lesson.summary.retryHintTest' : 'lesson.summary.retryHint')}</p>}
       </div>
-      <GoalRing now={now} />
       <dl className={`grid gap-3 ${tiles.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {tiles.map((tile, index) => (
           <div key={tile.label} style={{ animationDelay: `${index * 150}ms` }} className={`anim-pop flex flex-col-reverse justify-end rounded-xl px-2 py-3 text-center ${TILE_COLORS[index]}`}>
@@ -73,6 +72,7 @@ export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, m
           </div>
         ))}
       </dl>
+      <SessionGains now={now} />
       {(missed.length > 0 || missedQuestions.length > 0) && (
         <section>
           <h2 className="mb-3 font-medium">{t('lesson.summary.hard')}</h2>

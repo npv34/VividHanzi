@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { Badges } from '../features/achievements/components/Badges.tsx'
 import { AccountCard } from '../features/account/components/AccountCard.tsx'
 import { ClassesCard } from '../features/classes/components/ClassesCard.tsx'
 import { useAccount } from '../features/account/accountContext.ts'
@@ -76,6 +77,8 @@ export function ProfilePage() {
             </p>
           )}
         </section>
+
+        <Badges />
 
         {/* About the learner rather than their study: one group, below the numbers */}
         <CardGroup>

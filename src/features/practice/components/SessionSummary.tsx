@@ -11,7 +11,7 @@ import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
 import { useMeaning } from '../../meanings/meaningContext.ts'
 import { setMeaningOf } from '../../meanings/resolveMeaning.ts'
-import { GoalRing } from '../../progress/components/GoalRing.tsx'
+import { SessionGains } from '../../achievements/components/SessionGains.tsx'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
 import { useFeedbackSound } from '../../sounds/useFeedbackSound.ts'
 import { ActionBar } from './ActionBar.tsx'
@@ -41,7 +41,7 @@ export function SessionSummary({ summary, missedItems, recap, onRestart, onLeave
         </p>
         {recap && <p className="mt-1">{t('daily.recap', { recap })}</p>}
       </div>
-      <GoalRing now={new Date()} />
+      <SessionGains now={new Date()} />
 
       {missedItems.length > 0 ? (
         <section>
