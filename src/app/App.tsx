@@ -1,6 +1,7 @@
 import { BrowserRouter } from 'react-router'
 import { AppProviders } from './AppProviders.tsx'
 import { AppRoutes } from './AppRoutes.tsx'
+import { ReminderKeeper } from '../features/reminders/ReminderKeeper.tsx'
 import { useSplash } from './useSplash.ts'
 
 // On GitHub Pages the app lives at /VividHanzi/: the router needs that base
@@ -17,6 +18,7 @@ export function App() {
     <BrowserRouter basename={basename}>
       <AppProviders>
         <SplashEnd />
+        <ReminderKeeper />
         <AppRoutes />
       </AppProviders>
     </BrowserRouter>
