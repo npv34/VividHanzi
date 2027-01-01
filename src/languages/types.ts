@@ -5,7 +5,7 @@ import type { ExerciseType } from '../features/practice/types.ts'
 export type LanguageCode = 'zh' | 'ko'
 
 /** Parts of the app that only some languages have. */
-export type LanguageFeature = 'dictionary' | 'todaysWord' | 'writing' | 'readings' | 'topicSets' | 'grammar' | 'pronunciation' | 'hskStats'
+export type LanguageFeature = 'dictionary' | 'todaysWord' | 'writing' | 'readings' | 'topicSets' | 'grammar' | 'pronunciation' | 'hskStats' | 'hangul'
 
 /** What is particular to one language the app teaches. */
 export interface LanguagePack {

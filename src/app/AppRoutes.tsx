@@ -29,6 +29,8 @@ const TestOutPage = page(() => import('../pages/courses/TestOutPage.tsx'), 'Test
 const LessonPage = page(() => import('../pages/courses/LessonPage.tsx'), 'LessonPage')
 const CreateCustomSetPage = page(() => import('../pages/study/CreateCustomSetPage.tsx'), 'CreateCustomSetPage')
 const CustomSetListPage = page(() => import('../pages/study/CustomSetListPage.tsx'), 'CustomSetListPage')
+const HangulPage = page(() => import('../pages/study/HangulPage.tsx'), 'HangulPage')
+const HangulGroupPage = page(() => import('../pages/study/HangulPage.tsx'), 'HangulGroupPage')
 const ImportCustomSetPage = page(() => import('../pages/study/ImportCustomSetPage.tsx'), 'ImportCustomSetPage')
 const MistakesPage = page(() => import('../pages/study/MistakesPage.tsx'), 'MistakesPage')
 const SetDetailPage = page(() => import('../pages/study/SetDetailPage.tsx'), 'SetDetailPage')
@@ -74,6 +76,8 @@ export function AppRoutes() {
             <Route path="study/custom/new" element={<FeatureRoute feature="dictionary"><CreateCustomSetPage /></FeatureRoute>} />
             <Route path="study/custom/import" element={<FeatureRoute feature="dictionary"><ImportCustomSetPage /></FeatureRoute>} />
             <Route path="study/sets/:setId" element={<FeatureRoute feature="dictionary"><SetDetailPage /></FeatureRoute>} />
+            <Route path="study/hangul" element={<FeatureRoute feature="hangul"><HangulPage /></FeatureRoute>} />
+            <Route path="study/hangul/:group" element={<FeatureRoute feature="hangul"><HangulGroupPage /></FeatureRoute>} />
             <Route path="study/practice" element={<PracticePage />} />
             <Route path="courses" element={<CoursesPage />} />
             <Route path="courses/:courseSlug" element={<CoursePage />} />
