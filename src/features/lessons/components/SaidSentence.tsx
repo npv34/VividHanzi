@@ -14,19 +14,22 @@ type SaidSentenceProps = {
   sentence: LessonSentence
   /** How each character (a word in Korean) was said, once it has been checked. */
   marks?: readonly SaidMark[]
+  /** While reading: how many characters have been heard, from the first. */
+  lit?: number
   hidePinyin?: boolean
   /** A tap on a character or word; without it they are only text. */
   onPick?: (text: string) => void
 }
 
 /** The sentence to read, character by character. It is also the result: each character takes the color of how it was said. No tone colors here, where red and green mean wrong and right. */
-export function SaidSentence({ sentence, marks, hidePinyin = false, onPick }: SaidSentenceProps) {
+export function SaidSentence({ sentence, marks, lit = 0, hidePinyin = false, onPick }: SaidSentenceProps) {
   return (
     <div role="group" aria-label={sentence.words.map((word) => word.text).join('')} className="flex flex-wrap items-end justify-center gap-y-2">
       {saidUnits(sentence).map((unit, i) => {
         const said = unit.indexes.flatMap((index) => marks?.[index] ?? [])
         const mark = said.includes('wrong') ? 'wrong' : said[0]
-        const className = `flex min-h-11 flex-col items-center justify-end rounded-xl border-b-4 px-1.5 py-1 ${mark ? MARK_CLASSES[mark] : 'border-transparent'}`
+        const heard = unit.indexes.length > 0 && unit.indexes.every((index) => index < lit)
+        const className = `flex min-h-11 flex-col items-center justify-end rounded-xl border-b-4 px-1.5 py-1 ${mark ? MARK_CLASSES[mark] : `border-transparent ${heard ? 'anim-heard text-accent-strong' : ''}`}`
         const body = (
           <>
             {unit.pinyin && !hidePinyin && <span className="text-sm">{unit.pinyin}</span>}
@@ -36,11 +39,11 @@ export function SaidSentence({ sentence, marks, hidePinyin = false, onPick }: Sa
           </>
         )
         return onPick && unit.indexes.length > 0 ? (
-          <button key={i} type="button" onClick={() => onPick(unit.text)} className={`${className} hover:bg-accent-soft`}>
+          <button key={i} type="button" data-heard={heard || undefined} onClick={() => onPick(unit.text)} className={`${className} hover:bg-accent-soft`}>
             {body}
           </button>
         ) : (
-          <span key={i} className={className}>
+          <span key={i} data-heard={heard || undefined} className={className}>
             {body}
           </span>
         )

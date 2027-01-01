@@ -48,6 +48,8 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
       ) : (
         state === 'ready' && readyTip && <p className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-accent-strong">{t('lesson.speak.tipPrefix', { tip: readyTip })}</p>
       )}
+      {/* A single character has nothing to follow */}
+      {(state === 'recording' || state === 'analysing') && said.syllables > 1 && <SaidSentence sentence={sentence} lit={said.lit} />}
       {state === 'recording' ? (
         <VoiceMeter ref={mainRef} level={rec.level} onStop={said.stop} />
       ) : (
