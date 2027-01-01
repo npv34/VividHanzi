@@ -3,6 +3,7 @@ import type { LessonSentence } from '../../content/course.ts'
 import { HANGUL } from '../../../languages/script.ts'
 import { judgeKorean, judgeTones, type KoreanVerdict, type ToneVerdict } from '../../speech/pronunciation/judge.ts'
 import { koreanSentenceTarget } from '../../speech/pronunciation/koreanTarget.ts'
+import { bySyllable, createLiveReader } from '../../speech/pronunciation/live.ts'
 import { scorer, wasInstalled, type ScorerLanguage } from '../../speech/pronunciation/scorer.ts'
 import { sentenceTarget } from '../../speech/pronunciation/target.ts'
 import { useScorer } from '../../speech/pronunciation/useScorer.ts'
@@ -11,6 +12,8 @@ import type { SaidMark } from './SaidSentence.tsx'
 
 export type VoiceRecording = ReturnType<typeof useVoiceRecording>
 export type Verdict = ToneVerdict | KoreanVerdict
+/** This device is too slow to follow the learner: not tried again until the app is opened anew. */
+let tooSlowToFollow = false
 type Outcome = { recording: Blob; verdict: Verdict | 'error' }
 
 export const isKorean = (verdict: Verdict): verdict is KoreanVerdict => 'words' in verdict
@@ -35,11 +38,19 @@ export function usePronunciation(sentence: LessonSentence, rec: VoiceRecording, 
   const [outcome, setOutcome] = useState<Outcome>()
   // "Later" and a new try put the result away until the next recording
   const [dismissedFor, setDismissedFor] = useState<Blob>()
+  // How many characters have been heard so far, while reading
+  const [lit, setLit] = useState(0)
+  const reader = useRef<ReturnType<typeof createLiveReader>>(undefined)
+  useEffect(() => () => reader.current?.stop(), [])
   const lang = languageOf(sentence)
   const target = useMemo(() => targetOf(sentence), [sentence])
   // The checker of this sentence's language: another one loaded is not ready for it
   const ready = scorerState.status === 'ready' && scorerState.lang === lang
   const { blob, phase } = rec
+  // The recording is over: the full check must not wait for more passes
+  useEffect(() => {
+    if (phase !== 'recording' && phase !== 'starting') reader.current?.stop()
+  }, [phase])
 
   useEffect(() => {
     // Only when none is loaded: swapping a loaded checker for another language waits for a recording,
@@ -85,6 +96,22 @@ export function usePronunciation(sentence: LessonSentence, rec: VoiceRecording, 
     dismiss()
     const now = scorer.getState()
     if (target && wasInstalled(localStorage) && now.status === 'ready' && now.lang !== lang) void scorer.load(lang).catch(() => {})
+    reader.current?.stop()
+    reader.current = undefined
+    setLit(0)
+    // Korean is heard too late or not at all in pieces: only the wave moves (spec 2027-01-01-live-reading-design §7)
+    if (target && ready && lang === 'zh' && !tooSlowToFollow) {
+      const following = bySyllable(target)
+      const live = createLiveReader({ target: following, score: scorer.scoreSamples, onLit: setLit })
+      reader.current = live
+      return void rec.record({
+        onSamples: (samples) => {
+          live.push(samples)
+          if (!live.working) tooSlowToFollow = true
+        },
+        unfinished: () => live.working && live.lit < following.words.length,
+      })
+    }
     void rec.record()
   }
 
@@ -94,7 +121,10 @@ export function usePronunciation(sentence: LessonSentence, rec: VoiceRecording, 
     starting: phase === 'starting',
     verdict,
     marks: marksOf(verdict),
+    /** Characters heard so far, from the first; only while the verdict is not there yet. */
+    lit: state === 'recording' || state === 'analysing' ? lit : 0,
     good: verdict !== undefined && verdict !== 'error' && verdict.status === 'good',
+    syllables: target?.words.reduce((n, { syllables }) => n + syllables.length, 0) ?? 0,
     /** The checker can read this sentence. */
     checkable: target !== null,
     lang,

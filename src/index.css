@@ -240,6 +240,9 @@ html[data-theme='dark'] {
   .anim-bob {
     animation: anim-bob 1.8s ease-in-out infinite;
   }
+  .anim-heard {
+    animation: anim-heard 250ms ease-out;
+  }
   .anim-ring {
     animation: anim-ring 1s ease-out;
   }
@@ -289,5 +292,10 @@ html[data-theme='dark'] {
   to {
     transform: translateY(105vh) rotate(600deg);
     opacity: 0;
+  }
+}
+@keyframes anim-heard {
+  40% {
+    transform: scale(1.18);
   }
 }

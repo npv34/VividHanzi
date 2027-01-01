@@ -9,15 +9,17 @@ export type ScorerState =
   | { status: 'failed'; reason: 'download' | 'memory' | 'unsupported' }
 /** The languages the scorer is loaded for, one at a time (Pronunciada's language bundles). */
 export type ScorerLanguage = 'zh' | 'ko'
-export interface ScoredSyllable { text: string; tone_expected: number; tone_heard: number; tone_prob: number }
+export interface ScoredSyllable { text: string; tone_expected: number; tone_heard: number; tone_prob: number; /** When it was said, in seconds. Short: the core of the sound, not all of it. */ start: number; end: number }
 /** `score` (0-10) of a word: Korean is judged by words, Chinese by the tones of its syllables. */
-export interface ScoreResult { prob: number; words: { text: string; omitted: boolean; score?: number; syllables: ScoredSyllable[] }[] }
+export interface ScoreResult { prob: number; words: { text: string; prob: number; start: number; end: number; omitted: boolean; score?: number; syllables: ScoredSyllable[] }[] }
 export interface ScorerClient {
   getState(): ScorerState
   subscribe(listener: () => void): () => void
   /** Loads the scorer for `lang` (Chinese unless said), in place of another language's. */
   load(lang?: ScorerLanguage): Promise<void>
   score(recording: Blob, target: PronunciationTarget): Promise<ScoreResult>
+  /** The same for sound already decoded: mono, 16 kHz. Checks wait for each other, in the order asked. */
+  scoreSamples(samples: Float32Array, target: PronunciationTarget): Promise<ScoreResult>
 }
 export interface WorkerLike {
   postMessage(message: unknown, transfer?: Transferable[]): void
@@ -122,7 +124,9 @@ export function createScorerClient(deps: {
     },
     async score(recording, target) {
       if (state.status !== 'ready' || !worker) throw new Error('scorer not ready')
-      const samples = await deps.decode(recording)
+      return client.scoreSamples(await deps.decode(recording), target)
+    },
+    async scoreSamples(samples, target) {
       if (state.status !== 'ready' || !worker) throw new Error('scorer not ready')
       const id = nextId++
       return new Promise<ScoreResult>((resolve, reject) => {

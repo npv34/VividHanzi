@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUiLocale } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import type { ScoreResult, ScorerState } from '../../speech/pronunciation/scorer.ts'
-import type { RecordPhase } from '../../speech/useVoiceRecording.ts'
+import type { RecordOptions, RecordPhase } from '../../speech/useVoiceRecording.ts'
 import { PronunciationPractice } from './PronunciationPractice.tsx'
 
 const fake = vi.hoisted(() => {
   const listeners = new Set<() => void>()
-  return { state: { status: 'ready', lang: 'zh' } as ScorerState, listeners, load: vi.fn(async () => {}), score: vi.fn(), installed: false }
+  return { state: { status: 'ready', lang: 'zh' } as ScorerState, listeners, load: vi.fn(async () => {}), score: vi.fn(), scoreSamples: vi.fn(), installed: false }
 })
 vi.mock('../../speech/pronunciation/scorer.ts', () => ({
   scorer: {
@@ -17,6 +17,7 @@ vi.mock('../../speech/pronunciation/scorer.ts', () => ({
     subscribe: (l: () => void) => (fake.listeners.add(l), () => fake.listeners.delete(l)),
     load: fake.load,
     score: fake.score,
+    scoreSamples: fake.scoreSamples,
   },
   wasInstalled: () => fake.installed,
 }))
@@ -25,12 +26,12 @@ const sound = vi.hoisted(() => vi.fn())
 vi.mock('../../sounds/useFeedbackSound.ts', () => ({ useFeedbackSound: sound }))
 
 const sentence: LessonSentence = { words: [{ text: '我', pinyin: 'wǒ' }, { text: '四', pinyin: 'sì' }, { text: '。' }], translation: { vi: '', en: '' } }
-const syl = (text: string, e: number, h: number, p: number) => ({ text, tone_expected: e, tone_heard: h, tone_prob: p })
+const syl = (text: string, e: number, h: number, p: number) => ({ text, tone_expected: e, tone_heard: h, tone_prob: p, start: 0, end: 0 })
 const scored = (si: ReturnType<typeof syl>, prob = 0.9): ScoreResult => ({
   prob,
   words: [
-    { text: '我', omitted: false, syllables: [syl('我', 3, 3, 0.9)] },
-    { text: '四', omitted: false, syllables: [si] },
+    { text: '我', prob: 0.9, start: 0, end: 0, omitted: false, syllables: [syl('我', 3, 3, 0.9)] },
+    { text: '四', prob: 0.9, start: 0, end: 0, omitted: false, syllables: [si] },
   ],
 })
 
@@ -101,9 +102,24 @@ describe('PronunciationPractice', () => {
   })
 
   it('without per-character results the target is the general one', async () => {
-    fake.score.mockResolvedValue({ prob: 0.9, words: [{ text: '我四', omitted: false, syllables: [syl('我', 3, 1, 0.02)] }] })
+    fake.score.mockResolvedValue({ prob: 0.9, words: [{ text: '我四', prob: 0.9, start: 0, end: 0, omitted: false, syllables: [syl('我', 3, 1, 0.02)] }] })
     render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
     expect(await screen.findByText('Target: Listen to the model, then say each character slowly.')).toBeInTheDocument()
+  })
+
+  it('characters light as they are heard, and the verdict takes their place', async () => {
+    fake.scoreSamples.mockResolvedValue({ prob: 0.5, words: [{ text: '我', prob: 0.9, start: 0, end: 0.2, omitted: false, syllables: [] }, { text: '四', prob: 0, start: 0, end: 0, omitted: true, syllables: [] }] })
+    const r = rec('idle')
+    const view = render(<PronunciationPractice sentence={sentence} rec={r} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Tap to speak' }))
+    const options = (r.record.mock.calls as unknown as [RecordOptions][])[0]![0]
+    view.rerender(<PronunciationPractice sentence={sentence} rec={rec('recording')} />)
+    expect(screen.getByText('我').closest('[data-heard]')).toBeNull()
+    await act(async () => options.onSamples!(new Float32Array(16_000)))
+    expect(screen.getByText('我').closest('[data-heard]')).not.toBeNull()
+    expect(screen.getByText('四').closest('[data-heard]')).toBeNull()
+    // The rest is still to come: a pause may be longer
+    expect(options.unfinished!()).toBe(true)
   })
 
   it('unclear offers Try again; a sentence the scorer cannot read stays ready with my voice', async () => {
@@ -194,7 +210,7 @@ describe('PronunciationPractice', () => {
 
   it('marks a tone change: 你 written 3, needed 2', async () => {
     const ni: LessonSentence = { words: [{ text: '你', pinyin: 'nǐ' }], translation: { vi: '', en: '' } }
-    fake.score.mockResolvedValue({ prob: 0.9, words: [{ text: '你', omitted: false, syllables: [syl('你', 2, 3, 0.02)] }] })
+    fake.score.mockResolvedValue({ prob: 0.9, words: [{ text: '你', prob: 0.9, start: 0, end: 0, omitted: false, syllables: [syl('你', 2, 3, 0.02)] }] })
     render(<PronunciationPractice sentence={ni} rec={rec('idle', new Blob(['a']))} />)
     expect(await screen.findByText('你 nǐ: sounded like tone 3 (tone change)')).toBeInTheDocument()
     expect(screen.getByText('Target: Rise from mid to high, like asking a question.')).toBeInTheDocument()
@@ -256,7 +272,7 @@ describe('PronunciationPractice', () => {
 
   describe('a Korean sentence', () => {
     const korean: LessonSentence = { words: [{ text: '주말에', base: '주말' }, { text: ' ' }, { text: '영화를' }, { text: ' ' }, { text: '봐요' }, { text: '.' }], translation: { vi: '' } }
-    const word = (text: string, score: number) => ({ text, omitted: false, score, syllables: [] })
+    const word = (text: string, score: number) => ({ text, prob: 0.9, start: 0, end: 0, omitted: false, score, syllables: [] })
 
     it('loads the Korean checker in place of the Chinese one when the learner records, not before', async () => {
       fake.installed = true
@@ -265,6 +281,8 @@ describe('PronunciationPractice', () => {
       expect(fake.load).not.toHaveBeenCalled()
       await userEvent.setup().click(screen.getByRole('button', { name: 'Tap to speak' }))
       expect(fake.load).toHaveBeenCalledWith('ko')
+      // And is not followed while reading
+      expect(r.record).toHaveBeenCalledWith()
     })
 
     it('loads the Korean checker by itself when none is loaded yet', () => {

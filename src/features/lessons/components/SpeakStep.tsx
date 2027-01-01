@@ -55,7 +55,7 @@ export function SpeakStep({ sentence, onContinue, onCannotSpeak }: { sentence: L
     <Card className="flex flex-col gap-4">
       <h2 className="text-center text-lg text-ink-muted">{t('lesson.speak.title')}</h2>
       {/* Nothing is heard while the microphone is open: a tap would read into the recording */}
-      <SaidSentence sentence={sentence} marks={said.marks} hidePinyin={pinyinHidden} onPick={speaks && (state === 'ready' || state === 'result') && !said.starting ? pick : undefined} />
+      <SaidSentence sentence={sentence} marks={said.marks} lit={said.lit} hidePinyin={pinyinHidden} onPick={speaks && (state === 'ready' || state === 'result') && !said.starting ? pick : undefined} />
       <p className="text-center">{pickLocalized(sentence.translation, meaningLanguage)}</p>
       {state !== 'recording' && state !== 'analysing' && (
         <div className="flex flex-wrap justify-center gap-2">

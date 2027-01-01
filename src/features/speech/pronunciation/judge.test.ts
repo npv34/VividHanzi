@@ -7,12 +7,12 @@ const sentence: LessonSentence = {
   words: [{ text: '我', pinyin: 'wǒ' }, { text: '四', pinyin: 'sì' }, { text: '。' }],
   translation: { vi: '', en: '' },
 }
-const syl = (text: string, tone_expected: number, tone_heard: number, tone_prob: number) => ({ text, tone_expected, tone_heard, tone_prob })
+const syl = (text: string, tone_expected: number, tone_heard: number, tone_prob: number) => ({ text, tone_expected, tone_heard, tone_prob, start: 0, end: 0 })
 const result = (wo: number, si: number, prob = 0.9, omitted = false): ScoreResult => ({
   prob,
   words: [
-    { text: '我', omitted, syllables: [syl('我', 3, 3, wo)] },
-    { text: '四', omitted: false, syllables: [syl('四', 4, 1, si)] },
+    { text: '我', prob: 0.9, start: 0, end: 0, omitted, syllables: [syl('我', 3, 3, wo)] },
+    { text: '四', prob: 0.9, start: 0, end: 0, omitted: false, syllables: [syl('四', 4, 1, si)] },
   ],
 })
 
@@ -67,7 +67,7 @@ describe('judgeTones for a single word', () => {
 })
 
 describe('judgeKorean', () => {
-  const word = (text: string, score: number, omitted = false) => ({ text, omitted, score, syllables: [] })
+  const word = (text: string, score: number, omitted = false) => ({ text, prob: 0.9, start: 0, end: 0, omitted, score, syllables: [] })
   it('is unclear when the sentence was not heard, or a word left out', () => {
     expect(judgeKorean({ prob: 0.09, words: [word('저는', 7), word('학생이에요', 8)] })).toEqual({ status: 'unclear' })
     expect(judgeKorean({ prob: 0.8, words: [word('저는', 0, true), word('학생이에요', 9)] })).toEqual({ status: 'unclear' })
