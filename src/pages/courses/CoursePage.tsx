@@ -1,16 +1,15 @@
 import { ContentLanguageNote } from '../../features/courses/components/ContentLanguageNote.tsx'
-import { LockIcon } from '../../components/ui/icons.tsx'
+import { LessonPath } from '../../features/courses/components/LessonPath.tsx'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { Loading } from '../../components/ui/Loading.tsx'
 import { ProgressBar } from '../../components/ui/ProgressBar.tsx'
 import { courseLanguage } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { getLanguagePack } from '../../languages/index.ts'
-import { courseProgress, groupParts, isGroupDone, partName, requiredParts, testOutPart } from '../../features/courses/coursePath.ts'
+import { courseProgress, groupParts, isGroupDone } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
-import { continueLesson, courseLessons, groupStatus, isStarted, placementChunks, withLegacyParts } from '../../features/courses/path.ts'
+import { continueLesson, courseLessons, placementChunks, withLegacyParts } from '../../features/courses/path.ts'
 import { useProgress } from '../../features/progress/progressContext.ts'
 import { StreakChip } from '../../features/courses/components/StreakChip.tsx'
 import { DailyGoal } from '../../features/progress/components/DailyGoal.tsx'
@@ -22,13 +21,6 @@ import { CourseGate } from './CourseGate.tsx'
 export function CoursePage() {
   return <CourseGate loading={<Loading label={t('courses.loading')} shape="course" />}>{(slug, course) => <CourseView slug={slug} course={course} />}</CourseGate>
 }
-
-const icon = { 'aria-hidden': true, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-const CheckIcon = () => (
-  <svg {...icon} className="size-7">
-    <path d="m5 12 5 5 9-10" />
-  </svg>
-)
 
 function CourseView({ slug, course }: { slug: string; course: Parameters<typeof courseLessons>[0] }) {
   const { progress } = useCourseProgress()
@@ -94,7 +86,13 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
             <section key={chapter.id} aria-labelledby={`chapter-${chapter.id}`} className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
               <h2
                 id={`chapter-${chapter.id}`}
-                className={`-mx-2 mb-4 rounded-xl px-3 py-2 text-lg font-semibold ${isCurrentChapter ? 'bg-accent text-on-accent' : 'bg-paper'}`}
+                className={`-mx-2 mb-6 rounded-xl px-3 py-2.5 text-lg font-semibold shadow-[0_var(--btn-lip)_0_var(--edge)] ${
+                  isCurrentChapter
+                    ? 'bg-accent text-on-accent [--edge:var(--color-accent-edge)]'
+                    : finished
+                      ? 'bg-success text-on-accent [--edge:var(--color-success-edge)]'
+                      : 'bg-paper [--edge:var(--color-line)]'
+                }`}
               >
                 <span className="flex items-baseline justify-between gap-2">
                   <span>{pickLocalized(chapter.title, language)}</span>
@@ -102,68 +100,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
                 </span>
               </h2>
               <Fold folded={folded} label={finished ? t('courses.showChapter') : tCount(groups.length, 'courses.showLaterChapterOne', 'courses.showLaterChapter')}>
-              <ol className="flex flex-col items-center gap-6">
-                {groups.map((group) => {
-                  const title = pickLocalized(group.title, language)
-                  const isCurrent = group.parts.some((p) => p.id === next?.id)
-                  const status = groupStatus(course, state, group.id)
-                  const first = group.parts[0]!
-                  const nodeClass = `flex items-center justify-center rounded-full ${
-                    status === 'done'
-                      ? 'size-16 bg-success text-on-accent'
-                      : isCurrent
-                        ? 'size-[72px] bg-accent text-on-accent ring-4 ring-accent-soft'
-                        : status === 'locked'
-                          ? 'size-16 bg-line text-ink-muted'
-                          : 'size-16 border-2 border-accent bg-surface text-accent-strong'
-                  }`
-                  const label = isCurrent ? [...first.title.vi].find((ch) => /\p{Script=Han}/u.test(ch)) : undefined
-                  const required = requiredParts(group)
-                  const inner =
-                    status === 'done' ? <CheckIcon /> : status === 'locked' ? <LockIcon className="size-6" /> : <span className="text-2xl font-bold">{label ?? before + groups.indexOf(group) + 1}</span>
-                  return (
-                    <li key={group.id} className="flex w-full max-w-sm flex-col items-center gap-2">
-                      {isCurrent && next && (
-                        <p className="rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{t('courses.hereNow')}</p>
-                      )}
-                      {isCurrent && next && (
-                        <div className="w-full rounded-2xl border border-line bg-surface p-4 shadow-md">
-                          <p className="font-semibold">{title}</p>
-                          <div className="my-2 flex gap-1" aria-hidden="true">
-                            {required.map((p) => (
-                              <span key={p.id} className={`h-1.5 flex-1 rounded-full ${state?.lessons[p.id] ? 'bg-success' : 'bg-line'}`} />
-                            ))}
-                          </div>
-                          <p className="mb-3 text-sm text-ink-muted">
-                            {`${partName(next, language)} · ${tCount(required.length, 'lessonOverview.progressOne', 'lessonOverview.progress', { done: required.filter((p) => state?.lessons[p.id]).length, total: required.length })}`}
-                          </p>
-                          <ButtonLink to={`${base}/lessons/${next.id}`} className="w-full">
-                            {t(isStarted(state) ? 'courses.continue' : 'courses.begin')}
-                          </ButtonLink>
-                          {testOutPart(group) && (
-                            <Link to={`${base}/lessons/${group.id}/test`} className="mt-1 flex min-h-11 items-center justify-center text-sm text-ink-muted hover:underline">
-                              {t('courses.testOut')}
-                            </Link>
-                          )}
-                        </div>
-                      )}
-                      {status === 'locked' ? (
-                        <Link to={`${base}/lessons/${group.id}`} className="flex min-h-11 flex-col items-center gap-2 text-center text-ink-muted">
-                          <span className={nodeClass}>{inner}</span>
-                          <span className="font-medium">{title}</span>
-                          <span className="sr-only">{t('courses.locked')}</span>
-                        </Link>
-                      ) : (
-                        <Link to={`${base}/lessons/${group.id}`} className="flex min-h-11 flex-col items-center gap-2 text-center">
-                          <span className={nodeClass}>{inner}</span>
-                          <span className="font-medium">{title}</span>
-                          {status === 'done' && <span className="sr-only">{t('courses.done')}</span>}
-                        </Link>
-                      )}
-                    </li>
-                  )
-                })}
-              </ol>
+                <LessonPath base={base} course={course} groups={groups} firstNumber={before + 1} state={state} next={next} language={language} />
               </Fold>
             </section>
           )

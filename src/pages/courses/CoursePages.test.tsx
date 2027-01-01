@@ -235,6 +235,30 @@ describe('Course page', () => {
     expect(container.querySelector('details[open]')).toBeNull()
   })
 
+  it('a line that is not read out joins the nodes of each chapter', async () => {
+    open('/courses/hsk1')
+    await screen.findByText('You are here')
+    // Two chapters of two lessons: one line in each, none after the last lesson
+    const lines = screen.getAllByTestId('path-line')
+    expect(lines).toHaveLength(2)
+    lines.forEach((line) => expect(line).toHaveAttribute('aria-hidden', 'true'))
+  })
+
+  it('the heading of a chapter shows where the chapter stands', async () => {
+    const chapters = ['l1', 'l2', 'l3'].map((id) => ({ id: `c-${id}`, title: { vi: `Chương ${id}` }, lessons: [lesson(id)] }))
+    const storage = memoryStorage()
+    saveCourseProgress({ hsk1: doneState(...req('l1')) }, storage)
+    open('/courses/hsk1', storage, createFakeFetch([
+      [/select=content_id,kind/, jsonResponse([{ content_id: 'c1', kind: 'course', slug: 'hsk1', version: 1 }])],
+      [/select=content_id,data/, jsonResponse([{ content_id: 'c1', data: { ...course, chapters } }])],
+    ]).fetch)
+    expect(await screen.findByRole('heading', { name: /Chương l1/ })).toHaveClass('bg-success')
+    expect(screen.getByRole('heading', { name: /Chương l2/ })).toHaveClass('bg-accent')
+    const later = screen.getByRole('heading', { name: /Chương l3/ })
+    expect(later).not.toHaveClass('bg-success')
+    expect(later).not.toHaveClass('bg-accent')
+  })
+
   it('a finished course folds no chapter', async () => {
     const storage = memoryStorage()
     saveCourseProgress({ hsk1: doneState(...req('l1', 'l2', 'l3', 'l4')) }, storage)
