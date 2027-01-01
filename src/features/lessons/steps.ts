@@ -4,12 +4,13 @@ import { partKind, type PartKind } from '../courses/lessonParts.ts'
 import type { AskBlock, SayBlock } from '../content/lecture.ts'
 import type { ReadingContent } from '../content/reading.ts'
 import type { StudyItem, StudyItemId } from '../dictionary/studyItem.ts'
+import { noteAbout } from '../grammar/grammar.ts'
 import type { GrammarNote } from '../grammar/types.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
 import { meaningChoiceDefinition } from '../practice/choiceExercises.ts'
 import { matchMeaningDefinition } from '../practice/matchExercises.ts'
 import type { Exercise } from '../practice/types.ts'
-import { buildFillBlank, buildListenChoice, buildPictureChoice, buildSentenceOrder } from './exercises.ts'
+import { buildFillBlank, buildListenChoice, buildListenMeaning, buildPictureChoice, buildSentenceOrder } from './exercises.ts'
 import type { LessonExercise } from './types.ts'
 
 /** The part of the lesson a step belongs to, shown on the progress line. */
@@ -38,6 +39,15 @@ export interface LessonStepDeps {
   canRecord?: boolean
   random: RandomFn
   meanings: MeaningResolver
+  /** What surrounds a part of a lesson (see aroundLesson). */
+  around?: LessonAround
+}
+
+export interface LessonAround {
+  /** Sentences whose meanings can be wrong options, in groups, the nearest first. */
+  sentences: readonly (readonly LessonSentence[])[]
+  /** The grammar notes of the whole lesson: a vocabulary part has its sentences but not its notes. */
+  grammar: readonly string[]
 }
 
 const MAX_STEPS = 15
@@ -75,12 +85,23 @@ function lectureSteps({ lecture = [] }: LessonContent, { canSpeak }: LessonStepD
   })
 }
 
+export const dialogueSentences = ({ dialogue }: LessonContent): LessonSentence[] => dialogue?.paragraphs.flatMap((paragraph) => paragraph.sentences) ?? []
+
+/** A question on a sentence with the note that explains it, if the lesson has one. */
+export function withNote(exercise: LessonExercise, notes: readonly GrammarNote[]): LessonExercise {
+  if (exercise.type !== 'fill-blank' && exercise.type !== 'sentence-order') return exercise
+  const { words, blank } = exercise.sentence
+  const note = noteAbout(exercise.type === 'fill-blank' ? words.slice(blank, blank! + 1) : words, notes)
+  return note ? { ...exercise, note } : exercise
+}
+
 function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps: number, kind: PartKind | null): LessonStep[] {
   const all = kind === null
   const has = (...kinds: PartKind[]) => all || kinds.includes(kind)
   const { pool, canSpeak, random, meanings } = deps
   const words = lesson.words.flatMap((id) => deps.items(id) ?? [])
   const hanzi = words.map((item) => item.entry.hanzi)
+  const notes = [...new Set([...lesson.grammar, ...(deps.around?.grammar ?? [])])].flatMap((slug) => deps.grammar(slug) ?? [])
   const steps: LessonStep[] = []
   const ranks: number[] = []
   const add = (step: StepBody, rank: number, section: LessonSection) => {
@@ -88,7 +109,7 @@ function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps
     ranks.push(rank)
   }
   const lessonStep = (exercise: LessonExercise | null, rank: number, section: LessonSection) => {
-    if (exercise) add({ kind: 'lesson', exercise }, rank, section)
+    if (exercise) add({ kind: 'lesson', exercise: withNote(exercise, notes) }, rank, section)
   }
 
   // Options come from the lesson's own words (in its language) when there are enough, else from the whole pool
@@ -137,12 +158,16 @@ function buildContentSteps(lesson: LessonContent, deps: LessonStepDeps, maxSteps
   for (const blank of blanks) lessonStep(blank, RANK.grammar, 'grammar')
 
   let hasRead = false
+  const others = [[...lesson.sentences, ...dialogueSentences(lesson)], ...(deps.around?.sentences ?? [])]
   ;(has('vocab') ? lesson.sentences : []).forEach((sentence, i) => {
+    // Before the sentence is seen: what it means is part of the next question
+    const meaning = canSpeak && i === 0 ? buildListenMeaning(sentence, others, random) : null
+    lessonStep(meaning, RANK.order, 'sentences')
     const read = buildSentenceOrder(sentence, hanzi, random, false)
     lessonStep(read, read && !hasRead ? RANK.writing : RANK.order, 'sentences')
     if (read) hasRead = true
     // No distractor tiles by ear: 他 and 她 sound the same.
-    if (canSpeak && i < MAX_LISTEN_ORDERS) lessonStep(buildSentenceOrder(sentence, [], random, true), RANK.order, 'sentences')
+    if (canSpeak && !meaning && i < MAX_LISTEN_ORDERS) lessonStep(buildSentenceOrder(sentence, [], random, true), RANK.order, 'sentences')
   })
 
   const writing = has('vocab') ? words.find((item) => WRITTEN.test(item.entry.hanzi)) : undefined

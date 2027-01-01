@@ -16,6 +16,7 @@ import { LectureQuestion } from './LectureQuestion.tsx'
 import { LectureStep } from './LectureStep.tsx'
 import { ListenChoiceQuestion } from './ListenChoiceQuestion.tsx'
 import { ListenTonesQuestion } from './ListenTonesQuestion.tsx'
+import { ListenMeaningQuestion } from './ListenMeaningQuestion.tsx'
 import { DictationQuestion } from './DictationQuestion.tsx'
 import { PictureChoiceQuestion } from './PictureChoiceQuestion.tsx'
 import { SentenceOrderQuestion } from './SentenceOrderQuestion.tsx'
@@ -98,6 +99,8 @@ export function LessonStepView({ step, stepKey, progressText, count, value, max,
                     return <ListenChoiceQuestion exercise={exercise} onAnswer={answer} />
                   case 'listen-tones':
                     return <ListenTonesQuestion exercise={exercise} onAnswer={answer} />
+                  case 'listen-meaning':
+                    return <ListenMeaningQuestion exercise={exercise} onAnswer={answer} />
                   case 'dictation':
                     return <DictationQuestion exercise={exercise} onAnswer={answer} />
                   case 'picture-choice':

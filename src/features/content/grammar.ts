@@ -1,5 +1,7 @@
 import { isRecord } from '../../lib/guards.ts'
 import { removeToneMarks } from '../../lib/pinyin.ts'
+import { HANGUL } from '../../languages/script.ts'
+import { formsOf } from '../grammar/grammar.ts'
 import type { GrammarNote } from '../grammar/types.ts'
 import { parseLocalizedText, pickLocalized } from './localized.ts'
 import type { ContentLanguage, LocalizedText } from './types.ts'
@@ -73,7 +75,7 @@ export function validateGrammar(content: GrammarContent): { errors: string[]; wa
   const errors: string[] = []
   const warnings: string[] = []
   if (content.word.trim() === '') errors.push('Thiếu từ')
-  if (content.pinyin.trim() === '') errors.push('Thiếu pinyin')
+  if (content.pinyin.trim() === '' && !HANGUL.test(content.word)) errors.push('Thiếu pinyin')
   if (content.title.vi.trim() === '') errors.push('Thiếu tiêu đề tiếng Việt')
   if (content.pattern.trim() === '') errors.push('Thiếu mẫu câu')
   if (content.explanation.vi.trim() === '') errors.push('Thiếu giải thích tiếng Việt')
@@ -89,7 +91,7 @@ export function validateGrammar(content: GrammarContent): { errors: string[]; wa
   } else if (referenceUrl !== '' && !/^https?:\/\//i.test(referenceUrl)) {
     errors.push('URL tham khảo phải bắt đầu bằng http:// hoặc https://')
   }
-  const words = [content.word, ...content.alsoShownOn].filter((word) => word !== '')
+  const words = [content.word, ...(HANGUL.test(content.word) ? formsOf(content.word) : []), ...content.alsoShownOn].filter((word) => word !== '')
   let tatoebaMissing = 0
   content.examples.forEach((example, index) => {
     const viMissing = example.translation.vi.trim() === ''

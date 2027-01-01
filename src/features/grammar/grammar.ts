@@ -1,4 +1,6 @@
 import { removeToneMarks } from '../../lib/pinyin.ts'
+import { HANGUL } from '../../languages/script.ts'
+import type { ReadingContentWord } from '../content/reading.ts'
 import type { StudyItem } from '../dictionary/studyItem.ts'
 import type { GrammarNote, GrammarPoint } from './types.ts'
 
@@ -22,6 +24,32 @@ export function getGrammarPoints<T extends { word: string; pinyin: string; alsoS
         (item.kind === 'character' || removeToneMarks(item.entry.pinyin) === point.pinyin)) ||
       point.alsoShownOn?.includes(hanzi) === true,
   )
+}
+
+/** The ways a note's word is written: "은/는" is 은 or 는, "-았어요" is 았어요. */
+export const formsOf = (word: string): string[] =>
+  word
+    .split('/')
+    .map((form) => form.trim().replace(/^[-~]|[-~]$/gu, ''))
+    .filter((form) => form !== '')
+
+/** Without tones or spaces: a sentence may write "suīrán", a note "sui ran". */
+const readingOf = (pinyin: string) => removeToneMarks(pinyin).toLowerCase().replace(/\s/gu, '')
+
+/**
+ * The note that explains one of these words of a sentence. A Korean particle or ending is written joined to its word
+ * (저는). Of two notes on the same word (the two uses of 了) neither: nothing says which one the sentence uses.
+ */
+export function noteAbout(words: readonly ReadingContentWord[], notes: readonly GrammarNote[]): GrammarNote | undefined {
+  const isAbout = (note: GrammarNote) =>
+    words.some(
+      ({ text, pinyin }) =>
+        note.alsoShownOn?.includes(text) ||
+        formsOf(note.word).some((form) =>
+          HANGUL.test(form) ? text.endsWith(form) : text === form && (!pinyin || !note.pinyin || readingOf(pinyin) === readingOf(note.pinyin)),
+        ),
+    )
+  return notes.find((note) => isAbout(note) && !notes.some((other) => other.id !== note.id && other.word === note.word))
 }
 
 export function fromBundledPoint(point: GrammarPoint): GrammarNote {

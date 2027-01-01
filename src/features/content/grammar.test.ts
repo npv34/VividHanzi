@@ -99,6 +99,12 @@ describe('validateGrammar', () => {
     ])
   })
 
+  it('a Korean note needs no pinyin, and its examples use one of its forms', () => {
+    const note = { ...valid(), word: '은/는', pinyin: '', examples: [{ zh: '저는 학생이에요.', translation: { vi: 'Tôi là học sinh.' } }] }
+    expect(validateGrammar(note).errors).toEqual([])
+    expect(validateGrammar({ ...note, examples: [{ zh: '가요.', translation: { vi: 'Đi.' } }] }).errors).toEqual(['Ví dụ 1 không chứa "은/는"'])
+  })
+
   it('treats whitespace as blank', () => {
     const content = { ...valid(), word: ' ', title: { vi: '  ' } }
     expect(validateGrammar(content).errors).toContain('Thiếu từ')

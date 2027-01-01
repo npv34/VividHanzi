@@ -120,6 +120,8 @@ function retryOf(step: QueuedStep, random: RandomFn): QueuedStep {
       return { ...step, exercise: { ...exercise, options: reorder(exercise.options, random) } }
     case 'dictation':
       return step
+    case 'listen-meaning':
+      return { ...step, exercise: { ...exercise, options: reorder(exercise.options, random) } }
     case 'fill-blank':
       return { ...step, exercise: { ...exercise, options: reorder(exercise.options, random) } }
     case 'sentence-order':

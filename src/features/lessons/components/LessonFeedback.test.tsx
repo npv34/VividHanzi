@@ -29,6 +29,19 @@ describe('LessonFeedback', () => {
   })
 })
 
+describe('LessonFeedback grammar', () => {
+  const note = { id: 'le', word: '了', pinyin: 'le', title: 'Completed action', pattern: 'Verb + 了', explanation: 'It happened.', examples: [], reference: null }
+  it('explains a wrong answer, not a right one', () => {
+    renderWithProviders(<LessonFeedback correct={false} answer="他走了" note={note} onContinue={vi.fn()} />)
+    expect(screen.getByText('Verb + 了')).toBeInTheDocument()
+    expect(screen.getByText('It happened.').closest('details')).not.toHaveAttribute('open')
+  })
+  it('says nothing when right', () => {
+    renderWithProviders(<LessonFeedback correct answer="他走了" note={note} onContinue={vi.fn()} />)
+    expect(screen.queryByText('Verb + 了')).not.toBeInTheDocument()
+  })
+})
+
 describe('LessonFeedback sound', () => {
   it('plays correct for a right answer and wrong for a wrong one', () => {
     vi.mocked(playSound).mockClear()

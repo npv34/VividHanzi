@@ -1,5 +1,7 @@
 import { use, useEffect, useId, useRef, type ReactNode } from 'react'
+import { HanziText } from '../../../components/ui/HanziText.tsx'
 import { t } from '../../../i18n/index.ts'
+import type { GrammarNote } from '../../grammar/types.ts'
 import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { useFeedbackSound } from '../../sounds/useFeedbackSound.ts'
 import { RunContext } from '../runContext.ts'
@@ -21,11 +23,13 @@ type LessonFeedbackProps = {
   speakText?: string
   /** The listen buttons under the answer, not beside it: a whole sentence needs the width on a phone. */
   sentence?: boolean
+  /** The grammar behind the question, shown when the answer is wrong. */
+  note?: GrammarNote | undefined
   onContinue: () => void
 }
 
 /** Shown right after an answer: right or wrong, the answer, its translation, listen again, "Continue". */
-export function LessonFeedback({ correct, title, labelAnswer = true, answer, translation, speakText, sentence = false, onContinue }: LessonFeedbackProps) {
+export function LessonFeedback({ correct, title, labelAnswer = true, answer, translation, speakText, sentence = false, note, onContinue }: LessonFeedbackProps) {
   const continueRef = useRef<HTMLButtonElement>(null)
   const feedbackId = useId()
   const praiseId = useId()
@@ -69,6 +73,16 @@ export function LessonFeedback({ correct, title, labelAnswer = true, answer, tra
           </div>
           {speakText && !sentence && <SpeakButtons text={speakText} />}
         </div>
+        {!correct && note && (
+          // Closed: on a phone the whole explanation would cover the question
+          <details className="rounded-xl bg-surface px-3 py-2">
+            <summary className="cursor-pointer">
+              <span className="text-sm text-ink-muted">{t('lesson.why', { title: note.title })}</span>
+              <HanziText className="block font-semibold">{note.pattern}</HanziText>
+            </summary>
+            <p className="mt-2 max-h-40 overflow-y-auto text-sm">{note.explanation}</p>
+          </details>
+        )}
         <button
           ref={continueRef}
           type="button"
