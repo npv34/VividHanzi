@@ -10,7 +10,7 @@ import { pickLocalized } from '../content/localized.ts'
 import { ActionBar } from '../practice/components/ActionBar.tsx'
 import { SessionFrame } from '../practice/components/SessionFrame.tsx'
 import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
-import { GoalRing } from '../progress/components/GoalRing.tsx'
+import { SessionGains } from '../achievements/components/SessionGains.tsx'
 import { useProgress } from '../progress/progressContext.ts'
 import { useSettings } from '../settings/settingsContext.ts'
 import { SpeakButton } from '../speech/SpeakButton.tsx'
@@ -47,7 +47,7 @@ export function RecallSession({ sentences, onRestart, onExit }: RecallSessionPro
             {missed.length < total && <Confetti />}
             <h2 className="text-center text-2xl font-semibold tracking-tight">{t('practice.summary.title')}</h2>
             <p className="text-center text-lg text-ink-muted">{t('recall.done', { said: total - missed.length, total })}</p>
-            <GoalRing now={new Date()} />
+            <SessionGains now={new Date()} />
             {missed.length > 0 && (
               <section>
                 <h3 className="mb-2 font-medium">{t('lesson.summary.hard')}</h3>

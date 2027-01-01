@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { Card } from '../components/ui/Card.tsx'
 import { PageHeader } from '../components/ui/PageHeader.tsx'
+import { DailyQuests } from '../features/achievements/components/DailyQuests.tsx'
 import { SignInNudge } from '../features/account/components/SignInNudge.tsx'
 import { useMyClasses } from '../features/classes/useMyClasses.ts'
 import { ContinueCard } from '../features/courses/components/ContinueCard.tsx'
@@ -61,6 +62,7 @@ export function DashboardPage() {
         <CourseToday />
         <ReviewCard title={t('today.reviewTitle')} withWritingMistakes />
         <GoalCard now={now} />
+        <DailyQuests now={now} links className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6" />
         <SignInNudge />
         <InsightCard />
         {features.has('todaysWord') && <TodaysWord now={now} />}

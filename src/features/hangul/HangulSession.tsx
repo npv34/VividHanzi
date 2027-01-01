@@ -14,7 +14,7 @@ import { ActionBar } from '../practice/components/ActionBar.tsx'
 import { QuestionHead, QuestionTitle } from '../practice/components/QuestionHead.tsx'
 import { SessionFrame } from '../practice/components/SessionFrame.tsx'
 import { WritingPad } from '../practice/components/WritingPad.tsx'
-import { GoalRing } from '../progress/components/GoalRing.tsx'
+import { SessionGains } from '../achievements/components/SessionGains.tsx'
 import { useProgress } from '../progress/progressContext.ts'
 import { useFeedbackSound } from '../sounds/useFeedbackSound.ts'
 import { canSpeak, speak, stopSpeaking } from '../speech/speech.ts'
@@ -182,7 +182,7 @@ function Summary({ group, score, onExit }: { group: HangulGroup; score: number; 
         <HanziText>{group.letters.join(' ')}</HanziText>
       </p>
       <p className="text-ink-muted">{t('hangul.score', { percent: Math.round(score * 100) })}</p>
-      <GoalRing now={new Date()} />
+      <SessionGains now={new Date()} />
       <ActionBar>
         <div className="flex flex-col gap-3">
           {following && <Button onClick={() => navigate(`/study/hangul/${following.id}`)}>{t('hangul.next')}</Button>}

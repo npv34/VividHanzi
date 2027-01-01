@@ -7,7 +7,7 @@ import type { LessonSentence } from '../content/course.ts'
 import { ActionBar } from '../practice/components/ActionBar.tsx'
 import { SessionFrame } from '../practice/components/SessionFrame.tsx'
 import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
-import { GoalRing } from '../progress/components/GoalRing.tsx'
+import { SessionGains } from '../achievements/components/SessionGains.tsx'
 import { useProgress } from '../progress/progressContext.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { SpeakingRecap, type SessionReading } from './components/SpeakingRecap.tsx'
@@ -44,7 +44,7 @@ export function SpeakingSession({ sentences, onRestart, onExit }: SpeakingSessio
         {() => (
           <Card className="mx-auto flex w-full max-w-xl flex-col gap-4">
             <h2 className="text-center text-2xl font-semibold tracking-tight">{t('practice.summary.title')}</h2>
-            <GoalRing now={new Date()} />
+            <SessionGains now={new Date()} />
             {heard.length > 0 ? <SpeakingRecap readings={heard} /> : <p className="text-center text-lg text-ink-muted">{tCount(total, 'speaking.doneOne', 'speaking.done')}</p>}
             <ActionBar>
               <div className="grid grid-cols-2 gap-3">
