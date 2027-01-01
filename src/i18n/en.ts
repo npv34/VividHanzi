@@ -330,6 +330,8 @@ export const en = {
   'quiz.introCount': '{count} questions, one try each.',
   'lesson.run': '{count} in a row!',
   'lesson.summary.title': 'Lesson complete',
+  'lesson.summary.chapterTitle': 'Chapter finished!',
+  'lesson.summary.courseTitle': 'Course finished!',
   'lesson.summary.failedTitle': 'Not quite there yet',
   'lesson.summary.accuracyLabel': 'Accuracy',
   'lesson.summary.retryHint': 'Take this part again: it is done once every missed question is redone right, or with at least 80% right the first time.',

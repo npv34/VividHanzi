@@ -4,6 +4,7 @@ import { courseLanguage } from '../../features/content/course.ts'
 import { pickLocalized } from '../../features/content/localized.ts'
 import { useTrack } from '../../features/analytics/useTrack.ts'
 import { useClassCourses } from '../../features/classes/useClassCourses.ts'
+import { milestoneAt } from '../../features/courses/coursePath.ts'
 import { useCourseProgress } from '../../features/courses/courseProgressContext.ts'
 import { continueLesson, courseLessons, findGroup, nextPart, withLegacyParts } from '../../features/courses/path.ts'
 import { useCourseLocks } from '../../features/courses/courseLock.ts'
@@ -41,6 +42,7 @@ function LessonPartPage({ loading }: { loading: ReactNode }) {
   const track = useTrack()
   const finished = useRef(false)
   const found = lesson !== undefined
+  const openedWith = useRef<{ lesson: string; milestone: ReturnType<typeof milestoneAt> }>(undefined)
   useEffect(() => {
     if (!found) return
     finished.current = false
@@ -54,6 +56,10 @@ function LessonPartPage({ loading }: { loading: ReactNode }) {
     return course && findGroup(course, lessonIdOf(lessonId)) ? <LessonOverviewPage lessonId={lessonIdOf(lessonId)} /> : <NotFoundPage />
   }
   const after = nextPart(course, withLegacyParts(course, progress[courseSlug]), lesson.id)
+  const milestone = milestoneAt(course, withLegacyParts(course, progress[courseSlug]), lesson.id)
+  // Finished already when this part was opened: doing it again finishes nothing
+  if (openedWith.current?.lesson !== lessonId) openedWith.current = { lesson: lessonId, milestone }
+  const reached = openedWith.current.milestone === undefined ? milestone : undefined
   const nextId = after && ('part' in after ? after.part.id : after.group.id)
   // Nothing left in the intro (progress as it is once this part is done): the button leads on to the next course
   const afterIntro = course.intro && nextId === undefined && !continueLesson(course, withLegacyParts(course, progress[courseSlug])) ? pickCourseAfterIntro(progress, courses.filter((c) => isOpen(c.slug) && courseLanguage(c.course) === courseLanguage(course)), fromClasses) : null
@@ -66,6 +72,7 @@ function LessonPartPage({ loading }: { loading: ReactNode }) {
       lesson={lesson}
       courseSlug={courseSlug}
       persist
+      milestone={reached && { kind: reached, title: pickLocalized(reached === 'course' ? course.title : course.chapters.find((chapter) => chapter.lessons.some(({ id }) => id === lesson.id))!.title, meaningLanguage) }}
       onExit={() => {
         if (!finished.current) track({ event: 'lesson_exit', course: courseSlug, lesson: lesson.id })
         navigate(lessonPage)

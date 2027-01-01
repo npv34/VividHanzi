@@ -329,6 +329,8 @@ export const vi: Record<MessageKey, string> = {
   'quiz.introCount': '{count} câu, mỗi câu trả lời một lần.',
   'lesson.run': '{count} câu đúng liền!',
   'lesson.summary.title': 'Hoàn thành bài học',
+  'lesson.summary.chapterTitle': 'Xong cả chương!',
+  'lesson.summary.courseTitle': 'Xong cả khoá học!',
   'lesson.summary.failedTitle': 'Chưa đạt, cố lên nào',
   'lesson.summary.accuracyLabel': 'Chính xác',
   'lesson.summary.retryHint': 'Học lại phần này: khi mọi câu sai đã làm lại đúng, hoặc đúng ít nhất 80% ngay lần đầu, là bạn hoàn thành.',

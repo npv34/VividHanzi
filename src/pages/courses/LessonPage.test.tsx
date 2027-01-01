@@ -111,7 +111,7 @@ describe('Lesson page', () => {
     open(storage)
     await play(userEvent.setup())
 
-    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Course finished!' })).toBeInTheDocument()
     expect(within(screen.getByTestId('action-bar')).getByRole('button', { name: 'Back to course' })).toBeInTheDocument()
     expect(screen.getByText('100%')).toBeInTheDocument()
     expect(loadCourseProgress(storage).hsk1?.lessons['l1~v1']?.score).toBe(1)
@@ -393,7 +393,7 @@ describe('Lesson navigation', () => {
     ]).fetch
     const finish = async (user: User) => {
       await user.click(await screen.findByRole('button', { name: 'Continue' }))
-      await screen.findByRole('heading', { name: 'Lesson complete' })
+      await screen.findByRole('heading', { name: /^(Lesson complete|Course finished!)$/ })
     }
 
     it('offers the next course, which opens', async () => {

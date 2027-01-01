@@ -17,8 +17,12 @@ import { getCurrentStreak } from '../progress/streak.ts'
 /** Share of first-try answers needed to finish a lesson. */
 export const PASS_SCORE = 0.8
 
+const MILESTONE_TITLES = { chapter: 'lesson.summary.chapterTitle', course: 'lesson.summary.courseTitle' } as const
+
 /** The tiles' backgrounds, in order. */
 const TILE_COLORS = ['bg-success-soft', 'bg-gold-soft', 'bg-accent-soft']
+
+export type Milestone = { kind: 'chapter' | 'course'; title: string }
 
 type LessonSummaryProps = {
   score: number
@@ -28,6 +32,8 @@ type LessonSummaryProps = {
   missed: readonly StudyItem[]
   /** Questions about a sentence or the dialogue answered wrong. */
   missedQuestions?: readonly QuestionText[]
+  /** The part was the last one of its chapter, or of the course. */
+  milestone?: Milestone | undefined
   /** The lesson's test: only the score counts, not the redone questions. */
   isTest?: boolean
   onRetry: () => void
@@ -38,7 +44,7 @@ type LessonSummaryProps = {
   nextLabel?: string
 }
 
-export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, missed, missedQuestions = [], isTest = false, onRetry, onExit, onNext, nextLabel }: LessonSummaryProps) {
+export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, missed, missedQuestions = [], milestone, isTest = false, onRetry, onExit, onNext, nextLabel }: LessonSummaryProps) {
   const meanings = useMeaning()
   const { progress } = useProgress()
   const now = new Date()
@@ -54,7 +60,8 @@ export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, m
     <Card className="mx-auto flex max-w-xl flex-col gap-5 sm:gap-6">
       {passed && <Confetti />}
       <div className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t(passed ? 'lesson.summary.title' : 'lesson.summary.failedTitle')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t(!passed ? 'lesson.summary.failedTitle' : milestone ? MILESTONE_TITLES[milestone.kind] : 'lesson.summary.title')}</h1>
+        {passed && milestone && <p className="anim-pop mx-auto mt-3 w-fit rounded-full bg-gold px-4 py-1 text-lg font-semibold text-on-gold">{milestone.title}</p>}
         {!passed && <p className="mt-2 text-ink-muted">{t(isTest ? 'lesson.summary.retryHintTest' : 'lesson.summary.retryHint')}</p>}
       </div>
       <GoalRing now={now} />
