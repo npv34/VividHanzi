@@ -7,21 +7,30 @@
  * Changing the visual identity = changing these values, not the components.
  */
 @theme {
-  /* Warm paper background and ink for text: designed for long sessions */
-  --color-paper: #fbf8f3;
+  /* Near-white with a touch of violet, so the white cards and their insets stand apart; dark violet ink */
+  --color-paper: #faf8fd;
   --color-surface: #ffffff;
-  --color-ink: #1f1d1a;
-  --color-ink-muted: #5f5a52;
-  --color-line: #e7e1d7;
+  --color-ink: #2b2140;
+  --color-ink-muted: #655c78;
+  --color-line: #e4dff0;
   /* The outline traced over when learning to write a character */
   --color-trace: #d3c9ba;
   /* A pen color of the writing pad, further from the accent than the orange tone */
   --color-pen-orange: #c77700;
 
   /* Vermilion accent (朱红), with a dark variant for text on a light background */
-  --color-accent: #b4412f;
-  --color-accent-strong: #8f3222;
-  --color-accent-soft: #f6e4df;
+  --color-accent: #d63a20;
+  --color-accent-strong: #aa2a14;
+  --color-accent-soft: #fff1ec;
+  --color-accent-hover: #c4331b;
+  /* The thick lower edge of a raised block (.raised) */
+  --color-accent-edge: #aa2a14;
+  --color-success-edge: #0a5340;
+  --color-danger-edge: #8d1536;
+  /* Praise and the daily goal */
+  --color-gold: #ffb41f;
+  --color-gold-soft: #ffe9bd;
+  --color-on-gold: #2b2140;
   /* Stronger shades for days well over the daily goal (calendar and charts) */
   --color-goal-over: #8f2414;
   --color-goal-double: #66150a;
@@ -31,10 +40,10 @@
   --color-backdrop: rgb(31 29 26 / 0.3);
 
   /* Answer states: "Correct!" is 4.5:1 or more on its soft background */
-  --color-success: #2b744a;
-  --color-danger: #b3261e;
-  --color-success-soft: #e3f1e8;
-  --color-danger-soft: #fbe5e3;
+  --color-success: #0e7356;
+  --color-danger: #c01f4a;
+  --color-success-soft: #d9f6ea;
+  --color-danger-soft: #ffe6ec;
 
   /*
    * Tone colors (red, orange, green, blue, gray). All have a contrast of
@@ -42,10 +51,10 @@
    * the only cue: the pinyin always carries the tone mark.
    */
   --color-tone-1: #c62828;
-  --color-tone-2: #b45309;
-  --color-tone-3: #2e7d32;
+  --color-tone-2: #a94c07;
+  --color-tone-3: #2b7630;
   --color-tone-4: #1565c0;
-  --color-tone-5: #6b7280;
+  --color-tone-5: #636a77;
 
   /* HSK level of a word in the readings (underline, 3:1 or more on the card): 1 red, 2 teal, 3 amber, 4 blue, 5 purple */
   --color-hsk-1: #d64545;
@@ -61,7 +70,7 @@
 
 /*
  * Dark theme: the same tokens with other values, so no component needs
- * "dark:" classes. Inkstone (墨) background instead of pure black, which is
+ * "dark:" classes. A deep violet background instead of pure black, which is
  * less tiring. All text (tones included) has a contrast of 4.5:1 or more
  * against the background, the surface and the soft accent background. The
  * accent and the tones get lighter; on an accent fill the text turns dark.
@@ -70,26 +79,32 @@
 html[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-paper: #161412;
-  --color-surface: #221f1c;
-  --color-ink: #ede7dd;
-  --color-ink-muted: #aaa297;
-  --color-line: #3a352f;
+  --color-paper: #17131f;
+  --color-surface: #231d2f;
+  --color-ink: #f1ecfa;
+  --color-ink-muted: #b3a9c6;
+  --color-line: #40374f;
   --color-trace: #5c554c;
   --color-pen-orange: #f0a347;
 
-  --color-accent: #e57a63;
-  --color-accent-strong: #f4a08c;
-  --color-accent-soft: #3a241e;
+  --color-accent: #ff7a5c;
+  --color-accent-strong: #ffa48d;
+  --color-accent-soft: #3a2024;
+  --color-accent-hover: #ff9078;
+  --color-accent-edge: #b8452b;
+  --color-success-edge: #2b8d6c;
+  --color-danger-edge: #b84f69;
+  --color-gold: #ffc34d;
+  --color-gold-soft: #3d3019;
   --color-goal-over: #ff4a1c;
   --color-goal-double: #ff1f3d;
-  --color-on-accent: #1b1210;
+  --color-on-accent: #1f0d09;
   --color-backdrop: rgb(0 0 0 / 0.6);
 
-  --color-success: #5cc48a;
-  --color-danger: #f47c72;
-  --color-success-soft: #14301f;
-  --color-danger-soft: #3a1c19;
+  --color-success: #4fd1a5;
+  --color-danger: #ff86a3;
+  --color-success-soft: #12372c;
+  --color-danger-soft: #431a28;
 
   --color-tone-1: #f27272;
   --color-tone-2: #f0a347;
@@ -111,6 +126,27 @@ html[data-theme='dark'] {
  */
 :root {
   --mobile-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
+}
+
+/* Depth of buttons and progress bars; admin sets its own, flat ones */
+:root {
+  --btn-lip: 4px;
+  --bar-height: 0.75rem;
+  --bar-shine: 0.3;
+}
+
+@layer components {
+  /* A block with a thick lower edge that sinks when pressed; --edge is the edge's color */
+  .raised {
+    box-shadow: 0 var(--btn-lip) 0 var(--edge, var(--color-line));
+  }
+  .raised:active:not(:disabled) {
+    translate: 0 var(--btn-lip);
+    box-shadow: none;
+  }
+  .raised:disabled {
+    box-shadow: none;
+  }
 }
 
 /* The outline shown while data loads: hidden at first, so a fast answer shows no flash */

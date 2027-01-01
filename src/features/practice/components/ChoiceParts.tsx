@@ -23,7 +23,7 @@ import { LookUpButtons } from './LookUpButtons.tsx'
 
 const OPTION_STATE_CLASSES: Record<OptionState, string> = {
   idle: 'border-line bg-surface hover:border-accent hover:bg-accent-soft',
-  selected: 'border-accent bg-accent-soft',
+  selected: 'border-accent bg-accent-soft [--edge:var(--color-accent)]',
   correct: 'border-success bg-success-soft',
   wrong: 'border-danger bg-danger-soft',
   other: 'border-line bg-surface text-ink-muted',
@@ -54,7 +54,7 @@ export function OptionButton({ shortcut, state, disabled, onSelect, onEnter, chi
         event.preventDefault()
         onEnter()
       }}
-      className={`relative flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border-2 px-4 py-2 text-center transition-colors ${OPTION_STATE_CLASSES[state]}`}
+      className={`raised relative flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border-2 px-4 py-2 text-center transition ${OPTION_STATE_CLASSES[state]}`}
     >
       {!disabled && (
         <span className="absolute top-1.5 left-2">

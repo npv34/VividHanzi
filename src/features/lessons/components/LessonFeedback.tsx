@@ -58,7 +58,7 @@ export function LessonFeedback({ correct, title, labelAnswer = true, answer, tra
           ref={continueRef}
           type="button"
           aria-describedby={feedbackId}
-          className={`min-h-11 w-full rounded-xl px-5 py-2.5 text-base font-semibold text-on-accent transition-colors ${correct ? 'bg-success hover:bg-success/85' : 'bg-danger hover:bg-danger/85'}`}
+          className={`raised min-h-11 w-full rounded-xl px-5 py-2.5 text-base font-semibold text-on-accent transition ${correct ? 'bg-success [--edge:var(--color-success-edge)] hover:bg-success/85' : 'bg-danger [--edge:var(--color-danger-edge)] hover:bg-danger/85'}`}
           onClick={onContinue}
         >
           {t('practice.continue')}

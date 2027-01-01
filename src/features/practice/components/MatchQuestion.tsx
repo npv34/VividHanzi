@@ -147,9 +147,9 @@ type PairState = 'idle' | 'selected' | 'matched' | 'wrong'
 
 const PAIR_STATE_CLASSES: Record<PairState, string> = {
   idle: 'border-line bg-surface hover:border-accent hover:bg-accent-soft',
-  selected: 'border-accent bg-accent-soft',
+  selected: 'border-accent bg-accent-soft [--edge:var(--color-accent)]',
   matched: 'border-success bg-success/10 text-ink-muted',
-  wrong: 'border-danger bg-danger/10',
+  wrong: 'border-danger bg-danger/10 [--edge:var(--color-danger)]',
 }
 
 type PairButtonProps = { shortcut: string; state: PairState; onSelect: () => void; children: ReactNode }
@@ -163,7 +163,7 @@ function PairButton({ shortcut, state, onSelect, children }: PairButtonProps) {
       aria-pressed={state === 'selected'}
       disabled={isMatched}
       onClick={onSelect}
-      className={`relative flex h-full min-h-16 w-full items-center justify-center rounded-xl border-2 px-3 py-2 pointer-fine:px-9 text-center transition-colors ${PAIR_STATE_CLASSES[state]}`}
+      className={`raised relative flex h-full min-h-16 w-full items-center justify-center rounded-xl border-2 px-3 py-2 pointer-fine:px-9 text-center transition ${PAIR_STATE_CLASSES[state]}`}
     >
       {!isMatched && (
         <span className="absolute top-1.5 left-2">
