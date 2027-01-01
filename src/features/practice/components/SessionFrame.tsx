@@ -113,7 +113,7 @@ export function SessionFrame({ progressText, value, max, loading = false, count,
             </div>
           </div>
           <div ref={bodyRef} data-testid="session-body" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:py-4 ${shift}`}>
-            <div className="mx-auto flex w-full max-w-xl flex-col gap-3 sm:gap-4">
+            <div className="mx-auto flex w-full max-w-xl flex-col gap-3 sm:gap-4 md:pt-[6dvh]">
               {notice}
               {/* children wait for the bottom bar, so an ActionBar can take focus on mount */}
               <BareCards value>{actionSlot && children(lookUp)}</BareCards>
@@ -122,7 +122,7 @@ export function SessionFrame({ progressText, value, max, loading = false, count,
           <div
             ref={setActionSlot}
             data-testid="action-bar"
-            className={`max-h-[40dvh] shrink-0 overflow-y-auto overscroll-contain ${shift}`}
+            className={`max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain ${shift}`}
           />
         </ActionBarSlotContext>
       </ShortcutsEnabledContext>
