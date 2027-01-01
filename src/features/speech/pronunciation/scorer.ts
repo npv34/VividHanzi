@@ -12,14 +12,15 @@ export type ScorerLanguage = 'zh' | 'ko'
 export interface ScoredSyllable { text: string; tone_expected: number; tone_heard: number; tone_prob: number; /** When it was said, in seconds. Short: the core of the sound, not all of it. */ start: number; end: number }
 /** `score` (0-10) of a word: Korean is judged by words, Chinese by the tones of its syllables. */
 export interface ScoreResult { prob: number; words: { text: string; prob: number; start: number; end: number; omitted: boolean; score?: number; syllables: ScoredSyllable[] }[] }
-export interface ScorerClient {
+/** A speech model that runs in a worker of this device: this checker, or the recognizer (recognizer.ts). */
+export interface ScorerClient<Target = PronunciationTarget, Result = ScoreResult> {
   getState(): ScorerState
   subscribe(listener: () => void): () => void
   /** Loads the scorer for `lang` (Chinese unless said), in place of another language's. */
   load(lang?: ScorerLanguage): Promise<void>
-  score(recording: Blob, target: PronunciationTarget): Promise<ScoreResult>
+  score(recording: Blob, target: Target): Promise<Result>
   /** The same for sound already decoded: mono, 16 kHz. Checks wait for each other, in the order asked. */
-  scoreSamples(samples: Float32Array, target: PronunciationTarget): Promise<ScoreResult>
+  scoreSamples(samples: Float32Array, target: Target): Promise<Result>
 }
 export interface WorkerLike {
   postMessage(message: unknown, transfer?: Transferable[]): void
@@ -31,22 +32,24 @@ export interface WorkerLike {
 const LOADING = 'hanzivocab.pronunciation.loading'
 const INSTALLED = 'hanzivocab.pronunciation.installed'
 
-export function wasInstalled(storage: Storage): boolean {
-  return storage.getItem(INSTALLED) === '1'
+export function wasInstalled(storage: Storage, key = INSTALLED): boolean {
+  return storage.getItem(key) === '1'
 }
 
-export function createScorerClient(deps: {
+export function createScorerClient<Target = PronunciationTarget, Result = ScoreResult>(deps: {
   makeWorker: () => WorkerLike
   storage: Storage
+  /** Where "installed" and "loading" are remembered; those of the checker unless said. */
+  keys?: { installed: string; loading: string }
   decode: (b: Blob) => Promise<Float32Array>
   /** Calls back with true when the page is hidden or going away, false when visible again; returns an unsubscribe. */
   onVisibility?: (cb: (hidden: boolean) => void) => () => void
-}): ScorerClient {
-  const { storage } = deps
+}): ScorerClient<Target, Result> {
+  const { storage, keys = { installed: INSTALLED, loading: LOADING } } = deps
   let state: ScorerState =
     typeof WebAssembly === 'undefined' || typeof Worker === 'undefined'
       ? { status: 'failed', reason: 'unsupported' }
-      : storage.getItem(LOADING)
+      : storage.getItem(keys.loading)
         ? { status: 'failed', reason: 'memory' }
         : { status: 'idle' }
   const listeners = new Set<() => void>()
@@ -57,13 +60,13 @@ export function createScorerClient(deps: {
   let worker: WorkerLike | null = null
   let loading: { promise: Promise<void>; done: () => void; off?: () => void } | null = null
   const progress = new Map<string, { loaded: number; total: number }>()
-  const pending = new Map<number, { resolve: (r: ScoreResult) => void; reject: (e: Error) => void }>()
+  const pending = new Map<number, { resolve: (r: Result) => void; reject: (e: Error) => void }>()
   let nextId = 0
   let loadingLang: ScorerLanguage = 'zh'
 
   const finishLoad = (s: ScorerState) => {
-    storage.removeItem(LOADING)
-    if (s.status === 'ready') storage.setItem(INSTALLED, '1')
+    storage.removeItem(keys.loading)
+    if (s.status === 'ready') storage.setItem(keys.installed, '1')
     set(s)
     loading?.off?.()
     loading?.done()
@@ -97,7 +100,7 @@ export function createScorerClient(deps: {
     else set({ status: 'failed', reason: 'memory' })
   }
 
-  const client: ScorerClient = {
+  const client: ScorerClient<Target, Result> = {
     getState: () => state,
     subscribe(l) {
       listeners.add(l)
@@ -112,9 +115,9 @@ export function createScorerClient(deps: {
       const promise = new Promise<void>((r) => { done = r })
       loading = { promise, done }
       progress.clear()
-      storage.setItem(LOADING, '1')
+      storage.setItem(keys.loading, '1')
       // A phone kills a backgrounded tab: that is not a memory crash, so the flag only stands while visible
-      loading.off = deps.onVisibility?.((hidden) => (hidden ? storage.removeItem(LOADING) : storage.setItem(LOADING, '1')))
+      loading.off = deps.onVisibility?.((hidden) => (hidden ? storage.removeItem(keys.loading) : storage.setItem(keys.loading, '1')))
       set({ status: 'downloading', loaded: 0, total: 0 })
       worker ??= deps.makeWorker()
       worker.onmessage = (e) => onMessage(e.data)
@@ -129,13 +132,25 @@ export function createScorerClient(deps: {
     async scoreSamples(samples, target) {
       if (state.status !== 'ready' || !worker) throw new Error('scorer not ready')
       const id = nextId++
-      return new Promise<ScoreResult>((resolve, reject) => {
+      return new Promise<Result>((resolve, reject) => {
         pending.set(id, { resolve, reject })
         worker!.postMessage({ type: 'score', id, samples, target }, [samples.buffer])
       })
     },
   }
   return client
+}
+
+/** Tells when the page is hidden or going away, and when it is back. */
+export function onVisibility(cb: (hidden: boolean) => void): () => void {
+  const change = () => cb(document.visibilityState === 'hidden')
+  const hide = () => cb(true)
+  document.addEventListener('visibilitychange', change)
+  window.addEventListener('pagehide', hide)
+  return () => {
+    document.removeEventListener('visibilitychange', change)
+    window.removeEventListener('pagehide', hide)
+  }
 }
 
 /** A recording as the checker takes it: mono, 16 kHz. */
@@ -154,14 +169,5 @@ export const scorer: ScorerClient = createScorerClient({
   makeWorker: () => new Worker(new URL('./scorer.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
   storage: localStorage,
   decode: decodeRecording,
-  onVisibility(cb) {
-    const change = () => cb(document.visibilityState === 'hidden')
-    const hide = () => cb(true)
-    document.addEventListener('visibilitychange', change)
-    window.addEventListener('pagehide', hide)
-    return () => {
-      document.removeEventListener('visibilitychange', change)
-      window.removeEventListener('pagehide', hide)
-    }
-  },
+  onVisibility,
 })

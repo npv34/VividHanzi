@@ -43,3 +43,6 @@ export const speakable = (sentences: readonly StudiedSentence[]): LessonSentence
     const letters = sentenceText(sentence).match(LETTERS)?.length ?? 0
     return letters >= MIN_SPOKEN && letters <= MAX_SPOKEN ? [sentence] : []
   })
+
+/** A sentence can be said from its meaning only when it has one. */
+export const hasMeaning = (translation: LessonSentence['translation']): boolean => Object.values(translation).some((text) => text.trim() !== '')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createVoiceEnd } from './voiceEnd.ts'
+import { createVoiceEnd, trimToVoice } from './voiceEnd.ts'
 
 const RATE = 16_000
 /** `seconds` of a tone at a loudness of `amplitude`; of noise without `hz`. */
@@ -69,5 +69,18 @@ describe('createVoiceEnd', () => {
     const loud = hear(quiet(1), voice(0.3)).level
     expect(loud).toBeGreaterThan(0.6)
     expect(loud).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('trimToVoice', () => {
+  const join = (...sounds: Float32Array[]) => Float32Array.from(sounds.flatMap((one) => [...one]))
+
+  it('keeps the voice, its pauses and a little around it', () => {
+    const kept = trimToVoice(join(quiet(1), voice(0.5), quiet(0.6), voice(0.5), quiet(2)))
+    expect(kept.length / RATE).toBeCloseTo(1.6 + 0.32, 1)
+  })
+
+  it('is empty without a voice', () => {
+    expect(trimToVoice(quiet(2))).toHaveLength(0)
   })
 })

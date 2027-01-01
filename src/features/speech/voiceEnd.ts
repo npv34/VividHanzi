@@ -15,6 +15,34 @@ const END_AFTER_UNFINISHED = 2.5
 /** Without any voice, the recording ends after this. */
 const NOTHING_AFTER = 6
 
+/** How loud a frame is, in dB. */
+function loudnessAt(samples: Float32Array, at: number): number {
+  let sum = 0
+  for (let i = at; i < at + FRAME; i++) sum += samples[i]! ** 2
+  return 10 * Math.log10(sum / FRAME + 1e-10)
+}
+
+/** From the first voice to the last, in frames; undefined when there is none. */
+function voiceIn(loudness: readonly number[]): { from: number; to: number } | undefined {
+  const floor = Math.max(SILENCE_DB, loudness.toSorted((a, b) => a - b)[Math.floor(loudness.length / 10)] ?? SILENCE_DB)
+  let run = 0
+  let voice: { from: number; to: number } | undefined
+  loudness.forEach((db, i) => {
+    run = db > floor + OVER_FLOOR_DB ? run + 1 : 0
+    if (run >= SHORTEST_VOICE_FRAMES) voice = { from: voice?.from ?? i + 1 - run, to: i + 1 }
+  })
+  return voice
+}
+
+/** Kept around the voice: the soft start and end of a syllable. */
+const AROUND_FRAMES = 8
+
+/** A recording without the silence before and after the voice; empty without a voice. */
+export function trimToVoice(samples: Float32Array): Float32Array {
+  const voice = voiceIn(Array.from({ length: Math.floor(samples.length / FRAME) }, (_, i) => loudnessAt(samples, i * FRAME)))
+  return voice ? samples.slice(Math.max(0, voice.from - AROUND_FRAMES) * FRAME, (voice.to + AROUND_FRAMES) * FRAME) : new Float32Array(0)
+}
+
 export interface VoiceEnd {
   /** Takes the next sound: mono, 16 kHz. */
   push(samples: Float32Array): void
@@ -33,19 +61,7 @@ export interface VoiceEnd {
 export function createVoiceEnd(): VoiceEnd {
   const loudness: number[] = []
   let rest = new Float32Array(0)
-
-  const floor = () => Math.max(SILENCE_DB, loudness.toSorted((a, b) => a - b)[Math.floor(loudness.length / 10)] ?? SILENCE_DB)
-  /** The moment the last voice ended, in frames; undefined when there was none. */
-  const lastVoice = () => {
-    const over = floor() + OVER_FLOOR_DB
-    let run = 0
-    let last: number | undefined
-    loudness.forEach((db, i) => {
-      run = db > over ? run + 1 : 0
-      if (run >= SHORTEST_VOICE_FRAMES) last = i + 1
-    })
-    return last
-  }
+  const lastVoice = () => voiceIn(loudness)?.to
 
   return {
     push(samples) {
@@ -53,11 +69,7 @@ export function createVoiceEnd(): VoiceEnd {
       all.set(rest)
       all.set(samples, rest.length)
       let at = 0
-      for (; at + FRAME <= all.length; at += FRAME) {
-        let sum = 0
-        for (let i = at; i < at + FRAME; i++) sum += all[i]! ** 2
-        loudness.push(10 * Math.log10(sum / FRAME + 1e-10))
-      }
+      for (; at + FRAME <= all.length; at += FRAME) loudness.push(loudnessAt(all, at))
       rest = all.slice(at)
     },
     get level() {

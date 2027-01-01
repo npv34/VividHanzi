@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { scorer, type ScorerState } from './scorer.ts'
+import { scorer, type ScorerClient, type ScorerState } from './scorer.ts'
 
-export function useScorer(): ScorerState {
-  return useSyncExternalStore(scorer.subscribe, scorer.getState)
+/** The state of the checker, or of another model with the same client (the recognizer). */
+export function useScorer(client: Pick<ScorerClient, 'subscribe' | 'getState'> = scorer): ScorerState {
+  return useSyncExternalStore(client.subscribe, client.getState)
 }
