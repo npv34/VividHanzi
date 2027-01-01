@@ -8,6 +8,8 @@ export interface SaidUnit {
   pinyin?: string
   /** Which of the checker's results are about it: characters in Chinese, words in Korean; none for punctuation. */
   indexes: number[]
+  /** Which word of the sentence it belongs to; Korean units are not the lesson's words. */
+  word?: number
 }
 
 const isHan = (char: string) => /\p{Script=Han}/u.test(char)
@@ -17,12 +19,12 @@ export function saidUnits(sentence: LessonSentence): SaidUnit[] {
   const text = sentence.words.map((word) => word.text).join('')
   let next = 0
   if (HANGUL.test(text)) return text.split(/\s+/).flatMap((word) => (word ? [{ text: word, indexes: HANGUL.test(word) ? [next++] : [] }] : []))
-  return sentence.words.flatMap((word): SaidUnit[] => {
+  return sentence.words.flatMap((word, at): SaidUnit[] => {
     const chars = [...word.text]
     const syllables = splitSyllables(word.pinyin ?? '')
     const han = chars.filter(isHan).length
-    if (han > 0 && word.pinyin && syllables.length !== han) return [{ text: word.text, pinyin: word.pinyin, indexes: Array.from({ length: han }, () => next++) }]
+    if (han > 0 && word.pinyin && syllables.length !== han) return [{ text: word.text, pinyin: word.pinyin, indexes: Array.from({ length: han }, () => next++), word: at }]
     let said = 0
-    return chars.flatMap((char) => (char.trim() === '' ? [] : isHan(char) ? [{ text: char, ...(word.pinyin && { pinyin: syllables[said++]! }), indexes: [next++] }] : [{ text: char, indexes: [] }]))
+    return chars.flatMap((char): SaidUnit[] => (char.trim() === '' ? [] : isHan(char) ? [{ text: char, ...(word.pinyin && { pinyin: syllables[said++]! }), indexes: [next++], word: at }] : [{ text: char, indexes: [] }]))
   })
 }

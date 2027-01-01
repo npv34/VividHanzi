@@ -7,9 +7,9 @@ const sentence = (...words: LessonSentence['words']): LessonSentence => ({ words
 describe('saidUnits', () => {
   it('gives each character its syllable, counted over the sentence; punctuation has none', () => {
     expect(saidUnits(sentence({ text: '我', pinyin: 'wǒ' }, { text: '喜欢', pinyin: 'xǐ huan' }, { text: '。' }))).toEqual([
-      { text: '我', pinyin: 'wǒ', indexes: [0] },
-      { text: '喜', pinyin: 'xǐ', indexes: [1] },
-      { text: '欢', pinyin: 'huan', indexes: [2] },
+      { text: '我', pinyin: 'wǒ', indexes: [0], word: 0 },
+      { text: '喜', pinyin: 'xǐ', indexes: [1], word: 1 },
+      { text: '欢', pinyin: 'huan', indexes: [2], word: 1 },
       { text: '。', indexes: [] },
     ])
   })
@@ -20,8 +20,8 @@ describe('saidUnits', () => {
 
   it('keeps a word in one piece when its pinyin does not match, and counts on after it', () => {
     expect(saidUnits(sentence({ text: '花儿', pinyin: 'huār' }, { text: '好', pinyin: 'hǎo' }))).toEqual([
-      { text: '花儿', pinyin: 'huār', indexes: [0, 1] },
-      { text: '好', pinyin: 'hǎo', indexes: [2] },
+      { text: '花儿', pinyin: 'huār', indexes: [0, 1], word: 0 },
+      { text: '好', pinyin: 'hǎo', indexes: [2], word: 1 },
     ])
   })
 

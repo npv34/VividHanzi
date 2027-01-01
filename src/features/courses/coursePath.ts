@@ -50,3 +50,11 @@ export function testOutPart(group: LessonGroup): LessonContent | undefined {
 
 /** A part's own name ("Từ vựng 2"), without the lesson title in front. */
 export const partName = (part: LessonContent, language: ContentLanguage): string => pickLocalized(part.title, language).split(' · ').at(-1)!
+
+/** What is finished of the chapter a part belongs to: nothing yet, the chapter, or the whole course with it. */
+export function milestoneAt(course: CourseContent, state: CourseState | undefined, partId: string): 'chapter' | 'course' | undefined {
+  const isDone = (chapter: CourseChapter) => groupParts(chapter).every((group) => isGroupDone(group, state))
+  const chapter = course.chapters.find((one) => groupParts(one).some((group) => group.parts.some((part) => part.id === partId)))
+  if (!chapter || !isDone(chapter)) return undefined
+  return course.chapters.every(isDone) ? 'course' : 'chapter'
+}

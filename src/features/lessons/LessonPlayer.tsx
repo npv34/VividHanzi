@@ -20,7 +20,7 @@ import { canRecord } from '../speech/recorder.ts'
 import { canSpeak, stopSpeaking } from '../speech/speech.ts'
 import { useSpeechStuck } from '../speech/useCanSpeak.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
-import { LessonSummary, PASS_SCORE } from './LessonSummary.tsx'
+import { LessonSummary, PASS_SCORE, type Milestone } from './LessonSummary.tsx'
 import { describeQuestion, keyOfStep } from './questions.ts'
 import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState, sessionPosition } from './session.ts'
 import { buildLessonSteps, type LessonSection } from './steps.ts'
@@ -55,6 +55,8 @@ type LessonPlayerProps = {
   /** "Next lesson" button of the summary; hidden without it. */
   onNext?: () => void
   nextLabel?: string
+  /** What this part finished, once it is done (see LessonSummary). */
+  milestone?: Milestone | undefined
 }
 
 export function LessonPlayer(props: LessonPlayerProps) {
@@ -129,6 +131,7 @@ function LessonSessionBody({
   onFinished,
   onNext,
   nextLabel,
+  milestone,
   meanings,
   onRetry,
 }: LessonPlayerProps & { meanings: MeaningResolver; onRetry: () => void }) {
@@ -250,6 +253,7 @@ function LessonSessionBody({
           missed={state.missed}
           missedQuestions={missedQuestions}
           isTest={isTest}
+          milestone={milestone}
           onRetry={onRetry}
           onExit={() => checkIn.leave(onExit)}
           onNext={onNext && (() => checkIn.leave(onNext))}

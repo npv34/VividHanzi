@@ -342,7 +342,7 @@ export function WordDetails({
             </span>
           ))}
         </span>
-        <span className="sm:text-lg">{word.meaning}</span>
+        <span className="sm:text-lg">{word.meaning ?? (entry && getMeanings(entry.entry.meanings, language).slice(0, 3).join('; '))}</span>
         {level !== undefined && (
           <span className="ml-auto rounded-md border border-line px-2 py-0.5 text-sm text-ink-muted">
             {t('dictionary.hskLevelValue', { level })}

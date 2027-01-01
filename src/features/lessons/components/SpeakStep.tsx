@@ -19,6 +19,7 @@ import { useOwnVoice } from './useOwnVoice.ts'
 import { usePronunciation, type Pronunciation } from './usePronunciation.ts'
 import { verdictTitle } from './verdictText.ts'
 import { VoiceMeter } from './VoiceMeter.tsx'
+import { WordMeaning } from './WordMeaning.tsx'
 
 const TEXT_BUTTON = 'min-h-11 px-3 text-sm text-ink-muted hover:underline'
 
@@ -47,6 +48,7 @@ export function SpeakStep({ sentence, onContinue, onCannotSpeak, onRead }: Speak
   // Right at once, or put right since
   const right = good || said.allFixed
   const toFix = said.firstWrong !== undefined
+  const [tapped, setTapped] = useState<number>()
   const [pinyinHidden, setPinyinHidden] = useState(false)
   const text = sentence.words.map((word) => word.text).join('')
 
@@ -69,6 +71,7 @@ export function SpeakStep({ sentence, onContinue, onCannotSpeak, onRead }: Speak
     if (mark === 'wrong') return said.look(unit.indexes.find((i) => said.marks?.[i] === 'wrong'))
     pause()
     if (speaks) speak(unit.text)
+    setTapped(unit.word !== undefined && sentence.words[unit.word]!.pinyin ? unit.word : undefined)
   }
   const again = (
     <Button ref={right || toFix ? undefined : mainRef} variant={right || toFix ? 'secondary' : 'primary'} className="w-full" onClick={said.record}>
@@ -80,8 +83,10 @@ export function SpeakStep({ sentence, onContinue, onCannotSpeak, onRead }: Speak
     <Card className="flex flex-col gap-4">
       <h2 className="text-center text-lg text-ink-muted">{t('lesson.speak.title')}</h2>
       {/* Nothing is heard while the microphone is open: a tap would read into the recording */}
-      <SaidSentence sentence={sentence} marks={said.marks} lit={said.lit} hidePinyin={pinyinHidden} onPick={(speaks || toFix) && (state === 'ready' || state === 'result') && !said.starting ? pick : undefined} />
+      <SaidSentence sentence={sentence} marks={said.marks} lit={said.lit} hidePinyin={pinyinHidden} onPick={(state === 'ready' || state === 'result') && !said.starting ? pick : undefined} />
       <p className="text-center">{pickLocalized(sentence.translation, meaningLanguage)}</p>
+      {/* Out of the way while reading */}
+      {tapped !== undefined && (state === 'ready' || state === 'result') && <WordMeaning sentence={sentence} index={tapped} onClose={() => setTapped(undefined)} />}
       {state !== 'recording' && state !== 'analysing' && (
         <div className="flex flex-wrap justify-center gap-2">
           <SpeakButtons text={text}>
