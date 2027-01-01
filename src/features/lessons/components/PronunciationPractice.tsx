@@ -3,7 +3,7 @@ import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { MicIcon } from '../../speech/icons.tsx'
 import { SpeakButton } from '../../speech/SpeakButton.tsx'
-import { CorrectSound, Missed, PlayMine, ScorerStatus, SpeakStatus } from './PronunciationParts.tsx'
+import { CorrectSound, FixButton, LookAt, PlayMine, ScorerStatus, SpeakStatus } from './PronunciationParts.tsx'
 import { SaidSentence } from './SaidSentence.tsx'
 import type { OwnVoice } from './useOwnVoice.ts'
 import { usePronunciation, type VoiceRecording } from './usePronunciation.ts'
@@ -20,21 +20,22 @@ const LISTEN = 'flex min-h-11 items-center justify-center gap-2 rounded-xl borde
 export function PronunciationPractice({ sentence, word = false, rec, ownVoice, readyTip }: { sentence: LessonSentence; word?: boolean; rec: VoiceRecording; ownVoice?: OwnVoice | undefined; readyTip?: string }) {
   const said = usePronunciation(sentence, rec, word)
   const { state, verdict, marks, good, mainRef } = said
+  const right = good || said.allFixed
   const text = sentence.words.map((w) => w.text).join('')
   const showsResult = state === 'result' && verdict !== undefined
 
   return (
     <div className="flex w-full flex-col items-center gap-3 text-center">
       {showsResult ? (
-        <div className={`flex w-full flex-col items-center gap-3 rounded-2xl border p-4 ${good ? 'border-success/40 bg-success-soft' : 'border-danger/40 bg-danger-soft'}`}>
+        <div className={`flex w-full flex-col items-center gap-3 rounded-2xl border p-4 ${right ? 'border-success/40 bg-success-soft' : 'border-danger/40 bg-danger-soft'}`}>
           {good && <CorrectSound />}
-          <p className={`text-lg font-semibold ${good ? 'text-success' : 'text-danger'}`}>
-            <span aria-hidden="true">{good ? '✓ ' : '✕ '}</span>
-            {verdictTitle(verdict, word)}
+          <p className={`text-lg font-semibold ${right ? 'text-success' : 'text-danger'}`}>
+            <span aria-hidden="true">{right ? '✓ ' : '✕ '}</span>
+            {verdictTitle(said, word)}
           </p>
           {marks && (
             <div className="rounded-xl bg-surface px-3 py-2">
-              <SaidSentence sentence={sentence} marks={marks} />
+              <SaidSentence sentence={sentence} marks={marks} {...(said.firstWrong !== undefined && { onPick: (unit, mark) => mark === 'wrong' && said.look(unit.indexes.find((i) => marks[i] === 'wrong')) })} />
             </div>
           )}
           <div className="flex flex-wrap justify-center gap-2">
@@ -43,7 +44,8 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
             </SpeakButton>
             {ownVoice && <PlayMine voice={ownVoice} className={LISTEN} />}
           </div>
-          <Missed verdict={verdict} />
+          {!right && <FixButton said={said} variant="secondary" />}
+          <LookAt said={said} sentence={sentence} recording={rec.blob} />
         </div>
       ) : (
         state === 'ready' && readyTip && <p className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-accent-strong">{t('lesson.speak.tipPrefix', { tip: readyTip })}</p>
@@ -60,7 +62,7 @@ export function PronunciationPractice({ sentence, word = false, rec, ownVoice, r
         </Button>
       )}
       <SpeakStatus said={said} word={word} heardNothing={rec.heardNothing} />
-      {showsResult && !good && (
+      {showsResult && !right && (
         <button type="button" className="min-h-11 text-sm text-ink-muted hover:underline" onClick={said.dismiss}>
           {t('lesson.speak.later')}
         </button>

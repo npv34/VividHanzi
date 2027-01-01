@@ -12,7 +12,7 @@ export const WORD_TONE_WRONG_BELOW = 0.4
 /** Below this the recording did not contain the sentence. */
 export const SENTENCE_UNCLEAR_BELOW = 0.5
 
-export interface CharVerdict { char: string; pinyin: string; ok: boolean; expected: number; heard: number; /** Tone of the written pinyin, differs from expected after tone sandhi */ written?: number }
+export interface CharVerdict { char: string; pinyin: string; ok: boolean; expected: number; heard: number; /** Tone of the written pinyin, differs from expected after tone sandhi */ written?: number; /** When it was said in the recording, in seconds. */ start: number; end: number }
 /** `score`: how sure the checker is it heard the sentence, 0-100; none when it could not tell. */
 export type ToneVerdict = { status: 'unclear' | 'good' | 'mistakes'; chars?: CharVerdict[]; score?: number }
 
@@ -32,6 +32,8 @@ export function judgeTones(result: ScoreResult, sentence: LessonSentence, mode: 
           expected: s.tone_expected,
           heard: s.tone_heard,
           written: getSyllableTone(pinyin[i] ?? ''),
+          start: s.start,
+          end: s.end,
         }))
       : undefined
   return { status: syllables.some(wrong) ? 'mistakes' : 'good', chars, score: Math.round(result.prob * 100) }
@@ -43,12 +45,12 @@ export function judgeTones(result: ScoreResult, sentence: LessonSentence, mode: 
  */
 export const KOREAN_WORD_UNCLEAR_BELOW = 7
 
-export interface WordVerdict { word: string; ok: boolean }
+export interface WordVerdict { word: string; ok: boolean; start: number; end: number }
 /** Korean has no tones: the verdict is by word. */
 export type KoreanVerdict = { status: 'unclear' | 'good' | 'mistakes'; words?: WordVerdict[]; score?: number }
 
 export function judgeKorean(result: ScoreResult): KoreanVerdict {
   if (result.prob < SENTENCE_UNCLEAR_BELOW || result.words.some((w) => w.omitted)) return { status: 'unclear' }
-  const words = result.words.map((w) => ({ word: w.text, ok: (w.score ?? 10) >= KOREAN_WORD_UNCLEAR_BELOW }))
+  const words = result.words.map((w) => ({ word: w.text, ok: (w.score ?? 10) >= KOREAN_WORD_UNCLEAR_BELOW, start: w.start, end: w.end }))
   return { status: words.every((w) => w.ok) ? 'good' : 'mistakes', words, score: Math.round(result.prob * 100) }
 }

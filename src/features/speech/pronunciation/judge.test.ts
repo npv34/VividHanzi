@@ -21,7 +21,7 @@ describe('judgeTones', () => {
     const v = judgeTones(result(0.1, 0.03), sentence)
     expect(v.status).toBe('mistakes')
     expect(v.chars![0]!.ok).toBe(true)
-    expect(v.chars![1]).toEqual({ char: '四', pinyin: 'sì', ok: false, expected: 4, heard: 1, written: 4 })
+    expect(v.chars![1]).toEqual({ char: '四', pinyin: 'sì', ok: false, expected: 4, heard: 1, written: 4, start: 0, end: 0 })
   })
   it('counts 0.07 as right', () => {
     expect(judgeTones(result(0.07, 0.07), sentence).status).toBe('good')
@@ -73,10 +73,10 @@ describe('judgeKorean', () => {
     expect(judgeKorean({ prob: 0.8, words: [word('저는', 0, true), word('학생이에요', 9)] })).toEqual({ status: 'unclear' })
   })
   it('is good with every word clear, and marks a word below 7 out of 10', () => {
-    expect(judgeKorean({ prob: 0.99, words: [word('안녕하세요', 10)] })).toEqual({ status: 'good', words: [{ word: '안녕하세요', ok: true }], score: 99 })
+    expect(judgeKorean({ prob: 0.99, words: [word('안녕하세요', 10)] })).toEqual({ status: 'good', words: [{ word: '안녕하세요', ok: true, start: 0, end: 0 }], score: 99 })
     expect(judgeKorean({ prob: 0.76, words: [word('주말에', 6), word('봐요', 10)] })).toEqual({
       status: 'mistakes',
-      words: [{ word: '주말에', ok: false }, { word: '봐요', ok: true }],
+      words: [{ word: '주말에', ok: false, start: 0, end: 0 }, { word: '봐요', ok: true, start: 0, end: 0 }],
       score: 76,
     })
   })

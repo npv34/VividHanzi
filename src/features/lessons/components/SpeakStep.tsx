@@ -10,8 +10,9 @@ import { useSettings } from '../../settings/settingsContext.ts'
 import { MicIcon } from '../../speech/icons.tsx'
 import { canSpeak as canSpeakNow, speak, stopSpeaking } from '../../speech/speech.ts'
 import { useCanSpeak } from '../../speech/useCanSpeak.ts'
-import { CorrectSound, Missed, PlayMine, ScorerStatus, SpeakStatus } from './PronunciationParts.tsx'
-import { SaidSentence } from './SaidSentence.tsx'
+import { CorrectSound, FixButton, LookAt, PlayMine, ScorerStatus, SpeakStatus } from './PronunciationParts.tsx'
+import { SaidSentence, type SaidMark } from './SaidSentence.tsx'
+import type { SaidUnit } from './saidUnits.ts'
 import { SpeakButtons } from './SpeakButtons.tsx'
 import { PinyinToggle } from './ToneChips.tsx'
 import { useOwnVoice } from './useOwnVoice.ts'
@@ -31,6 +32,9 @@ export function SpeakStep({ sentence, onContinue, onCannotSpeak }: { sentence: L
   const { rec, ownVoice, pause } = useOwnVoice()
   const said = usePronunciation(sentence, rec, false)
   const { state, verdict, good, mainRef } = said
+  // Right at once, or put right since
+  const right = good || said.allFixed
+  const toFix = said.firstWrong !== undefined
   const [pinyinHidden, setPinyinHidden] = useState(false)
   const text = sentence.words.map((word) => word.text).join('')
 
@@ -41,21 +45,22 @@ export function SpeakStep({ sentence, onContinue, onCannotSpeak }: { sentence: L
     if (autoSpeak && canSpeakNow(textLanguage(text))) speak(text)
   }, [autoSpeak, text])
 
-  const pick = (part: string) => {
+  const pick = (unit: SaidUnit, mark: SaidMark | undefined) => {
+    if (mark === 'wrong') return said.look(unit.indexes.find((i) => said.marks?.[i] === 'wrong'))
     pause()
-    speak(part)
+    if (speaks) speak(unit.text)
   }
   const again = (
-    <Button ref={good ? undefined : mainRef} variant={good ? 'secondary' : 'primary'} className="w-full" onClick={said.record}>
+    <Button ref={right || toFix ? undefined : mainRef} variant={right || toFix ? 'secondary' : 'primary'} className="w-full" onClick={said.record}>
       <MicIcon />
-      {t(good ? 'lesson.speak.again' : 'lesson.speak.againSentence')}
+      {t(right ? 'lesson.speak.again' : 'lesson.speak.againSentence')}
     </Button>
   )
   return (
     <Card className="flex flex-col gap-4">
       <h2 className="text-center text-lg text-ink-muted">{t('lesson.speak.title')}</h2>
       {/* Nothing is heard while the microphone is open: a tap would read into the recording */}
-      <SaidSentence sentence={sentence} marks={said.marks} lit={said.lit} hidePinyin={pinyinHidden} onPick={speaks && (state === 'ready' || state === 'result') && !said.starting ? pick : undefined} />
+      <SaidSentence sentence={sentence} marks={said.marks} lit={said.lit} hidePinyin={pinyinHidden} onPick={(speaks || toFix) && (state === 'ready' || state === 'result') && !said.starting ? pick : undefined} />
       <p className="text-center">{pickLocalized(sentence.translation, meaningLanguage)}</p>
       {state !== 'recording' && state !== 'analysing' && (
         <div className="flex flex-wrap justify-center gap-2">
@@ -65,20 +70,21 @@ export function SpeakStep({ sentence, onContinue, onCannotSpeak }: { sentence: L
           </SpeakButtons>
         </div>
       )}
-      {verdict && <Missed verdict={verdict} />}
+      <LookAt said={said} sentence={sentence} recording={rec.blob} />
       {said.checkable && <ScorerStatus lang={said.lang} />}
       <p className="text-center text-sm text-ink-muted">{t('lesson.speak.private')}</p>
 
-      <ActionBar tone={verdict ? (good ? 'correct' : 'wrong') : 'neutral'}>
+      <ActionBar tone={verdict ? (right ? 'correct' : 'wrong') : 'neutral'}>
         <div className="flex flex-col items-center gap-2 text-center">
           {good && <CorrectSound />}
           {verdict ? (
             <>
-              <p className={`anim-up w-full text-left text-lg font-semibold ${good ? 'text-success' : 'text-danger'}`}>
-                <span aria-hidden="true">{good ? '✓ ' : '✕ '}</span>
-                {verdictTitle(verdict, false)}
+              <p className={`anim-up w-full text-left text-lg font-semibold ${right ? 'text-success' : 'text-danger'}`}>
+                <span aria-hidden="true">{right ? '✓ ' : '✕ '}</span>
+                {verdictTitle(said, false)}
               </p>
-              {good && (
+              <FixButton ref={mainRef} said={said} />
+              {right && (
                 <Button ref={mainRef} className="w-full" onClick={onContinue}>
                   {t('practice.continue')}
                 </Button>
@@ -99,7 +105,7 @@ export function SpeakStep({ sentence, onContinue, onCannotSpeak }: { sentence: L
               {t('lesson.speak.micBlocked')}
             </p>
           )}
-          {!good && (
+          {!right && (
             <div className="flex flex-wrap justify-center gap-x-2">
               <button type="button" className={TEXT_BUTTON} onClick={onContinue}>
                 {t('practice.continue')}
