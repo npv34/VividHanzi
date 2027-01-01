@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 import { playSound } from '../../sounds/sounds.ts'
+import { RunContext } from '../runContext.ts'
 import { LessonFeedback } from './LessonFeedback.tsx'
 
 vi.mock('../../sounds/sounds.ts', () => ({ playSound: vi.fn() }))
@@ -35,5 +36,38 @@ describe('LessonFeedback sound', () => {
     expect(playSound).toHaveBeenLastCalledWith('correct')
     renderWithProviders(<LessonFeedback correct={false} answer="你好" onContinue={vi.fn()} />)
     expect(playSound).toHaveBeenLastCalledWith('wrong')
+  })
+})
+
+describe('LessonFeedback praise', () => {
+  const show = (run: number, correct = true) =>
+    renderWithProviders(
+      <RunContext value={run}>
+        <LessonFeedback correct={correct} answer="你好" onContinue={vi.fn()} />
+      </RunContext>,
+    )
+
+  it.each([
+    [4, '5 in a row!'],
+    [9, '10 in a row!'],
+  ])('after %i right answers, one more is praised', (run, text) => {
+    show(run)
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveAccessibleDescription(expect.stringContaining(text))
+  })
+
+  it.each([0, 3, 5])('no praise between the marks (%i before)', (run) => {
+    show(run)
+    expect(screen.queryByText(/in a row!/)).not.toBeInTheDocument()
+  })
+
+  it('a wrong answer is never praised', () => {
+    show(4, false)
+    expect(screen.queryByText(/in a row!/)).not.toBeInTheDocument()
+  })
+
+  it('no praise outside lessons and reviews', () => {
+    renderWithProviders(<LessonFeedback correct answer="你好" onContinue={vi.fn()} />)
+    expect(screen.queryByText(/in a row!/)).not.toBeInTheDocument()
   })
 })

@@ -104,6 +104,7 @@ export function ReviewSession({ steps, onRestart, onExit, recap = false }: Revie
       onContinue={() => once(() => setState(skipStep(state)))}
       onExit={onExit}
       onUndo={undo}
+      run={state.run}
       notice={
         <>
           <SpeechStuckNote />

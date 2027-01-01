@@ -294,6 +294,7 @@ export const vi: Record<MessageKey, string> = {
   'quiz.retry': 'Làm lại',
   'quiz.score': 'Đúng {correct}/{total} câu.',
   'quiz.introCount': '{count} câu, mỗi câu trả lời một lần.',
+  'lesson.run': '{count} câu đúng liền!',
   'lesson.summary.title': 'Hoàn thành bài học',
   'lesson.summary.failedTitle': 'Chưa đạt, cố lên nào',
   'lesson.summary.accuracyLabel': 'Chính xác',

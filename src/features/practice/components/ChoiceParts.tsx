@@ -24,8 +24,8 @@ import { LookUpButtons } from './LookUpButtons.tsx'
 const OPTION_STATE_CLASSES: Record<OptionState, string> = {
   idle: 'border-line bg-surface hover:border-accent hover:bg-accent-soft',
   selected: 'border-accent bg-accent-soft [--edge:var(--color-accent)]',
-  correct: 'border-success bg-success-soft',
-  wrong: 'border-danger bg-danger-soft',
+  correct: 'anim-hop border-success bg-success-soft',
+  wrong: 'anim-shake border-danger bg-danger-soft',
   other: 'border-line bg-surface text-ink-muted',
 }
 

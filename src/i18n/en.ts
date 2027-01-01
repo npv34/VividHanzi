@@ -295,6 +295,7 @@ export const en = {
   'quiz.retry': 'Try again',
   'quiz.score': '{correct} of {total} right.',
   'quiz.introCount': '{count} questions, one try each.',
+  'lesson.run': '{count} in a row!',
   'lesson.summary.title': 'Lesson complete',
   'lesson.summary.failedTitle': 'Not quite there yet',
   'lesson.summary.accuracyLabel': 'Accuracy',

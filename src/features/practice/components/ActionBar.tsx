@@ -11,6 +11,7 @@ const tones = {
 /** Renders its children in the session frame's bottom bar; in place outside a frame. */
 export function ActionBar({ children, tone = 'neutral' }: { children: ReactNode; tone?: keyof typeof tones }) {
   const slot = use(ActionBarSlotContext)
-  const content = <div className={`border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] ${tones[tone]}`}>{children}</div>
+  // overflow-hidden: a verdict sliding in from below must not flash a scrollbar
+  const content = <div className={`overflow-hidden border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] ${tones[tone]}`}>{children}</div>
   return slot ? createPortal(content, slot) : content
 }

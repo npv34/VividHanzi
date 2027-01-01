@@ -122,3 +122,23 @@ describe('lesson session', () => {
     expect(s.firstTry).toEqual({ correct: 1, graded: 3 })
   })
 })
+
+describe('the run of right answers', () => {
+  it('grows with each right answer, also a redone one, and a wrong one ends it', () => {
+    let s = answerStep(startLessonSession([order, order, order]), true)
+    expect(s.run).toBe(1)
+    s = answerStep(s, false)
+    expect(s.run).toBe(0)
+    s = answerStep(s, true)
+    s = answerStep(s, true) // the redone question
+    expect(s.run).toBe(2)
+  })
+
+  it('a step without a grade and a flashcard leave it as it is', () => {
+    let s = answerStep(startLessonSession([order, intro, drill('a'), drill('b')]), true)
+    s = continueStep(s)
+    s = answerStep(s, true)
+    s = answerStep(s, false)
+    expect(s.run).toBe(1)
+  })
+})

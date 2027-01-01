@@ -298,6 +298,7 @@ function LessonSessionBody({
       onAnswer={answer}
       onContinue={next}
       onExit={onExit}
+      run={state.run}
       notice={setup.speaks ? <SpeechStuckNote /> : <NoVoiceNote />}
       recordResult={course !== undefined ? (result) => recordResult({ ...result, ...(retry && { retry: true as const }) }) : undefined}
     />
