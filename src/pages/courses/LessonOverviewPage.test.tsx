@@ -186,6 +186,9 @@ describe('Lesson page', () => {
       if (b.textContent.endsWith('Đúng')) await user.click(screen.getByRole('button', { name: 'Check' }))
     }
     await user.click(await screen.findByRole('button', { name: 'Next part' }))
+    // Its questions counted for the day: the check-in comes first
+    expect(await screen.findByRole('heading', { name: 'Checked in!' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Lesson 2 · Bài hai' })).toBeInTheDocument()
   })
 })

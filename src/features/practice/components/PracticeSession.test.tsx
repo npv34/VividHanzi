@@ -68,6 +68,9 @@ describe('PracticeSession', () => {
     expect(screen.getByRole('heading', { name: 'Session complete' })).toBeInTheDocument()
     expect(playSound).toHaveBeenLastCalledWith('finish')
     expect(screen.getByText('Right the first time: 1 of 2.')).toBeInTheDocument()
+    // Practice has no pass mark: finishing is celebrated, also with a missed card
+    expect(screen.getByTestId('confetti')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: /^Daily goal/ })).toBeInTheDocument()
     expect(screen.getByText('To review')).toBeInTheDocument()
     expect(screen.getByText('谢谢')).toBeInTheDocument()
     expect(screen.queryByText('你')).not.toBeInTheDocument()

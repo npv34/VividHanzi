@@ -245,4 +245,37 @@ describe('a part passes once every missed question is redone right', () => {
     expect(await screen.findByRole('heading', { name: 'Not quite there yet' })).toBeInTheDocument()
     expect(done(storage, 'l1~t')).toBeUndefined()
   })
+
+  it('each question counts for the day once: its first answer, right or wrong', async () => {
+    const user = userEvent.setup()
+    const { storage } = play(text)
+    await next(user)
+    await answer(user, 'Sai')
+    await answer(user, 'Đúng')
+    await answer(user, 'Đúng') // the missed one again
+    await screen.findByRole('heading', { name: 'Lesson complete' })
+    expect(today(storage)).toEqual([{ answers: 2, correct: 1 }])
+  })
+
+  it('resumed, it does not count the earlier questions again', async () => {
+    const user = userEvent.setup()
+    const { storage, view } = play(text)
+    await next(user)
+    await answer(user, 'Đúng')
+    view.unmount()
+    play(text, storage)
+    await answer(user, 'Đúng')
+    await screen.findByRole('heading', { name: 'Lesson complete' })
+    expect(today(storage)).toEqual([{ answers: 2, correct: 2 }])
+  })
+
+  it('a preview counts no question, and its summary still shows the goal', async () => {
+    const user = userEvent.setup()
+    const { storage } = play(text, undefined, false)
+    await next(user)
+    await answer(user, 'Đúng')
+    await answer(user, 'Đúng')
+    expect(await screen.findByRole('progressbar', { name: 'Daily goal: 0 of 20 answers' })).toBeInTheDocument()
+    expect(today(storage)).toEqual([])
+  })
 })

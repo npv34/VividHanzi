@@ -743,6 +743,7 @@ export const vi: Record<MessageKey, string> = {
   'streak.open': 'Xem chuỗi ngày học',
   'goal.title': 'Mục tiêu hôm nay',
   'goal.progress': '{answers}/{goal} câu trả lời',
+  'goal.answersToday': 'câu hôm nay',
   'goal.met': 'Đã đạt mục tiêu hôm nay. Làm tốt lắm!',
   'goal.remaining': 'Còn {count} nữa là đạt',
   'goal.streakOne': '1 ngày liên tiếp',

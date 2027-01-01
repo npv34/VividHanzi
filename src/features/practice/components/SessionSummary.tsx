@@ -1,5 +1,6 @@
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
+import { Confetti } from '../../../components/ui/Confetti.tsx'
 import { t } from '../../../i18n/index.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useNextPart } from '../../courses/useNextPart.ts'
@@ -10,6 +11,7 @@ import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../../dictionary/components/ToneHanzi.tsx'
 import { useMeaning } from '../../meanings/meaningContext.ts'
 import { setMeaningOf } from '../../meanings/resolveMeaning.ts'
+import { GoalRing } from '../../progress/components/GoalRing.tsx'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
 import { useFeedbackSound } from '../../sounds/useFeedbackSound.ts'
 import { ActionBar } from './ActionBar.tsx'
@@ -31,6 +33,7 @@ export function SessionSummary({ summary, missedItems, recap, onRestart, onLeave
   useFeedbackSound('finish')
   return (
     <Card className="mx-auto flex max-w-xl flex-col gap-4 sm:gap-6">
+      <Confetti />
       <div className="text-center">
         <h2 className="text-2xl font-semibold tracking-tight">{t('practice.summary.title')}</h2>
         <p className="mt-2 text-lg text-ink-muted">
@@ -38,6 +41,7 @@ export function SessionSummary({ summary, missedItems, recap, onRestart, onLeave
         </p>
         {recap && <p className="mt-1">{t('daily.recap', { recap })}</p>}
       </div>
+      <GoalRing now={new Date()} />
 
       {missedItems.length > 0 ? (
         <section>

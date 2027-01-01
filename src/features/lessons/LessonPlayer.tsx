@@ -275,7 +275,8 @@ function LessonSessionBody({
   const answer = (correct: boolean, record?: () => void) =>
     once(() => {
       record?.()
-      if (persist && step.kind === 'lecture-ask' && !retry) recordStudy(correct, language)
+      // Questions about no item count for the day, the first answer only; word and writing ones count through recordResult
+      if (persist && (step.kind === 'lecture-ask' || step.kind === 'lesson') && !retry) recordStudy(correct, language)
       const key = course !== undefined && !retry && keyOfStep(step, course, lesson.id)
       if (key) recordQuestion(key, correct)
       advance(answerStep(state, correct))

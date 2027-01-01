@@ -96,7 +96,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
               >
                 <span className="flex items-baseline justify-between gap-2">
                   <span>{pickLocalized(chapter.title, language)}</span>
-                  <span className="shrink-0 text-sm font-normal opacity-90">{t('courses.lessonsDone', { done: chapterDone, total: groups.length })}</span>
+                  <span className="shrink-0 text-sm font-normal">{t('courses.lessonsDone', { done: chapterDone, total: groups.length })}</span>
                 </span>
               </h2>
               <Fold folded={folded} label={finished ? t('courses.showChapter') : tCount(groups.length, 'courses.showLaterChapterOne', 'courses.showLaterChapter')}>

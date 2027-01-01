@@ -66,4 +66,14 @@ describe('LessonSummary', () => {
     renderWithProviders(<LessonSummary score={1} newWords={0} missed={[]} onRetry={vi.fn()} onExit={vi.fn()} />)
     expect(playSound).toHaveBeenCalledExactlyOnceWith('finish')
   })
+
+  it('a passed part is celebrated; one not passed is not, and both show the daily goal', () => {
+    const { unmount } = renderWithProviders(<LessonSummary score={1} newWords={0} missed={[]} onRetry={vi.fn()} onExit={vi.fn()} />)
+    expect(screen.getByTestId('confetti')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByRole('progressbar', { name: /^Daily goal/ })).toBeInTheDocument()
+    unmount()
+    renderWithProviders(<LessonSummary score={0.5} newWords={0} missed={[]} onRetry={vi.fn()} onExit={vi.fn()} />)
+    expect(screen.queryByTestId('confetti')).not.toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: /^Daily goal/ })).toBeInTheDocument()
+  })
 })

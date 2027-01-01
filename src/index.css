@@ -141,7 +141,6 @@ html[data-theme='dark'] {
     box-shadow: 0 var(--btn-lip) 0 var(--edge, var(--color-line));
   }
   .raised:active:not(:disabled) {
-    translate: 0 var(--btn-lip);
     box-shadow: none;
   }
   .raised:disabled {
@@ -223,6 +222,9 @@ html[data-theme='dark'] {
  * where they start from, so without them everything shows in its final state.
  */
 @media (prefers-reduced-motion: no-preference) {
+  .raised:active:not(:disabled) {
+    translate: 0 var(--btn-lip);
+  }
   .anim-up {
     animation: anim-up 250ms cubic-bezier(0.2, 1.1, 0.4, 1);
   }
@@ -237,6 +239,12 @@ html[data-theme='dark'] {
   }
   .anim-bob {
     animation: anim-bob 1.8s ease-in-out infinite;
+  }
+  .anim-ring {
+    animation: anim-ring 1s ease-out;
+  }
+  .anim-fall {
+    animation: anim-fall 1.6s ease-in forwards;
   }
 }
 @keyframes anim-up {
@@ -267,5 +275,19 @@ html[data-theme='dark'] {
 @keyframes anim-bob {
   50% {
     transform: translateY(-5px);
+  }
+}
+@keyframes anim-ring {
+  from {
+    stroke-dasharray: 0 200;
+  }
+}
+@keyframes anim-fall {
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(105vh) rotate(600deg);
+    opacity: 0;
   }
 }
