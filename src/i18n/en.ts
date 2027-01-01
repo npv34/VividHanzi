@@ -745,6 +745,7 @@ export const en = {
   'streak.open': 'See study streak',
   'goal.title': 'Daily goal',
   'goal.progress': '{answers} of {goal} answers',
+  'goal.answersToday': 'answers today',
   'goal.met': 'Goal reached for today. Nice work!',
   'goal.remaining': '{count} more to reach it',
   'goal.streakOne': '1 day in a row',
