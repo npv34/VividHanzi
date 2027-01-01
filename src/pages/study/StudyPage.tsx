@@ -53,6 +53,13 @@ export function StudyPage() {
           }
         />
 
+        {/* Before any lesson: nothing can be read without it */}
+        {features.has('hangul') && (
+          <LinkRows>
+            <LinkRow to="/study/hangul" title={t('hangul.title')} value="ㄱ ㄴ ㅏ" />
+          </LinkRows>
+        )}
+
         {hasLearned && (
           <Section title={t('study.practiseOne')}>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

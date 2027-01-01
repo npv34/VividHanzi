@@ -158,3 +158,6 @@ export function buildHangulSteps(group: HangulGroup, { canSpeak, random }: { can
     ...[...shuffle(letters, random), ...syllables].map((question): HangulStep => ({ kind: 'question', question })),
   ]
 }
+
+/** Where the finished groups are kept in the course progress, which already follows the learner to other devices. No course can have this name: "~" is not allowed in theirs. */
+export const HANGUL_PROGRESS = '~hangul'

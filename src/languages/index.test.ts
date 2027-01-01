@@ -30,7 +30,7 @@ describe('language packs', () => {
 
   it('gives Korean no Chinese-only feature and its own exercise types', () => {
     expect(getLanguagePack('ko').name).toEqual({ vi: 'Tiếng Hàn', en: 'Korean' })
-    expect([...getLanguagePack('ko').features]).toEqual(['writing'])
+    expect([...getLanguagePack('ko').features]).toEqual(['writing', 'hangul'])
     expect(getLanguagePack('ko').exerciseTypes).toEqual(['flashcard', 'meaning-choice', 'hanzi-choice', 'match-meaning', 'writing'])
   })
   it('accepts Hangul, Latin and digits in Korean, refuses Chinese characters', () => {
