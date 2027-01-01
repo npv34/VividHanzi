@@ -20,7 +20,11 @@ describe('getChallenge', () => {
   it('keeps today open while the streak lives from yesterday', () => expect(shape(run(3, 1))).toEqual([3, '12+ 13+ 14+ 15* 16']))
   it('starts over the day after a full round', () => expect(shape(run(5, 1))).toEqual([0, '15* 16 17 18 19']))
   it('shows a full round on its fifth day', () => expect(shape(run(5))).toEqual([5, '11+ 12+ 13+ 14+ 15+*']))
-  it('starts over after a missed day', () => expect(shape(run(3, 2))).toEqual([0, '15* 16 17 18 19']))
+  it('goes on over a rest day, which is no day of the round', () => {
+    expect(shape(run(3, 2))).toEqual([3, '11+ 12+ 13+ 15* 16'])
+    expect(shape({ ...run(3, 2), ...run(1) })).toEqual([4, '11+ 12+ 13+ 15+* 16'])
+  })
+  it('starts over after two missed days', () => expect(shape(run(3, 3))).toEqual([0, '15* 16 17 18 19']))
 })
 
 describe('getMonthWeeks', () => {

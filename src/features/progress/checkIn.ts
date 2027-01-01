@@ -1,6 +1,6 @@
 import { addDays, startOfDay, toDateKey, fromDateKey, type DateKey } from '../../lib/dates.ts'
 import { readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
-import { getCurrentStreak } from './streak.ts'
+import { getCurrentStreak, getRestDays } from './streak.ts'
 import type { DailyActivity } from './types.ts'
 
 /**
@@ -27,10 +27,13 @@ export function getChallenge(activity: Activity, today: Date): { count: number; 
   const streak = getCurrentStreak(activity, today)
   // Not studied yet today: a round that was full yesterday leaves room for a new one
   const count = studiedToday ? ((streak - 1) % CHALLENGE_DAYS) + 1 : streak % CHALLENGE_DAYS
-  const first = addDays(startOfDay(today), studiedToday ? 1 - count : -count)
   const todayKey = toDateKey(today)
+  // Back from today over the days studied: a rest day in between is no day of the round
+  const done: Date[] = []
+  for (let day = startOfDay(today); done.length < count; day = addDays(day, -1)) if (hasStudied(activity, day)) done.unshift(day)
+  const open = studiedToday ? addDays(startOfDay(today), 1) : startOfDay(today)
   const days = Array.from({ length: CHALLENGE_DAYS }, (_, index) => {
-    const date = addDays(first, index)
+    const date = done[index] ?? addDays(open, index - count)
     return { date, done: index < count, today: toDateKey(date) === todayKey }
   })
   return { count, days }
@@ -39,6 +42,8 @@ export function getChallenge(activity: Activity, today: Date): { count: number; 
 export interface MonthDay {
   date: Date
   studied: boolean
+  /** Missed, and the streak went on. */
+  rest: boolean
   today: boolean
 }
 
@@ -48,12 +53,13 @@ export function getMonthWeeks(activity: Activity, month: Date, today: Date): (Mo
   const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
   const before = (first.getDay() + 6) % 7
   const todayKey = toDateKey(today)
+  const rests = getRestDays(activity, today)
   return Array.from({ length: Math.ceil((before + length) / 7) }, (_, week) =>
     Array.from({ length: 7 }, (_, weekday) => {
       const index = week * 7 + weekday - before
       if (index < 0 || index >= length) return null
       const date = addDays(first, index)
-      return { date, studied: hasStudied(activity, date), today: toDateKey(date) === todayKey }
+      return { date, studied: hasStudied(activity, date), rest: rests.has(toDateKey(date)), today: toDateKey(date) === todayKey }
     }),
   )
 }

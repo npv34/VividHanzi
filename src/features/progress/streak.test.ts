@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DailyActivity } from './types.ts'
-import { getCurrentStreak, getLongestStreak } from './streak.ts'
+import { getCurrentStreak, getLongestStreak, getRestDays } from './streak.ts'
 
 /** Activity with one answer on each of the given days. */
 function activityOn(...days: string[]): Record<string, DailyActivity> {
@@ -18,9 +18,21 @@ describe('getCurrentStreak', () => {
     expect(getCurrentStreak(activityOn('2026-09-26', '2026-09-27'), today)).toBe(2)
   })
 
-  it('breaks when a day is skipped', () => {
+  it('one missed day is a rest: it is not counted, and the streak goes on', () => {
+    expect(getCurrentStreak(activityOn('2026-09-25', '2026-09-26', '2026-09-28'), today)).toBe(3)
+    // Yesterday missed, today still open
+    expect(getCurrentStreak(activityOn('2026-09-25', '2026-09-26'), today)).toBe(2)
+  })
+
+  it('breaks after two missed days in a row', () => {
+    expect(getCurrentStreak(activityOn('2026-09-24', '2026-09-25', '2026-09-28'), today)).toBe(1)
+    expect(getCurrentStreak(activityOn('2026-09-24', '2026-09-25'), today)).toBe(0)
+  })
+
+  it('breaks at a second missed day within seven days; on the seventh there is a rest again', () => {
     expect(getCurrentStreak(activityOn('2026-09-24', '2026-09-26', '2026-09-28'), today)).toBe(1)
-    expect(getCurrentStreak(activityOn('2026-09-25', '2026-09-26'), today)).toBe(0)
+    // Missed on the 20th and the 27th
+    expect(getCurrentStreak(activityOn('2026-09-19', '2026-09-21', '2026-09-22', '2026-09-23', '2026-09-24', '2026-09-25', '2026-09-26', '2026-09-28'), today)).toBe(8)
   })
 
   it('crosses month boundaries', () => {
@@ -38,7 +50,28 @@ describe('getLongestStreak', () => {
     expect(getLongestStreak(activity)).toBe(3)
   })
 
+  it('goes over a rest day too', () => {
+    expect(getLongestStreak(activityOn('2026-08-01', '2026-08-02', '2026-08-04', '2026-08-05', '2026-09-28'))).toBe(4)
+  })
+
   it('is 0 with no activity', () => {
     expect(getLongestStreak({})).toBe(0)
+  })
+})
+
+describe('getRestDays', () => {
+  it('names the missed days that did not end a streak', () => {
+    expect([...getRestDays(activityOn('2026-09-25', '2026-09-26', '2026-09-28'), today)]).toEqual(['2026-09-27'])
+    expect([...getRestDays(activityOn('2026-09-25', '2026-09-26'), today)]).toEqual(['2026-09-27'])
+    expect([...getRestDays(activityOn('2026-09-24', '2026-09-27'), today)]).toEqual([])
+  })
+
+  it('today is not missed yet, and nothing before the first day is', () => {
+    expect([...getRestDays(activityOn('2026-09-27'), today)]).toEqual([])
+    expect([...getRestDays({}, today)]).toEqual([])
+  })
+
+  it('a day changed by the clock going forward or back is one day', () => {
+    expect(getCurrentStreak(activityOn('2026-03-27', '2026-03-28', '2026-03-30'), new Date(2026, 2, 30, 1))).toBe(3)
   })
 })
