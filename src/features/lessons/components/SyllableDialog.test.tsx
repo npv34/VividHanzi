@@ -89,7 +89,7 @@ describe('SyllableDialog', () => {
     fake.score.mockResolvedValueOnce(heard(['四', 4, 2]))
     await sayAgain(user, '四')
     expect(await screen.findByText('Not yet, try again')).toBeInTheDocument()
-    expect(screen.getByText('四 sì: sounded like tone 2')).toBeInTheDocument()
+    expect(await screen.findByText('四 sì: sounded like tone 2')).toBeInTheDocument()
     expect(fake.score.mock.calls[1]![1]).toMatchObject({ text: '四' })
   })
 
