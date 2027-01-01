@@ -9,7 +9,6 @@ type Key = Awaited<ReturnType<typeof crypto.subtle.importKey>>
 const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' } as const
 /** A phone switched off gets the reminder when it is back within this time, not the next morning. */
 const KEEP_SECONDS = 4 * 3600
-const AT_ONCE = 20
 const TIMEOUT_MS = 10_000
 
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
@@ -33,9 +32,9 @@ export async function vapidAuthorization(endpoint: string, { publicKey, privateK
   return `vapid t=${claims}.${base64url(new Uint8Array(signature))}, k=${publicKey}`
 }
 
-/** Wakes each device; `gone` are those that turned notifications off or removed the app. */
-export async function sendAll(endpoints: readonly string[], vapid: Vapid, fetchFn: typeof fetch = fetch): Promise<{ sent: number; failed: number; gone: string[] }> {
-  const result = { sent: 0, failed: 0, gone: [] as string[] }
+/** Wakes these devices, all at once; `gone` are those that turned notifications off or removed the app. */
+export async function sendAll(endpoints: readonly string[], vapid: Vapid, fetchFn: typeof fetch = fetch): Promise<{ sent: string[]; failed: string[]; gone: string[] }> {
+  const result = { sent: [] as string[], failed: [] as string[], gone: [] as string[] }
   const send = async (endpoint: string) => {
     try {
       const response = await fetchFn(endpoint, {
@@ -47,13 +46,12 @@ export async function sendAll(endpoints: readonly string[], vapid: Vapid, fetchF
         signal: AbortSignal.timeout(TIMEOUT_MS),
       })
       if (response.status === 404 || response.status === 410) result.gone.push(endpoint)
-      else if (response.ok) result.sent += 1
-      else result.failed += 1
+      else (response.ok ? result.sent : result.failed).push(endpoint)
     } catch {
-      result.failed += 1
+      result.failed.push(endpoint)
     }
   }
-  for (let at = 0; at < endpoints.length; at += AT_ONCE) await Promise.all(endpoints.slice(at, at + AT_ONCE).map(send))
+  await Promise.all(endpoints.map(send))
   return result
 }
 

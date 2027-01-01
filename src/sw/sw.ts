@@ -41,7 +41,9 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     savedReminder().then((saved) => {
       const { title, body } = reminderText(saved, new Date())
-      return self.registration.showNotification(title, { body, icon: new URL('icons/icon-192.png', scope).href, tag: 'study' })
+      // One at a time in the tray, but heard each day: without renotify it silently takes the place of one not opened
+      const options: NotificationOptions & { renotify: boolean } = { body, icon: new URL('icons/icon-192.png', scope).href, tag: 'study', renotify: true }
+      return self.registration.showNotification(title, options)
     }),
   )
 })

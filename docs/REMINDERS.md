@@ -34,12 +34,13 @@ Học viên bật trong Cài đặt → Nhắc học. Khi chưa làm các bướ
    npx supabase functions deploy study-reminders
    ```
 
-5. **Hẹn giờ**: Supabase → SQL Editor, chạy đoạn sau sau khi thay hai chỗ trong `<…>`:
+5. **Cất bí mật cho lịch**: Supabase → Integrations → Vault → thêm bí mật tên `study_reminder_secret`, giá trị là `REMINDER_SECRET`. Đừng dán bí mật vào SQL Editor, vì nơi đó lưu lại các câu lệnh.
+
+6. **Hẹn giờ**: Supabase → SQL Editor, chạy đoạn sau sau khi thay `<mã dự án>`:
 
    ```sql
    create extension if not exists pg_cron;
    create extension if not exists pg_net;
-   select vault.create_secret('<REMINDER_SECRET>', 'study_reminder_secret');
    select cron.schedule('study-reminders', '2 * * * *', $$
      select net.http_post(
        url := 'https://<mã dự án>.supabase.co/functions/v1/study-reminders',
@@ -49,19 +50,21 @@ Học viên bật trong Cài đặt → Nhắc học. Khi chưa làm các bướ
    $$);
    ```
 
-6. **Hiện mục Nhắc học trong app**: thêm `VITE_VAPID_PUBLIC_KEY=<VAPID_PUBLIC_KEY>` vào `.env.production`. Khoá này công khai được. Commit và merge để triển khai.
+7. **Hiện mục Nhắc học trong app**: thêm `VITE_VAPID_PUBLIC_KEY=<VAPID_PUBLIC_KEY>` vào `.env.production`. Khoá này công khai được. Commit và merge để triển khai.
 
 ## Kiểm tra
 
-- Bật nhắc học trên một máy, chọn giờ sắp tới, và chờ thông báo.
+- Bật nhắc học trên một máy **chưa học hôm nay**, chọn giờ sắp tới, và chờ thông báo.
 - Các lần gọi gần đây: `select status_code, content from net._http_response order by created desc limit 5;`. Mỗi dòng ghi số máy đã gửi, lỗi và bị xoá.
 
 ## Tắt hẳn
 
-Chạy `select cron.unschedule('study-reminders');`, rồi bỏ `VITE_VAPID_PUBLIC_KEY` khỏi `.env.production`.
+Chạy `select cron.unschedule('study-reminders');` và `truncate public.study_reminders;` (học viên không còn nút để tự xoá), rồi bỏ `VITE_VAPID_PUBLIC_KEY` khỏi `.env.production`.
 
 ## Giới hạn
 
 - iPhone và iPad: phải thêm app vào màn hình chính trước (iOS 16.4 trở lên).
 - Múi giờ lệch nửa tiếng được nhắc vào đầu giờ của nơi đó, trễ tối đa khoảng nửa giờ.
+- Mỗi máy nhắc riêng. Học trên máy khác thì máy này chưa biết cho tới khi mở app ở đây. Đổi múi giờ khi đi xa cũng vậy.
+- Nhiều nhất 20.000 máy. Gửi hỏng trong ngày thì không gửi lại; hỏng 5 ngày liền thì xoá.
 - Học lúc mất mạng thì máy chủ chưa biết; thông báo khi đó ghi "Hôm nay bạn đã học rồi, giỏi lắm!".
