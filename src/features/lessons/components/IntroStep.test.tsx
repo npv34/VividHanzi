@@ -9,14 +9,14 @@ const recorder = vi.hoisted(() => ({ startRecording: vi.fn(async () => ({ stop: 
 vi.mock('../../speech/recorder.ts', () => ({ ...recorder, canRecord: () => true }))
 const tones = vi.hoisted(() => ({ calls: [] as { word?: boolean; text: string; pinyin?: string; readyTip?: string }[] }))
 vi.mock('./PronunciationPractice.tsx', () => ({
-  PronunciationPractice: ({ word, sentence, readyTip, ownVoice, rec }: { word?: boolean; sentence: { words: { text: string; pinyin?: string }[] }; readyTip?: string; ownVoice?: React.ReactNode; rec: { record: () => void; stop: () => void; blob?: Blob } }) => {
+  PronunciationPractice: ({ word, sentence, readyTip, ownVoice, rec }: { word?: boolean; sentence: { words: { text: string; pinyin?: string }[] }; readyTip?: string; ownVoice?: object; rec: { record: () => void; stop: () => void; blob?: Blob } }) => {
     tones.calls.push({ word, text: sentence.words[0]!.text, pinyin: sentence.words[0]!.pinyin, readyTip })
     return (
       <div>
         <button type="button" onClick={() => void rec.record()}>Record</button>
         <button type="button" onClick={() => void rec.stop()}>Stop</button>
         {rec.blob && <p>recorded</p>}
-        {ownVoice}
+        {ownVoice && <p>my voice</p>}
       </div>
     )
   },
@@ -42,11 +42,11 @@ describe('IntroStep', () => {
     const item = { kind: 'character', entry: { id: '好', hanzi: '好', pinyin: ['hǎo', 'hào'], meanings: { en: ['good'] } } } as never
     renderWithProviders(<IntroStep item={item} onContinue={() => {}} />)
     expect(tones.calls.at(-1)).toEqual({ word: true, text: '好', pinyin: 'hǎo', readyTip: 'Dip low, then come up a little.' })
-    expect(screen.queryByRole('button', { name: 'Play my voice' })).not.toBeInTheDocument()
+    expect(screen.queryByText('my voice')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Record' }))
     await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(await screen.findByText('recorded')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Play my voice' })).toBeInTheDocument()
+    expect(screen.getByText('my voice')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
   })
 

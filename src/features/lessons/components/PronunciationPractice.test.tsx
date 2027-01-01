@@ -35,8 +35,8 @@ const scored = (si: ReturnType<typeof syl>, prob = 0.9): ScoreResult => ({
 })
 
 /** A stand-in for useVoiceRecording's result, re-rendered by each test. */
-const rec = (phase: RecordPhase, blob?: Blob) => ({ phase, micBlocked: false, blob, record: vi.fn(async () => undefined), stop: vi.fn(async () => {}), left: { current: false } })
-const own = <button type="button">mine</button>
+const rec = (phase: RecordPhase, blob?: Blob) => ({ phase, micBlocked: false, blob, level: 0.5, heardNothing: false, record: vi.fn(async () => undefined), stop: vi.fn(async () => {}), left: { current: false } })
+const own = { playing: false, play: vi.fn(), pause: vi.fn() }
 
 beforeEach(() => {
   fake.state = { status: 'ready', lang: 'zh' }
@@ -50,14 +50,14 @@ afterEach(() => setUiLocale('en'))
 describe('PronunciationPractice', () => {
   it('ready: tip and Tap to start; recording: Listening and a Stop button', async () => {
     const r = rec('idle')
-    const view = render(<PronunciationPractice sentence={sentence} rec={r} readyTip="Keep it level." ownVoice={own} />)
+    const view = render(<PronunciationPractice sentence={sentence} rec={r} readyTip="Keep it level." />)
     expect(screen.getByText('Tip: Keep it level.')).toBeInTheDocument()
-    expect(screen.getByText('Tap to start')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'mine' })).not.toBeInTheDocument()
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Record' }))
+    expect(screen.getByText('It stops when you finish')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'My voice' })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Tap to speak' }))
     expect(r.record).toHaveBeenCalledOnce()
     view.rerender(<PronunciationPractice sentence={sentence} rec={rec('recording')} />)
-    expect(screen.getByText('Listening… tap to stop')).toBeInTheDocument()
+    expect(screen.getByText('Listening, it stops when you finish')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
   })
 
@@ -69,16 +69,17 @@ describe('PronunciationPractice', () => {
     const view = render(<PronunciationPractice sentence={sentence} rec={recording} ownVoice={own} />)
     await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(recording.stop).toHaveBeenCalledOnce()
+    view.rerender(<PronunciationPractice sentence={sentence} rec={rec('stopping')} ownVoice={own} />)
     expect(screen.getByText('Checking your pronunciation…')).toBeInTheDocument()
     const done = rec('idle', new Blob(['a']))
     view.rerender(<PronunciationPractice sentence={sentence} rec={done} ownVoice={own} />)
     expect(screen.getByText('Checking your pronunciation…')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Record' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Tap to speak' })).toBeDisabled()
     await act(async () => resolve(scored(syl('四', 4, 4, 0.9))))
     // In the result frame, and announced by the live region
-    expect(screen.getAllByText('Correct · Right tones').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('The whole sentence is right!').length).toBeGreaterThan(0)
     expect(sound).toHaveBeenCalledWith('correct')
-    expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'My voice' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Say it again' }))
     expect(done.record).toHaveBeenCalledOnce()
   })
@@ -88,15 +89,15 @@ describe('PronunciationPractice', () => {
     fake.score.mockResolvedValue(scored(syl('四', 4, 1, 0.02)))
     const r = rec('idle', new Blob(['a']))
     render(<PronunciationPractice sentence={sentence} rec={r} ownVoice={own} />)
-    expect((await screen.findAllByText('Almost — try again!')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Almost: 1 of 2 characters')).length).toBeGreaterThan(0)
     expect(screen.getByText('四 sì: sounded like tone 1')).toBeInTheDocument()
     expect(screen.getByText('Target: Fall quickly and firmly.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(r.record).toHaveBeenCalledOnce()
     // A new try starts from ready, with my voice still there to compare
-    expect(screen.getByText('Tap to start')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
+    expect(screen.getByText('It stops when you finish')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'My voice' })).toBeInTheDocument()
   })
 
   it('without per-character results the target is the general one', async () => {
@@ -111,8 +112,8 @@ describe('PronunciationPractice', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
     const erhua: LessonSentence = { words: [{ text: '花儿', pinyin: 'huā r' }], translation: { vi: '', en: '' } }
     view.rerender(<PronunciationPractice sentence={erhua} rec={rec('idle', new Blob(['b']))} ownVoice={own} />)
-    expect(screen.getByText('Tap to start')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
+    expect(screen.getByText('It stops when you finish')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'My voice' })).toBeInTheDocument()
     expect(screen.queryByText('Checking your pronunciation…')).not.toBeInTheDocument()
   })
 
@@ -120,46 +121,49 @@ describe('PronunciationPractice', () => {
     fake.state = { status: 'idle' }
     render(<PronunciationPractice word sentence={sentence} rec={rec('idle', new Blob(['a']))} ownVoice={own} />)
     expect(screen.getByRole('button', { name: /Download/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Record' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'mine' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tap to speak' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'My voice' })).toBeInTheDocument()
   })
 
-  it('shows a ✓/✗ chip for each character, for a word too', async () => {
+  it('the word is the result: each character says how it was said, and the wrong one is underlined', async () => {
     fake.score.mockResolvedValue(scored(syl('四', 4, 1, 0.02)))
     render(<PronunciationPractice word sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
-    expect(await screen.findByRole('listitem', { name: '我 right' })).toBeInTheDocument()
-    expect(screen.getByRole('listitem', { name: '四 wrong tone' })).toBeInTheDocument()
+    const wrong = await screen.findByText('wrong tone')
+    expect(wrong.parentElement).toHaveTextContent('sì四wrong tone')
+    expect(wrong.parentElement).toHaveClass('border-danger')
+    expect(screen.getByText('right').parentElement).toHaveTextContent('wǒ我right')
   })
 
-  it('correct: one title line, the model and my voice side by side with the score, and a big mic to record again', async () => {
+  it('a right word: one title, the model and my voice, and no percent', async () => {
     fake.score.mockResolvedValue(scored(syl('四', 4, 4, 0.9), 0.956))
-    render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} ownVoice={own} />)
+    render(<PronunciationPractice word sentence={sentence} rec={rec('idle', new Blob(['a']))} ownVoice={own} />)
     expect((await screen.findAllByText('Correct · Right tones')).length).toBeGreaterThan(0)
-    expect(screen.getByText('Model')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Listen to the model' })).toBeInTheDocument()
-    expect(screen.getByText('You')).toBeInTheDocument()
-    expect(screen.getByText('96%')).toBeInTheDocument()
-    expect(screen.getByRole('listitem', { name: '四 right' })).toBeInTheDocument()
-    expect(screen.getByText('Tap to record again')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'My voice' })).toBeInTheDocument()
+    expect(screen.getAllByText('right')).toHaveLength(2)
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument()
   })
 
-  it('recording shows a ring that runs for the longest recording', () => {
-    const view = render(<PronunciationPractice sentence={sentence} rec={rec('recording')} />)
-    expect(view.container.querySelector('[data-record-ring]')).toHaveStyle({ animationDuration: '15000ms' })
+  it('says when nothing was heard, and the microphone is ready again', () => {
+    render(<PronunciationPractice sentence={sentence} rec={{ ...rec('idle'), heardNothing: true }} />)
+    expect(screen.getByText("We didn't hear you. Tap to try again.")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tap to speak' })).toBeEnabled()
   })
 
-  it('lets a tap through the ring to the Stop button under it', () => {
-    const view = render(<PronunciationPractice sentence={sentence} rec={rec('recording')} />)
-    // The ring is drawn over the button: taps that land on it must reach Stop (it did not on phones)
-    expect(view.container.querySelector('[data-record-ring]')!.closest('svg')).toHaveClass('pointer-events-none')
+  it('keeps focus on the microphone through its states, and takes none from elsewhere', async () => {
+    const view = render(<PronunciationPractice sentence={sentence} rec={rec('idle')} />)
+    expect(document.body).toHaveFocus()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Tap to speak' }))
+    view.rerender(<PronunciationPractice sentence={sentence} rec={rec('recording')} />)
+    expect(screen.getByRole('button', { name: 'Stop' })).toHaveFocus()
   })
 
   it('a new recording does not show the old verdict while it is checked', async () => {
     fake.score.mockResolvedValueOnce(scored(syl('四', 4, 1, 0.02))).mockReturnValueOnce(new Promise(() => {}))
     const view = render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
-    await screen.findByText('Almost — try again!')
+    await screen.findByText('Almost: 1 of 2 characters')
     view.rerender(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['b']))} />)
-    expect(screen.queryByText('Almost — try again!')).not.toBeInTheDocument()
+    expect(screen.queryByText('Almost: 1 of 2 characters')).not.toBeInTheDocument()
     expect(screen.getByText('Checking your pronunciation…')).toBeInTheDocument()
   })
 
@@ -203,13 +207,13 @@ describe('PronunciationPractice', () => {
     const live = () => container.querySelectorAll('[aria-live]')
     expect(live()).toHaveLength(1)
     const region = live()[0]!
-    expect(region).toHaveTextContent('Listening… tap to stop')
+    expect(region).toHaveTextContent('Listening, it stops when you finish')
     rerender(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
     expect(region).toHaveTextContent('Checking your pronunciation…')
     await act(async () => resolve(scored(syl('四', 4, 1, 0.02))))
     expect(live()).toHaveLength(1)
     expect(live()[0]).toBe(region)
-    expect(region).toHaveTextContent('Almost — try again!')
+    expect(region).toHaveTextContent('Almost: 1 of 2 characters')
     expect(region).toHaveTextContent('四 sì: sounded like tone 1')
   })
 
@@ -230,7 +234,7 @@ describe('PronunciationPractice', () => {
   it('hides my voice while the microphone is opening', () => {
     fake.score.mockReturnValue(new Promise(() => {}))
     render(<PronunciationPractice sentence={sentence} rec={rec('starting', new Blob(['a']))} ownVoice={own} />)
-    expect(screen.queryByRole('button', { name: 'mine' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'My voice' })).not.toBeInTheDocument()
   })
 
   it('a blocked microphone on Try again does not bring the old verdict back', async () => {
@@ -239,7 +243,7 @@ describe('PronunciationPractice', () => {
     const view = render(<PronunciationPractice sentence={sentence} rec={rec('idle', recorded)} />)
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Try again' }))
     view.rerender(<PronunciationPractice sentence={sentence} rec={{ ...rec('idle', recorded), micBlocked: true }} />)
-    expect(screen.queryByText('Almost — try again!')).not.toBeInTheDocument()
+    expect(screen.queryByText('Almost: 1 of 2 characters')).not.toBeInTheDocument()
     expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 
@@ -247,7 +251,7 @@ describe('PronunciationPractice', () => {
     fake.score.mockResolvedValue(scored(syl('四', 4, 1, 0.02)))
     render(<PronunciationPractice sentence={sentence} rec={rec('idle', new Blob(['a']))} />)
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Later' }))
-    expect(screen.getByRole('button', { name: 'Record' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Tap to speak' })).toHaveFocus()
   })
 
   describe('a Korean sentence', () => {
@@ -259,7 +263,7 @@ describe('PronunciationPractice', () => {
       const r = rec('idle')
       render(<PronunciationPractice sentence={korean} rec={r} />)
       expect(fake.load).not.toHaveBeenCalled()
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Record' }))
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Tap to speak' }))
       expect(fake.load).toHaveBeenCalledWith('ko')
     })
 
@@ -274,11 +278,10 @@ describe('PronunciationPractice', () => {
       fake.state = { status: 'ready', lang: 'ko' }
       fake.score.mockResolvedValue({ prob: 0.76, words: [word('주말에', 4), word('영화를', 10), word('봐요', 9)] })
       render(<PronunciationPractice sentence={korean} rec={rec('idle', new Blob(['a']))} ownVoice={own} />)
-      expect((await screen.findAllByText('Almost — try again!')).length).toBeGreaterThan(0)
+      expect((await screen.findAllByText('Almost: 2 of 3 words')).length).toBeGreaterThan(0)
       expect(fake.score.mock.calls[0]![1]).toMatchObject({ lang: 'ko', text: '주말에 영화를 봐요.' })
-      expect(screen.getByRole('listitem', { name: '주말에 not clear' })).toBeInTheDocument()
-      expect(screen.getByRole('listitem', { name: '영화를 right' })).toBeInTheDocument()
-      expect(screen.getByText('76%')).toBeInTheDocument()
+      expect(screen.getByText('주말에').closest('span[class*=border-b]')).toHaveClass('border-danger')
+      expect(screen.getByText('영화를').closest('span[class*=border-b]')).toHaveClass('text-success')
       expect(screen.getByText('"주말에" was not clear')).toBeInTheDocument()
       expect(screen.getByText('Target: Listen to the model, then say each syllable slowly and clearly.')).toBeInTheDocument()
     })

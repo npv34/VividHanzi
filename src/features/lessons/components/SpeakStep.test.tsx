@@ -33,7 +33,7 @@ class FakeAudio {
 }
 
 const sentence: LessonSentence = {
-  words: [{ text: '我', pinyin: 'wǒ' }, { text: '喜欢', pinyin: 'xǐhuan' }, { text: '喝茶', pinyin: 'hē chá' }, { text: '。' }],
+  words: [{ text: '我', pinyin: 'wǒ' }, { text: '喜欢', pinyin: 'xǐ huan' }, { text: '喝茶', pinyin: 'hē chá' }, { text: '。' }],
   translation: { vi: 'Tôi thích uống trà.', en: 'I like drinking tea.' },
 }
 
@@ -54,8 +54,8 @@ describe('SpeakStep', () => {
     const onContinue = vi.fn()
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={onContinue} />)
 
-    expect(screen.getByRole('heading', { name: 'Say this sentence' })).toBeInTheDocument()
-    expect(screen.getByText('我喜欢喝茶。')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Read this sentence aloud' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '我喜欢喝茶。' })).toHaveTextContent('wǒ我xǐ喜huan欢hē喝chá茶。')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Continue' }))
     expect(onContinue).toHaveBeenCalledOnce()
   })
@@ -75,15 +75,14 @@ describe('SpeakStep', () => {
     const user = userEvent.setup()
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
 
-    expect(screen.queryByRole('button', { name: 'Play my voice' })).not.toBeInTheDocument()
-    const recordButton = screen.getByRole('button', { name: 'Record' })
-    expect(recordButton.textContent).toBe('') // icon only; the name lives in aria-label
+    expect(screen.queryByRole('button', { name: 'My voice' })).not.toBeInTheDocument()
+    const recordButton = screen.getByRole('button', { name: 'Tap to speak' })
     await user.click(recordButton)
-    expect(await screen.findByText('Listening… tap to stop')).toBeInTheDocument()
+    expect(await screen.findByText('Listening, it stops when you finish')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Stop' }))
-    expect(await screen.findByRole('button', { name: 'Play my voice' })).toBeInTheDocument()
-    expect(screen.queryByText('Listening… tap to stop')).not.toBeInTheDocument()
-    expect(recorder.startRecording).toHaveBeenCalledWith(15_000)
+    expect(await screen.findByRole('button', { name: 'My voice' })).toBeInTheDocument()
+    expect(screen.queryByText('Listening, it stops when you finish')).not.toBeInTheDocument()
+    expect(recorder.startRecording).toHaveBeenCalledWith(15_000, expect.any(Function))
   })
 
   it('with the microphone blocked says so and still goes on', async () => {
@@ -92,7 +91,7 @@ describe('SpeakStep', () => {
     recorder.startRecording.mockRejectedValue(new Error('NotAllowedError'))
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={onContinue} />)
 
-    await user.click(screen.getByRole('button', { name: 'Record' }))
+    await user.click(screen.getByRole('button', { name: 'Tap to speak' }))
     expect(await screen.findByText('The microphone is blocked or missing. You can go on.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(onContinue).toHaveBeenCalledOnce()
@@ -104,16 +103,38 @@ describe('SpeakStep', () => {
     expect(screen.getByText('Your voice stays on this device.')).toBeInTheDocument()
   })
 
-  it('starts ready with the sentence tip and Tap to start; Continue works while ready and while recording', async () => {
+  it('Continue works while ready and while recording', async () => {
     const user = userEvent.setup()
     const onContinue = vi.fn()
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={onContinue} />)
-    expect(screen.getByText('Tip: Listen to the model first, then say the whole sentence.')).toBeInTheDocument()
-    expect(screen.getByText('Tap to start')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Record' }))
-    await screen.findByText('Listening… tap to stop')
+    expect(screen.getByText('It stops when you finish')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tap to speak' }))
+    await screen.findByText('Listening, it stops when you finish')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(onContinue).toHaveBeenCalledOnce()
+  })
+
+  it('a character can be heard on its own before reading, not while the microphone is open', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
+    voice.speak.mockReset()
+    await user.click(screen.getByRole('button', { name: /喜/ }))
+    expect(voice.speak).toHaveBeenCalledExactlyOnceWith('喜')
+    await user.click(screen.getByRole('button', { name: 'Tap to speak' }))
+    await screen.findByText('Listening, it stops when you finish')
+    expect(screen.queryByRole('button', { name: /喜/ })).not.toBeInTheDocument()
+  })
+
+  it('"I can\'t speak now" leaves the speaking; it is not offered where there is nothing to leave', async () => {
+    const onCannotSpeak = vi.fn()
+    const onContinue = vi.fn()
+    const { unmount } = renderWithProviders(<SpeakStep sentence={sentence} onContinue={onContinue} onCannotSpeak={onCannotSpeak} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: "I can't speak now" }))
+    expect(onCannotSpeak).toHaveBeenCalledOnce()
+    expect(onContinue).not.toHaveBeenCalled()
+    unmount()
+    renderWithProviders(<SpeakStep sentence={sentence} onContinue={onContinue} />)
+    expect(screen.queryByRole('button', { name: "I can't speak now" })).not.toBeInTheDocument()
   })
 
   it('records once on a double tap, while the microphone is starting', async () => {
@@ -122,7 +143,7 @@ describe('SpeakStep', () => {
     recorder.startRecording.mockReturnValue(new Promise((resolve) => (open = resolve)))
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
 
-    await user.dblClick(screen.getByRole('button', { name: 'Record' }))
+    await user.dblClick(screen.getByRole('button', { name: 'Tap to speak' }))
     expect(recorder.startRecording).toHaveBeenCalledOnce()
     open({ stop: async () => new Blob(['a']), ended: new Promise<Blob>(() => {}) })
   })
@@ -134,7 +155,7 @@ describe('SpeakStep', () => {
     const stop = vi.fn(async () => new Blob(['a']))
     const view = renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
 
-    await user.click(screen.getByRole('button', { name: 'Record' }))
+    await user.click(screen.getByRole('button', { name: 'Tap to speak' }))
     view.unmount()
     open({ stop, ended: new Promise<Blob>(() => {}) })
     await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce())
@@ -143,15 +164,15 @@ describe('SpeakStep', () => {
   it('has no "model, then me" button: the result shows the model and my voice apart', async () => {
     const user = userEvent.setup()
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
-    await user.click(screen.getByRole('button', { name: 'Record' }))
+    await user.click(screen.getByRole('button', { name: 'Tap to speak' }))
     await user.click(await screen.findByRole('button', { name: 'Stop' }))
     expect(screen.queryByRole('button', { name: 'Model, then me' })).not.toBeInTheDocument()
   })
 
-  it('names the tones under the pinyin, and hides them with it', async () => {
+  it('hides the pinyin over the characters on request', async () => {
     renderWithProviders(<SpeakStep sentence={sentence} onContinue={vi.fn()} />)
-    expect(screen.getAllByText(/^Tone \d$|^Neutral tone$/).length).toBeGreaterThan(0)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Hide pinyin' }))
-    expect(screen.queryAllByText(/^Tone \d$|^Neutral tone$/)).toHaveLength(0)
+    expect(screen.getByRole('group', { name: '我喜欢喝茶。' })).toHaveTextContent('我喜欢喝茶。')
+    expect(screen.queryByText('xǐ')).not.toBeInTheDocument()
   })
 })
