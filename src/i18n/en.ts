@@ -101,6 +101,7 @@ export const en = {
   'recall.titleKo': 'Say this in Korean',
   'recall.offer': 'To hear what you say, this device needs a one-time download of about 40 MB. Wi-Fi is best.',
   'recall.speak': 'Tap to speak',
+  'recall.noTones': 'Tones are not checked here.',
   'recall.hint': 'Hint',
   'recall.reveal': 'Show the sentence',
   'recall.working': 'Listening to your sentence…',

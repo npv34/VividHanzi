@@ -100,6 +100,7 @@ export const vi: Record<MessageKey, string> = {
   'recall.titleKo': 'Nói câu này bằng tiếng Hàn',
   'recall.offer': 'Để máy nghe được câu bạn nói, cần tải bộ nghe khoảng 40 MB một lần, nên dùng Wi-Fi.',
   'recall.speak': 'Bấm để nói',
+  'recall.noTones': 'Bài này không kiểm tra thanh điệu.',
   'recall.hint': 'Gợi ý',
   'recall.reveal': 'Xem câu mẫu',
   'recall.working': 'Đang nghe lại câu của bạn…',

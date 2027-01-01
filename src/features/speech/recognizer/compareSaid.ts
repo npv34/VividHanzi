@@ -25,19 +25,39 @@ function hanziNumber(digits: string): string {
   return value >= 10 && value < 20 ? said.slice(1) : said
 }
 
-/** The recognizer writes numbers in digits; the lessons write what is said. A year is said digit by digit. */
+/** The recognizer writes numbers in digits; the lessons mostly write what is said. A year is said digit by digit. */
 export const hanziNumbers = (text: string): string =>
-  text.replace(/(\d{4})(?=年)/g, (year) => [...year].map((digit) => DIGITS[Number(digit)]!).join('')).replace(/\d+/g, hanziNumber)
+  text
+    .replace(/(\d+)%/g, '百分之$1')
+    .replace(/(\d{4})(?=年)/g, (year) => [...year].map((digit) => DIGITS[Number(digit)]!).join(''))
+    .replace(/\d+/g, hanziNumber)
 
 const SINO = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구']
 const NATIVE = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉']
 const NATIVE_TENS = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔']
 
-/** Korean counts in two ways, and the digits do not tell which was said: both. */
-function koreanNumbers(text: string): string[] {
-  const sino = (n: number) => (n >= 20 ? SINO[Math.floor(n / 10)]! : '') + (n >= 10 ? '십' : '') + SINO[n % 10]!
-  const native = (n: number) => (n === 20 ? '스무' : NATIVE_TENS[Math.floor(n / 10)]! + NATIVE[n % 10]!)
-  return [sino, native].map((say) => text.replace(/\d+/g, (digits) => (Number(digits) > 0 && Number(digits) < 100 ? say(Number(digits)) : digits)))
+/** 백, not 일백. */
+function sinoNumber(n: number): string {
+  if (n >= 10_000) return (n >= 20_000 ? sinoNumber(Math.floor(n / 10_000)) : '') + '만' + sinoNumber(n % 10_000)
+  return [[1000, '천'], [100, '백'], [10, '십'], [1, '']].reduce((said, [size, name]) => {
+    const digit = Math.floor(n / (size as number)) % 10
+    return digit === 0 ? said : said + (digit === 1 && size !== 1 ? '' : SINO[digit]!) + name
+  }, '')
+}
+const nativeNumber = (n: number) => (n === 20 ? '스무' : NATIVE_TENS[Math.floor(n / 10)]! + NATIVE[n % 10]!)
+
+/** Korean counts in two ways, hours in one and minutes in the other, and digits do not tell which was said: every reading. */
+function koreanReadings(text: string): string[] {
+  const parts = text.replace(/%/g, '퍼센트').split(/(\d+)/)
+  return parts.reduce<string[]>(
+    (readings, part) => {
+      if (!/^\d+$/.test(part)) return readings.map((reading) => reading + part)
+      const n = Number(part)
+      const ways = n === 0 || n >= 100_000_000 ? [part] : n < 100 && readings.length < 16 ? [sinoNumber(n), nativeNumber(n)] : [sinoNumber(n)]
+      return readings.flatMap((reading) => ways.map((way) => reading + way))
+    },
+    [''],
+  )
 }
 
 /** Which of `expected` were said, in order: the longest run of matches, with anything in between. */
@@ -71,31 +91,65 @@ export async function compareSaid(text: string, sentence: LessonSentence): Promi
   return HANGUL.test(all) ? compareKorean(text, all) : compareChinese(text, sentence)
 }
 
+/** A letter, number or symbol is said, whatever its script: leaving one out must never make two sentences the same. */
+const SPOKEN = /[\p{L}\p{N}\p{S}]/u
+
+interface Sound {
+  char: string
+  sound?: string | undefined
+  /** It was written as a digit: 2 is 二 or 两. */
+  digit: boolean
+  /** Which character of the sentence it is, for hanzi the lesson writes. */
+  index?: number
+}
+
+/** The characters to compare, numbers in hanzi and Latin letters one by one. */
+function chineseSounds(text: string, read: (hanzi: string) => string[]): Sound[] {
+  const sounds: Sound[] = []
+  let index = 0
+  // Kept whole for the year and the percent, which look at their neighbours
+  for (const part of text.split(/(\d+%|\d{4}(?=年)|\d+)/)) {
+    const digit = /^\d/.test(part)
+    const year = digit && part.length === 4 && text.includes(`${part}年`)
+    for (const char of digit ? hanziNumbers(year ? `${part}年` : part).slice(0, year ? -1 : undefined) : part)
+      if (SPOKEN.test(char)) sounds.push({ char: char.toLowerCase(), digit, ...(!digit && isHan(char) && { index: index++ }) })
+  }
+  const syllables = read(sounds.filter(({ char }) => isHan(char)).map(({ char }) => char).join(''))
+  let at = 0
+  return sounds.map((one) => (isHan(one.char) ? { ...one, sound: syllables[at++] } : one))
+}
+
+const isTwo = ({ char }: Sound) => char === '二' || char === '两'
+const soundAlike = (a: Sound, b: Sound) => a.char === b.char || (a.sound !== undefined && a.sound === b.sound) || ((a.digit || b.digit) && isTwo(a) && isTwo(b))
+
 async function compareChinese(text: string, sentence: LessonSentence): Promise<SaidComparison> {
   // Heavy with its dictionary: only here, when it is needed
   const { pinyin } = await import('pinyin-pro')
   const read = (hanzi: string) => pinyin(hanzi, { toneType: 'none', type: 'array' }).map(withoutTone)
-  const sounds = (hanzi: string, syllables: readonly string[]) => [...hanzi].map((char, i) => ({ char, sound: syllables[i] }))
-  const expected = sentence.words.flatMap((word) => {
-    const hanzi = [...word.text].filter(isHan).join('')
+  // The lesson's own pinyin goes before the dictionary's: it knows which reading is meant
+  const written = sentence.words.flatMap((word) => {
+    const hanzi = [...word.text].filter(isHan)
     const syllables = splitSyllables(word.pinyin ?? '').map(withoutTone)
-    return sounds(hanzi, syllables.length === [...hanzi].length ? syllables : read(hanzi))
+    return hanzi.map((_, i) => (syllables.length === hanzi.length ? syllables[i] : undefined))
   })
-  const hanzi = [...hanziNumbers(text)].filter(isHan).join('')
-  const heard = sounds(hanzi, read(hanzi))
-  const said = inOrder(expected, heard, (a, b) => a.char === b.char || (a.sound !== undefined && a.sound === b.sound))
-  return { same: expected.length === heard.length && said.every(Boolean), said }
+  const expected = chineseSounds(sentence.words.map((word) => word.text).join(''), read).map((one) => (one.index === undefined ? one : { ...one, sound: written[one.index] ?? one.sound }))
+  const heard = chineseSounds(text, read)
+  const matched = inOrder(expected, heard, soundAlike)
+  return { same: expected.length === heard.length && matched.every(Boolean), said: expected.flatMap(({ index }, i) => (index === undefined ? [] : [matched[i]!])) }
 }
 
 function compareKorean(text: string, all: string): SaidComparison {
-  const words = all.split(/\s+/).map((word) => [...word].filter((char) => HANGUL.test(char))).filter((word) => word.length > 0)
-  const expected = words.flat()
-  const tries = koreanNumbers(text).map((variant) => {
-    const heard = [...variant].filter((char) => HANGUL.test(char))
-    const blocks = inOrder(expected, heard, (a, b) => a === b)
-    let at = 0
-    const said = words.map((word) => blocks.slice(at, (at += word.length)).every(Boolean))
-    return { same: expected.length === heard.length && blocks.every(Boolean), said }
+  const spoken = (part: string) => [...part.toLowerCase()].filter((char) => SPOKEN.test(char))
+  const tries = koreanReadings(all).flatMap((sentence) => {
+    const words = sentence.split(/\s+/).map((word) => ({ chars: spoken(word), korean: HANGUL.test(word) }))
+    const expected = words.flatMap(({ chars }) => chars)
+    return koreanReadings(text).map((reading) => {
+      const heard = spoken(reading)
+      const matched = inOrder(expected, heard, (a, b) => a === b)
+      let at = 0
+      const said = words.map(({ chars }) => matched.slice(at, (at += chars.length)).every(Boolean))
+      return { same: expected.length === heard.length && matched.every(Boolean), said: said.filter((_, i) => words[i]!.korean) }
+    })
   })
   return tries.find(({ same }) => same) ?? tries.toSorted((a, b) => b.said.filter(Boolean).length - a.said.filter(Boolean).length)[0]!
 }

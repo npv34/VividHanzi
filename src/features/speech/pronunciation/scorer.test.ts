@@ -49,6 +49,28 @@ describe('scorer client', () => {
   // jsdom has no Worker, which the client treats as unsupported.
   beforeEach(() => void vi.stubGlobal('Worker', class {}))
   afterEach(() => vi.unstubAllGlobals())
+  it('progress from a load that failed does not bring "downloading" back', async () => {
+    const s = setup()
+    const loading = s.client.load()
+    s.worker.emit({ type: 'loadError', reason: 'download' })
+    await loading
+    s.worker.emit({ type: 'progress', url: 'a', loaded: 1, total: 2 })
+    expect(s.client.getState()).toEqual({ status: 'failed', reason: 'download' })
+  })
+
+  it('release lets the model go, also in the middle of a load, and it loads again', async () => {
+    const s = setup()
+    await ready(s)
+    s.client.release()
+    expect(s.client.getState()).toEqual({ status: 'idle' })
+    const loading = s.client.load()
+    s.client.release()
+    await loading
+    expect(s.client.getState()).toEqual({ status: 'idle' })
+    await ready(s)
+    expect(s.client.getState()).toEqual({ status: 'ready', lang: 'zh' })
+  })
+
   it('starts idle; load() posts load and goes downloading with summed progress, then ready; sets installed and clears loading', async () => {
     const { worker, storage, client } = setup()
     expect(client.getState()).toEqual({ status: 'idle' })

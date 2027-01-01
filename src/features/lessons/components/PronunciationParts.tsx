@@ -70,7 +70,8 @@ function scorerText(state: ReturnType<typeof useScorer>): string {
 export function ScorerStatus({ lang, client = scorer, offer = t('lesson.speak.scorer.offer') }: { lang: ScorerLanguage; client?: Pick<ScorerClient, 'subscribe' | 'getState' | 'load'>; offer?: string }) {
   const state = useScorer(client)
   const retry = () => void client.load(lang).catch(() => {})
-  if (state.status === 'idle')
+  // The checker changes language by itself (usePronunciation); for the recognizer that is another download
+  if (state.status === 'idle' || (client !== scorer && state.status === 'ready' && state.lang !== lang))
     return (
       <div className="flex flex-col items-center gap-2 text-sm">
         <p>{offer}</p>

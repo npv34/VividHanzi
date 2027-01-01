@@ -23,6 +23,9 @@ const TEXT_BUTTON = 'min-h-11 px-3 text-sm text-ink-muted hover:underline'
 
 type Heard = SaidComparison & { recording: Blob; text: string }
 
+/** The same letters, whatever the punctuation. */
+const writtenAlike = (a: string, b: string) => a.replace(/[^\p{L}\p{N}]/gu, '') === b.replace(/[^\p{L}\p{N}]/gu, '')
+
 type RecallStepProps = {
   sentence: LessonSentence
   /** Goes on; whether the learner said it, by the recognizer or in their own judgement. */
@@ -42,15 +45,22 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
   const { rec, ownVoice } = useOwnVoice()
   const { blob, phase } = rec
   const [heard, setHeard] = useState<Heard | { recording: Blob; failed: true }>()
+  // The recording before: a new try that brings none must not wait for it again
+  const [putAway, setPutAway] = useState<Blob>()
   const [hints, setHints] = useState(0)
   const [revealed, setRevealed] = useState(false)
   const mainRef = useRef<HTMLButtonElement>(null)
+  // The sentence before is gone, and its button with it: start from what this one means
+  const meaningRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (document.activeElement === document.body) meaningRef.current?.focus()
+  }, [])
 
   useEffect(() => stopSpeaking, [])
   // Downloaded before: made ready without asking; another language takes the place of the one loaded
   useEffect(() => {
     const now = recognizer.getState()
-    if (recognizerInstalled() && (now.status === 'idle' || (now.status === 'ready' && now.lang !== lang))) void recognizer.load(lang).catch(() => {})
+    if (recognizerInstalled(lang) && (now.status === 'idle' || (now.status === 'ready' && now.lang !== lang))) void recognizer.load(lang).catch(() => {})
   }, [lang])
 
   useEffect(() => {
@@ -70,7 +80,7 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
   const result = current && !('failed' in current) && current.text !== '' ? current : undefined
   // Nothing recognized, or it could not be read: only another try helps
   const unheard = (current !== undefined && !result) || rec.heardNothing
-  const working = phase === 'stopping' || (phase === 'idle' && blob !== undefined && ready && !current)
+  const working = phase === 'stopping' || (phase === 'idle' && blob !== undefined && blob !== putAway && ready && !current)
   const same = result?.same === true
   const shown = revealed || result !== undefined
   const words = sentence.words.filter((word) => STUDY_TEXT.test(word.text))
@@ -86,6 +96,7 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
 
   const record = () => {
     setHeard(undefined)
+    setPutAway(blob)
     setRevealed(false)
     // Thinking in the middle of a sentence is part of remembering it
     void rec.record({ unfinished: () => true })
@@ -108,14 +119,15 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
   return (
     <Card className="flex flex-col gap-4 text-center">
       <h2 className="text-lg text-ink-muted">{t(lang === 'ko' ? 'recall.titleKo' : 'recall.titleZh')}</h2>
-      <p className="text-2xl font-semibold">{pickLocalized(sentence.translation, meaningLanguage)}</p>
+      <p ref={meaningRef} tabIndex={-1} className="text-2xl font-semibold outline-none">{pickLocalized(sentence.translation, meaningLanguage)}</p>
       {shown ? (
         <>
-          {result && !same && (
+          {result && (!same || !writtenAlike(result.text, text)) && (
             <p className="rounded-xl bg-gold-soft px-3 py-2">{t('recall.heard', { text: result.text })}</p>
           )}
           <div>
             {!same && <p className="mb-1 text-sm text-ink-muted">{t('recall.model')}</p>}
+            {result && lang === 'zh' && <p className="mt-1 text-sm text-ink-muted">{t('recall.noTones')}</p>}
             {/* What was not said stays plain: it is not a mistake */}
             <SaidSentence sentence={sentence} marks={result?.said.map((said) => (said ? 'ok' : undefined))} />
           </div>
@@ -127,11 +139,9 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
         </>
       ) : (
         <div className="flex flex-col items-center gap-2">
-          {hints > 0 && (
-            <p aria-live="polite" className="text-2xl">
-              <HanziText>{words.map((word, i) => (i < hints ? word.text : '＿'.repeat(Math.min(3, [...word.text].length)))).join(' ')}</HanziText>
-            </p>
-          )}
+          <p aria-live="polite" className="text-2xl empty:hidden">
+            {hints > 0 && <HanziText>{words.map((word, i) => (i < hints ? word.text : '＿'.repeat(Math.min(3, [...word.text].length)))).join(' ')}</HanziText>}
+          </p>
           {/* The hint of a single word would be the answer */}
           {words.length > 1 && hints < words.length && (
             <Button variant="secondary" onClick={() => setHints(hints + 1)}>
@@ -161,7 +171,7 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
               {t('practice.continue')}
             </Button>
           ) : (
-            <Button ref={mainRef} className="min-h-14 w-full" disabled={!ready || working || phase === 'starting'} onClick={record}>
+            <Button ref={ready ? mainRef : undefined} className="min-h-14 w-full" disabled={!ready || working || phase === 'starting'} onClick={record}>
               <MicIcon />
               {t(shown ? 'recall.again' : 'recall.speak')}
             </Button>
@@ -183,7 +193,7 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
                 </button>
               )}
               {shown ? (
-                <button type="button" className={TEXT_BUTTON} onClick={() => onDone(false)}>
+                <button ref={ready ? undefined : mainRef} type="button" className={TEXT_BUTTON} onClick={() => onDone(false)}>
                   {t('practice.continue')}
                 </button>
               ) : (

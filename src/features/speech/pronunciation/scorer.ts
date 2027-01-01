@@ -21,6 +21,8 @@ export interface ScorerClient<Target = PronunciationTarget, Result = ScoreResult
   score(recording: Blob, target: Target): Promise<Result>
   /** The same for sound already decoded: mono, 16 kHz. Checks wait for each other, in the order asked. */
   scoreSamples(samples: Float32Array, target: Target): Promise<Result>
+  /** Lets the model go, and the memory it takes; it loads again when asked. */
+  release(): void
 }
 export interface WorkerLike {
   postMessage(message: unknown, transfer?: Transferable[]): void
@@ -40,12 +42,14 @@ export function createScorerClient<Target = PronunciationTarget, Result = ScoreR
   makeWorker: () => WorkerLike
   storage: Storage
   /** Where "installed" and "loading" are remembered; those of the checker unless said. */
-  keys?: { installed: string; loading: string }
+  keys?: { installed: (lang: ScorerLanguage) => string; loading: string }
+  /** Called before a load: another model makes room, a phone has no memory for two. */
+  makeRoom?: () => void
   decode: (b: Blob) => Promise<Float32Array>
   /** Calls back with true when the page is hidden or going away, false when visible again; returns an unsubscribe. */
   onVisibility?: (cb: (hidden: boolean) => void) => () => void
 }): ScorerClient<Target, Result> {
-  const { storage, keys = { installed: INSTALLED, loading: LOADING } } = deps
+  const { storage, keys = { installed: () => INSTALLED, loading: LOADING } } = deps
   let state: ScorerState =
     typeof WebAssembly === 'undefined' || typeof Worker === 'undefined'
       ? { status: 'failed', reason: 'unsupported' }
@@ -66,7 +70,7 @@ export function createScorerClient<Target = PronunciationTarget, Result = ScoreR
 
   const finishLoad = (s: ScorerState) => {
     storage.removeItem(keys.loading)
-    if (s.status === 'ready') storage.setItem(keys.installed, '1')
+    if (s.status === 'ready') storage.setItem(keys.installed(s.lang), '1')
     set(s)
     loading?.off?.()
     loading?.done()
@@ -75,6 +79,8 @@ export function createScorerClient<Target = PronunciationTarget, Result = ScoreR
 
   const onMessage = (m: any) => {
     if (m.type === 'progress') {
+      // Still coming from a load that failed
+      if (!loading) return
       progress.set(m.url, { loaded: m.loaded, total: m.total })
       let loaded = 0
       let total = 0
@@ -110,6 +116,7 @@ export function createScorerClient<Target = PronunciationTarget, Result = ScoreR
       // A load of another language waits for the one going on, then loads this one
       if (loading) return loadingLang === lang ? loading.promise : loading.promise.then(() => client.load(lang))
       if ((state.status === 'ready' && state.lang === lang) || (state.status === 'failed' && state.reason === 'unsupported')) return Promise.resolve()
+      deps.makeRoom?.()
       loadingLang = lang
       let done!: () => void
       const promise = new Promise<void>((r) => { done = r })
@@ -125,6 +132,14 @@ export function createScorerClient<Target = PronunciationTarget, Result = ScoreR
       worker.postMessage({ type: 'load', lang })
       return promise
     },
+    release() {
+      worker?.terminate?.()
+      worker = null
+      pending.forEach((p) => p.reject(new Error('released')))
+      pending.clear()
+      if (loading) finishLoad({ status: 'idle' })
+      else if (state.status === 'ready') set({ status: 'idle' })
+    },
     async score(recording, target) {
       if (state.status !== 'ready' || !worker) throw new Error('scorer not ready')
       return client.scoreSamples(await deps.decode(recording), target)
@@ -138,6 +153,14 @@ export function createScorerClient<Target = PronunciationTarget, Result = ScoreR
       })
     },
   }
+  return client
+}
+
+/** The models that run on this device: loading one lets the others go. */
+const loadable = new Set<{ release(): void }>()
+export function createModel<Target, Result>(deps: Omit<Parameters<typeof createScorerClient<Target, Result>>[0], 'makeRoom'>): ScorerClient<Target, Result> {
+  const client: ScorerClient<Target, Result> = createScorerClient<Target, Result>({ ...deps, makeRoom: () => loadable.forEach((other) => other !== client && other.release()) })
+  loadable.add(client)
   return client
 }
 
@@ -165,7 +188,7 @@ export async function decodeRecording(blob: Blob): Promise<Float32Array> {
   }
 }
 
-export const scorer: ScorerClient = createScorerClient({
+export const scorer: ScorerClient = createModel<PronunciationTarget, ScoreResult>({
   makeWorker: () => new Worker(new URL('./scorer.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
   storage: localStorage,
   decode: decodeRecording,

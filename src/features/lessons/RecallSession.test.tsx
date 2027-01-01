@@ -11,7 +11,8 @@ vi.mock('../speech/recognizer/recognizer.ts', () => ({
   recognizer: { getState: () => fake.state, subscribe: () => () => {}, load: fake.load, score: fake.score },
   recognizerInstalled: () => fake.installed,
 }))
-vi.mock('../speech/recorder.ts', () => ({ canRecord: () => true, startRecording: async () => ({ stop: async () => new Blob(['a']), ended: new Promise<Blob>(() => {}) }) }))
+const mic = vi.hoisted(() => ({ start: vi.fn() }))
+vi.mock('../speech/recorder.ts', () => ({ canRecord: () => true, startRecording: mic.start }))
 vi.mock('../sounds/sounds.ts', () => ({ playSound: vi.fn() }))
 
 const tea: LessonSentence = { words: [{ text: '她', pinyin: 'tā' }, { text: '喜欢', pinyin: 'xǐ huan' }, { text: '喝', pinyin: 'hē' }, { text: '茶', pinyin: 'chá' }, { text: '。' }], translation: { vi: 'Cô ấy thích uống trà.', en: 'She likes drinking tea.' } }
@@ -26,6 +27,7 @@ const open = (...sentences: LessonSentence[]) => renderWithProviders(<RecallSess
 
 beforeEach(() => {
   fake.score.mockReset()
+  mic.start.mockReset().mockImplementation(async () => ({ stop: async () => new Blob(['a']), ended: new Promise<Blob>(() => {}) }))
   fake.load.mockClear()
   fake.installed = false
   fake.state = { status: 'ready', lang: 'zh' }
@@ -110,5 +112,51 @@ describe('RecallSession', () => {
     fake.installed = true
     open(tea)
     expect(fake.load).toHaveBeenCalledWith('zh')
+  })
+
+  it('a second try that is silent, or has no microphone, can be tried again or left', async () => {
+    const user = userEvent.setup()
+    open(tea)
+    await say(user, 'Tap to speak', '她爱喝茶')
+    await screen.findByText('We heard: 她爱喝茶')
+    mic.start.mockRejectedValueOnce(new Error('NotAllowedError'))
+    await user.click(screen.getByRole('button', { name: 'Say it again' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tap to speak' })).toBeEnabled()
+
+    await say(user, 'Tap to speak', '她爱喝茶')
+    await screen.findByText('We heard: 她爱喝茶')
+    mic.start.mockImplementationOnce(async (_: number, onSamples: (samples: Float32Array) => void) => {
+      setTimeout(() => onSamples(new Float32Array(16_000 * 7)))
+      return { stop: async () => new Blob(['b']), ended: new Promise<Blob>(() => {}) }
+    })
+    await user.click(screen.getByRole('button', { name: 'Say it again' }))
+    expect(await screen.findByText('That was not clear. Tap to say it again.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tap to speak' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Show the sentence' })).toBeInTheDocument()
+  })
+
+  it('another language than the one loaded is offered, not downloaded', async () => {
+    fake.state = { status: 'ready', lang: 'ko' }
+    open(tea)
+    expect(screen.getByRole('button', { name: /Download/ })).toBeInTheDocument()
+    expect(fake.load).not.toHaveBeenCalled()
+  })
+
+  it('says that tones are not checked, and what was heard when it is written otherwise', async () => {
+    const user = userEvent.setup()
+    open(tea)
+    await say(user, 'Tap to speak', '他喜欢喝茶。')
+    await screen.findAllByText('You said it!')
+    expect(screen.getByText('We heard: 他喜欢喝茶。')).toBeInTheDocument()
+    expect(screen.getByText('Tones are not checked here.')).toBeInTheDocument()
+  })
+
+  it('the next sentence takes the focus', async () => {
+    const user = userEvent.setup()
+    open(tea, student)
+    await user.click(screen.getByRole('button', { name: 'Show the sentence' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByText('I am a student.')).toHaveFocus()
   })
 })

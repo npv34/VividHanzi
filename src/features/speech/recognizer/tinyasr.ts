@@ -28,6 +28,7 @@ export async function createRecognizer(wasm: BufferSource, model: Uint8Array, vo
   // The memory can move when it grows: always looked at anew
   const put = (bytes: Uint8Array) => {
     const at = asr.tinyasr_alloc(bytes.length)
+    if (at === 0) throw new RangeError('out of memory')
     new Uint8Array(asr.memory.buffer).set(bytes, at)
     return at
   }
