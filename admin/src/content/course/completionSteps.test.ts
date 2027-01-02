@@ -24,6 +24,7 @@ const deps = (client: StepDeps['client'], over: Partial<StepDeps> = {}): StepDep
   composeLesson: async () => { throw new Error('not expected') },
   buildFromBook: async () => { throw new Error('not expected') },
   addReviews: () => {},
+  setFound: (items) => items.length,
   lectureFor: () => ({ title: '', brief: 'b', words: [], grammar: [] }),
   signal: new AbortController().signal,
   course: () => course,
@@ -136,6 +137,42 @@ describe('completionSteps submit', () => {
     const result = await run({ signal: ctl.signal })
     expect(sent).toEqual(['k'])
     expect(result.stopped).toBe(true)
+  })
+})
+
+describe('completionSteps check', () => {
+  const lesson = (id: string, title: string) => ({ id, title: { vi: title }, words: [], vocab: [{ text: '사과', meaning: { vi: 'quả táo' } }], grammar: [], sentences: [], dialogue: null, questions: [] })
+  const two = { ...course, language: 'ko', chapters: [{ id: 'ch1', title: { vi: 'C' }, lessons: [lesson('l1', 'Một'), lesson('l2', 'Hai')] }] } as unknown as CourseContent
+  const answer = (results: unknown[]) => {
+    const fake = createFakeSupabase()
+    fake.functions.invoke = (async () => ({ data: { results }, error: null })) as never
+    return fake
+  }
+  const row = { id: 'c1', slug: 'k' } as ContentRow
+
+  it('lists what the AI found by lesson, and the course is not sent while there is something to mend', async () => {
+    vi.mocked(api.listContent).mockResolvedValue([])
+    vi.mocked(api.submitContent).mockClear()
+    const setFound = vi.fn((items: unknown[]) => items.length)
+    const steps = completionSteps(deps(answer([
+      { id: 'c1#0', ok: true, issues: [] },
+      { id: 'c1#1', ok: false, issues: ['Sai đáp án'] },
+      { id: 'c1#2', ok: false, issues: ['Bài 1: trùng với bài 2', 'Thiếu bài số đếm'] },
+    ]), { course: () => two, courseRow: () => row, setFound }))
+    expect(await steps.check()).toMatchObject({ done: 3, found: 3, failed: [] })
+    expect(setFound).toHaveBeenLastCalledWith([
+      { lessonId: 'l2', kind: 'ai_found', detail: 'Sai đáp án' },
+      { lessonId: 'l1', kind: 'ai_found', detail: 'Bài 1: trùng với bài 2' },
+      { lessonId: 'l1', kind: 'ai_found', detail: 'Thiếu bài số đếm' },
+    ])
+    expect((await steps.submit()).failed).toEqual([{ name: 'K', reason: text.course.complete.heldBack(3) }])
+    expect(api.submitContent).not.toHaveBeenCalled()
+  })
+
+  it('a part the AI left out is reported, never taken as fine', async () => {
+    const r = await completionSteps(deps(answer([{ id: 'c1#0', ok: true, issues: [] }]), { course: () => two, courseRow: () => row })).check()
+    expect(r.done).toBe(1)
+    expect(r.failed.map((f) => f.name)).toEqual(['Hai', text.course.complete.wholeCourse])
   })
 })
 

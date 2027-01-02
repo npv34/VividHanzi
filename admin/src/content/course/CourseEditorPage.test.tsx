@@ -925,12 +925,28 @@ describe('CourseEditorPage AI completes the course', () => {
     }) as typeof fake.functions.invoke
     await go(user)
     expect(await screen.findByText(new RegExp(`✓ ${t.steps.submit}`))).toBeInTheDocument()
-    expect(kinds).toEqual(['reading', 'content_review'])
+    // The course is read for mistakes, then its note
+    expect(kinds).toEqual(['reading', 'content_review', 'content_review'])
+    expect(screen.getByText(t.found(0))).toBeInTheDocument()
     const noteSave = rpcCalls(fake.calls, 'save_content').find((c) => (c.args as { p_id: string }).p_id === 'n1')!
     expect(noteSave.args).toMatchObject({ p_source: text.bulk.defaultSource, p_source_confirmed: true })
     const courseSaves = rpcCalls(fake.calls, 'save_content').filter((c) => (c.args as { p_id: string }).p_id === 'c1')
     expect(courseSaves.at(-1)!.args).toMatchObject({ p_source: 'Sách A', p_source_confirmed: true })
     expect(rpcCalls(fake.calls, 'submit_content').map((c) => (c.args as { p_id: string }).p_id)).toEqual(['c1', 'n1'])
+  })
+
+  it('shows what the AI found wrong under Kiểm tra, and sends the note but not the course', async () => {
+    const user = userEvent.setup()
+    const fake = start()
+    fake.functions.invoke = (async (_n: string, o: { body: { kind: string; items?: { id: string }[]; units?: { id: string; kind: string }[] } }) =>
+      o.body.kind === 'content_review'
+        ? { data: { results: o.body.units!.map((n) => ({ id: n.id, ok: n.kind !== 'lesson', issues: n.kind === 'lesson' ? ['Đáp án 2 cũng đúng'] : [] })) } }
+        : { data: { items: o.body.items!.map((i) => ({ id: i.id, vi: 'Xin chào' })) } }) as unknown as typeof fake.functions.invoke
+    await go(user)
+    expect(await screen.findByText(t.found(1))).toBeInTheDocument()
+    expect(rpcCalls(fake.calls, 'submit_content').map((c) => (c.args as { p_id: string }).p_id)).toEqual(['n1'])
+    await user.click(screen.getByRole('button', { name: t.close }))
+    expect(screen.getByRole('button', { name: 'AI soát: Đáp án 2 cũng đúng' })).toBeInTheDocument()
   })
 
   it('stops on the daily limit while writing notes and sends nothing', async () => {

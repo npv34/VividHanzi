@@ -64,8 +64,10 @@ export function notesToSubmit(course: CourseContent, grammarRows: ContentRow[]):
   return grammarRows.filter((r) => r.kind === 'grammar' && (r.status === 'draft' || r.status === 'changes_requested') && slugs.has(r.slug))
 }
 
-export function estimateCalls(plan: CompletionPlan, notesToReview: number): number {
+/** `checkCalls`: to read the course for mistakes. */
+export function estimateCalls(plan: CompletionPlan, notesToReview: number, checkCalls = 0): number {
   return (
+    checkCalls +
     plan.partLessons.length +
     plan.lectureLessons.length +
     chunkItems(plan.blanks).length +
