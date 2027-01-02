@@ -1,6 +1,7 @@
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { Confetti } from '../../../components/ui/Confetti.tsx'
+import { Mascot } from '../../../components/ui/Mascot.tsx'
 import { t } from '../../../i18n/index.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useNextPart } from '../../courses/useNextPart.ts'
@@ -35,6 +36,7 @@ export function SessionSummary({ summary, missedItems, recap, onRestart, onLeave
     <Card className="mx-auto flex min-h-[65dvh] max-w-xl flex-col justify-center gap-4 sm:gap-6">
       <Confetti />
       <div className="text-center">
+        <Mascot pose="party" className="mx-auto mb-3 w-24" />
         <h2 className="text-3xl font-bold tracking-tight">{t('practice.summary.title')}</h2>
         <p className="mt-2 text-lg text-ink-muted">
           {t('practice.summary.score', { correct: summary.correct, total: summary.total })}

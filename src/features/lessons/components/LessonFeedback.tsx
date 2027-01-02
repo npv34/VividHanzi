@@ -1,5 +1,6 @@
 import { use, useEffect, useId, useRef, type ReactNode } from 'react'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
+import { Mascot } from '../../../components/ui/Mascot.tsx'
 import { t } from '../../../i18n/index.ts'
 import type { GrammarNote } from '../../grammar/types.ts'
 import { ActionBar } from '../../practice/components/ActionBar.tsx'
@@ -53,14 +54,13 @@ export function LessonFeedback({ correct, title, labelAnswer = true, answer, tra
           </p>
         )}
         <div className="flex items-start gap-3">
-          <span
-            data-testid="feedback-icon"
-            aria-hidden
-            className={`anim-pop flex size-10 shrink-0 items-center justify-center rounded-full text-on-accent ${correct ? 'bg-success' : 'bg-danger'}`}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="size-5">
-              <path d={correct ? 'M5 12.5l4.5 4.5L19 7.5' : 'M6 6l12 12M18 6L6 18'} />
-            </svg>
+          <span aria-hidden className="anim-pop relative shrink-0">
+            <Mascot pose={!correct ? 'cheer' : praised ? 'party' : 'happy'} className="w-14" />
+            <span data-testid="feedback-icon" className={`absolute -right-1 bottom-0 flex size-6 items-center justify-center rounded-full text-on-accent ${correct ? 'bg-success' : 'bg-danger'}`}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="size-4">
+                <path d={correct ? 'M5 12.5l4.5 4.5L19 7.5' : 'M6 6l12 12M18 6L6 18'} />
+              </svg>
+            </span>
           </span>
           <div id={feedbackId} className="min-w-0 flex-1">
             <p className={`text-xl font-bold ${correct ? 'text-success' : 'text-danger'}`}>

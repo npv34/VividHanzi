@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { t } from '../../i18n/index.ts'
 import { Card } from './Card.tsx'
+import { Mascot } from './Mascot.tsx'
 
 const SLOW_MS = 6000
 
@@ -135,6 +136,7 @@ export function Loading({ label, shape }: { label: ReactNode; shape: LoadingShap
   }, [])
   return (
     <div className="loading-in flex w-full flex-col gap-4">
+      {slow && <Mascot pose="wait" className="mx-auto w-20" />}
       <p role="status" className={slow ? 'text-center text-sm text-ink-muted' : 'sr-only'}>
         {slow ? t('loading.slow') : label}
       </p>

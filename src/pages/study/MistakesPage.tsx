@@ -15,6 +15,7 @@ import { useCurrentMeaningResolver } from '../../features/meanings/useMeaningRes
 import { getBook, getMistakesToReview } from '../../features/progress/mistakes.ts'
 import { getDifficultItems } from '../../features/progress/stats.ts'
 import { useMeaningLanguage } from '../../features/settings/settingsContext.ts'
+import { Mascot } from '../../components/ui/Mascot.tsx'
 import { t, tCount } from '../../i18n/index.ts'
 import { useStudyProgress } from '../../languages/useStudyProgress.ts'
 
@@ -46,7 +47,12 @@ export function MistakesPage() {
       <PageHeader title={t('mistakes.title')} description={t('mistakes.description')} />
       <div className="flex max-w-3xl flex-col gap-6">
         {loading && <Loading label={t('courses.loading')} shape="list" />}
-        {!loading && questions.length === 0 && words.length === 0 && <p className="text-ink-muted">{t('mistakes.empty')}</p>}
+        {!loading && questions.length === 0 && words.length === 0 && (
+          <div className="flex flex-col items-center gap-4 py-8 text-center">
+            <Mascot pose="happy" className="w-28" />
+            <p className="text-ink-muted">{t('mistakes.empty')}</p>
+          </div>
+        )}
         {questions.length > 0 && (
           <section aria-labelledby="mistake-questions" className="flex flex-col gap-3">
             <h2 id="mistake-questions" className="text-lg font-semibold">

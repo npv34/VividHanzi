@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Card } from '../../components/ui/Card.tsx'
 import { HanziText } from '../../components/ui/HanziText.tsx'
+import { MascotSays } from '../../components/ui/Mascot.tsx'
 import { t } from '../../i18n/index.ts'
 import { LessonFeedback } from '../lessons/components/LessonFeedback.tsx'
 import { SpeakButtons } from '../lessons/components/SpeakButtons.tsx'
@@ -25,7 +26,7 @@ export function HangulCompose({ step, onAnswer }: { step: Extract<HangulStep, { 
   const correct = made === answer
   return (
     <Card className="flex flex-col gap-4">
-      <QuestionHead title={t(heard ? 'hangul.composeHeard' : 'hangul.compose')}>{heard ? <SpeakButtons text={answer} big /> : <p className="text-5xl font-semibold">{latinOf(answer)}</p>}</QuestionHead>
+      <QuestionHead title={t(heard ? 'hangul.composeHeard' : 'hangul.compose')}>{heard ? <MascotSays><SpeakButtons text={answer} big /></MascotSays> : <p className="text-5xl font-semibold">{latinOf(answer)}</p>}</QuestionHead>
       <p role="status" aria-label={t('lesson.yourAnswer')} className="mx-auto flex min-h-28 min-w-28 items-center justify-center rounded-2xl border-2 border-dashed border-line px-4">
         <HanziText className="text-7xl">{made}</HanziText>
       </p>

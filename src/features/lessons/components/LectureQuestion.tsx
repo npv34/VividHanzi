@@ -10,6 +10,7 @@ import { QuestionHead, QuestionTitle } from '../../practice/components/QuestionH
 import { AnswerOptions } from './AnswerOptions.tsx'
 import { LessonFeedback } from './LessonFeedback.tsx'
 import { SpeakButtons } from './SpeakButtons.tsx'
+import { MascotSays } from '../../../components/ui/Mascot.tsx'
 import { textLanguage } from '../../../languages/script.ts'
 
 /** A quiz inside a lecture: sometimes something to hear first, and the teacher's explanation after the answer. */
@@ -28,7 +29,7 @@ export function LectureQuestion({ block, onAnswer }: { block: AskBlock; onAnswer
     <Card className="flex flex-col gap-6">
       {listen ? (
         <QuestionHead title={pickLocalized(question.prompt, meaningLanguage)}>
-          <SpeakButtons text={listen} big />
+          <MascotSays><SpeakButtons text={listen} big /></MascotSays>
         </QuestionHead>
       ) : (
         <QuestionTitle>{pickLocalized(question.prompt, meaningLanguage)}</QuestionTitle>

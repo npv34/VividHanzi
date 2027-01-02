@@ -2,6 +2,7 @@ import { Button } from '../../components/ui/Button.tsx'
 import { shortMeaning } from '../practice/choiceExercises.ts'
 import { Card } from '../../components/ui/Card.tsx'
 import { Confetti } from '../../components/ui/Confetti.tsx'
+import { Mascot } from '../../components/ui/Mascot.tsx'
 import { t } from '../../i18n/index.ts'
 import { PinyinText } from '../dictionary/components/PinyinText.tsx'
 import { ToneHanzi } from '../dictionary/components/ToneHanzi.tsx'
@@ -61,6 +62,7 @@ export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, m
     <Card className="mx-auto flex min-h-[65dvh] max-w-xl flex-col justify-center gap-5 sm:gap-6">
       {passed && <Confetti />}
       <div className="text-center">
+        <Mascot pose={passed ? 'party' : 'cheer'} className="mx-auto mb-3 w-24" />
         <h1 className="text-3xl font-bold tracking-tight">{t(!passed ? 'lesson.summary.failedTitle' : milestone ? MILESTONE_TITLES[milestone.kind] : 'lesson.summary.title')}</h1>
         {passed && milestone && <p className="anim-pop mx-auto mt-3 w-fit rounded-full bg-gold px-4 py-1 text-lg font-semibold text-on-gold">{milestone.title}</p>}
         {!passed && <p className="mt-2 text-ink-muted">{t(isTest ? 'lesson.summary.retryHintTest' : 'lesson.summary.retryHint')}</p>}

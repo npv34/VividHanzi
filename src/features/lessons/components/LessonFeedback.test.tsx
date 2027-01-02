@@ -8,6 +8,18 @@ import { LessonFeedback } from './LessonFeedback.tsx'
 vi.mock('../../sounds/sounds.ts', () => ({ playSound: vi.fn() }))
 
 describe('LessonFeedback', () => {
+  it('the character is glad, cheers a wrong answer on, and celebrates a run; screen readers do not hear of it', () => {
+    const pose = (correct: boolean, run?: number) => {
+      const { container, unmount } = renderWithProviders(<RunContext value={run}><LessonFeedback correct={correct} answer="你好" onContinue={vi.fn()} /></RunContext>)
+      const mascot = container.ownerDocument.querySelector('[data-mascot]')!
+      expect(mascot.closest('[aria-hidden]')).not.toBeNull()
+      const name = mascot.getAttribute('data-mascot')
+      unmount()
+      return name
+    }
+    expect([pose(true), pose(false), pose(true, 4)]).toEqual(['happy', 'cheer', 'party'])
+  })
+
   it('right: soft success panel, check icon, continue in success colour and focused', () => {
     renderWithProviders(<LessonFeedback correct answer="你好" onContinue={vi.fn()} />)
     expect(screen.getByText('Correct!')).toBeInTheDocument()

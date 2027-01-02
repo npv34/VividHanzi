@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Confetti } from '../../../components/ui/Confetti.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
+import { Mascot } from '../../../components/ui/Mascot.tsx'
 import { t } from '../../../i18n/index.ts'
 import type { LessonSentence } from '../../content/course.ts'
 import { redoOf } from '../../speech/pronunciation/redo.ts'
@@ -33,6 +34,7 @@ export function SpeakingRecap({ readings }: { readings: readonly SessionReading[
   return (
     <div className="flex flex-col gap-4">
       <Confetti />
+      <Mascot pose="party" className="mx-auto w-24" />
       <dl className="grid grid-cols-2 gap-3 text-center">
         <div className="anim-pop flex flex-col-reverse justify-end rounded-xl bg-success-soft px-2 py-3">
           <dt className="text-sm text-ink-muted">{t('speaking.good')}</dt>
