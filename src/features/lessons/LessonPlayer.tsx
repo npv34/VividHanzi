@@ -11,6 +11,7 @@ import { useDictionary } from '../dictionary/dictionaryContext.ts'
 import { getStudyItem, listStudyItems, type StudyItemId } from '../dictionary/studyItem.ts'
 import { useGrammarNotes } from '../grammar/useGrammarNotes.ts'
 import { ActionBar } from '../practice/components/ActionBar.tsx'
+import { QuestionTag } from '../practice/components/QuestionHead.tsx'
 import { SessionFrame } from '../practice/components/SessionFrame.tsx'
 import { MeaningResolverContext } from '../meanings/meaningContext.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
@@ -22,7 +23,7 @@ import { useSpeechStuck } from '../speech/useCanSpeak.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { LessonSummary, PASS_SCORE, type Milestone } from './LessonSummary.tsx'
 import { aroundLesson, describeQuestion, keyOfStep } from './questions.ts'
-import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState, sessionPosition } from './session.ts'
+import { answerStep, continueStep, isFinished, passListening, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState, sessionPosition } from './session.ts'
 import { mixInOldWords, pickOldWords } from './oldWords.ts'
 import { buildLessonSteps, type LessonSection } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
@@ -192,7 +193,10 @@ function LessonSessionBody({
     handled.current = state.index
     action()
   }
-  const advance = (next: LessonSessionState) => {
+  // Until the lesson is left
+  const [muted, setMuted] = useState(false)
+  const advance = (to: LessonSessionState, silent = muted) => {
+    const next = silent ? passListening(to, continueStep) : to
     setState(next)
     if (course === undefined || isFinished(next)) return
     // Leaving during the retry part saves step = steps.length: only the questions still wrong are asked on resume
@@ -319,9 +323,21 @@ function LessonSessionBody({
       onAnswer={answer}
       onContinue={next}
       onExit={onExit}
+      onCannotListen={() =>
+        once(() => {
+          stopSpeaking()
+          setMuted(true)
+          advance(state, true)
+        })
+      }
       run={state.run}
       onRead={onRead}
-      notice={setup.speaks ? <SpeechStuckNote /> : <NoVoiceNote />}
+      notice={
+        <>
+          {setup.speaks ? <SpeechStuckNote /> : <NoVoiceNote />}
+          {retry ? <QuestionTag kind="missed" /> : step.section === 'recall' && <QuestionTag kind="old" />}
+        </>
+      }
       recordResult={course !== undefined ? (result) => recordResult({ ...result, ...(retry && { retry: true as const }) }) : undefined}
     />
   )

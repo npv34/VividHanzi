@@ -4,7 +4,7 @@ import type { PublishedContent } from '../content/types.ts'
 import { fromBundledPoint } from './grammar.ts'
 import { mergeGrammarNotes } from './mergeGrammarNotes.ts'
 
-const bundled = grammarPoints.map(fromBundledPoint)
+const bundled = grammarPoints.map((point) => fromBundledPoint(point))
 
 function grammar(slug: string, title: string, retired = false): PublishedContent {
   return {

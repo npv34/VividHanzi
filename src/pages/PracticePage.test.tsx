@@ -202,7 +202,7 @@ describe('PracticePage: quick review with the book of mistakes', () => {
     expect(await screen.findByText('Card 1 of 1')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Hỏi 1' })).toBeInTheDocument()
     await choose(user, 'Sai')
-    expect(screen.getByText('Once more: you missed this one earlier.')).toBeInTheDocument()
+    expect(screen.getByText('Missed earlier')).toBeInTheDocument()
     await choose(user, 'Đúng')
 
     expect(screen.getByRole('heading', { name: 'Session complete' })).toBeInTheDocument()

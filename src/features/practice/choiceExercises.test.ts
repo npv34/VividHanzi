@@ -48,6 +48,11 @@ describe('getMeaningClues', () => {
 })
 
 describe('getMeaningLabel', () => {
+  it('has two meanings at most, the second only if both are short', () => {
+    expect(getMeaningLabel(word('钱', 'qián', ['money', 'coin', 'fee']))).toBe('money; coin')
+    expect(getMeaningLabel(word('水', 'shuǐ', ['water', 'additional charges or income']))).toBe('water')
+  })
+
   it('joins meanings while they fit', () => {
     // With the third one it would exceed 40 characters
     expect(getMeaningLabel(word('朋友', 'péng you', ['friend', 'companion', 'boyfriend or girlfriend']))).toBe(

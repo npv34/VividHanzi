@@ -5,6 +5,8 @@ import { SessionFrame } from '../../practice/components/SessionFrame.tsx'
 import { WritingExercise } from '../../practice/components/WritingExercise.tsx'
 import { createExerciseResult } from '../../practice/session.ts'
 import type { Exercise, ExerciseResult } from '../../practice/types.ts'
+import { SkipListeningContext } from '../../practice/actionBar.ts'
+import { isListening } from '../session.ts'
 import { RunContext } from '../runContext.ts'
 import type { LessonStep } from '../steps.ts'
 import { ComprehensionQuestion } from './ComprehensionQuestion.tsx'
@@ -35,6 +37,8 @@ type LessonStepViewProps = {
   onAnswer: (correct: boolean, record?: () => void) => void
   onContinue: () => void
   onExit: () => void
+  /** "I can't listen now", on a question to hear; without it there is no such button. */
+  onCannotListen?: () => void
   /** Undoes the last answer (the review only). */
   onUndo?: () => void
   /** What a sentence read aloud sounded like (the speaking session sums it up). */
@@ -48,7 +52,7 @@ type LessonStepViewProps = {
 }
 
 /** One lesson step inside its frame; the caller owns the session state. */
-export function LessonStepView({ step, stepKey, progressText, count, value, max, onAnswer: answer, onContinue: next, onExit, onUndo, onRead, run, notice, recordResult }: LessonStepViewProps) {
+export function LessonStepView({ step, stepKey, progressText, count, value, max, onAnswer: answer, onContinue: next, onExit, onCannotListen, onUndo, onRead, run, notice, recordResult }: LessonStepViewProps) {
   const dictionary = useDictionary()
   return (
     <RunContext value={run}>
@@ -115,7 +119,11 @@ export function LessonStepView({ step, stepKey, progressText, count, value, max,
               }
             }
           }
-          return <div key={stepKey}>{body()}</div>
+          return (
+            <SkipListeningContext value={isListening(step) ? onCannotListen : undefined}>
+              <div key={stepKey}>{body()}</div>
+            </SkipListeningContext>
+          )
         }}
       </SessionFrame>
     </RunContext>

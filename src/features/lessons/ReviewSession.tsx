@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { t } from '../../i18n/index.ts'
 import { getStudyItemId } from '../dictionary/studyItem.ts'
 import { SessionFrame } from '../practice/components/SessionFrame.tsx'
+import { QuestionTag } from '../practice/components/QuestionHead.tsx'
 import { SessionSummary } from '../practice/components/SessionSummary.tsx'
 import { useLanguagePack } from '../../languages/LanguagePackContext.ts'
 import { useProgress } from '../progress/progressContext.ts'
@@ -11,7 +12,7 @@ import { useCheckIn } from '../progress/useCheckIn.tsx'
 import { stopSpeaking } from '../speech/speech.ts'
 import { LessonStepView } from './components/LessonStepView.tsx'
 import { SpeechStuckNote } from './LessonPlayer.tsx'
-import { answerStep, isFinished, sessionPosition, skipStep, startLessonSession, type LessonSessionState } from './session.ts'
+import { answerStep, isFinished, isListening, passListening, sessionPosition, skipStep, startLessonSession, type LessonSessionState } from './session.ts'
 import { recapOf, type ReviewStep } from './reviewRecap.ts'
 
 export type { ReviewStep } from './reviewRecap.ts'
@@ -45,6 +46,8 @@ export function ReviewSession({ steps, onRestart, onExit, recap = false }: Revie
     handled.current = state
     action()
   }
+  const [muted, setMuted] = useState(false)
+  const quiet = (next: LessonSessionState, silent = muted) => (silent ? passListening(next, skipStep) : next)
   const last = answered.at(-1)
   const undo =
     last &&
@@ -89,7 +92,7 @@ export function ReviewSession({ steps, onRestart, onExit, recap = false }: Revie
         if (!retry) recordQuestion(question, correct)
       }
       setAnswered([...answered, { state, progress: shown.progress }])
-      setState(answerStep(state, correct, Math.random, Infinity))
+      setState(quiet(answerStep(state, correct, Math.random, Infinity)))
     })
 
   return (
@@ -101,14 +104,25 @@ export function ReviewSession({ steps, onRestart, onExit, recap = false }: Revie
       value={position.index}
       max={position.total}
       onAnswer={answer}
-      onContinue={() => once(() => setState(skipStep(state)))}
+      onContinue={() => once(() => setState(quiet(skipStep(state))))}
+      // A session of listening has nothing left without it
+      onCannotListen={
+        state.queue.every(isListening)
+          ? undefined
+          : () =>
+              once(() => {
+                stopSpeaking()
+                setMuted(true)
+                setState(quiet(state, true))
+              })
+      }
       onExit={onExit}
       onUndo={undo}
       run={state.run}
       notice={
         <>
           <SpeechStuckNote />
-          {retry && <p className="text-center text-sm text-ink-muted">{t('practice.retry')}</p>}
+          {retry && <QuestionTag kind="missed" />}
         </>
       }
       recordResult={(result) => recordResult({ ...result, ...(retry && { retry: true as const }) })}

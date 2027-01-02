@@ -1,6 +1,8 @@
 import { removeToneMarks } from '../../lib/pinyin.ts'
+import { grammarVi } from '../../data/grammarVi.ts'
 import { HANGUL } from '../../languages/script.ts'
 import type { ReadingContentWord } from '../content/reading.ts'
+import type { ContentLanguage } from '../content/types.ts'
 import type { StudyItem } from '../dictionary/studyItem.ts'
 import type { GrammarNote, GrammarPoint } from './types.ts'
 
@@ -52,18 +54,19 @@ export function noteAbout(words: readonly ReadingContentWord[], notes: readonly 
   return notes.find((note) => isAbout(note) && !notes.some((other) => other.id !== note.id && other.word === note.word))
 }
 
-export function fromBundledPoint(point: GrammarPoint): GrammarNote {
+export function fromBundledPoint(point: GrammarPoint, language: ContentLanguage = 'en'): GrammarNote {
+  const translated = language === 'vi' ? grammarVi[point.id] : undefined
   return {
     id: point.id,
     word: point.word,
     pinyin: point.pinyin,
     ...(point.alsoShownOn ? { alsoShownOn: point.alsoShownOn } : {}),
-    title: point.title,
-    pattern: point.pattern,
-    explanation: point.explanation,
-    examples: point.examples.map((example) => ({
+    title: translated?.title ?? point.title,
+    pattern: translated?.pattern ?? point.pattern,
+    explanation: translated?.explanation ?? point.explanation,
+    examples: point.examples.map((example, index) => ({
       zh: example.zh,
-      translation: example.en,
+      translation: translated?.examples[index] ?? example.en,
       tatoeba: { id: example.tatoebaId, author: example.author },
     })),
     reference: point.reference,
