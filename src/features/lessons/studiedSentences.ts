@@ -1,4 +1,5 @@
 import type { CourseContent, LessonSentence } from '../content/course.ts'
+import { HANGUL_PROGRESS } from '../hangul/groups.ts'
 import { groupsOf, withLegacyParts } from '../courses/path.ts'
 import type { CourseProgress } from '../courses/progress.ts'
 
@@ -23,7 +24,7 @@ export const sentenceText = (sentence: LessonSentence) => sentence.words.map((wo
 export function studiedSentences(courses: Courses, progress: CourseProgress): StudiedSentence[] {
   const found = new Map<string, StudiedSentence>()
   for (const { slug, course } of courses) {
-    const done = withLegacyParts(course, progress[slug])?.lessons ?? {}
+    const done = withLegacyParts(course, progress[slug], progress[HANGUL_PROGRESS])?.lessons ?? {}
     for (const { id, parts } of groupsOf(course)) {
       if (!parts.some((part) => done[part.id])) continue
       const add = (dialogue: boolean) => (sentence: LessonSentence) => {

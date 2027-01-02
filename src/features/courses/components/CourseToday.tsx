@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router'
+import { HANGUL_PROGRESS } from '../../hangul/groups.ts'
 import { Button } from '../../../components/ui/Button.tsx'
 import { ButtonLink } from '../../../components/ui/ButtonLink.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
@@ -42,7 +43,7 @@ export function CourseToday() {
   // A beginner starts with the intro when there is one
   const start = courses.find((c) => learnable(c) && c.course.intro) ?? lowest
   if (!start) return null
-  const next = active && continueLesson(active.course, withLegacyParts(active.course, progress[active.slug]))
+  const next = active && continueLesson(active.course, withLegacyParts(active.course, progress[active.slug], progress[HANGUL_PROGRESS]))
   if (next) return null
 
   if (!active) {

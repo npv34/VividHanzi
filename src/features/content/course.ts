@@ -36,6 +36,8 @@ export interface LessonContent {
   dialogue: ReadingContent | null
   questions: LessonQuestion[]
   lecture?: LectureBlock[]
+  /** Only on a part made by splitCourse: the group of letters to practise (see hangul/groups.ts). Never in saved content. */
+  hangul?: string
 }
 
 export interface CourseChapter {

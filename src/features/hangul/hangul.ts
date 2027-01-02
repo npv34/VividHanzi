@@ -1,10 +1,11 @@
 import type { LocalizedText } from '../content/types.ts'
 import { shuffle, type RandomFn } from '../../lib/random.ts'
+import { GROUPS, isFinal, letterText, type HangulGroup } from './groups.ts'
 import { romanizeKorean } from '../speech/pronunciation/koreanTarget.ts'
 
 export interface HangulLetter {
-  kind: 'consonant' | 'vowel'
-  /** In Latin letters (Revised Romanization), at the start of a syllable. */
+  kind: 'consonant' | 'vowel' | 'final'
+  /** In Latin letters (Revised Romanization), where it is said. */
   sound: string
   /** The syllable it is heard in: a consonant cannot be said alone. */
   example: string
@@ -14,6 +15,8 @@ export interface HangulLetter {
 
 const consonant = (sound: string, example: string, vi: string, en: string): HangulLetter => ({ kind: 'consonant', sound, example, hint: { vi, en } })
 const vowel = (sound: string, example: string, vi: string, en: string): HangulLetter => ({ kind: 'vowel', sound, example, hint: { vi, en } })
+
+const final = (sound: string, example: string, vi: string, en: string): HangulLetter => ({ kind: 'final', sound, example, hint: { vi, en } })
 
 export const LETTERS: Record<string, HangulLetter> = {
   ㅏ: vowel('a', '아', 'Như "a" trong "ba".', 'Like "a" in "father".'),
@@ -56,34 +59,30 @@ export const LETTERS: Record<string, HangulLetter> = {
   ㅃ: consonant('pp', '빠', 'Như "p" căng, không bật hơi.', 'A tight "p", with no air.'),
   ㅆ: consonant('ss', '싸', 'Như "x" nhưng căng và mạnh hơn.', 'A tight, strong "s".'),
   ㅉ: consonant('jj', '짜', 'Như "ch" trong "cha", căng họng, không bật hơi.', 'A tight "j", with no air.'),
+  '-ㄱ': final('k', '악', 'Như "c" trong "ác": chặn hơi, không bật ra. ㅋ và ㄲ ở cuối cũng đọc vậy.', 'A "k" cut short, with no air. ㅋ and ㄲ are said the same here.'),
+  '-ㄴ': final('n', '안', 'Như "n" trong "an".', 'Like "n" in "on".'),
+  '-ㄷ': final('t', '앋', 'Như "t" trong "át": chặn hơi, không bật ra. ㅅ, ㅆ, ㅈ, ㅊ, ㅌ ở cuối cũng đọc vậy.', 'A "t" cut short, with no air. ㅅ, ㅆ, ㅈ, ㅊ and ㅌ are said the same here.'),
+  '-ㄹ': final('l', '알', 'Như "l", đầu lưỡi giữ ở nướu trên.', 'Like "l", the tip of the tongue held up.'),
+  '-ㅁ': final('m', '암', 'Như "m" trong "am", khép môi.', 'Like "m" in "arm", lips closed.'),
+  '-ㅂ': final('p', '압', 'Như "p" trong "áp": khép môi, không bật ra. ㅍ ở cuối cũng đọc vậy.', 'A "p" cut short, with no air. ㅍ is said the same here.'),
+  '-ㅇ': final('ng', '앙', 'Như "ng" trong "ang". Ở đầu âm tiết chữ này không đọc, ở cuối thì có.', 'Like "ng" in "song". Silent at the start of a syllable, heard at its end.'),
 }
-
-export interface HangulGroup {
-  /** Saved in the progress: never changes. */
-  id: string
-  title: LocalizedText
-  letters: readonly string[]
-}
-
-/** Vowels first: they can be said alone. Each later group can be put together with what came before. */
-export const GROUPS: readonly HangulGroup[] = [
-  { id: 'vowels-1', title: { vi: 'Nguyên âm cơ bản', en: 'Basic vowels' }, letters: ['ㅏ', 'ㅓ', 'ㅗ', 'ㅜ', 'ㅡ', 'ㅣ'] },
-  { id: 'consonants-1', title: { vi: 'Phụ âm 1', en: 'Consonants 1' }, letters: ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ'] },
-  { id: 'consonants-2', title: { vi: 'Phụ âm 2', en: 'Consonants 2' }, letters: ['ㅂ', 'ㅅ', 'ㅇ', 'ㅈ'] },
-  { id: 'vowels-2', title: { vi: 'Nguyên âm có "y"', en: 'Vowels with "y"' }, letters: ['ㅑ', 'ㅕ', 'ㅛ', 'ㅠ'] },
-  { id: 'consonants-3', title: { vi: 'Phụ âm bật hơi', en: 'Consonants with air' }, letters: ['ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'] },
-  { id: 'vowels-3', title: { vi: 'Nguyên âm ghép 1', en: 'Combined vowels 1' }, letters: ['ㅐ', 'ㅔ', 'ㅒ', 'ㅖ'] },
-  { id: 'vowels-4', title: { vi: 'Nguyên âm ghép 2', en: 'Combined vowels 2' }, letters: ['ㅘ', 'ㅙ', 'ㅚ', 'ㅝ', 'ㅞ', 'ㅟ', 'ㅢ'] },
-  { id: 'consonants-4', title: { vi: 'Phụ âm căng', en: 'Tight consonants' }, letters: ['ㄲ', 'ㄸ', 'ㅃ', 'ㅆ', 'ㅉ'] },
-]
 
 // The order of Unicode's syllable blocks
 const LEADS = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ']
 const VOWELS = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ']
-const FINALS = 28
+const FINALS = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ']
 const FIRST_BLOCK = 0xac00
 
-export const syllable = (lead: string, vowel: string): string => String.fromCodePoint(FIRST_BLOCK + (LEADS.indexOf(lead) * VOWELS.length + VOWELS.indexOf(vowel)) * FINALS)
+/** `final` as in LETTERS ("-ㄱ") or as written. */
+export const syllable = (lead: string, vowel: string, final = ''): string =>
+  String.fromCodePoint(FIRST_BLOCK + (LEADS.indexOf(lead) * VOWELS.length + VOWELS.indexOf(vowel)) * FINALS.length + FINALS.indexOf(letterText(final)))
+
+/** The letters put one after the other, as the syllable they make; as they are while they make none. */
+export function compose(letters: readonly string[]): string {
+  const [lead = '', vowel = '', final = ''] = letters.map(letterText)
+  return letters.length >= 2 && letters.length <= 3 && LEADS.includes(lead) && VOWELS.includes(vowel) && FINALS.includes(final) ? syllable(lead, vowel, final) : letters.map(letterText).join(' ')
+}
 
 /** Vowels most Koreans say the same today: never options beside each other. */
 const SAME_TODAY = [
@@ -95,7 +94,7 @@ const spokenVowel = (vowel: string) => SAME_TODAY.find((same) => same.includes(v
 const spoken = (text: string): string => {
   const block = text.codePointAt(0)! - FIRST_BLOCK
   if (block < 0 || block >= 11_172) return spokenVowel(text)
-  return LEADS[Math.floor(block / (VOWELS.length * FINALS))]! + spokenVowel(VOWELS[Math.floor(block / FINALS) % VOWELS.length]!)
+  return LEADS[Math.floor(block / (VOWELS.length * FINALS.length))]! + spokenVowel(VOWELS[Math.floor(block / FINALS.length) % VOWELS.length]!) + FINALS[block % FINALS.length]!
 }
 /** Two letters, or two syllables, that an ear cannot tell apart. */
 export const soundAlike = (a: string, b: string): boolean => spoken(a) === spoken(b)
@@ -108,21 +107,43 @@ export interface HangulQuestion {
   /** Asked by ear; else by its Latin letters. */
   heard: boolean
   /** The letters of a syllable. */
-  parts?: [lead: string, vowel: string]
+  parts?: readonly string[]
 }
 
-export type HangulStep = { kind: 'letter' | 'write'; letter: string } | { kind: 'question'; question: HangulQuestion }
+export type HangulStep =
+  | { kind: 'letter' | 'write'; letter: string }
+  | { kind: 'question'; question: HangulQuestion }
+  /** Put the syllable together from its letters, among others. */
+  | { kind: 'compose'; answer: string; parts: readonly string[]; tiles: string[]; heard: boolean }
+  /** Pair each letter with its sound. */
+  | { kind: 'match'; letters: string[]; sounds: string[] }
+
+/** The letters a step asks about: what the learner knows of them changes with the answer. */
+export const lettersOf = (step: HangulStep): readonly string[] =>
+  step.kind === 'question' ? (step.question.parts ?? [step.question.answer]) : step.kind === 'compose' ? step.parts : step.kind === 'match' ? step.letters : []
 
 /** What a letter or syllable is shown as in Latin letters. */
 export const latinOf = (text: string): string => (LETTERS[text] ? LETTERS[text].sound || '–' : romanizeKorean(text))
 
 const OPTIONS = 4
-const SYLLABLES = 4
+const SYLLABLES = 2
+const COMPOSED = 2
+const PAIRS = 4
+const MIN_PAIRS = 3
+const TILES = 5
 
-/** Each letter to see, hear and write, then the questions: one about each letter, and syllables made with them. */
-export function buildHangulSteps(group: HangulGroup, { canSpeak, random }: { canSpeak: boolean; random: RandomFn }): HangulStep[] {
-  const known = GROUPS.slice(0, GROUPS.indexOf(group) + 1).flatMap(({ letters }) => letters)
+export interface HangulDeps {
+  canSpeak: boolean
+  random: RandomFn
+  /** Letters the learner has met: syllables are made of these and of the letters asked about. */
+  known: readonly string[]
+}
+
+/** The questions on `targets`, mixed: one about each letter, pairs to match, syllables to pick and to put together. */
+function questionsOn(targets: readonly string[], { canSpeak, random, known: met }: HangulDeps): HangulStep[] {
+  const known = [...new Set([...met, ...targets])]
   const all = Object.keys(LETTERS)
+  const ofKind = (list: readonly string[], kind: HangulLetter['kind']) => list.filter((letter) => LETTERS[letter]?.kind === kind)
 
   const pick = (answer: string, near: readonly string[], far: readonly string[]): string[] => {
     const options = [answer]
@@ -134,30 +155,62 @@ export function buildHangulSteps(group: HangulGroup, { canSpeak, random }: { can
     return shuffle(options, random)
   }
 
-  const letters = group.letters.map((letter, index): HangulQuestion => {
-    const sameKind = (list: readonly string[]) => list.filter((other) => LETTERS[other]!.kind === LETTERS[letter]!.kind)
+  const finals = ofKind(targets, 'final')
+  const alone = targets.filter((letter) => !isFinal(letter))
+  const letters = alone.map((letter, index): HangulStep => {
+    const { kind } = LETTERS[letter]!
     const heard = canSpeak && index % 2 === 0
-    return { kind: heard ? 'hear' : 'sound', answer: letter, options: pick(letter, sameKind(known), sameKind(all)), heard }
+    return { kind: 'question', question: { kind: heard ? 'hear' : 'sound', answer: letter, options: pick(letter, ofKind(known, kind), ofKind(all, kind)), heard } }
   })
 
-  const isNew = (letter: string) => group.letters.includes(letter)
-  const leads = known.filter((letter) => LETTERS[letter]!.kind === 'consonant')
-  const vowels = known.filter((letter) => LETTERS[letter]!.kind === 'vowel')
-  const pairs = leads.flatMap((lead) => vowels.map((vowel): [string, string] => [lead, vowel]))
-  const syllables = shuffle(pairs.filter((pair) => pair.some(isNew)), random)
-    .slice(0, SYLLABLES)
-    .map((parts): HangulQuestion => {
-      const [lead, vowel] = parts
-      // One letter off: both letters must be read
-      const near = pairs.filter(([l, v]) => (l === lead) !== (v === vowel)).map(([l, v]) => syllable(l, v))
-      return { kind: 'syllable', answer: syllable(lead, vowel), options: pick(syllable(lead, vowel), near, pairs.map(([l, v]) => syllable(l, v))), heard: canSpeak, parts }
-    })
+  // A final is asked in a syllable, among the same syllable with other ends. ㄱ and ㅏ for someone who met no other letter
+  const or = (list: string[], fallback: string) => (list.length > 0 ? list : [fallback])
+  const leads = ofKind(known, 'consonant')
+  const vowels = ofKind(known, 'vowel')
+  const before = (): [string, string] => [shuffle(or(leads, 'ㄱ'), random)[0]!, shuffle(or(vowels, 'ㅏ'), random)[0]!]
+  const ends = finals.map((final): HangulStep => {
+    const [lead, vowel] = before()
+    const answer = syllable(lead, vowel, final)
+    return { kind: 'question', question: { kind: 'syllable', answer, options: pick(answer, ofKind(all, 'final').map((other) => syllable(lead, vowel, other)), []), heard: canSpeak, parts: [lead, vowel, final] } }
+  })
 
-  return [
-    ...group.letters.flatMap((letter): HangulStep[] => [{ kind: 'letter', letter }, { kind: 'write', letter }]),
-    ...[...shuffle(letters, random), ...syllables].map((question): HangulStep => ({ kind: 'question', question })),
-  ]
+  const pairs = leads.flatMap((lead) => vowels.map((vowel): [string, string] => [lead, vowel]))
+  const withTarget = shuffle(pairs.filter((pair) => pair.some((letter) => targets.includes(letter))), random)
+  const syllables = withTarget.slice(0, SYLLABLES).map((parts): HangulStep => {
+    const [lead, vowel] = parts
+    // One letter off: both letters must be read
+    const near = pairs.filter(([l, v]) => (l === lead) !== (v === vowel)).map(([l, v]) => syllable(l, v))
+    return { kind: 'question', question: { kind: 'syllable', answer: syllable(lead, vowel), options: pick(syllable(lead, vowel), near, pairs.map(([l, v]) => syllable(l, v))), heard: canSpeak, parts } }
+  })
+
+  const toCompose: readonly (readonly string[])[] = finals.length > 0 ? shuffle(finals, random).slice(0, COMPOSED).map((final) => [...before(), final]) : withTarget.slice(SYLLABLES, SYLLABLES + COMPOSED)
+  const composed = toCompose.map((parts): HangulStep => {
+    const tiles = [...parts]
+    for (const letter of shuffle(known.filter((letter) => !isFinal(letter)), random)) {
+      if (tiles.length === TILES) break
+      // Nothing that could stand in for a right one: the same letter, or one said the same
+      if (!tiles.some((tile) => letterText(tile) === letter || soundAlike(letterText(tile), letter))) tiles.push(letter)
+    }
+    return { kind: 'compose', answer: compose(parts), parts, tiles: shuffle(tiles, random), heard: canSpeak }
+  })
+
+  const matched: string[] = []
+  for (const letter of [...shuffle(alone, random), ...shuffle(known.filter((one) => !isFinal(one)), random)]) {
+    if (matched.length < PAIRS && !matched.some((one) => soundAlike(one, letter) || latinOf(one) === latinOf(letter))) matched.push(letter)
+  }
+  const match: HangulStep[] = alone.length > 0 && matched.length >= MIN_PAIRS ? [{ kind: 'match', letters: matched, sounds: shuffle(matched, random) }] : []
+
+  return shuffle([...letters, ...ends, ...match, ...syllables, ...composed], random)
 }
 
-/** Where the finished groups are kept in the course progress, which already follows the learner to other devices. No course can have this name: "~" is not allowed in theirs. */
-export const HANGUL_PROGRESS = '~hangul'
+/** Every letter of the groups up to this one: what someone who follows their order has met. */
+export const lettersUpTo = (group: HangulGroup): string[] => GROUPS.slice(0, GROUPS.indexOf(group) + 1).flatMap(({ letters }) => letters)
+
+/** Each letter to see, hear and write, then the questions on them. */
+export const buildHangulSteps = (group: HangulGroup, deps: Omit<HangulDeps, 'known'> & { known?: readonly string[] }): HangulStep[] => [
+  ...group.letters.flatMap((letter): HangulStep[] => [{ kind: 'letter', letter }, { kind: 'write', letter }]),
+  ...questionsOn(group.letters, { ...deps, known: deps.known ?? lettersUpTo(group) }),
+]
+
+/** Questions only, on letters met before. */
+export const buildLetterReview = (letters: readonly string[], deps: HangulDeps): HangulStep[] => questionsOn(letters, deps)

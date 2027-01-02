@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../../components/ui/Button.tsx'
 import { Card } from '../../components/ui/Card.tsx'
 import { Confetti } from '../../components/ui/Confetti.tsx'
 import { HanziText } from '../../components/ui/HanziText.tsx'
 import { t } from '../../i18n/index.ts'
 import { shuffle } from '../../lib/random.ts'
-import { useCourseProgress } from '../courses/courseProgressContext.ts'
 import { AnswerOptions } from '../lessons/components/AnswerOptions.tsx'
 import { LessonFeedback } from '../lessons/components/LessonFeedback.tsx'
 import { SpeakButtons } from '../lessons/components/SpeakButtons.tsx'
@@ -18,24 +16,48 @@ import { SessionGains } from '../achievements/components/SessionGains.tsx'
 import { useProgress } from '../progress/progressContext.ts'
 import { useFeedbackSound } from '../sounds/useFeedbackSound.ts'
 import { canSpeak, speak, stopSpeaking } from '../speech/speech.ts'
-import { buildHangulSteps, GROUPS, HANGUL_PROGRESS, latinOf, LETTERS, type HangulGroup, type HangulQuestion, type HangulStep } from './hangul.ts'
+import { HangulCompose } from './HangulCompose.tsx'
+import { HangulMatch } from './HangulMatch.tsx'
+import { latinOf, LETTERS, lettersOf, type HangulQuestion, type HangulStep } from './hangul.ts'
+import { isFinal, letterText } from './groups.ts'
 import { LetterCard } from './LetterCard.tsx'
 
 const PAD_SIZE = 260
 
 type Queued = HangulStep & { again?: true }
+type Asked = Exclude<HangulStep, { kind: 'letter' | 'write' }>
 
-/** One group of letters: see, hear and write each, then answer about them; a question missed comes back until it is right. */
-export function HangulSession({ group, onExit }: { group: HangulGroup; onExit: () => void }) {
-  const [queue, setQueue] = useState<readonly Queued[]>(() => buildHangulSteps(group, { canSpeak: canSpeak('ko'), random: Math.random }))
+const isAsked = (step: HangulStep): step is Asked => step.kind !== 'letter' && step.kind !== 'write'
+/** The same question with its choices in another order. */
+function askAgain(step: Asked): Queued {
+  if (step.kind === 'question') return { ...step, question: { ...step.question, options: shuffle(step.question.options, Math.random) }, again: true }
+  if (step.kind === 'compose') return { ...step, tiles: shuffle(step.tiles, Math.random), again: true }
+  return { ...step, letters: shuffle(step.letters, Math.random), sounds: shuffle(step.sounds, Math.random), again: true }
+}
+
+type HangulSessionProps = {
+  /** Called once, when the session opens. */
+  build: () => HangulStep[]
+  /** Every question right in the end; `score` is the share right the first time. */
+  onFinished?: (score: number) => void
+  title: string
+  /** Under the title, e.g. the letters just learned. */
+  letters?: readonly string[]
+  /** The buttons at the end. */
+  actions: ReactNode
+  onExit: () => void
+}
+
+/** Letters to see, hear and write, and questions on them; a question missed comes back until it is right. */
+export function HangulSession({ build, onFinished, title, letters, actions, onExit }: HangulSessionProps) {
+  const [queue, setQueue] = useState<readonly Queued[]>(build)
   const [index, setIndex] = useState(0)
   const [right, setRight] = useState(0)
-  const { recordStudy } = useProgress()
-  const { markLessonDone } = useCourseProgress()
+  const { recordStudy, recordLetters } = useProgress()
   useEffect(() => stopSpeaking, [])
 
   const own = queue.filter((step) => !step.again).length
-  const asked = queue.filter((step) => step.kind === 'question' && !step.again).length
+  const asked = queue.filter((step) => isAsked(step) && !step.again).length
   const step = queue[index]
   const finished = step === undefined
   const score = asked === 0 ? 1 : right / asked
@@ -43,37 +65,44 @@ export function HangulSession({ group, onExit }: { group: HangulGroup; onExit: (
   useEffect(() => {
     if (!finished || saved.current) return
     saved.current = true
-    markLessonDone(HANGUL_PROGRESS, group.id, score)
-  }, [finished, markLessonDone, group, score])
+    onFinished?.(score)
+  }, [finished, onFinished, score])
 
   const next = () => setIndex(index + 1)
-  const answer = (question: HangulQuestion, correct: boolean) => {
-    // The first answer counts for the day, as in the lessons
-    if (!step?.again) {
+  /** `missed`: the letters that were wrong; without it, all of the question's. */
+  const answer = (one: Queued & Asked, correct: boolean, missed: readonly string[] = lettersOf(one)) => {
+    // The first answer counts, for the day and for the letters, as in the lessons
+    if (!one.again) {
       recordStudy(correct, 'ko')
+      recordLetters(Object.fromEntries(lettersOf(one).map((letter) => [letter, correct || !missed.includes(letter)])))
       if (correct) setRight(right + 1)
     }
-    if (!correct) setQueue([...queue, { kind: 'question', question: { ...question, options: shuffle(question.options, Math.random) }, again: true }])
+    if (!correct) setQueue([...queue, askAgain(one)])
     next()
   }
 
   // The questions asked again are counted apart, so the lesson never seems to grow
   const again = index >= own
   const progressText = finished ? t('lesson.progress', { current: own, total: own }) : again ? t('session.retryProgress', { current: index - own + 1, total: queue.length - own }) : t('lesson.progress', { current: index + 1, total: own })
+  const body = () => {
+    if (finished) return <Summary title={title} letters={letters} score={score} actions={actions} />
+    // key: each step starts from scratch
+    switch (step.kind) {
+      case 'letter':
+        return <Letter key={index} letter={step.letter} onContinue={next} />
+      case 'write':
+        return <Write key={index} letter={step.letter} onContinue={next} />
+      case 'question':
+        return <Question key={index} question={step.question} onAnswer={(correct) => answer(step, correct)} />
+      case 'compose':
+        return <HangulCompose key={index} step={step} onAnswer={(correct) => answer(step, correct)} />
+      case 'match':
+        return <HangulMatch key={index} step={step} onAnswer={(missed) => answer(step, missed.length === 0, missed)} />
+    }
+  }
   return (
     <SessionFrame progressText={progressText} value={finished ? own : Math.min(index, own)} max={own} onExit={onExit}>
-      {() =>
-        finished ? (
-          <Summary group={group} score={score} onExit={onExit} />
-        ) : step.kind === 'question' ? (
-          // key: each step starts from scratch
-          <Question key={index} question={step.question} onAnswer={(correct) => answer(step.question, correct)} />
-        ) : step.kind === 'letter' ? (
-          <Letter key={index} letter={step.letter} onContinue={next} />
-        ) : (
-          <Write key={index} letter={step.letter} onContinue={next} />
-        )
-      }
+      {body}
     </SessionFrame>
   )
 }
@@ -98,11 +127,13 @@ function Letter({ letter, onContinue }: { letter: string; onContinue: () => void
 function Write({ letter, onContinue }: { letter: string; onContinue: () => void }) {
   const [done, setDone] = useState(false)
   const [wrong, setWrong] = useState<'writing.wrongStroke' | 'writing.backwards'>()
+  // A final is written where it stands: under its syllable
+  const written = isFinal(letter) ? LETTERS[letter]!.example : letterText(letter)
   return (
     <Card className="flex flex-col items-center gap-3 text-center">
-      <QuestionTitle>{t('hangul.write', { letter, sound: latinOf(letter) })}</QuestionTitle>
+      <QuestionTitle>{t('hangul.write', { letter: written, sound: latinOf(written) })}</QuestionTitle>
       <WritingPad
-        hanzi={letter}
+        hanzi={written}
         mode="trace"
         hasLocalCopy
         size={PAD_SIZE}
@@ -159,7 +190,7 @@ function Question({ question, onAnswer }: { question: HangulQuestion; onAnswer: 
           answer={
             <>
               <HanziText>{answer}</HanziText> {latinOf(answer)}
-              {question.parts && <span className="text-ink-muted"> = {question.parts.join(' + ')}</span>}
+              {question.parts && <span className="text-ink-muted"> = {question.parts.map(letterText).join(' + ')}</span>}
             </>
           }
           speakText={voice}
@@ -170,26 +201,21 @@ function Question({ question, onAnswer }: { question: HangulQuestion; onAnswer: 
   )
 }
 
-function Summary({ group, score, onExit }: { group: HangulGroup; score: number; onExit: () => void }) {
+function Summary({ title, letters, score, actions }: { title: string; letters: readonly string[] | undefined; score: number; actions: ReactNode }) {
   useFeedbackSound('finish')
-  const navigate = useNavigate()
-  const following = GROUPS[GROUPS.indexOf(group) + 1]
   return (
-    <Card className="mx-auto flex w-full min-h-[65dvh] max-w-xl flex-col justify-center gap-5 text-center">
+    <Card className="mx-auto flex min-h-[65dvh] w-full max-w-xl flex-col justify-center gap-5 text-center">
       <Confetti />
-      <h1 className="text-3xl font-bold tracking-tight">{t(following ? 'hangul.done' : 'hangul.allDone')}</h1>
-      <p className="text-3xl">
-        <HanziText>{group.letters.join(' ')}</HanziText>
-      </p>
+      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+      {letters && (
+        <p className="text-3xl">
+          <HanziText>{letters.map(letterText).join(' ')}</HanziText>
+        </p>
+      )}
       <p className="text-ink-muted">{t('hangul.score', { percent: Math.round(score * 100) })}</p>
       <SessionGains now={new Date()} />
       <ActionBar>
-        <div className="flex flex-col gap-3">
-          {following && <Button onClick={() => navigate(`/study/hangul/${following.id}`)}>{t('hangul.next')}</Button>}
-          <Button variant={following ? 'secondary' : 'primary'} onClick={onExit}>
-            {t('hangul.back')}
-          </Button>
-        </div>
+        <div className="flex flex-col gap-3">{actions}</div>
       </ActionBar>
     </Card>
   )

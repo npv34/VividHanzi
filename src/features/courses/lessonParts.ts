@@ -1,4 +1,5 @@
 import type { CourseContent, LessonContent } from '../content/course.ts'
+import { GROUPS, groupsTaughtIn } from '../hangul/groups.ts'
 
 /** Most words a vocabulary part teaches; a textbook lesson (20-30 words) has several. */
 export const PART_SIZE = 8
@@ -9,11 +10,11 @@ export const MIN_QUIZ_QUESTIONS = 5
 export const canTestOut = (lesson: LessonContent): boolean =>
   lesson.words.length + lesson.sentences.length + (lesson.dialogue ? lesson.questions.length : 0) >= MIN_QUIZ_QUESTIONS
 
-export type PartKind = 'vocab' | 'grammar' | 'text' | 'review' | 'speak' | 'lecture'
+export type PartKind = 'vocab' | 'grammar' | 'text' | 'review' | 'speak' | 'lecture' | 'letters'
 
-const KINDS: Record<string, PartKind> = { v: 'vocab', g: 'grammar', d: 'text', t: 'review', s: 'speak', l: 'lecture', b: 'lecture' }
+const KINDS: Record<string, PartKind> = { v: 'vocab', g: 'grammar', d: 'text', t: 'review', s: 'speak', l: 'lecture', b: 'lecture', h: 'letters' }
 
-/** The kind of a part id `<id>~v1`, `~g`, `~d`, `~t`, `~s`, `~l`, `~b`; null for an id without a suffix. */
+/** The kind of a part id `<id>~v1`, `~g`, `~d`, `~t`, `~s`, `~l`, `~b`, `~h1`; null for an id without a suffix. */
 export function partKind(id: string): PartKind | null {
   const i = id.indexOf('~')
   return i < 0 ? null : (KINDS[id[i + 1] ?? ''] ?? null)
@@ -35,8 +36,8 @@ const NAMES = {
 
 const hanziOf = (id: string) => id.slice(id.indexOf(':') + 1)
 
-/** Every part of a lesson, in order: lecture, vocabulary 1..n, grammar, text, review, speaking. */
-export function splitLesson({ lecture, ...lesson }: LessonContent): LessonContent[] {
+/** Every part of a lesson, in order: lecture, letters to practise, vocabulary 1..n, grammar, text, review, speaking. */
+export function splitLesson({ lecture, ...lesson }: LessonContent, letterGroups: readonly string[] = []): LessonContent[] {
   const total = lesson.words.length
   const n = Math.ceil(total / PART_SIZE)
   // Even sizes, the larger ones first: 23 → 8, 8, 7
@@ -56,6 +57,10 @@ export function splitLesson({ lecture, ...lesson }: LessonContent): LessonConten
   })
   const none = { grammar: [], dialogue: null, questions: [] }
   const rest = [
+    ...letterGroups.map((id, k) => {
+      const { vi, en = vi } = GROUPS.find((group) => group.id === id)!.title
+      return make(`h${k + 1}`, { vi: `Luyện chữ: ${vi}`, en: `Letters: ${en}` }, { ...none, words: [], sentences: [], hangul: id })
+    }),
     ...words.map((ids, k) =>
       make(`v${k + 1}`, NAMES.vocab(k + 1), { ...none, words: ids, sentences: lesson.sentences.filter((s) => partOf(s) === k) }),
     ),
@@ -72,7 +77,20 @@ export function splitLesson({ lecture, ...lesson }: LessonContent): LessonConten
   return [make(suffix, NAMES.lecture(), { words: [], grammar: [], sentences: [], dialogue: null, questions: [], lecture }), ...rest]
 }
 
-/** The course with every lesson replaced by its parts. */
+/** What a lesson says it teaches: its title and its lecture. */
+const taughtText = ({ title, lecture = [] }: LessonContent) => [title.vi, ...lecture.flatMap((block) => (block.type === 'say' ? [block.text.vi] : []))].join(' ')
+
+/**
+ * The course with every lesson replaced by its parts. In a Korean beginners' course, the first lesson whose lecture
+ * goes through a group of letters gets the practice of that group too.
+ */
 export function splitCourse(course: CourseContent): CourseContent {
-  return { ...course, chapters: course.chapters.map((c) => ({ ...c, lessons: c.lessons.flatMap(splitLesson) })) }
+  const given = new Set<string>()
+  const lettersFor = (lesson: LessonContent): string[] => {
+    if (course.language !== 'ko' || !course.intro) return []
+    const groups = groupsTaughtIn(taughtText(lesson)).filter((id) => !given.has(id))
+    for (const id of groups) given.add(id)
+    return groups
+  }
+  return { ...course, chapters: course.chapters.map((c) => ({ ...c, lessons: c.lessons.flatMap((lesson) => splitLesson(lesson, lettersFor(lesson))) })) }
 }

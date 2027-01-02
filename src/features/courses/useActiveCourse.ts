@@ -1,4 +1,5 @@
 import type { CourseContent } from '../content/course.ts'
+import { HANGUL_PROGRESS } from '../hangul/groups.ts'
 import { useClassCourses } from '../classes/useClassCourses.ts'
 import { useCourseProgress } from './courseProgressContext.ts'
 import { activeCourseSlug, continueLesson, withLegacyParts } from './path.ts'
@@ -41,7 +42,7 @@ export function pickCourseAfterIntro(
   courses: readonly (Option & { retired: boolean })[],
   fromClasses: readonly Option[],
 ): Option | null {
-  const open = courses.filter((c) => !c.course.intro && !c.retired && continueLesson(c.course, withLegacyParts(c.course, progress[c.slug])))
+  const open = courses.filter((c) => !c.course.intro && !c.retired && continueLesson(c.course, withLegacyParts(c.course, progress[c.slug], progress[HANGUL_PROGRESS])))
   const studied = activeCourseSlug(progress, open.map((c) => c.slug))
   const classSlug = fromClasses.find((c) => open.some((o) => o.slug === c.slug))?.slug
   return open.find((c) => c.slug === (studied ?? classSlug)) ?? open[0] ?? null

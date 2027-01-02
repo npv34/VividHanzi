@@ -1,7 +1,7 @@
 import { isRecord, readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
 import { isMistake, parseQuestionKey } from './mistakes.ts'
 import { createEmptyProgress } from './progress.ts'
-import type { DailyActivity, ExcludedItem, ItemProgress, Mistakes, ProgressData } from './types.ts'
+import type { DailyActivity, ExcludedItem, ItemProgress, LetterProgress, Mistakes, ProgressData } from './types.ts'
 
 export const PROGRESS_STORAGE_KEY = 'hanzivocab.progress'
 
@@ -39,6 +39,7 @@ export function loadProgress(storage?: KeyValueStorage): ProgressData {
     excluded: isRecord(saved.excluded) ? keepValid(saved.excluded, isExcludedItem) : {},
     // Same for the questions answered wrong
     mistakes: isRecord(saved.mistakes) ? withValidKeys(keepValid(saved.mistakes, isMistake)) : {},
+    ...(isRecord(saved.letters) && { letters: keepValid(saved.letters, isLetter) }),
     ...(isString(saved.resetAt) && !Number.isNaN(Date.parse(saved.resetAt)) && { resetAt: new Date(saved.resetAt).toISOString() }),
   }
 }
@@ -73,6 +74,10 @@ function isItemProgress(value: unknown): value is ItemProgress {
     (value.beforeBasic === undefined ||
       (isRecord(value.beforeBasic) && typeof value.beforeBasic.masteryLevel === 'number' && typeof value.beforeBasic.nextReviewAt === 'string'))
   )
+}
+
+function isLetter(value: unknown): value is LetterProgress {
+  return isRecord(value) && typeof value.level === 'number' && typeof value.at === 'string'
 }
 
 function isString(value: unknown): value is string {

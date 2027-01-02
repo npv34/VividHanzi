@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { HANGUL_PROGRESS } from '../../features/hangul/groups.ts'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { Loading } from '../../components/ui/Loading.tsx'
 import { Card } from '../../components/ui/Card.tsx'
@@ -40,7 +41,7 @@ export function CoursesPage() {
   const open = courses.filter((c) => isOpen(c.slug))
   const studied = useActiveCourse(open, { fallbackToFirst: true })
   // A finished course gives its place to the next one to learn, when there is one
-  const finished = studied !== null && !continueLesson(studied.course, withLegacyParts(studied.course, progress[studied.slug]))
+  const finished = studied !== null && !continueLesson(studied.course, withLegacyParts(studied.course, progress[studied.slug], progress[HANGUL_PROGRESS]))
   const active = (finished && pickCourseAfterIntro(progress, open, fromClasses)) || studied
   const classNamesOf = (slug: string) => fromClasses.find((c) => c.slug === slug)?.classNames
   const classOthers = fromClasses.filter((c) => c.slug !== active?.slug)
@@ -92,7 +93,7 @@ function Description({ course, language }: { course: CourseContent; language: Pa
 function ActiveCourseCard({ slug, course, classNames }: { slug: string; course: CourseContent; classNames?: string[] }) {
   const { progress } = useCourseProgress()
   const language = useSettings().settings.meaningLanguage
-  const state = withLegacyParts(course, progress[slug])
+  const state = withLegacyParts(course, progress[slug], progress[HANGUL_PROGRESS])
   const { done, total } = courseProgress(course, state)
   const groups = groupsOf(course)
   const next = continueLesson(course, state)
@@ -149,7 +150,7 @@ function ActiveCourseCard({ slug, course, classNames }: { slug: string; course: 
 function CourseCard({ slug, course, classNames, lockedBy }: { slug: string; course: CourseContent; classNames?: string[]; lockedBy?: { slug: string; course: CourseContent } | null }) {
   const { progress } = useCourseProgress()
   const language = useSettings().settings.meaningLanguage
-  const { done, total } = courseProgress(course, withLegacyParts(course, progress[slug]))
+  const { done, total } = courseProgress(course, withLegacyParts(course, progress[slug], progress[HANGUL_PROGRESS]))
   return (
     <Card className="relative flex flex-col gap-2 hover:border-accent">
       <CourseMeta course={course} classNames={classNames} />

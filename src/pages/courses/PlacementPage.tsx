@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { HANGUL_PROGRESS } from '../../features/hangul/groups.ts'
 import { useNavigate, useParams } from 'react-router'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { pickLocalized } from '../../features/content/localized.ts'
@@ -42,7 +43,7 @@ function Placement({ slug, course }: { slug: string; course: Parameters<typeof p
   if (result) {
     // No chapter passed: a locked course stays locked, so the way on is the course before it
     const first = lockOf(slug)
-    const next = continueLesson(course, withLegacyParts(course, progress[slug]))
+    const next = continueLesson(course, withLegacyParts(course, progress[slug], progress[HANGUL_PROGRESS]))
     return (
       <QuizResult title={t('courses.placement')} {...result} onRetry={result.passed < chunks.length ? () => setResult(null) : undefined}>
         <p>{t('courses.placementPassed', { passed: result.passed, total: chunks.length })}</p>

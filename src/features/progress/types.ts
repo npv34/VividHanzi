@@ -71,6 +71,14 @@ export interface Mistake {
   changedAt: string
 }
 
+/** A letter of an alphabet (see hangul/letterLevels.ts). */
+export interface LetterProgress {
+  /** 0 to 4. */
+  level: number
+  /** When it was last asked, in ISO 8601 format: a sync keeps the latest. */
+  at: string
+}
+
 /** By question key (see questionKey). */
 export type Mistakes = Record<string, Mistake>
 
@@ -99,6 +107,8 @@ export interface ProgressData {
   excluded: Partial<Record<StudyItemId, ExcludedItem>>
   /** Lesson questions answered wrong; answers about a word's own exercises are in `items` and `writing`. */
   mistakes: Mistakes
+  /** How well each letter of the Korean alphabet is known, by letter ("-ㄱ" at the end of a syllable). Missing in older data. */
+  letters?: Record<string, LetterProgress>
   /**
    * When the user last deleted their progress, in ISO 8601 format. A sync
    * needs it: without it, another device's copy would bring everything back
