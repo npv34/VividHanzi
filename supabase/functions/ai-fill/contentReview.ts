@@ -57,7 +57,12 @@ const lessonRules = (language: string) => `Với "lesson", đọc lần lượt 
   4. Nghĩa của từ: động từ và tính từ ở dạng từ điển dịch ở dạng gốc ("ăn", không phải "đã ăn" hay "sẽ ăn").
   5. Chữ thừa: câu nháp, câu tự hỏi tự trả lời, phiên âm đặt ở chỗ của câu ví dụ, chữ ${language} lẫn vào giữa câu tiếng Việt không đúng chỗ.
   6. Tên bài: khi đơn vị có cả "title" và phần lớn "lecture", báo nếu bài giảng không dạy điều tên bài nói.`
-const FLOW_RULES = `- "course_flow": tóm tắt cả khóa, mỗi bài có "no" (số thứ tự), "title", "wordCount" (số từ mới), "words" (từ mới, có thể bị cắt bớt) và "lecture" (phần đầu của từng khối giảng, cách nhau bằng " / "). So các bài với nhau và báo: hai bài dạy trùng nội dung; bài dùng kiến thức quan trọng mà chưa bài nào trước đó dạy; tên bài không khớp với điều bài dạy; bài có quá nhiều từ mới (trên 30) hoặc quá ít so với các bài khác; từ hoặc ngữ pháp quá khó so với trình độ của khóa; kiến thức nền mà khóa như thế này phải có nhưng không bài nào dạy. Không báo chỗ bị cắt ngắn. Mỗi vấn đề bắt đầu bằng "Bài N:", với N là "no" của bài cần sửa.`
+const FLOW_RULES = `- "course_flow": tóm tắt cả khóa, mỗi bài có "no" (số thứ tự), "title", "wordCount" (số từ mới), "words" (từ mới, có thể bị cắt bớt) và "lecture" (phần đầu của từng khối giảng, cách nhau bằng " / "). Làm lần lượt bốn việc:
+  a. Từng bài một, từ bài đầu đến bài cuối: tên bài hứa dạy gì, và "lecture" có khối nào dạy đúng điều đó không? Báo mọi bài không dạy, hoặc chỉ dạy một phần nhỏ của điều tên bài hứa, và cả tên bài dịch sai thuật ngữ.
+  b. Liệt kê cho mình kiến thức nền mà một khóa như thế này phải có (chào hỏi, câu "là", trợ từ hoặc trật tự từ cơ bản, số đếm, hỏi đáp đơn giản, thì, phủ định), rồi báo điều nào không bài nào dạy.
+  c. Báo hai bài dạy trùng nội dung, và bài dùng kiến thức quan trọng mà chưa bài nào trước đó dạy.
+  d. Báo bài có trên 30 từ mới hoặc quá ít từ so với các bài khác, và bài hoặc từ quá khó so với trình độ của khóa.
+  Không báo chỗ bị cắt ngắn. Mỗi vấn đề bắt đầu bằng "Bài N:", với N là "no" của bài cần sửa.`
 
 const REVIEW_PROMPT = `Bạn là người soát giáo trình tiếng Trung cho người Việt mới học. Bạn nhận một danh sách đơn vị nội dung, mỗi đơn vị có "id", "kind" và "content" (nội dung dạng chữ). "kind" là một trong các loại sau.
 - "grammar": ghi chú ngữ pháp (từ hoặc cấu trúc chính, pinyin, mẫu câu, giải thích tiếng Việt, câu ví dụ kèm bản dịch). Kiểm tra:
