@@ -11,10 +11,10 @@ function setOf(id: string, itemIds: StudyItemId[]): StudySet {
   return { id, type: 'topic', name: id, description: id, itemIds }
 }
 
-/** Answers correctly `times` times: with 4 correct in a row the item is mastered. */
+/** Answers correctly `times` times, each once it is due: after 4 of them the item is mastered. */
 function answerCorrectly(progress: ProgressData, itemId: StudyItemId, times: number): ProgressData {
   let result = progress
-  for (let i = 0; i < times; i++) result = recordAnswer(result, itemId, true, now)
+  for (let i = 0; i < times; i++) result = recordAnswer(result, itemId, true, i === 0 ? now : new Date(result.items[itemId]!.nextReviewAt))
   return result
 }
 

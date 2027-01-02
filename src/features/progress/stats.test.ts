@@ -20,11 +20,10 @@ import type { ProgressData } from './types.ts'
 
 const items = listStudyItems(createDictionary(testCharacters, testWords)) // 4 characters and 3 words
 const monday = new Date(2026, 8, 28, 10, 0)
-const tuesday = new Date(2026, 8, 29, 10, 0)
 
 function exampleProgress(): ProgressData {
   let progress = createEmptyProgress()
-  progress = recordAnswer(progress, 'char:你', true, monday) // learning, due tomorrow
+  progress = recordAnswer(progress, 'char:你', true, monday) // learning, due on Wednesday
   progress = recordAnswer(progress, 'char:好', false, monday) // learning, due today
   progress = recordAnswer(progress, 'word:你好', true, monday)
   // 你好 mastered: high level and a distant review
@@ -45,7 +44,7 @@ describe('summarizeItems', () => {
   })
 
   it('due items change with the date', () => {
-    expect(summarizeItems(items, exampleProgress(), tuesday).due).toBe(2)
+    expect(summarizeItems(items, exampleProgress(), new Date(2026, 8, 30)).due).toBe(2)
   })
 
   it('only counts the items passed in', () => {

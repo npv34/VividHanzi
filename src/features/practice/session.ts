@@ -1,7 +1,8 @@
 import { compareByFrequency, getStudyItemId, type StudyItem, type StudyItemId } from '../dictionary/studyItem.ts'
+import { itemLanguage } from '../../languages/koreanWords.ts'
 import { createEmptyProgress, isDue } from '../progress/progress.ts'
 import { EXERCISE_SKILLS, getSkillStreak, type RecognitionSkill, type SkillResults } from '../progress/skills.ts'
-import { allowedByDifficulty, skillFactors } from './adaptive.ts'
+import { allowedByDifficulty, learnerPace, paceFactor, skillFactors, type LearnerPace } from './adaptive.ts'
 import type { ProgressData } from '../progress/types.ts'
 import { shuffle, type RandomFn } from '../../lib/random.ts'
 import type { MeaningResolver } from '../meanings/resolveMeaning.ts'
@@ -62,6 +63,7 @@ export function createSessionExercises(
     (candidate) => progress.items[getStudyItemId(candidate)] !== undefined,
   )
   const factors = skillFactors(progress)
+  const pace = pool[0] ? learnerPace(progress, itemLanguage(getStudyItemId(pool[0])), now) : 'steady'
   for (const item of selectSessionItems(pool, progress, now, size, random)) {
     if (writing && isWritingDue(item, progress, now)) {
       exercises.push({ type: 'writing', item })
@@ -72,9 +74,9 @@ export function createSessionExercises(
     // Marked known (HSK level, "I know this") without ever being answered: every level is open
     const record = progress.items[getStudyItemId(item)]
     const timesCorrect = record && record.timesSeen === 0 && record.masteryLevel > 0 ? Infinity : (record?.timesCorrect ?? 0)
-    const fitting = definitions.length === 1 ? buildable : buildable.filter((definition) => allowedByDifficulty(definition.type, timesCorrect))
+    const fitting = definitions.length === 1 ? buildable : buildable.filter((definition) => allowedByDifficulty(definition.type, timesCorrect, pace))
     const candidates = fitting.length > 0 ? fitting : buildable
-    const definition = pickDefinition(candidates, item, progress, random, factors)
+    const definition = pickDefinition(candidates, item, progress, random, factors, pace)
     if (!definition) continue
     const prefersLearned = MATCH_TYPES.has(definition.type) && definition.canBuild(item, learnedPool)
     exercises.push(definition.build(item, prefersLearned ? learnedPool : distractorPool, random, meanings, pool))
@@ -87,7 +89,8 @@ export function createSessionExercises(
  * answers in a row of its skill): a skill never practiced or just missed
  * comes up more often than one the item already knows well, but every type
  * keeps some chance. `factors` (see skillFactors) also lean towards the
- * learner's weak skills overall.
+ * learner's weak skills overall, and `pace` (see learnerPace) towards harder
+ * or easier types.
  */
 export function pickDefinition(
   candidates: readonly ExerciseDefinition[],
@@ -95,12 +98,13 @@ export function pickDefinition(
   progress: ProgressData,
   random: RandomFn,
   factors?: Record<RecognitionSkill, number>,
+  pace: LearnerPace = 'steady',
 ): ExerciseDefinition | undefined {
   const itemId = getStudyItemId(item)
   const weights = candidates.map((definition) => {
     const skill = EXERCISE_SKILLS[definition.type]
     const factor = skill === 'writing' ? 1 : (factors?.[skill] ?? 1)
-    return factor / (1 + getSkillStreak(progress, itemId, skill))
+    return (factor * paceFactor(definition.type, pace)) / (1 + getSkillStreak(progress, itemId, skill))
   })
   let target = random() * weights.reduce((sum, weight) => sum + weight, 0)
   for (const [index, weight] of weights.entries()) {

@@ -37,8 +37,8 @@ export interface SkillStats {
 
 /**
  * Correct answers in a row from which a skill counts as solid for an item.
- * For writing this is its mastery level, which also goes up one per correct
- * answer and back to 0 on a miss.
+ * For writing this is its mastery level: at 2, its next review is 3 or more
+ * days away.
  */
 export const SOLID_STREAK = 2
 

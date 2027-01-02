@@ -19,6 +19,8 @@ export interface CurrentLesson {
   firstTry: { correct: number; graded: number }
   /** Steps answered wrong and not yet redone right, to ask again on resuming. */
   wrong?: number[]
+  /** Ids of the old words mixed in (see oldWords.ts), to rebuild the same steps. */
+  oldWords?: string[]
   updatedAt: string
 }
 
@@ -47,6 +49,7 @@ function isCurrent(value: unknown): value is CurrentLesson {
     typeof value.firstTry.correct === 'number' &&
     typeof value.firstTry.graded === 'number' &&
     (value.wrong === undefined || (Array.isArray(value.wrong) && value.wrong.every((n) => Number.isInteger(n) && n >= 0))) &&
+    (value.oldWords === undefined || (Array.isArray(value.oldWords) && value.oldWords.every((id) => typeof id === 'string'))) &&
     typeof value.updatedAt === 'string'
   )
 }
@@ -71,8 +74,8 @@ export function loadCourseProgress(storage?: KeyValueStorage): CourseProgress {
     }
     const state: CourseState = { lessons }
     if (isCurrent(course.current)) {
-      const { lessonId, step, seed, fingerprint, firstTry, wrong, updatedAt } = course.current
-      state.current = { lessonId, step, seed, fingerprint, firstTry: { correct: firstTry.correct, graded: firstTry.graded }, ...(wrong && { wrong }), updatedAt }
+      const { lessonId, step, seed, fingerprint, firstTry, wrong, oldWords, updatedAt } = course.current
+      state.current = { lessonId, step, seed, fingerprint, firstTry: { correct: firstTry.correct, graded: firstTry.graded }, ...(wrong && { wrong }), ...(oldWords && { oldWords }), updatedAt }
     }
     progress[slug] = state
   }

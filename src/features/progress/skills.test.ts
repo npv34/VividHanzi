@@ -44,7 +44,7 @@ describe('summarizeSkills', () => {
     progress = recordAnswer(progress, 'word:你好', true, now, { pinyin: true })
     progress = recordAnswer(progress, 'word:谢谢', false, now, { pinyin: false })
     progress = recordWritingAnswer(progress, 'word:你好', true, now)
-    progress = recordWritingAnswer(progress, 'word:你好', true, now)
+    progress = recordWritingAnswer(progress, 'word:你好', true, new Date(2026, 9, 6, 12))
 
     const bySkill = Object.fromEntries(summarizeSkills(progress).map((summary) => [summary.skill, summary]))
     expect(bySkill.pinyin).toMatchObject({ practiced: 2, solid: 1, answers: 3, correct: 2, accuracy: 2 / 3 })

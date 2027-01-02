@@ -50,7 +50,7 @@ describe('buildStudySummary', () => {
     const table = summary.split('## Items I am learning')[1]!
     expect(table.indexOf('谢谢')).toBeLessThan(table.indexOf('你好'))
     expect(summary).toContain('| 谢谢 | xiè xie | thanks | word | 0 | 0 | 3 | 2026-10-11 | tones |')
-    expect(summary).toContain('| 你好 | nǐ hǎo | hello | word | 2 | 2 | 0 | 2026-10-14 |  |')
+    expect(summary).toContain('| 你好 | nǐ hǎo | hello | word | 1 | 2 | 0 | 2026-10-13 |  |')
   })
 
   it('lists difficult items, writing, excluded words and custom sets', () => {

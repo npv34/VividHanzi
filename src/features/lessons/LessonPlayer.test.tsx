@@ -7,7 +7,7 @@ import type { LessonContent } from '../content/course.ts'
 import type { LectureBlock } from '../content/lecture.ts'
 import { loadCourseProgress } from '../courses/progress.ts'
 import { questionKey } from '../progress/mistakes.ts'
-import { createEmptyProgress } from '../progress/progress.ts'
+import { createEmptyProgress, recordAnswer } from '../progress/progress.ts'
 import { loadProgress, saveProgress } from '../progress/storage.ts'
 import { LessonPlayer } from './LessonPlayer.tsx'
 
@@ -277,5 +277,40 @@ describe('a part passes once every missed question is redone right', () => {
     await answer(user, 'Đúng')
     expect(await screen.findByRole('progressbar', { name: 'Daily goal: 0 of 20 answers' })).toBeInTheDocument()
     expect(today(storage)).toEqual([])
+  })
+})
+
+describe('words learned before, due for review', () => {
+  const words: LessonContent['words'] = ['word:你好', 'word:苹果', 'word:学生', 'word:老师', 'word:水', 'word:茶']
+  const { lecture: _, ...base } = part('l1~v', [])
+  const vocab: LessonContent = { ...base, words }
+  const withDue = (id: string, day = '2026-01-01') => {
+    const storage = memoryStorage()
+    saveProgress(recordAnswer(createEmptyProgress(), id as 'word:x', true, new Date(day)), storage)
+    return storage
+  }
+  const total = async () => Number(/^1\/(\d+)$/.exec((await screen.findByText(/^1\/\d+$/)).textContent)![1])
+
+  it('add a question to a vocabulary part, the same one when the lesson is resumed', async () => {
+    const user = userEvent.setup()
+    const plain = play(vocab)
+    const own = await total()
+    plain.view.unmount()
+
+    const { storage, view } = play(vocab, withDue('word:再见'))
+    expect(await total()).toBe(own + 1)
+    await next(user)
+    expect(loadCourseProgress(storage).c?.current?.oldWords).toEqual(['word:再见'])
+    view.unmount()
+    play(vocab, storage)
+    expect(await screen.findByText(`2/${own + 1}`)).toBeInTheDocument()
+  })
+
+  it('are left out of a preview', async () => {
+    const plain = play(vocab)
+    const own = await total()
+    plain.view.unmount()
+    play(vocab, withDue('word:再见'), false)
+    expect(await total()).toBe(own)
   })
 })

@@ -95,6 +95,20 @@ export function getAnswerTotals(activity: Record<DateKey, DailyActivity>): Answe
   return { answers, correct, accuracy: answers > 0 ? correct / answers : undefined }
 }
 
+/** Reviews needed before the share remembered says anything. */
+const MIN_RECALL = 20
+
+/** The share of words still remembered when they came back, over the last 30 days, and the share the schedule expected. */
+export function getRecall(activity: Record<DateKey, DailyActivity>, today: Date): { right: number; expected: number } | undefined {
+  const total = { asked: 0, right: 0, expected: 0 }
+  for (const { recall } of getRecentActivity(activity, today, 30)) {
+    total.asked += recall?.asked ?? 0
+    total.right += recall?.right ?? 0
+    total.expected += recall?.expected ?? 0
+  }
+  return total.asked < MIN_RECALL ? undefined : { right: total.right / total.asked, expected: total.expected / total.asked }
+}
+
 export interface DayActivity extends DailyActivity {
   date: DateKey
 }

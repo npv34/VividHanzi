@@ -14,7 +14,7 @@ import { buildFillBlank, buildListenChoice, buildListenMeaning, buildPictureChoi
 import type { LessonExercise } from './types.ts'
 
 /** The part of the lesson a step belongs to, shown on the progress line. */
-export type LessonSection = 'lecture' | 'vocab' | 'grammar' | 'sentences' | 'dialogue' | 'check'
+export type LessonSection = 'lecture' | 'vocab' | 'grammar' | 'sentences' | 'dialogue' | 'check' | 'recall'
 
 type StepBody =
   | { kind: 'intro'; item: StudyItem }

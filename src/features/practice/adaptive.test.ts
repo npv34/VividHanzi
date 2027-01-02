@@ -3,7 +3,7 @@ import type { StudyItemId } from '../dictionary/studyItem.ts'
 import { createEmptyProgress, recordAnswer } from '../progress/progress.ts'
 import type { RecognitionSkill } from '../progress/skills.ts'
 import type { ProgressData } from '../progress/types.ts'
-import { allowedByDifficulty, focusSkill, skillFactors } from './adaptive.ts'
+import { allowedByDifficulty, focusSkill, learnerPace, paceFactor, skillFactors } from './adaptive.ts'
 import { EXERCISE_TYPES } from './exerciseDefinitions.ts'
 
 /** `correct` right and `wrong` wrong answers in one skill, on one item. */
@@ -41,6 +41,36 @@ describe('allowedByDifficulty', () => {
   })
   it('always allows the easy types', () => {
     for (const type of ['flashcard', 'meaning-choice', 'match-meaning'] as const) expect(allowedByDifficulty(type, 0)).toBe(true)
+  })
+})
+
+describe('learnerPace', () => {
+  const now = new Date(2026, 8, 28, 18)
+  const pace = (activity: ProgressData['activity']) => learnerPace({ ...createEmptyProgress(), activity }, 'zh', now)
+
+  it('follows the latest answers: ahead over 90% right, behind under 70%', () => {
+    expect(pace({ '2026-09-28': { answers: 20, correct: 19 } })).toBe('ahead')
+    expect(pace({ '2026-09-28': { answers: 20, correct: 16 } })).toBe('steady')
+    expect(pace({ '2026-09-28': { answers: 20, correct: 13 } })).toBe('behind')
+  })
+  it('goes back day by day until there are 20 answers, for a week at most', () => {
+    expect(pace({ '2026-09-28': { answers: 10, correct: 10 }, '2026-09-26': { answers: 10, correct: 2 } })).toBe('behind')
+    expect(pace({ '2026-09-28': { answers: 20, correct: 20 }, '2026-09-26': { answers: 90, correct: 2 } })).toBe('ahead')
+    expect(pace({ '2026-09-28': { answers: 10, correct: 10 }, '2026-09-20': { answers: 90, correct: 2 } })).toBe('steady')
+  })
+  it('looks at the answers in the language asked', () => {
+    expect(pace({ '2026-09-28': { answers: 40, correct: 20, ko: { answers: 20, correct: 0 } } })).toBe('ahead')
+  })
+  it('opens the harder types sooner or later, never before a first right answer, and weighs them', () => {
+    expect(allowedByDifficulty('tone-choice', 1, 'ahead')).toBe(true)
+    expect(allowedByDifficulty('hanzi-choice', 0, 'ahead')).toBe(false)
+    expect(allowedByDifficulty('hanzi-choice', 2, 'behind')).toBe(false)
+    expect(allowedByDifficulty('hanzi-choice', 3, 'behind')).toBe(true)
+    expect(allowedByDifficulty('meaning-choice', 0, 'behind')).toBe(true)
+    expect(paceFactor('tone-choice', 'ahead')).toBe(2)
+    expect(paceFactor('tone-choice', 'behind')).toBe(0.5)
+    expect(paceFactor('tone-choice', 'steady')).toBe(1)
+    expect(paceFactor('meaning-choice', 'ahead')).toBe(1)
   })
 })
 

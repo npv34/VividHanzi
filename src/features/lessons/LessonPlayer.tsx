@@ -8,7 +8,7 @@ import { useCourseProgress } from '../courses/courseProgressContext.ts'
 import { isRequiredPart, partKind } from '../courses/lessonParts.ts'
 import { LoadEntries } from '../dictionary/components/LoadEntries.tsx'
 import { useDictionary } from '../dictionary/dictionaryContext.ts'
-import { getStudyItem, listStudyItems } from '../dictionary/studyItem.ts'
+import { getStudyItem, listStudyItems, type StudyItemId } from '../dictionary/studyItem.ts'
 import { useGrammarNotes } from '../grammar/useGrammarNotes.ts'
 import { ActionBar } from '../practice/components/ActionBar.tsx'
 import { SessionFrame } from '../practice/components/SessionFrame.tsx'
@@ -23,6 +23,7 @@ import { LessonStepView } from './components/LessonStepView.tsx'
 import { LessonSummary, PASS_SCORE, type Milestone } from './LessonSummary.tsx'
 import { aroundLesson, describeQuestion, keyOfStep } from './questions.ts'
 import { answerStep, continueStep, isFinished, lessonFingerprint, lessonScore, startLessonSession, type LessonSessionState, sessionPosition } from './session.ts'
+import { mixInOldWords, pickOldWords } from './oldWords.ts'
 import { buildLessonSteps, type LessonSection } from './steps.ts'
 import { useLessonMeanings } from './useLessonMeanings.ts'
 import type { LanguageCode } from '../../languages/index.ts'
@@ -38,6 +39,7 @@ const SECTION_LABELS: Record<LessonSection, MessageKey> = {
   sentences: 'lesson.section.sentences',
   dialogue: 'lesson.section.dialogue',
   check: 'lesson.section.check',
+  recall: 'lesson.section.recall',
 }
 
 /** The longest the player waits for a Chinese voice (phones list theirs late); only a device without one waits it out. */
@@ -139,7 +141,7 @@ function LessonSessionBody({
   const { code: language } = useLanguagePack()
   const grammarNotes = useGrammarNotes()
   const { progress: courseProgress, setCurrent, markLessonDone, clearCurrent } = useCourseProgress()
-  const { recordResult, recordStudy, recordQuestion, introduceItem } = useProgress()
+  const { progress, recordResult, recordStudy, recordQuestion, introduceItem } = useProgress()
   const course = persist ? courseSlug : undefined
   const { courses } = usePublishedCourses({ anyLanguage: true })
   const meaningLanguage = useMeaningLanguage()
@@ -154,27 +156,31 @@ function LessonSessionBody({
     const speaks = canSpeak(language)
     const pool = listStudyItems(dictionary)
     const around = aroundLesson(courses, courseSlug, lesson.id)
-    const build = (seed: number) => {
-      const steps = buildLessonSteps(lesson, {
+    const build = (seed: number, oldWords: readonly string[] = []) => {
+      const random = seededRandom(seed)
+      const own = buildLessonSteps(lesson, {
         items: (id) => getStudyItem(dictionary, id),
         grammar: (slug) => grammarNotes.find((note) => note.id === slug),
         pool,
         canSpeak: speaks,
         canRecord: canRecord(),
-        random: seededRandom(seed),
+        random,
         meanings,
         around,
       })
-      return { steps, seed, speaks, fingerprint: lessonFingerprint(steps, speaks) }
+      const old = oldWords.flatMap((id) => getStudyItem(dictionary, id as StudyItemId) ?? [])
+      const steps = old.length > 0 ? mixInOldWords(own, old, { pool, random, meanings }) : own
+      return { steps, seed, oldWords, speaks, fingerprint: lessonFingerprint(steps, speaks) }
     }
     const saved = course === undefined ? undefined : courseProgress[course]?.current
     if (saved?.lessonId === lesson.id) {
-      const resumed = build(saved.seed)
+      const resumed = build(saved.seed, saved.oldWords)
       if (resumed.fingerprint === saved.fingerprint && Number.isInteger(saved.step) && saved.step >= 0 && saved.step <= resumed.steps.length) {
         return { ...resumed, startAt: saved.step, firstTry: saved.firstTry, wrong: saved.wrong }
       }
     }
-    return { ...build(Math.floor(Math.random() * 2 ** 31)), startAt: 0, firstTry: undefined, wrong: undefined }
+    const oldWords = course !== undefined && teaches ? pickOldWords(progress, lesson.words, language, new Date()) : []
+    return { ...build(Math.floor(Math.random() * 2 ** 31), oldWords), startAt: 0, firstTry: undefined, wrong: undefined }
   })
   const [state, setState] = useState(() => startLessonSession(setup.steps, setup.startAt, setup.firstTry, setup.wrong))
   const originalCount = setup.steps.length - setup.startAt
@@ -198,6 +204,7 @@ function LessonSessionBody({
       fingerprint: setup.fingerprint,
       firstTry: next.firstTry,
       ...(next.wrong.length > 0 && { wrong: next.wrong }),
+      ...(setup.oldWords.length > 0 && { oldWords: [...setup.oldWords] }),
       updatedAt: new Date().toISOString(),
     })
   }

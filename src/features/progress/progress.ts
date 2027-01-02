@@ -1,7 +1,7 @@
 import { toDateKey } from '../../lib/dates.ts'
 import type { HskLevel } from '../dictionary/types.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
-import { isReviewDue, MAX_MASTERY_LEVEL, scheduleFirstReview, scheduleKnownItem, scheduleNextReview, type ReviewSchedule } from '../srs/srs.ts'
+import { isReviewDue, MAX_MASTERY_LEVEL, recallChance, scheduleFirstReview, scheduleKnownItem, scheduleNextReview, type ReviewSchedule } from '../srs/srs.ts'
 import { itemLanguage } from '../../languages/koreanWords.ts'
 import type { LanguageCode } from '../../languages/types.ts'
 import { nextLevel } from '../hangul/letterLevels.ts'
@@ -47,10 +47,12 @@ export function recordAnswer(
   now: Date,
   skills?: SkillResults,
 ): ProgressData {
+  const previous = progress.items[itemId]
+  const activity = addToActivity(progress.activity, correct, now, itemLanguage(itemId))
   return {
     ...progress,
-    items: { ...progress.items, [itemId]: answeredRecord(progress.items[itemId], itemId, correct, now, skills) },
-    activity: addToActivity(progress.activity, correct, now, itemLanguage(itemId)),
+    items: { ...progress.items, [itemId]: answeredRecord(previous, itemId, correct, now, skills) },
+    activity: previous ? addRecall(activity, previous, correct, now) : activity,
   }
 }
 
@@ -104,7 +106,7 @@ function answeredRecord(
     timesCorrect: (previous?.timesCorrect ?? 0) + (correct ? 1 : 0),
     timesWrong: (previous?.timesWrong ?? 0) + (correct ? 0 : 1),
     lastReviewedAt: now.toISOString(),
-    ...scheduleNextReview(previous?.masteryLevel ?? 0, correct, now),
+    ...scheduleNextReview(previous, correct, now),
     ...(skills && { skills }),
   }
 }
@@ -123,7 +125,16 @@ function addToActivity(activity: ProgressData['activity'], correct: boolean, now
   const none = { answers: 0, correct: 0 }
   const today: DailyActivity = activity[day] ?? none
   const ko = language === 'ko' ? plusAnswer(today.ko ?? none, correct) : today.ko
-  return { ...activity, [day]: { ...plusAnswer(today, correct), ...(ko && { ko }) } }
+  return { ...activity, [day]: { ...today, ...plusAnswer(today, correct), ...(ko && { ko }) } }
+}
+
+/** Measures the schedule: was a word still remembered when it came back on a later day? */
+function addRecall(activity: ProgressData['activity'], previous: ItemProgress, correct: boolean, now: Date): ProgressData['activity'] {
+  const day = toDateKey(now)
+  if (!previous.memory || toDateKey(new Date(previous.lastReviewedAt)) >= day) return activity
+  const { asked, right, expected } = activity[day]!.recall ?? { asked: 0, right: 0, expected: 0 }
+  const recall = { asked: asked + 1, right: right + (correct ? 1 : 0), expected: Math.round((expected + recallChance(previous, now)) * 1000) / 1000 }
+  return { ...activity, [day]: { ...activity[day]!, recall } }
 }
 
 /**
@@ -190,10 +201,9 @@ export function applyHskLevel(
 
     if (isBasic) {
       if (existing?.basic) continue
-      const base = existing
-        ? { ...existing, beforeBasic: { masteryLevel: existing.masteryLevel, nextReviewAt: existing.nextReviewAt } }
-        : { ...newItem(itemId, now), fromLevel: true as const }
-      updated[itemId] = { ...base, masteryLevel: MAX_MASTERY_LEVEL, basic: true }
+      const { memory, ...known } = existing ?? { ...newItem(itemId, now), fromLevel: true as const }
+      const beforeBasic = existing && { masteryLevel: existing.masteryLevel, nextReviewAt: existing.nextReviewAt, ...(memory && { memory }) }
+      updated[itemId] = { ...known, ...(beforeBasic && { beforeBasic }), masteryLevel: MAX_MASTERY_LEVEL, basic: true }
     } else if (!isKnown && existing?.fromLevel) {
       delete updated[itemId]
     } else if (existing?.basic) {

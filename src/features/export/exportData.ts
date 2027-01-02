@@ -78,7 +78,7 @@ export function buildStudySummary(
     '',
     '## How to read this',
     '',
-    `- **Level** is the spaced repetition level (0-${MAX_MASTERY_LEVEL}). After a correct answer an item goes up one level; a miss sends it back to 0. The next review comes ${REVIEW_INTERVAL_DAYS.join(' / ')} days later for levels 0 to ${MAX_MASTERY_LEVEL}. Level ${MASTERED_LEVEL} or more counts as mastered.`,
+    `- **Level** is the spaced repetition level (0-${MAX_MASTERY_LEVEL}). It says how long until the next review: ${REVIEW_INTERVAL_DAYS.join(' / ')} days or more for levels 0 to ${MAX_MASTERY_LEVEL}. The dates come from FSRS, which estimates how well each item is remembered; a miss makes it due again the same day (level 0). Level ${MASTERED_LEVEL} or more counts as mastered.`,
     korean
       ? '- **Skills**: writing (stroke by stroke) has its own level.'
       : '- **Skills**: meaning, pinyin and tones are tracked apart for each item; writing (stroke by stroke) has its own level.',
