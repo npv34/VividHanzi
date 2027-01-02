@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ReviewResult, ReviewUnit } from '../../../supabase/functions/ai-fill/contentReview.ts'
+import type { CourseContent } from '../../../src/features/content/course.ts'
+import { CALL_MAX_CHARS, type ReviewResult, type ReviewUnit } from '../../../supabase/functions/ai-fill/contentReview.ts'
 import type { ContentRow } from '../content/contentApi.ts'
 import { text } from '../text.ts'
-import { checksOf, packCalls, planRow, runContentReview, sendBackNote, verdict, type RowPlan } from './contentReview.ts'
+import { lessonOfIssue, planCourseCheck, checksOf, packCalls, planRow, runContentReview, sendBackNote, verdict, type RowPlan } from './contentReview.ts'
 
 const row = (id: string, kind: ContentRow['kind'], draft: unknown, updatedAt = 't1'): ContentRow => ({
   id, kind, slug: id, draft, status: 'in_review', reviewNote: null, source: '', sourceConfirmed: true, authorId: null, updatedBy: null, createdAt: 't0', updatedAt,
@@ -19,6 +20,37 @@ const plan = (rowId: string, n: number, tooLong: string[] = [], where = ''): Row
   rowId, tooLong, units: Array.from({ length: n }, (_, i) => ({ ...unit(`${rowId}#${i}`), where: n === 1 ? '' : where || `P${i}` })),
 })
 const ok = (id: string): ReviewResult => ({ id, ok: true, issues: [] })
+
+describe('planCourseCheck', () => {
+  const parsed = (lessons: unknown[]) => course(lessons).draft as CourseContent
+  const say = (text: string) => ({ type: 'say', text: vi_(text), examples: [] })
+
+  it('reads each lesson, then all of them in short, within one call however many they are', () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ ...lesson(`l${i}`, `Bài "${i}"`, 1), lecture: Array.from({ length: 10 }, () => say('Giảng "điều" này. '.repeat(20))) }))
+    const { units } = planCourseCheck('c1', parsed(many))
+    const flow = units.at(-1)!
+    expect(flow.kind).toBe('course_flow')
+    expect(flow.content.length).toBeLessThanOrEqual(CALL_MAX_CHARS)
+    const { lessons } = JSON.parse(flow.content) as { lessons: { no: number; title: string; words: string }[] }
+    expect(lessons).toHaveLength(60)
+    expect(lessons[59]).toMatchObject({ no: 60, title: 'Bài "59"', words: '你好' })
+    expect(new Set(units.slice(0, -1).map((u) => u.lessonId)).size).toBe(60)
+    expect(packCalls([{ units }]).every((call) => call.reduce((sum, u) => sum + u.content.length, 0) <= CALL_MAX_CHARS)).toBe(true)
+  })
+  it('names a part by its place in the lesson, and has nothing to compare with one lesson only', () => {
+    const { units } = planCourseCheck('c1', parsed([{ ...lesson('a', 'Chào', 1), lecture: Array.from({ length: 12 }, () => say('y'.repeat(600))) }]))
+    expect(units[0]!.where).toBe('')
+    expect(units[1]!.where).toMatch(/^Bài giảng · Khối 1/)
+    expect(units.some((u) => u.kind === 'course_flow')).toBe(false)
+  })
+  it('puts a remark on the whole course at the lesson it names', () => {
+    const c = parsed([lesson('a', 'A'), lesson('b', 'B')])
+    const flow = { kind: 'course_flow', lessonId: 'a' } as const
+    expect(lessonOfIssue('Bài 2: trùng', flow, c)).toBe('b')
+    expect(lessonOfIssue('Bài 9: không có', flow, c)).toBe('a')
+    expect(lessonOfIssue('Bài 2 sai', { kind: 'lesson', lessonId: 'a' }, c)).toBe('a')
+  })
+})
 
 describe('planRow', () => {
   it('sends a Korean lesson its vocabulary to review', () => {

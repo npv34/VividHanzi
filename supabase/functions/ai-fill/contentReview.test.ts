@@ -30,6 +30,21 @@ describe('parseContentReviewRequest', () => {
   })
 })
 
+describe('a whole course in short', () => {
+  const flow = (length: number) => ({ units: [{ id: 'f', kind: 'course_flow', content: 'x'.repeat(length) }] })
+  it('may take a whole call, no more', () => {
+    expect(parseContentReviewRequest(flow(12000)).ok).toBe(true)
+    expect(parseContentReviewRequest(flow(12001)).ok).toBe(false)
+  })
+  it('both prompts compare the lessons, and no longer let a misspelling pass', () => {
+    for (const language of [undefined, 'ko'] as const) {
+      const prompt = buildContentReviewRequest([{ ...unit('a'), ...(language && { language }) }], 'm').messages[0]!.content
+      for (const part of ['"course_flow"', 'lựa chọn khác cũng đúng', 'đọc giống nhau', 'đã ăn', 'Chính tả']) expect(prompt).toContain(part)
+      expect(prompt).not.toContain('Lỗi chính tả nhỏ')
+    }
+  })
+})
+
 describe('buildContentReviewRequest', () => {
   it('names every kind, sends the units as JSON and uses the import token budget', () => {
     const units = [unit('abc')]
@@ -57,18 +72,18 @@ it('asks AI to check the theory, the examples and the quizzes of a lecture', () 
 })
 
 describe('parseReviewReply', () => {
-  it('keeps asked ids only, clears issues of ok units, caps issues at 3, leaves out missing units', () => {
+  it('keeps asked ids only, clears issues of ok units, caps issues at 10, leaves out missing units', () => {
     const body = reply({
       results: [
         { id: 'a', ok: true, issues: ['x'] },
         { id: 'zz', ok: true, issues: [] },
-        { id: 'b', ok: false, issues: ['', 'Sai 1', 'Sai 2', 'Sai 3', 'Sai 4'] },
+        { id: 'b', ok: false, issues: ['', ...Array.from({ length: 12 }, (_, i) => `Sai ${i + 1}`)] },
         { id: 'a', ok: false, issues: ['trùng'] },
       ],
     })
     expect(parseReviewReply(body, new Set(['a', 'b', 'c']))).toEqual([
       { id: 'a', ok: true, issues: [] },
-      { id: 'b', ok: false, issues: ['Sai 1', 'Sai 2', 'Sai 3'] },
+      { id: 'b', ok: false, issues: Array.from({ length: 10 }, (_, i) => `Sai ${i + 1}`) },
     ])
   })
 

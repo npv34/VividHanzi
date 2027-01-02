@@ -8,7 +8,7 @@ import type { BookSource } from './bookSource.ts'
 import { lectureRequest, toLectureBlocks } from './lectureDraft.ts'
 import { addedNote, mergeMissing, type PartId } from './missingParts.ts'
 import { chunkItems, courseBlanks } from '../../ai/aiFill.ts'
-import { runContentReview } from '../../ai/contentReview.ts'
+import { lessonOfIssue, packCalls, planCourseCheck, runContentReview } from '../../ai/contentReview.ts'
 import { labelFor, loadReviews, saveReviews } from '../../ai/grammarReview.ts'
 import { text } from '../../text.ts'
 import { contentTitle, listContent, saveContent, submitContent, type ContentRow } from '../contentApi.ts'
@@ -34,6 +34,8 @@ export interface StepDeps {
   buildFromBook: (lesson: LessonContent, range: { from: number; to: number }) => Promise<{ lesson: LessonContent; review: ReviewItem[] }>
   /** Keeps review items for the teacher (the import reviews). */
   addReviews: (items: ReviewItem[]) => void
+  /** Keeps what the AI found wrong in the course, in place of what it found before; gives how many the teacher has not ticked off. */
+  setFound: (items: ReviewItem[]) => number
   /** What the AI is asked for the lesson's lecture. */
   lectureFor: (lesson: LessonContent) => LectureDraftRequest
   signal: AbortSignal
@@ -80,12 +82,14 @@ const reason = (error: unknown) => {
   return f.kind === 'conflict' ? text.bulk.publishConflict : f.message
 }
 
-/** The six steps of "AI completes the course"; each works from the course as it is when it starts. */
+/** The steps of "AI completes the course"; each works from the course as it is when it starts. */
 export function completionSteps(d: StepDeps): CompletionSteps {
   const { client, signal } = d
   const lessonNow = (id: string) => d.course().chapters.flatMap((c) => c.lessons).find((l) => l.id === id)
   // Notes written by step 3 of this run count as listed: the person ticked for "the notes AI writes" too
   const created = new Set<string>()
+  // Left by `check` for `submit`: a course with something to mend is not sent
+  let found = 0
   const notes = async () =>
     notesToSubmit(d.course(), await listContent(client, { kind: 'grammar' })).filter((r) => d.listed.has(r.id) || created.has(r.slug))
   return {
@@ -219,6 +223,37 @@ export function completionSteps(d: StepDeps): CompletionSteps {
           d.onProgress(r.done + r.failed.length, questionLessons.length)
         }
       }),
+    check: () =>
+      track(async (r) => {
+        const course = d.course()
+        const plan = planCourseCheck(d.courseRow().id, course)
+        const units = new Map(plan.units.map((u) => [u.id, u]))
+        const items: ReviewItem[] = plan.tooLong.map(({ lessonId, where }) => ({ lessonId, kind: 'ai_found', detail: text.aiReview.tooLong(where || text.course.complete.lesson) }))
+        const calls = packCalls([plan])
+        for (const [i, call] of calls.entries()) {
+          if (signal.aborted) return void (r.stopped = true)
+          try {
+            const reply = new Map((await callContentReview(client, call)).map((result) => [result.id, result]))
+            for (const { id } of call) {
+              const unit = units.get(id)!
+              const result = reply.get(id)
+              if (!result) {
+                const name = lessonNow(unit.lessonId)?.title.vi ?? ''
+                r.failed.push({ name: unit.kind === 'course_flow' ? text.course.complete.wholeCourse : unit.where ? `${name} · ${unit.where}` : name, reason: text.aiReview.partMissing })
+                continue
+              }
+              r.done++
+              const issues = result.ok ? [] : result.issues.length > 0 ? result.issues : [text.aiReview.noReason]
+              for (const issue of issues) items.push({ lessonId: lessonOfIssue(issue, unit, course), kind: 'ai_found', detail: unit.where ? `${unit.where}: ${issue}` : issue })
+            }
+          } catch (error) {
+            skipOrThrow(error, r.failed, text.course.complete.checkBatch(i + 1))
+          } finally {
+            r.found = found = d.setFound(items)
+          }
+          d.onProgress(i + 1, calls.length)
+        }
+      }),
     review: () =>
       track(async (r) => {
         const stored = loadReviews()
@@ -237,7 +272,8 @@ export function completionSteps(d: StepDeps): CompletionSteps {
       track(async (r) => {
         const course = d.courseRow()
         if (signal.aborted) return void (r.stopped = true)
-        try {
+        if (found > 0) r.failed.push({ name: contentTitle('course', d.course()), reason: text.course.complete.heldBack(found) })
+        else try {
           const saved = await saveContent(client, course, d.course(), d.courseSource, true)
           d.onCourseSent(saved)
           d.onCourseSent(await submitContent(client, saved))

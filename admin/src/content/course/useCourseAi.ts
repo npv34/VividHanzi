@@ -8,6 +8,7 @@ import { getStudyItem } from '../../../../src/features/dictionary/studyItem.ts'
 import { PINYIN_MAX_ITEMS } from '../../../../supabase/functions/ai-fill/reviewFixes.ts'
 import { applyCourseFill } from '../../ai/aiFill.ts'
 import { AiFillError, aiErrorMessage, callCourseLesson, callGrammarNote, callPinyin, getAiDailyLimit } from '../../ai/aiApi.ts'
+import { packCalls, planCourseCheck } from '../../ai/contentReview.ts'
 import { labelFor, loadReviews } from '../../ai/grammarReview.ts'
 import type { useToast } from '../../components/toastContext.ts'
 import { AdminApiError } from '../../lib/apiError.ts'
@@ -19,7 +20,7 @@ import type { BookInfo, CompletePhase } from './AiCompleteDialog.tsx'
 import { openBookSource, type BookSource } from './bookSource.ts'
 import { composeBrief, PART_IDS, type PartId } from './missingParts.ts'
 import { assembleKoreanLesson, assembleLesson } from './pdfImport/buildLesson.ts'
-import { listRecords, saveRecord } from './pdfImport/importRecord.ts'
+import { listRecords, saveRecord, type ImportRecord } from './pdfImport/importRecord.ts'
 import { buildOneLesson } from './pdfImport/useLessonBuilder.ts'
 import { completionSteps } from './completionSteps.ts'
 import type { ReviewItem } from './pdfImport/buildLesson.ts'
@@ -57,6 +58,10 @@ export interface CourseAiDeps {
 /** The course page's AI runs: notes for grammar points, pinyin fixes, blank filling and "AI completes the course". One at a time (`aiBusy`). */
 // Review items of lessons the run supplemented, kept with the PDF imports' (see useImportReviews)
 const AI_RECORD = 'ai-complete'
+/** What the AI found wrong in the course the last time it read it. */
+const CHECK_RECORD = 'ai-check'
+const emptyRecord = (fingerprint: string): ImportRecord => ({ fingerprint, outline: { chapters: [], skipped: [], pageCount: 0 }, built: {}, chapters: {}, review: [], seen: [] })
+const checkCalls = (course: CourseContent) => packCalls([planCourseCheck('', course)]).length
 
 type Complete = {
   plan: CompletionPlan
@@ -209,7 +214,7 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
       const limit = await getAiDailyLimit(client).catch(() => null) // admins only: others see the estimate alone
       const stored = loadReviews()
       const pendingNotes = notes.filter((n) => labelFor(n, stored).state === 'pending').length
-      const estimate = estimateCalls(plan, pendingNotes)
+      const estimate = estimateCalls(plan, pendingNotes, checkCalls(latest.current))
       const missing = {
         ...Object.fromEntries(PART_IDS.map((part) => [part, plan.partLessons.filter((l) => l.need.includes(part)).length])),
         lecture: plan.lectureLessons.length,
@@ -224,7 +229,7 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
     setComplete((c) => {
       if (!c) return c
       const plan = planCompletion(latest.current, reviews, seen, hanziOf, choice)
-      return { ...c, choice, plan, estimate: estimateCalls(plan, c.pendingNotes) }
+      return { ...c, choice, plan, estimate: estimateCalls(plan, c.pendingNotes, checkCalls(latest.current)) }
     })
   const korean = () => courseLanguage(latest.current) === 'ko'
   const chooseBook = async (file: File | null): Promise<BookInfo> => {
@@ -265,8 +270,17 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
   }
   const addReviews = (items: ReviewItem[]) => {
     const contentId = rowRef.current.id
-    const own = listRecords(contentId).find((r) => r.fingerprint === AI_RECORD) ?? { fingerprint: AI_RECORD, outline: { chapters: [], skipped: [], pageCount: 0 }, built: {}, chapters: {}, review: [], seen: [] }
+    const own = listRecords(contentId).find((r) => r.fingerprint === AI_RECORD) ?? emptyRecord(AI_RECORD)
     saveRecord(contentId, { ...own, review: [...own.review, ...items] })
+  }
+  const setFound = (items: ReviewItem[]) => {
+    const contentId = rowRef.current.id
+    const before = listRecords(contentId).find((r) => r.fingerprint === CHECK_RECORD) ?? emptyRecord(CHECK_RECORD)
+    const review = [...new Map(items.map((item) => [reviewKey(item), item])).values()]
+    // A remark the teacher ticked off stays so when the AI makes it again
+    const ticked = new Set(before.seen)
+    saveRecord(contentId, { ...before, review })
+    return review.filter((item) => !ticked.has(reviewKey(item))).length
   }
   const lectureFor = (lesson: LessonContent) => ({
     title: lesson.title.vi,
@@ -285,7 +299,7 @@ export function useCourseAi({ client, latest, rowRef, saveNow, attach, markSeen,
     let current = plan
     const steps = completionSteps({
       client, plan: () => current, signal: controller.signal, listed: new Set(listed.map((n) => n.id)), hanziOf, saveNow, applyAiFill, fixPinyin, writeNote, courseSource, noteSource,
-      book: book.current, composeLesson, buildFromBook, addReviews, lectureFor,
+      book: book.current, composeLesson, buildFromBook, addReviews, setFound, lectureFor,
       course: () => latest.current,
       courseRow: () => rowRef.current,
       onCourseSent,

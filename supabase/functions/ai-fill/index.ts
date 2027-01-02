@@ -79,7 +79,7 @@ Deno.serve(async (request: Request) => {
   const loaded = await loadActiveProvider(admin, (name) => Deno.env.get(name))
   if ('error' in loaded) return refundAndRespond(loaded.error === 'no_provider' || loaded.error === 'provider_not_allowed' ? 409 : 500, loaded.error)
   const { provider } = loaded
-  const callWithRetry = createProviderCaller(provider, loaded.key, requestKind, requestKind === 'course_lecture' ? LECTURE_TIMEOUT_MS : undefined)
+  const callWithRetry = createProviderCaller(provider, loaded.key, requestKind, requestKind === 'course_lecture' || requestKind === 'content_review' ? LECTURE_TIMEOUT_MS : undefined)
   // A timeout or an unusable reply may still have been billed, so it keeps the charge.
   const failWith = (failure: Extract<ProviderOutcome<unknown>, { failure: string }> | null) => {
     const charged = failure?.failure === 'timeout' || failure?.failure === 'unparseable'

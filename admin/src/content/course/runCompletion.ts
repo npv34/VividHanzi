@@ -1,12 +1,14 @@
 import { AiFillError, aiErrorMessage } from '../../ai/aiApi.ts'
 import type { CompletionPlan } from './aiComplete.ts'
 
-export type StepId = 'parts' | 'lecture' | 'fill' | 'pinyin' | 'grammar' | 'questions' | 'review' | 'submit'
+export type StepId = 'parts' | 'lecture' | 'fill' | 'pinyin' | 'grammar' | 'questions' | 'check' | 'review' | 'submit'
 export interface StepResult {
   done: number
   failed: { name: string; reason: string }[]
   /** Stop ended the step before it went through everything. */
   stopped?: boolean
+  /** Places to look at, found by `check`. */
+  found?: number
 }
 /** Each function saves what it did itself; it throws to stop the whole run. */
 export interface CompletionSteps {
@@ -16,6 +18,8 @@ export interface CompletionSteps {
   pinyin(): Promise<StepResult>
   grammar(): Promise<StepResult>
   questions(): Promise<StepResult>
+  /** AI reads the course for mistakes; the teacher mends them. */
+  check(): Promise<StepResult>
   review(): Promise<StepResult>
   submit(): Promise<StepResult>
 }
@@ -27,7 +31,7 @@ export interface CompletionReport {
   missingDialogue: { lessonId: string; title: string }[]
 }
 
-export const ORDER: StepId[] = ['parts', 'lecture', 'fill', 'pinyin', 'grammar', 'questions', 'review', 'submit']
+export const ORDER: StepId[] = ['parts', 'lecture', 'fill', 'pinyin', 'grammar', 'questions', 'check', 'review', 'submit']
 
 export async function runCompletion(
   steps: CompletionSteps,
@@ -48,6 +52,7 @@ export async function runCompletion(
       pinyin: plan.pinyinBatches === 0,
       grammar: plan.grammarPoints.length === 0,
       questions: plan.questionLessons.length === 0,
+      check: false,
       review: false,
       submit: false,
     })[id]

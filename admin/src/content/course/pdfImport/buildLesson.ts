@@ -11,7 +11,7 @@ import { draftKoreanSentence } from '../koreanDraft.ts'
 
 export type ReviewItem = {
   lessonId: string
-  kind: 'missing_word' | 'unmatched_grammar' | 'uncertain_pinyin' | 'ai_problem' | 'truncated'
+  kind: 'missing_word' | 'unmatched_grammar' | 'uncertain_pinyin' | 'ai_problem' | 'truncated' | 'ai_found'
   detail: string
 }
 

@@ -1,5 +1,5 @@
 import type { LessonContent, LessonQuestion, LessonSentence } from '../../../src/features/content/course.ts'
-import { parseCourseContent } from '../../../src/features/content/course.ts'
+import { courseLanguage, parseCourseContent, type CourseContent } from '../../../src/features/content/course.ts'
 import type { LectureBlock } from '../../../src/features/content/lecture.ts'
 import { isRecord } from '../../../src/lib/guards.ts'
 import { parseReadingContent, type ReadingContent, type ReadingContentSentence, type ReadingContentWord } from '../../../src/features/content/reading.ts'
@@ -177,6 +177,57 @@ export function planRow(row: ContentRow): RowPlan {
   }
 }
 
+/** As long as it is in JSON, where a quote takes two characters. */
+const jsonSize = (value: unknown) => JSON.stringify(value).length
+
+/** Every lesson in short, within one call: its title, its new words and how each part of its lecture begins. */
+function flowContent(course: CourseContent): string {
+  const lessons = course.chapters.flatMap((ch) => ch.lessons)
+  const room = Math.floor((CALL_MAX_CHARS - 300) / Math.max(1, lessons.length)) - 1
+  const short = lessons.map((l, i) => {
+    const all = l.vocab?.map((w) => w.text) ?? l.words.map(bare)
+    const said = (l.lecture ?? []).flatMap((b) => (b.type === 'say' ? [b.text.vi] : []))
+    // The number stays when the words themselves are cut
+    const entry = { no: i + 1, title: l.title.vi, wordCount: all.length, words: all.join(', ').slice(0, Math.floor(room / 3)), lecture: '' }
+    // An equal share for each part, so the end of a long lecture is there too
+    for (let each = said.length > 0 ? Math.floor((room - jsonSize(entry)) / said.length) : 0; each > 3; each -= 3) {
+      const lecture = said.map((text) => text.slice(0, each)).join(' / ')
+      if (jsonSize({ ...entry, lecture }) <= room) return { ...entry, lecture }
+    }
+    return entry
+  })
+  return JSON.stringify({ title: course.title.vi, level: course.level, lessons: short }).slice(0, CALL_MAX_CHARS)
+}
+
+export interface CourseCheckPlan {
+  units: (ReviewUnit & { where: string; lessonId: string })[]
+  /** Parts over the limit, which AI cannot read. */
+  tooLong: { lessonId: string; where: string }[]
+}
+
+/** The parts of a course AI reads to find what is wrong in it: each lesson, then all of them together. */
+export function planCourseCheck(rowId: string, course: CourseContent): CourseCheckPlan {
+  const korean = courseLanguage(course) === 'ko' && { language: 'ko' as const }
+  const lessons = course.chapters.flatMap((ch) => ch.lessons)
+  // `where` within the lesson: the lesson itself is shown above its remarks
+  const pieces = lessons.flatMap((l) => lessonPieces(l, '').map((p) => ({ ...p, where: p.where.replace(/^ · /, ''), lessonId: l.id })))
+  const fits = pieces.filter((p) => p.content.length <= UNIT_MAX_CHARS)
+  const unit = (content: string, i: number, kind: ReviewUnitKind, where: string, lessonId: string) => ({ id: `${rowId}#${i}`, kind, content, where, lessonId, ...korean })
+  return {
+    units: [
+      ...fits.map((p, i) => unit(p.content, i, 'lesson', p.where, p.lessonId)),
+      ...(lessons.length > 1 ? [unit(flowContent(course), fits.length, 'course_flow', '', lessons[0]!.id)] : []),
+    ],
+    tooLong: pieces.filter((p) => p.content.length > UNIT_MAX_CHARS).map(({ lessonId, where }) => ({ lessonId, where })),
+  }
+}
+
+/** Which lesson a remark is about: one on the whole course begins with "Bài N:". */
+export function lessonOfIssue(issue: string, unit: { kind: ReviewUnitKind; lessonId: string }, course: CourseContent): string {
+  const no = unit.kind === 'course_flow' ? /^Bài (\d+)/u.exec(issue)?.[1] : undefined
+  return course.chapters.flatMap((ch) => ch.lessons)[Number(no) - 1]?.id ?? unit.lessonId
+}
+
 /** What AI looks at in this part, in words for the admin. */
 export function checksOf(unit: ReviewUnit): string[] {
   const c = text.aiReview.check
@@ -193,11 +244,13 @@ export function checksOf(unit: ReviewUnit): string[] {
       return [c.nameAndDescription, c.words]
     case 'course':
       return [c.nameAndDescription, c.chapters]
+    case 'course_flow':
+      return [c.chapters]
   }
 }
 
 /** Packs units in order; a new call starts when the next unit would pass the unit or character cap. */
-export function packCalls(plans: RowPlan[]): ReviewUnit[][] {
+export function packCalls(plans: readonly { units: readonly ReviewUnit[] }[]): ReviewUnit[][] {
   const calls: ReviewUnit[][] = []
   let chars = 0
   for (const { id, kind, content, language } of plans.flatMap((p) => p.units)) {

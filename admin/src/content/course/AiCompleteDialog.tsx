@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '../../../../src/components/ui/Button.tsx'
 import { buttonClasses } from '../../../../src/components/ui/buttonStyles.ts'
+import { parseCourseContent } from '../../../../src/features/content/course.ts'
 import { chunkItems } from '../../ai/aiFill.ts'
 import { Dialog } from '../../components/Dialog.tsx'
 import { text } from '../../text.ts'
@@ -59,11 +60,13 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
     pinyin: plan.pinyinBatches,
     grammar: plan.grammarPoints.length,
     questions: plan.questionLessons.length,
+    check: null,
     review: null,
     submit: null,
   }
   const needed = (s: StepId) => amount[s] !== 0
-  const countOf = (s: StepId) => t.counts[s](amount[s] ?? (s === 'review' ? pendingReviews : notes.length))
+  const lessons = parseCourseContent(course.draft)?.chapters.reduce((sum, c) => sum + c.lessons.length, 0) ?? 0
+  const countOf = (s: StepId) => t.counts[s](amount[s] ?? (s === 'review' ? pendingReviews : s === 'check' ? lessons : notes.length))
 
   const [book, setBook] = useState<BookInfo | 'reading' | null>(null)
   const [fileName, setFileName] = useState('')
@@ -113,6 +116,7 @@ export function AiCompleteDialog({ course, courseTitle, plan, notes, estimate, p
             {report.steps.map((step) => (
               <li key={step.id}>
                 {`${step.state === 'done' ? '✓ ' : ''}${t.steps[step.id]} — ${resultOf(step)}`}
+                {step.result?.found !== undefined && <p className={step.result.found > 0 ? 'font-medium text-status-review-ink' : ''}>{t.found(step.result.found)}</p>}
                 {(step.result?.failed.length ?? 0) > 0 && (
                   <ul className="list-disc pl-5 text-danger">
                     {step.result!.failed.map((f, i) => (
