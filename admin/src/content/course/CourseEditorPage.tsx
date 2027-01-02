@@ -291,6 +291,24 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
   })
   const { aiBusy, writing, pinyinRunning, setPinyinRunning, setFillRunning, aiGrammarProgress, writeNotes, applyAiFill, fixPinyin, complete, openComplete, startComplete } = ai
 
+  const fileRef = useRef<HTMLInputElement>(null)
+  // Replaces the whole course on the screen only: nothing is saved until the teacher says so
+  const loadFile = async (file: File) => {
+    let loaded: CourseContent | null = null
+    try {
+      loaded = parseCourseContent(JSON.parse(await file.text()))
+    } catch {
+      // Not JSON: same message as JSON that is no course
+    }
+    if (!loaded || loaded.chapters.length === 0) return toast.error(text.course.fileUnreadable)
+    if (courseLanguage(loaded) !== courseLanguage(latest.current)) return toast.error(text.course.fileOtherLanguage)
+    // The open lesson editors hold text of the old version
+    setSelection({ type: 'course' })
+    setVisited([])
+    setContent(loaded)
+    toast.success(text.course.loadedFile(loaded.chapters.reduce((sum, c) => sum + c.lessons.length, 0)))
+  }
+
   const run = async (submit: boolean) => {
     setBusy(true)
     setFailure(null)
@@ -373,6 +391,11 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
             {text.topicSet.review}
           </Link>
         )}
+        {canEdit && !building && !aiBusy && (
+          <button type="button" role="menuitem" className={`${menuItem} text-left`} onClick={() => fileRef.current?.click()}>
+            {text.course.loadFile}
+          </button>
+        )}
         <Link role="menuitem" to={LIST_PATHS.course} className={menuItem}>
           {text.topicSet.back}
         </Link>
@@ -380,6 +403,18 @@ function CourseEditor({ client, initialRow, published, canReview, canDelete, can
           <DeleteDraftMenuItem onSelect={() => setDeleting(true)} />
         )}
       </MoreMenu>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        aria-label={text.course.loadFile}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file) void loadFile(file)
+        }}
+      />
     </>
   )
 

@@ -430,6 +430,37 @@ describe('CourseEditorPage header and outline', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
+  describe('a course loaded from a file', () => {
+    const load = async (data: string) => {
+      const { fake } = setup('/content/c1', { row: { ...baseRow, draft: liveDraft } })
+      await screen.findByRole('navigation', { name: text.course.chapters })
+      await userEvent.setup().upload(screen.getByLabelText(text.course.loadFile), new File([data], 'khoa.json', { type: 'application/json' }))
+      return fake
+    }
+    const other = { ...liveDraft, chapters: [{ id: 'ch9', title: { vi: 'Chương từ file' }, lessons: [lesson('l9', 'Bài từ file')] }] }
+
+    it('takes the place of the draft on the screen, and is saved only when asked', async () => {
+      const fake = await load(JSON.stringify(other))
+      expect(await screen.findByText(text.course.loadedFile(1))).toBeInTheDocument()
+      expect(screen.getAllByText(/Chương từ file/).length).toBeGreaterThan(0)
+      expect(screen.queryByText(/Chương A/)).not.toBeInTheDocument()
+      expect(rpcCalls(fake.calls, 'save_content')).toHaveLength(0)
+      await userEvent.setup().click(screen.getByRole('button', { name: text.topicSet.save }))
+      await waitFor(() => expect(rpcCalls(fake.calls, 'save_content')).toHaveLength(1))
+      expect(rpcCalls(fake.calls, 'save_content')[0]!.args).toMatchObject({ p_draft: { chapters: [{ id: 'ch9' }] } })
+    })
+
+    it.each([
+      ['not JSON', 'xin chào', text.course.fileUnreadable],
+      ['no course', '{"a":1}', text.course.fileUnreadable],
+      ['another language', JSON.stringify({ ...other, language: 'ko' }), text.course.fileOtherLanguage],
+    ])('%s changes nothing', async (_, data, message) => {
+      await load(data)
+      expect(await screen.findByText(message)).toBeInTheDocument()
+      expect(screen.getAllByText(/Chương A/).length).toBeGreaterThan(0)
+    })
+  })
+
   it('offers Duyệt only inside the menu, for an admin', async () => {
     const user = userEvent.setup()
     const fake = createFakeSupabase({
