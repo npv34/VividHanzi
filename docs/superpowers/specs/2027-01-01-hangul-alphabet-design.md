@@ -15,3 +15,9 @@ Ngày: 2027-01-01 · Trạng thái: chủ dự án yêu cầu làm; các quyết
 **Không làm:** phụ âm cuối (받침) và biến âm khi nối chữ: nên là đợt sau; bắt buộc học xong bảng chữ cái mới được vào khoá.
 
 **Cần giáo viên tiếng Hàn xem lại:** 40 dòng gợi ý cách đọc trong `src/features/hangul/hangul.ts` (ví dụ "ㅓ như o trong lo").
+
+## Bổ sung ngày 2027-01-02 (chủ dự án yêu cầu làm cả bốn)
+- **Vào khoá học:** trong khoá nhập môn tiếng Hàn, bài đầu tiên có bài giảng nhắc đủ các chữ của một nhóm thì được thêm phần "Luyện chữ" của nhóm đó, ngay sau bài giảng (`splitCourse`). Giáo viên không phải làm gì. Học ở khoá hay ở trang bảng chữ cái đều tính cho cả hai. Bài đã học xong trước đó vẫn là xong.
+- **Mức thuộc từng chữ** 0–4 (`ProgressData.letters`, không bắt buộc): đúng tăng 1, sai giảm 2, chỉ tính lần trả lời đầu. Đồng bộ giữ bản mới nhất của từng chữ. "Luyện chữ yếu" lấy 8 chữ thuộc kém nhất; chữ đã thuộc quay lại sau 14 ngày.
+- **Ghép âm tiết và nối cặp**; nối nhầm thì chữ bị nhầm hạ mức, nhưng không phải nối lại cả bài.
+- **Nhóm phụ âm cuối** (7 âm), viết trong dữ liệu là "-ㄱ". Huy hiệu bảng chữ cái vẫn tính 40 chữ.

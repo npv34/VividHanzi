@@ -29,10 +29,9 @@ type Asked = Exclude<HangulStep, { kind: 'letter' | 'write' }>
 
 const isAsked = (step: HangulStep): step is Asked => step.kind !== 'letter' && step.kind !== 'write'
 /** The same question with its choices in another order. */
-function askAgain(step: Asked): Queued {
+function askAgain(step: Exclude<Asked, { kind: 'match' }>): Queued {
   if (step.kind === 'question') return { ...step, question: { ...step.question, options: shuffle(step.question.options, Math.random) }, again: true }
-  if (step.kind === 'compose') return { ...step, tiles: shuffle(step.tiles, Math.random), again: true }
-  return { ...step, letters: shuffle(step.letters, Math.random), sounds: shuffle(step.sounds, Math.random), again: true }
+  return { ...step, tiles: shuffle(step.tiles, Math.random), again: true }
 }
 
 type HangulSessionProps = {
@@ -77,7 +76,8 @@ export function HangulSession({ build, onFinished, title, letters, actions, onEx
       recordLetters(Object.fromEntries(lettersOf(one).map((letter) => [letter, correct || !missed.includes(letter)])))
       if (correct) setRight(right + 1)
     }
-    if (!correct) setQueue([...queue, askAgain(one)])
+    // Pairs all end up matched: nothing is left to put right
+    if (!correct && one.kind !== 'match') setQueue([...queue, askAgain(one)])
     next()
   }
 
