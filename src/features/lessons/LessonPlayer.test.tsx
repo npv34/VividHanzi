@@ -314,3 +314,27 @@ describe('words learned before, due for review', () => {
     expect(await total()).toBe(own)
   })
 })
+
+describe("a learner who can't listen now", () => {
+  it('passes over every question to hear, which then counts neither way', async () => {
+    const speech = vi.spyOn(await import('../speech/speech.ts'), 'canSpeak').mockReturnValue(true)
+    try {
+      const user = userEvent.setup()
+      const { storage } = play(part('l1~l', [ask('Hỏi 1'), ask('Nghe 1', '马'), say('Hai'), ask('Nghe 2', '好'), ask('Hỏi 2')]))
+      await screen.findByText('Hỏi 1')
+      expect(screen.queryByRole('button', { name: "I can't listen now" })).not.toBeInTheDocument()
+      await answer(user, 'Sai')
+      await user.click(await screen.findByRole('button', { name: "I can't listen now" }))
+      await screen.findByText('Hai')
+      await next(user)
+      expect(await screen.findByText('Hỏi 2')).toBeInTheDocument()
+      await answer(user, 'Đúng')
+      expect(screen.getByText('Missed earlier')).toBeInTheDocument()
+      await answer(user, 'Đúng')
+      expect(await screen.findByText('50%')).toBeInTheDocument()
+      expect(done(storage, 'l1~l')?.score).toBe(0.5)
+    } finally {
+      speech.mockRestore()
+    }
+  })
+})

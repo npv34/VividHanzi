@@ -15,6 +15,7 @@ import {
   summarizeResults,
 } from '../session.ts'
 import type { Exercise, ExerciseResult } from '../types.ts'
+import { QuestionTag } from './QuestionHead.tsx'
 import { ExerciseView } from './ExerciseView.tsx'
 import { SessionFrame } from './SessionFrame.tsx'
 import { SessionSummary } from './SessionSummary.tsx'
@@ -90,7 +91,7 @@ export function PracticeSession({ exercises, dictionary, onResult, onRestart, on
     >
       {(lookUp) => (
         <>
-          {retry && <p className="text-center text-sm text-ink-muted">{t('practice.retry')}</p>}
+          {retry && <QuestionTag kind="missed" />}
           {/* key: each exercise is a new component, so its state (e.g. "revealed") starts from scratch */}
           <ExerciseView
             key={state.currentIndex}

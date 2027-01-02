@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStorage } from '../../test/memoryStorage.ts'
@@ -46,7 +46,7 @@ describe('RecallSession', () => {
     await say(user, 'Tap to speak', '他喜欢喝茶。')
     expect((await screen.findAllByText('You said it!')).length).toBeGreaterThan(0)
     expect(screen.getByRole('group', { name: '她喜欢喝茶。' })).toBeInTheDocument()
-    expect(playSound).toHaveBeenCalledWith('correct')
+    await waitFor(() => expect(playSound).toHaveBeenCalledWith('correct'))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByText('You said 1 of 1 sentences.')).toBeInTheDocument()
   })

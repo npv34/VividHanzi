@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { shortMeaning } from '../../practice/choiceExercises.ts'
 import { Button } from '../../../components/ui/Button.tsx'
 import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
@@ -55,7 +56,7 @@ export function IntroStep({ item, onContinue }: { item: StudyItem; onContinue: (
             <ToneChips pinyin={sentence.words[0]?.pinyin ?? ''} spoken={spoken} />
           </>
         )}
-        <p className="text-xl">{meanings(item).text}</p>
+        <p className="text-xl">{shortMeaning(item, meanings)}</p>
         <SpeakButtons text={entry.hanzi}>
           {sentence.words[0]?.pinyin && <PinyinToggle hidden={pinyinHidden} onToggle={() => setPinyinHidden(!pinyinHidden)} />}
         </SpeakButtons>

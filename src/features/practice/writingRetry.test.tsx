@@ -51,7 +51,7 @@ describe('a pass on an in-session retry keeps the word written wrong', () => {
     renderWithProviders(<Session />, { storage })
     const writes: string[] = []
     await writeWrongThenRight(user, writes)
-    expect(screen.getByText('Once more: you missed this one earlier.')).toBeInTheDocument()
+    expect(screen.getByText('Missed earlier')).toBeInTheDocument()
     await writeWrongThenRight(user, writes)
 
     expect(screen.getByRole('heading', { name: 'Session complete' })).toBeInTheDocument()

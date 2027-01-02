@@ -31,7 +31,7 @@ describe('ReviewSession', () => {
     await user.click(screen.getByRole('button', { name: 'Show answer' }))
     await user.click(screen.getByRole('button', { name: 'Neither' }))
     expect(screen.getByText('Redoing 1 of 1')).toBeInTheDocument()
-    expect(screen.getByText('Once more: you missed this one earlier.')).toBeInTheDocument()
+    expect(screen.getByText('Missed earlier')).toBeInTheDocument()
   })
 
   it('praises the fifth right answer in a row; undoing it takes the count back too', async () => {

@@ -9,8 +9,9 @@ import type { ChoiceExercise, ChoiceExerciseType } from './types.ts'
 /** Options per question: the correct one and three distractors. */
 export const CHOICE_OPTION_COUNT = 4
 
-/** Approximate length of an option's meaning text. */
-const MAX_MEANING_LABEL_LENGTH = 40
+/** A short meaning reads at a glance: the first one, and a second if both are short. */
+const MAX_MEANING_LABEL_LENGTH = 24
+const MAX_MEANINGS = 2
 
 // --- Displayed texts ---------------------------------------------------------
 
@@ -47,7 +48,7 @@ export function getMeaningClues(item: StudyItem, language: ContentLanguage = 'en
 function meaningLabel(item: StudyItem, language: ContentLanguage): string {
   const label: string[] = []
   for (const meaning of getMeaningClues(item, language)) {
-    if (label.length > 0 && [...label, meaning].join('; ').length > MAX_MEANING_LABEL_LENGTH) break
+    if (label.length === MAX_MEANINGS || (label.length > 0 && [...label, meaning].join('; ').length > MAX_MEANING_LABEL_LENGTH)) break
     label.push(meaning)
   }
   return label.join('; ')
@@ -59,8 +60,8 @@ const meaningLabels: Record<ContentLanguage, (item: StudyItem) => string> = {
 }
 
 /**
- * Short text with the first meanings: always the first one and, if they fit,
- * more. In English unless asked for Vietnamese (falling back to English).
+ * Short text with the first meanings: always the first one and, if it fits,
+ * the second. In English unless asked for Vietnamese (falling back to English).
  */
 export function getMeaningLabel(item: StudyItem, language: ContentLanguage = 'en'): string {
   return meaningLabels[language](item)
@@ -289,4 +290,10 @@ export function isCorrectOption(exercise: ChoiceExercise, option: StudyItem): bo
  */
 export function meaningText(item: StudyItem, source: 'set' | 'dictionary', meanings: MeaningResolver, language: ContentLanguage = 'en'): string {
   return source === 'set' ? meanings(item).text : getMeaningLabel(item, language)
+}
+
+/** What a word means, at a glance: the text written for its set or lesson, else the dictionary's short label. */
+export function shortMeaning(item: StudyItem, meanings: MeaningResolver): string {
+  const { text, source, lang } = meanings(item)
+  return (source === 'dictionary' && getMeaningLabel(item, lang === 'vi' ? 'vi' : 'en')) || text
 }

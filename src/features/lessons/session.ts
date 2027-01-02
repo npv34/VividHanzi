@@ -55,6 +55,19 @@ export const continueStep = (state: LessonSessionState): LessonSessionState => (
   wrong: state.wrong.filter((origin) => origin !== state.queue[state.index]?.origin),
 })
 
+/** Can this step only be answered by hearing it? */
+export const isListening = (step: LessonStep): boolean =>
+  (step.kind === 'lecture-ask' && step.block.listen !== undefined) ||
+  (step.kind === 'lesson' && (LISTENED.has(step.exercise.type) || (step.exercise.type === 'sentence-order' && step.exercise.listen)))
+const LISTENED: ReadonlySet<string> = new Set(['listen-choice', 'listen-tones', 'listen-meaning', 'dictation'])
+
+/** For a learner who can't listen now: on to the next step that needs no sound. `leave` passes a step without an answer. */
+export function passListening(state: LessonSessionState, leave: (state: LessonSessionState) => LessonSessionState): LessonSessionState {
+  let next = state
+  while (!isFinished(next) && isListening(next.queue[next.index]!)) next = leave(next)
+  return next
+}
+
 /** Takes the current step out: it can't be done, so it doesn't count (the review). */
 export const skipStep = (state: LessonSessionState): LessonSessionState => ({ ...state, queue: state.queue.filter((_, index) => index !== state.index) })
 

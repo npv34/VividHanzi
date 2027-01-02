@@ -61,7 +61,7 @@ describe('PracticeSession', () => {
     await answer(user, 'Both')
     await answer(user, 'Neither')
     // The missed card comes back at the end; the retry doesn't change the score
-    expect(screen.getByText('Once more: you missed this one earlier.')).toBeInTheDocument()
+    expect(screen.getByText('Missed earlier')).toBeInTheDocument()
     expect(screen.getByText('Redoing 1 of 1')).toBeInTheDocument()
     await answer(user, 'Both')
 

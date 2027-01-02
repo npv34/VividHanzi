@@ -12,6 +12,7 @@ import type { FlashcardExercise } from '../types.ts'
 import { useMeaning } from '../../meanings/meaningContext.ts'
 import { useMeaningLanguage } from '../../settings/settingsContext.ts'
 import { ActionBar } from './ActionBar.tsx'
+import { QuestionTitle } from './QuestionHead.tsx'
 import { LessonExample } from '../../lessons/components/LessonExample.tsx'
 import { LookUpButtons } from './LookUpButtons.tsx'
 import { PinyinText } from '../../dictionary/components/PinyinText.tsx'
@@ -67,11 +68,11 @@ export function Flashcard({ exercise, dictionary, onAnswer, onLookUp }: Flashcar
 
   return (
     <Card className="flex flex-col items-center gap-3 sm:gap-6 text-center">
-      <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">
-        {t(item.kind === 'character' ? 'practice.kind.character' : 'practice.kind.word')}
-      </p>
-      {/* Tone colors give away the pronunciation: only after showing the answer */}
-      <ToneHanzi entry={item.entry} showTones={isRevealed} className="text-6xl leading-tight sm:text-8xl" />
+      <QuestionTitle>{t('practice.flashcardQuestion')}</QuestionTitle>
+      {/* In the middle while it is all there is; tone colors give away the pronunciation: only after showing the answer */}
+      <div className={`flex items-center ${isRevealed ? '' : 'min-h-[45dvh]'}`}>
+        <ToneHanzi entry={item.entry} showTones={isRevealed} className="text-7xl leading-tight sm:text-8xl" />
+      </div>
 
       {isRevealed && (
         <div

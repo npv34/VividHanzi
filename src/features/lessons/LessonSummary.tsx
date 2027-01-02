@@ -1,4 +1,5 @@
 import { Button } from '../../components/ui/Button.tsx'
+import { shortMeaning } from '../practice/choiceExercises.ts'
 import { Card } from '../../components/ui/Card.tsx'
 import { Confetti } from '../../components/ui/Confetti.tsx'
 import { t } from '../../i18n/index.ts'
@@ -81,7 +82,7 @@ export function LessonSummary({ score, passed = score >= PASS_SCORE, newWords, m
               <li key={`${item.kind}:${item.entry.id}`} className="flex items-baseline gap-4 py-2">
                 <ToneHanzi entry={item.entry} className="text-2xl" />
                 <PinyinText pinyin={formatPinyin(item.entry)} className="text-accent-strong" />
-                <span className="text-ink-muted">{meanings(item).text}</span>
+                <span className="text-ink-muted">{shortMeaning(item, meanings)}</span>
               </li>
             ))}
             {missedQuestions.map((question) => (

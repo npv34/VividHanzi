@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { use, type ReactNode } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Kbd } from '../../../components/ui/Kbd.tsx'
 import { t } from '../../../i18n/index.ts'
@@ -11,6 +11,7 @@ import { useMeaningLanguage } from '../../settings/settingsContext.ts'
 import { dictionaryLanguage, meaningText } from '../choiceExercises.ts'
 import type { OptionState } from '../choiceState.ts'
 import { LessonFeedback } from '../../lessons/components/LessonFeedback.tsx'
+import { SkipListeningContext } from '../actionBar.ts'
 import { ActionBar } from './ActionBar.tsx'
 import { LessonExample } from '../../lessons/components/LessonExample.tsx'
 import { LookUpButtons } from './LookUpButtons.tsx'
@@ -84,11 +85,17 @@ function OptionMark({ symbol, label }: { symbol: string; label: string }) {
 
 /** "Check" in the bottom bar, dimmed until an option is picked. */
 export function CheckBar({ disabled, onCheck }: { disabled: boolean; onCheck: () => void }) {
+  const skipListening = use(SkipListeningContext)
   return (
     <ActionBar>
       <Button className="min-h-12 w-full font-bold disabled:bg-line disabled:text-ink-muted disabled:opacity-100" disabled={disabled} onClick={onCheck}>
         {t('practice.check')}
       </Button>
+      {skipListening && (
+        <button type="button" className="mt-1 min-h-11 w-full text-sm text-ink-muted hover:underline" onClick={skipListening}>
+          {t('lesson.cannotListen')}
+        </button>
+      )}
     </ActionBar>
   )
 }
