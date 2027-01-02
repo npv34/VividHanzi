@@ -1,4 +1,5 @@
 import type { CourseContent } from '../../../src/features/content/course.ts'
+import { HANGUL_PROGRESS } from '../../../src/features/hangul/groups.ts'
 import { courseProgress } from '../../../src/features/courses/coursePath.ts'
 import { withLegacyParts } from '../../../src/features/courses/path.ts'
 import type { ClassCourse, MemberProgress } from './classesApi.ts'
@@ -39,7 +40,7 @@ export function buildProgressRows(
       for (const l of Object.values(state?.lessons ?? {})) if (!last || l.at > last) last = l.at
       const content = c.published ? contents.get(c.slug) : undefined
       if (!content) return { slug: c.slug, unpublished: true }
-      return { slug: c.slug, ...courseProgress(content, withLegacyParts(content, state)) }
+      return { slug: c.slug, ...courseProgress(content, withLegacyParts(content, state, m.courses?.[HANGUL_PROGRESS])) }
     })
     const lastLessonAt = last !== null && last > nowIso ? nowIso : last
     const notStarted = lastLessonAt === null
