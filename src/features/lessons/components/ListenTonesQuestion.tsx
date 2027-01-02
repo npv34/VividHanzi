@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { shortMeaning } from '../../practice/choiceExercises.ts'
 import { Card } from '../../../components/ui/Card.tsx'
+import { MascotSays } from '../../../components/ui/Mascot.tsx'
 import { t } from '../../../i18n/index.ts'
 import type { Tone } from '../../../lib/tones.ts'
 import { formatPinyin } from '../../dictionary/dictionary.ts'
@@ -54,7 +55,7 @@ export function ListenTonesQuestion({ exercise, onAnswer }: Props) {
   return (
     <Card className="flex flex-col gap-4">
       <QuestionHead title={t('lesson.tonesQuestion')}>
-        <SpeakButtons text={item.entry.hanzi} big />
+        <MascotSays><SpeakButtons text={item.entry.hanzi} big /></MascotSays>
       </QuestionHead>
       <AnswerOptions
         options={options.map((option) => ({

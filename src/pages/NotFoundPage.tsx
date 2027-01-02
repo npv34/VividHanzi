@@ -1,6 +1,7 @@
 import { useParams } from 'react-router'
 import { ButtonLink } from '../components/ui/ButtonLink.tsx'
 import { PageHeader } from '../components/ui/PageHeader.tsx'
+import { Mascot } from '../components/ui/Mascot.tsx'
 import { t } from '../i18n/index.ts'
 import { useLanguagePack } from '../languages/LanguagePackContext.ts'
 
@@ -11,6 +12,7 @@ export function NotFoundPage() {
   return (
     <>
       <PageHeader title={t('notFound.title')} description={t('notFound.description')} />
+      <Mascot pose="wait" className="mb-6 w-28" />
       <div className="flex flex-wrap gap-3">
         {features.has('dictionary') && (
           <ButtonLink to={word ? `/dictionary?q=${encodeURIComponent(word)}` : '/dictionary'}>

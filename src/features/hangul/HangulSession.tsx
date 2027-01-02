@@ -3,6 +3,7 @@ import { Button } from '../../components/ui/Button.tsx'
 import { Card } from '../../components/ui/Card.tsx'
 import { Confetti } from '../../components/ui/Confetti.tsx'
 import { HanziText } from '../../components/ui/HanziText.tsx'
+import { Mascot, MascotSays } from '../../components/ui/Mascot.tsx'
 import { t } from '../../i18n/index.ts'
 import { shuffle } from '../../lib/random.ts'
 import { AnswerOptions } from '../lessons/components/AnswerOptions.tsx'
@@ -172,7 +173,7 @@ function Question({ question, onAnswer }: { question: HangulQuestion; onAnswer: 
   return (
     <Card className="flex flex-col gap-4">
       <QuestionHead title={t(heard ? 'hangul.hear' : kind === 'sound' ? 'hangul.sound' : 'hangul.find')}>
-        {heard ? <SpeakButtons text={voice} big /> : kind === 'sound' ? <HanziText className="text-8xl leading-tight">{answer}</HanziText> : <p className="text-5xl font-semibold">{latinOf(answer)}</p>}
+        {heard ? <MascotSays><SpeakButtons text={voice} big /></MascotSays> : kind === 'sound' ? <HanziText className="text-8xl leading-tight">{answer}</HanziText> : <p className="text-5xl font-semibold">{latinOf(answer)}</p>}
       </QuestionHead>
       <AnswerOptions
         options={options.map((option) => ({
@@ -206,6 +207,7 @@ function Summary({ title, letters, score, actions }: { title: string; letters: r
   return (
     <Card className="mx-auto flex min-h-[65dvh] w-full max-w-xl flex-col justify-center gap-5 text-center">
       <Confetti />
+      <Mascot pose="party" className="mx-auto w-24" />
       <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
       {letters && (
         <p className="text-3xl">

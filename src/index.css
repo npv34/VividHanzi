@@ -249,6 +249,64 @@ html[data-theme='dark'] {
   .anim-fall {
     animation: anim-fall 1.6s ease-in forwards;
   }
+  .mascot-breathe {
+    animation: mascot-breathe 2.6s ease-in-out infinite;
+  }
+  /* A few times, then still: it must not pull the eye from the question */
+  .mascot-hop {
+    animation: mascot-hop 800ms ease-in-out 3;
+  }
+  .mascot-tilt {
+    animation: mascot-tilt 2.4s ease-in-out infinite;
+  }
+  .mascot-talk {
+    animation: mascot-talk 340ms ease-in-out 7 alternate;
+  }
+  .mascot-blink {
+    animation: mascot-blink 4s infinite;
+  }
+}
+:where([class^='mascot-']) {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.mascot-talk,
+.mascot-blink {
+  transform-origin: 50% 50%;
+}
+@keyframes mascot-breathe {
+  50% {
+    transform: scale(1.02, 0.97);
+  }
+}
+@keyframes mascot-hop {
+  0%,
+  100% {
+    transform: scale(1.04, 0.95);
+  }
+  45% {
+    transform: translateY(-14px) scale(0.97, 1.04);
+  }
+}
+@keyframes mascot-tilt {
+  50% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes mascot-talk {
+  to {
+    transform: scaleY(0.35);
+  }
+}
+@keyframes mascot-blink {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
 }
 @keyframes anim-up {
   from {

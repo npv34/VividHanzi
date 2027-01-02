@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
+import { Mascot } from '../../../components/ui/Mascot.tsx'
 import { t } from '../../../i18n/index.ts'
 import { ActionBar } from '../../practice/components/ActionBar.tsx'
 import { CHALLENGE_DAYS, getChallenge } from '../checkIn.ts'
@@ -18,7 +19,10 @@ export function CheckInScreen({ today, onContinue }: { today: Date; onContinue: 
   return (
     <Card className="mx-auto flex min-h-[65dvh] max-w-xl flex-col justify-center gap-6 text-center">
       <div className="flex flex-col items-center gap-2">
-        <FlameIcon className="size-28" />
+        <div className="flex items-end justify-center gap-3">
+          <Mascot pose="party" className="w-24" />
+          <FlameIcon className="size-24" />
+        </div>
         <p>
           <span aria-hidden>
             <span className="text-5xl font-bold text-accent">{count}</span>

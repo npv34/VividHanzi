@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
+import { MascotSays } from '../../../components/ui/Mascot.tsx'
 import { t } from '../../../i18n/index.ts'
 import { textLanguage } from '../../../languages/script.ts'
 import { pickLocalized } from '../../content/localized.ts'
@@ -38,7 +39,7 @@ export function DictationQuestion({ exercise, onAnswer }: Props) {
   return (
     <Card className="flex flex-col gap-4">
       <QuestionHead title={t('lesson.dictationQuestion')}>
-        <SpeakButtons text={full} big />
+        <MascotSays><SpeakButtons text={full} big /></MascotSays>
       </QuestionHead>
       <form
         className="flex flex-col gap-2"

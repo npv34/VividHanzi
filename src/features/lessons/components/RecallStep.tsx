@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
+import { MascotSays } from '../../../components/ui/Mascot.tsx'
 import { t } from '../../../i18n/index.ts'
 import { STUDY_TEXT, textLanguage } from '../../../languages/script.ts'
 import type { LessonSentence } from '../../content/course.ts'
@@ -122,7 +123,9 @@ export function RecallStep({ sentence, onDone }: RecallStepProps) {
   return (
     <Card className="flex flex-col gap-4 text-center">
       <QuestionTitle>{t(lang === 'ko' ? 'recall.titleKo' : 'recall.titleZh')}</QuestionTitle>
-      <p ref={meaningRef} tabIndex={-1} className="text-2xl font-semibold outline-none">{pickLocalized(sentence.translation, meaningLanguage)}</p>
+      <MascotSays>
+        <p ref={meaningRef} tabIndex={-1} className="px-1 text-left text-xl font-semibold outline-none">{pickLocalized(sentence.translation, meaningLanguage)}</p>
+      </MascotSays>
       {shown ? (
         <>
           {result && (!same || !writtenAlike(result.text, text)) && (

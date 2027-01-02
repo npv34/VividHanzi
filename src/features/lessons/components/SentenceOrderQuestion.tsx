@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Card } from '../../../components/ui/Card.tsx'
 import { HanziText } from '../../../components/ui/HanziText.tsx'
+import { MascotSays } from '../../../components/ui/Mascot.tsx'
 import { t } from '../../../i18n/index.ts'
 import { pickLocalized } from '../../content/localized.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
@@ -37,7 +38,7 @@ export function SentenceOrderQuestion({ exercise, onAnswer }: Props) {
   return (
     <Card className="flex flex-col gap-4">
       <QuestionHead title={t(listen ? 'lesson.orderListenQuestion' : 'lesson.orderQuestion')}>
-        {listen ? <SpeakButtons text={full} big /> : <p className="text-xl">{translation}</p>}
+        <MascotSays>{listen ? <SpeakButtons text={full} big /> : <p className="px-1 text-left text-xl">{translation}</p>}</MascotSays>
       </QuestionHead>
       <ul aria-label={t('lesson.yourAnswer')} className="flex min-h-28 flex-wrap content-start items-start gap-2 border-b-2 border-line pb-2">
         {picked.map((tileIndex) => (

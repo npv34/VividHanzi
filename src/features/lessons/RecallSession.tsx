@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button.tsx'
 import { Card } from '../../components/ui/Card.tsx'
 import { Confetti } from '../../components/ui/Confetti.tsx'
 import { HanziText } from '../../components/ui/HanziText.tsx'
+import { Mascot } from '../../components/ui/Mascot.tsx'
 import { t } from '../../i18n/index.ts'
 import type { LessonSentence } from '../content/course.ts'
 import { pickLocalized } from '../content/localized.ts'
@@ -45,6 +46,7 @@ export function RecallSession({ sentences, onRestart, onExit }: RecallSessionPro
         ) : (
           <Card className="mx-auto flex w-full max-w-xl flex-col gap-4">
             {missed.length < total && <Confetti />}
+            <Mascot pose={missed.length < total ? 'party' : 'cheer'} className="mx-auto w-24" />
             <h2 className="text-center text-2xl font-semibold tracking-tight">{t('practice.summary.title')}</h2>
             <p className="text-center text-lg text-ink-muted">{t('recall.done', { said: total - missed.length, total })}</p>
             <SessionGains now={new Date()} />
