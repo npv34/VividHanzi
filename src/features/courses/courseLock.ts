@@ -1,4 +1,5 @@
 import { useAccount } from '../account/accountContext.ts'
+import { HANGUL_PROGRESS } from '../hangul/groups.ts'
 import { useMyClasses } from '../classes/useMyClasses.ts'
 import { classCourses } from '../classes/useClassCourses.ts'
 import type { CourseContent } from '../content/course.ts'
@@ -27,7 +28,7 @@ export function courseToFinishFirst<T extends Option>(slug: string, courses: rea
     if (seen.has(c.slug)) return null
     seen.add(c.slug)
   }
-  return continueLesson(required.course, withLegacyParts(required.course, progress[required.slug])) ? required : null
+  return continueLesson(required.course, withLegacyParts(required.course, progress[required.slug], progress[HANGUL_PROGRESS])) ? required : null
 }
 
 /**

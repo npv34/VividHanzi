@@ -80,11 +80,16 @@ export function nextPart(
 /**
  * Progress saved before lessons were split by type: `<id>~1..n` (or `<id>` for a short lesson).
  * A lesson whose old ids are all done gets every required part done, with the lowest score and latest time.
+ * Letters practised in the alphabet page (`alphabet`) count as practised here.
  * The old ids stay, so a sync with an older device still merges.
  */
-export function withLegacyParts(course: CourseContent, state: CourseState | undefined): CourseState | undefined {
+export function withLegacyParts(course: CourseContent, state: CourseState | undefined, alphabet?: CourseState): CourseState | undefined {
   if (!state) return state
   const lessons = { ...state.lessons }
+  for (const part of courseLessons(course)) {
+    const practised = part.hangul !== undefined && alphabet?.lessons[part.hangul]
+    if (practised) lessons[part.id] ??= practised
+  }
   for (const group of groupsOf(course)) {
     const words = group.parts.filter((p) => partKind(p.id) === 'vocab').reduce((n, p) => n + p.words.length, 0)
     const oldIds = words > PART_SIZE ? Array.from({ length: Math.ceil(words / PART_SIZE) }, (_, k) => `${group.id}~${k + 1}`) : [group.id]

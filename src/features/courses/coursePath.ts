@@ -32,7 +32,8 @@ export function groupParts(chapter: CourseChapter): LessonGroup[] {
 export const requiredParts = (group: LessonGroup): LessonContent[] => group.parts.filter((p) => isRequiredPart(p.id))
 
 export const isGroupDone = (group: LessonGroup, state: CourseState | undefined): boolean => {
-  const required = requiredParts(group)
+  // The letters came to lessons some had already finished: they are on the way, but a lesson does not wait for them
+  const required = requiredParts(group).filter((p) => partKind(p.id) !== 'letters')
   return required.length > 0 && required.every((p) => state?.lessons[p.id] !== undefined)
 }
 

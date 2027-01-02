@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { GROUPS, HANGUL_PROGRESS, letterText } from '../../features/hangul/groups.ts'
 import { Card } from '../../components/ui/Card.tsx'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
 import { ProgressBar } from '../../components/ui/ProgressBar.tsx'
@@ -28,7 +29,7 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
   const { settings } = useSettings()
   const notes = useGrammarNotes()
   const language = settings.meaningLanguage
-  const state = withLegacyParts(course, progress[slug])
+  const state = withLegacyParts(course, progress[slug], progress[HANGUL_PROGRESS])
   const group = findGroup(course, lessonId)
   if (!group) return <NotFoundPage />
   const base = `/courses/${slug}`
@@ -54,6 +55,8 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
       }
       case 'lecture':
         return t('lessonOverview.lectureSub')
+      case 'letters':
+        return GROUPS.find(({ id }) => id === p.hangul)?.letters.map(letterText).join(' ')
       case 'text':
         return t('lessonOverview.textSub')
       case 'review':
@@ -111,6 +114,8 @@ function Overview({ slug, course, lessonId }: { slug: string; course: CourseCont
                 ? undefined
                 : kind === 'vocab'
                   ? t('lessonOverview.count.vocab', { n: count })
+                  : kind === 'letters'
+                    ? t('lessonOverview.count.letters', { n: count })
                   : kind === 'grammar'
                     ? t('lessonOverview.count.grammar', { n: count })
                     : kind === 'lecture'

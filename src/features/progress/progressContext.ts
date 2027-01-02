@@ -13,6 +13,8 @@ export interface ProgressContextValue {
   recordResult: (result: ExerciseResult) => void
   /** Counts an answer about no item for the day, in the language of its lesson (see recordStudy in progress.ts). */
   recordStudy: (correct: boolean, language: LanguageCode) => void
+  /** Saves how well letters of the alphabet were known: right or wrong, by letter. */
+  recordLetters: (results: Record<string, boolean>) => void
   /** Saves the first answer of a session to a lesson question (see recordQuestionAnswer in mistakes.ts). */
   recordQuestion: (key: string, correct: boolean) => void
   /** Marks an item as learned (Learn session). */

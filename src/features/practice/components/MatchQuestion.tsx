@@ -144,7 +144,7 @@ export function MatchQuestion({ exercise, dictionary, onAnswer, onLookUp }: Matc
   )
 }
 
-type PairState = 'idle' | 'selected' | 'matched' | 'wrong'
+export type PairState = 'idle' | 'selected' | 'matched' | 'wrong'
 
 const PAIR_STATE_CLASSES: Record<PairState, string> = {
   idle: 'border-line bg-surface hover:border-accent hover:bg-accent-soft',
@@ -155,7 +155,8 @@ const PAIR_STATE_CLASSES: Record<PairState, string> = {
 
 type PairButtonProps = { shortcut: string; state: PairState; onSelect: () => void; children: ReactNode }
 
-function PairButton({ shortcut, state, onSelect, children }: PairButtonProps) {
+/** One side of a pair: picked, paired, or a moment red. */
+export function PairButton({ shortcut, state, onSelect, children }: PairButtonProps) {
   const isMatched = state === 'matched'
   return (
     <button

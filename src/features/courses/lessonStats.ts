@@ -1,5 +1,6 @@
 /** What a lesson holds and about how long it takes, for the lesson page (docs/superpowers/specs/2026-12-14-courses-ui-design.md). */
 import type { LessonContent } from '../content/course.ts'
+import { GROUPS } from '../hangul/groups.ts'
 import { MAX_SPEAK_STEPS, TEST_OUT_QUESTIONS } from '../lessons/steps.ts'
 import type { LessonGroup } from './coursePath.ts'
 import { partKind } from './lessonParts.ts'
@@ -28,6 +29,8 @@ export function partCount(part: LessonContent, publishedGrammarIds: ReadonlySet<
       return Math.min(TEST_OUT_QUESTIONS, part.words.length + part.questions.length + part.sentences.length)
     case 'speak':
       return Math.min(MAX_SPEAK_STEPS, part.sentences.filter((s) => s.words.some((w) => HAN.test(w.text))).length)
+    case 'letters':
+      return GROUPS.find(({ id }) => id === part.hangul)?.letters.length ?? 0
     default:
       return undefined
   }
@@ -36,7 +39,7 @@ export function partCount(part: LessonContent, publishedGrammarIds: ReadonlySet<
 /** About how long one part takes, not rounded. */
 export function partMinutes(part: LessonContent, publishedGrammarIds: ReadonlySet<string>): number {
   const kind = partKind(part.id)
-  return (partCount(part, publishedGrammarIds) ?? 0) * (kind === 'vocab' ? MINUTES_PER_WORD : kind === 'lecture' ? MINUTES_PER_LECTURE_BLOCK : MINUTES_PER_ITEM)
+  return (partCount(part, publishedGrammarIds) ?? 0) * (kind === 'vocab' || kind === 'letters' ? MINUTES_PER_WORD : kind === 'lecture' ? MINUTES_PER_LECTURE_BLOCK : MINUTES_PER_ITEM)
 }
 
 /** About how long the required parts take: rounded up to 5 minutes, at least 5. The lecture counts, even when optional; speaking is not counted. */

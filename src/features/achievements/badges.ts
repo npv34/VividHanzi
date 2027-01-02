@@ -1,9 +1,11 @@
 import { isRecord, readJson, writeJson, type KeyValueStorage } from '../../lib/storage.ts'
 import type { CourseProgress } from '../courses/progress.ts'
-import { GROUPS, HANGUL_PROGRESS } from '../hangul/hangul.ts'
+import { GROUPS, HANGUL_PROGRESS, isFinal } from '../hangul/groups.ts'
 import { getAnswerTotals } from '../progress/stats.ts'
 import { getLongestStreak } from '../progress/streak.ts'
 import type { ProgressData } from '../progress/types.ts'
+
+const ALPHABET = GROUPS.filter(({ letters }) => !letters.some(isFinal))
 
 /** Badges are worked out from the progress saved, in every language together: none is stored, so they are the same on every device. */
 const STEPS = {
@@ -12,7 +14,8 @@ const STEPS = {
   words: [10, 50, 100, 250, 500, 1000],
   lessons: [1, 10, 25, 50, 100, 200],
   writing: [5, 20, 50, 100, 300],
-  hangul: [GROUPS.length],
+  // The forty letters: the final consonants came later, and take no badge away
+  hangul: [ALPHABET.length],
 } as const
 
 export type BadgeId = keyof typeof STEPS
@@ -38,7 +41,7 @@ export function getBadges(progress: ProgressData, courses: CourseProgress): Badg
     // The alphabet has a badge of its own
     lessons: Object.entries(courses).reduce((sum, [slug, { lessons }]) => sum + (slug === HANGUL_PROGRESS ? 0 : Object.keys(lessons).length), 0),
     writing: right(progress.writing),
-    hangul: GROUPS.filter(({ id }) => courses[HANGUL_PROGRESS]?.lessons[id]).length,
+    hangul: ALPHABET.filter(({ id }) => courses[HANGUL_PROGRESS]?.lessons[id]).length,
   }
   return (Object.keys(STEPS) as BadgeId[]).map((id) => {
     const steps: readonly number[] = STEPS[id]

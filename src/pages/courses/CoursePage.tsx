@@ -1,4 +1,5 @@
 import { ContentLanguageNote } from '../../features/courses/components/ContentLanguageNote.tsx'
+import { HANGUL_PROGRESS } from '../../features/hangul/groups.ts'
 import { LessonPath } from '../../features/courses/components/LessonPath.tsx'
 import type { ReactNode } from 'react'
 import { ButtonLink } from '../../components/ui/ButtonLink.tsx'
@@ -27,7 +28,7 @@ function CourseView({ slug, course }: { slug: string; course: Parameters<typeof 
   const { progress: studyProgress } = useProgress()
   const { settings } = useSettings()
   const language = settings.meaningLanguage
-  const state = withLegacyParts(course, progress[slug])
+  const state = withLegacyParts(course, progress[slug], progress[HANGUL_PROGRESS])
   const next = continueLesson(course, state)
   const base = `/courses/${slug}`
   const { done, total } = courseProgress(course, state)

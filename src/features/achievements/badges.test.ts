@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { createMemoryStorage } from '../../lib/storage.ts'
-import { GROUPS, HANGUL_PROGRESS } from '../hangul/hangul.ts'
+import { GROUPS, HANGUL_PROGRESS } from '../hangul/groups.ts'
 import { createEmptyProgress } from '../progress/progress.ts'
 import type { ItemProgress } from '../progress/types.ts'
 import { getBadges, keepSeen, readSeen } from './badges.ts'

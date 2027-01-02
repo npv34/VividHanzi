@@ -4,6 +4,7 @@ import type { StudyItemId } from '../dictionary/studyItem.ts'
 import { isReviewDue, MAX_MASTERY_LEVEL, scheduleFirstReview, scheduleKnownItem, scheduleNextReview, type ReviewSchedule } from '../srs/srs.ts'
 import { itemLanguage } from '../../languages/koreanWords.ts'
 import type { LanguageCode } from '../../languages/types.ts'
+import { nextLevel } from '../hangul/letterLevels.ts'
 import { restoreMistakes } from './mistakes.ts'
 import { nextSkillStats, type RecognitionSkill, type SkillResults } from './skills.ts'
 import type { DailyActivity, ItemProgress, ProgressData } from './types.ts'
@@ -109,6 +110,13 @@ function answeredRecord(
 }
 
 const plusAnswer = ({ answers, correct }: { answers: number; correct: number }, right: boolean) => ({ answers: answers + 1, correct: correct + (right ? 1 : 0) })
+
+/** Answers about letters of the alphabet: only how well each is known (the day is counted by recordStudy). */
+export function recordLetters(progress: ProgressData, results: Record<string, boolean>, now: Date): ProgressData {
+  const letters = { ...progress.letters }
+  for (const [letter, correct] of Object.entries(results)) letters[letter] = { level: nextLevel(letters[letter], correct), at: now.toISOString() }
+  return { ...progress, letters }
+}
 
 function addToActivity(activity: ProgressData['activity'], correct: boolean, now: Date, language: LanguageCode): ProgressData['activity'] {
   const day = toDateKey(now)

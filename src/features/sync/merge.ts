@@ -38,7 +38,7 @@ export function mergeProgress(localSide: ProgressData, remoteSide: ProgressData)
     if (!other || date < other) writingTaught[character] = date
   }
   const mistakes = mergeMistakes(local.mistakes, remote.mistakes)
-  return { items, writing, writingTaught, activity, excluded, mistakes, ...(resetAt !== undefined && { resetAt }) }
+  return { items, writing, writingTaught, activity, excluded, mistakes, ...mergeLetters(local.letters, remote.letters), ...(resetAt !== undefined && { resetAt }) }
 }
 
 /**
@@ -61,8 +61,17 @@ function withoutDeleted(side: ProgressData, resetAt: string | undefined): Progre
     writingTaught: keep(side.writingTaught, (date) => date),
     excluded: keep(side.excluded, (item) => item!.changedAt),
     mistakes: keep(side.mistakes, (mistake) => mistake.changedAt),
+    ...(side.letters && { letters: keep(side.letters, ({ at }) => at) }),
     activity: keep(side.activity, (_, day) => day, studiedLater ? resetDay : toDateKey(addDays(new Date(resetAt), 1))),
   }
+}
+
+/** Each letter as it was asked last. */
+function mergeLetters(local: ProgressData['letters'], remote: ProgressData['letters']): Pick<ProgressData, 'letters'> {
+  if (!local && !remote) return {}
+  const letters = { ...remote }
+  for (const [letter, mine] of Object.entries(local ?? {})) if (!letters[letter] || mine.at >= letters[letter].at) letters[letter] = mine
+  return { letters }
 }
 
 type ProgressRecords = ProgressData['items']

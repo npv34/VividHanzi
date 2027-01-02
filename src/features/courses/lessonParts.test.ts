@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { CourseContent, LessonContent, LessonSentence } from '../content/course.ts'
 import type { LectureBlock } from '../content/lecture.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
-import { groupParts } from './coursePath.ts'
+import { groupParts, isGroupDone } from './coursePath.ts'
+import { firstUndone, withLegacyParts } from './path.ts'
 import { isRequiredPart, lessonIdOf, partKind, splitCourse, splitLesson } from './lessonParts.ts'
 
 const HANZI = '一二三四五六七八九十百千万亿甲乙丙丁戊己庚辛壬癸'
@@ -122,5 +123,35 @@ describe('splitCourse', () => {
       chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [{ ...lesson(2, { grammar: [], dialogue: null }), id: 'S' }, lesson(9, { dialogue: null })] }],
     }
     expect(splitCourse(c).chapters[0]!.lessons.map((l) => l.id)).toEqual(['S~v1', 'L~v1', 'L~v2', 'L~g', 'L~t'])
+  })
+})
+
+describe('letters to practise', () => {
+  const say = (vi: string): LectureBlock => ({ type: 'say', text: { vi }, examples: [] })
+  const course = (patch: Partial<CourseContent> = {}): CourseContent => ({
+    title: { vi: 'K' }, description: { vi: '' }, level: null, language: 'ko', intro: true,
+    chapters: [{ id: 'c', title: { vi: 'C' }, lessons: [
+      { ...lesson(3, { lecture: [say('Học ㅑ ㅕ'), say('rồi ㅛ ㅠ')] }), id: 'A' },
+      { ...lesson(3, { lecture: [say('Ôn ㅑ ㅕ ㅛ ㅠ, học ㅐ ㅔ ㅒ ㅖ')] }), id: 'B' },
+    ] }],
+    ...patch,
+  })
+  const idsOf = (c: CourseContent) => splitCourse(c).chapters[0]!.lessons.map((l) => `${l.id}${l.hangul ? `=${l.hangul}` : ''}`)
+
+  it('come after the lecture of the first lesson that goes through a whole group', () => {
+    expect(idsOf(course()).filter((id) => id.includes('~l') || id.includes('~h'))).toEqual(['A~l', 'A~h1=vowels-2', 'B~l', 'B~h1=vowels-3'])
+    expect(idsOf(course({ language: 'zh' })).some((id) => id.includes('~h'))).toBe(false)
+    expect(idsOf(course({ intro: undefined })).some((id) => id.includes('~h'))).toBe(false)
+  })
+
+  it('are on the way to study, but a lesson finished before they came stays finished', () => {
+    const split = splitCourse(course())
+    const group = groupParts(split.chapters[0]!)[0]!
+    const done = { status: 'done' as const, at: '2027-01-01T00:00:00.000Z', score: 1 }
+    const old = { lessons: Object.fromEntries(group.parts.filter((p) => !p.hangul).map((p) => [p.id, done])) }
+    expect(isGroupDone(group, old)).toBe(true)
+    expect(firstUndone(group, { lessons: { 'A~l': done } })?.id).toBe('A~h1')
+    // Practised in the alphabet page: done here too
+    expect(firstUndone(group, withLegacyParts(split, { lessons: { 'A~l': done } }, { lessons: { 'vowels-2': done } }))?.id).toBe('A~v1')
   })
 })

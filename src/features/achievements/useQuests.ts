@@ -6,7 +6,7 @@ import { usePublishedContent } from '../content/contentContext.ts'
 import { useCourseProgress } from '../courses/courseProgressContext.ts'
 import { useNextPart } from '../courses/useNextPart.ts'
 import { usePublishedCourses } from '../courses/usePublishedCourses.ts'
-import { HANGUL_PROGRESS } from '../hangul/hangul.ts'
+import { HANGUL_PROGRESS } from '../hangul/groups.ts'
 import { useSettings } from '../settings/settingsContext.ts'
 import { getQuests, keepQuests, type Quest } from './quests.ts'
 

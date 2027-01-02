@@ -1,4 +1,5 @@
 import type { LanguageCode } from '../../languages/types.ts'
+import { HANGUL_PROGRESS } from '../hangul/groups.ts'
 import type { ContentLanguage } from '../content/types.ts'
 import type { CourseContent } from '../content/course.ts'
 import { pickLocalized } from '../content/localized.ts'
@@ -70,7 +71,7 @@ export function buildInsightSummary(input: {
 
   const slug = activeCourseSlug(input.courseProgress, input.courses.map((c) => c.slug))
   const active = input.courses.find((c) => c.slug === slug)
-  const state = active && withLegacyParts(active.course, input.courseProgress[active.slug])
+  const state = active && withLegacyParts(active.course, input.courseProgress[active.slug], input.courseProgress[HANGUL_PROGRESS])
   const next = active && continueLesson(active.course, state)
   const course = active && next ? { title: pickLocalized(active.course.title, language).slice(0, 120), ...courseProgress(active.course, state), next: pickLocalized(next.title, language).slice(0, 120) } : undefined
 
