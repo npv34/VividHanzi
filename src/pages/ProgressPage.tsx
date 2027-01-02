@@ -14,6 +14,7 @@ import { useSettings } from '../features/settings/settingsContext.ts'
 import {
   getAnswerTotals,
   getDifficultItems,
+  getRecall,
   getRecentActivity,
   getReviewForecast,
   getWeeklyAccuracy,
@@ -80,6 +81,7 @@ function Statistics({ progress, answers, totals, now }: StatisticsProps) {
       ]
     : [{ label: t('dashboard.words'), summary: summarizeItems(words, progress, now) }]
   const writing = summarizeWriting(progress)
+  const recall = getRecall(progress.activity, now)
   const dictionary = useDictionary()
   const difficult = getDifficultItems(progress)
   // An item from a custom set can be non-HSK: its entry is loaded
@@ -98,6 +100,11 @@ function Statistics({ progress, answers, totals, now }: StatisticsProps) {
         <dl className="grid grid-cols-2 gap-3">
           <StatCard label={t('stats.accuracy')} value={formatPercent(totals.accuracy ?? 0)} />
           <StatCard label={t('stats.longestStreak')} value={tCount(getLongestStreak(progress.activity), 'courses.streakOne', 'courses.streak')} />
+          {recall && (
+            <div className="col-span-2">
+              <StatCard label={t('stats.recall')} value={formatPercent(recall.right)} detail={t('stats.recallExpected', { expected: formatPercent(recall.expected) })} />
+            </div>
+          )}
         </dl>
       </section>
 

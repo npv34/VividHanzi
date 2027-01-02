@@ -29,9 +29,9 @@ export function loadProgress(storage?: KeyValueStorage): ProgressData {
   if (!isRecord(saved.items) || !isRecord(saved.activity)) return createEmptyProgress()
 
   return {
-    items: keepValid(saved.items, isItemProgress),
+    items: withValidMemory(keepValid(saved.items, isItemProgress)),
     // Writing progress came later: data saved before it has none, and that's fine
-    writing: isRecord(saved.writing) ? withValidLastWrong(keepValid(saved.writing, isItemProgress)) : {},
+    writing: isRecord(saved.writing) ? withValidMemory(withValidLastWrong(keepValid(saved.writing, isItemProgress))) : {},
     // Same for the characters taught for writing
     writingTaught: isRecord(saved.writingTaught) ? keepValid(saved.writingTaught, isString) : {},
     activity: keepValid(saved.activity, isDailyActivity),
@@ -63,6 +63,18 @@ function withValidLastWrong(records: Record<string, ItemProgress>): Record<strin
   return records
 }
 
+/** Drops a memory that can't be used, keeping the record: it starts again from its level (see srs.ts). */
+function withValidMemory(records: Record<string, ItemProgress>): Record<string, ItemProgress> {
+  for (const record of Object.values(records)) {
+    for (const holder of [record, record.beforeBasic]) if (holder && 'memory' in holder && !isMemory(holder.memory)) delete holder.memory
+  }
+  return records
+}
+
+function isMemory(value: unknown): boolean {
+  return isRecord(value) && typeof value.s === 'number' && value.s > 0 && typeof value.d === 'number' && value.d >= 1 && value.d <= 10
+}
+
 function isItemProgress(value: unknown): value is ItemProgress {
   return (
     isRecord(value) &&
@@ -86,7 +98,11 @@ function isString(value: unknown): value is string {
 
 function isDailyActivity(value: unknown): value is DailyActivity {
   const isCount = (count: unknown) => isRecord(count) && typeof count.answers === 'number' && typeof count.correct === 'number'
-  return isRecord(value) && isCount(value) && (value.ko === undefined || isCount(value.ko))
+  return isRecord(value) && isCount(value) && (value.ko === undefined || isCount(value.ko)) && (value.recall === undefined || isRecall(value.recall))
+}
+
+function isRecall(value: unknown): boolean {
+  return isRecord(value) && ['asked', 'right', 'expected'].every((key) => typeof value[key] === 'number')
 }
 
 function isExcludedItem(value: unknown): value is ExcludedItem {

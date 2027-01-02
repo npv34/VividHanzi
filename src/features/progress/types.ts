@@ -1,5 +1,6 @@
 import type { DateKey } from '../../lib/dates.ts'
 import type { StudyItemId } from '../dictionary/studyItem.ts'
+import type { Memory } from '../srs/srs.ts'
 import type { RecognitionSkill, SkillStats } from './skills.ts'
 
 /** What is known about a character or word the user has already studied. */
@@ -8,8 +9,10 @@ export interface ItemProgress {
   timesSeen: number
   timesCorrect: number
   timesWrong: number
-  /** Spaced repetition mastery level (0-5). */
+  /** How long until the next review, in steps (0-5, see srs.ts). */
   masteryLevel: number
+  /** What the review dates come from (see srs.ts). Missing until the first answer and on records from before FSRS. */
+  memory?: Memory
   /** Dates in ISO 8601 format. */
   lastReviewedAt: string
   nextReviewAt: string
@@ -20,7 +23,7 @@ export interface ItemProgress {
    */
   basic?: true
   /** On a basic record that was already being studied: its own schedule, put back when it is no longer basic. */
-  beforeBasic?: Pick<ItemProgress, 'masteryLevel' | 'nextReviewAt'>
+  beforeBasic?: Pick<ItemProgress, 'masteryLevel' | 'nextReviewAt' | 'memory'>
   /**
    * The record was created by applyHskLevel and has never been answered: if
    * the user lowers their level, it is deleted and the item becomes new again.
@@ -55,6 +58,11 @@ export interface DailyActivity {
   correct: number
   /** The part of it that was Korean; the rest is Chinese. Days from before this was kept count as Chinese. */
   ko?: { answers: number; correct: number }
+  /**
+   * Words reviewed a day or more after their last answer: how many, how many were still remembered (first
+   * answer only), and the sum of the chances the schedule gave them.
+   */
+  recall?: { asked: number; right: number; expected: number }
 }
 
 /** A lesson question the user got wrong (see mistakes.ts). */

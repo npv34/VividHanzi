@@ -94,14 +94,15 @@ describe('recordAnswer', () => {
       timesWrong: 0,
       masteryLevel: 1,
       lastReviewedAt: monday.toISOString(),
-      nextReviewAt: new Date(2026, 8, 29).toISOString(),
+      nextReviewAt: new Date(2026, 8, 30).toISOString(),
+      memory: { s: 2.31, d: 2.12 },
     })
   })
 
   it('accumulates answers and applies spaced repetition', () => {
     let progress = recordAnswer(createEmptyProgress(), 'word:你好', true, monday)
     progress = recordAnswer(progress, 'word:你好', true, tuesday)
-    expect(progress.items['word:你好']).toMatchObject({ timesSeen: 2, timesCorrect: 2, masteryLevel: 2 })
+    expect(progress.items['word:你好']).toMatchObject({ timesSeen: 2, timesCorrect: 2, masteryLevel: 3 })
 
     progress = recordAnswer(progress, 'word:你好', false, tuesday)
     expect(progress.items['word:你好']).toMatchObject({ timesSeen: 3, timesWrong: 1, masteryLevel: 0 })
@@ -114,7 +115,7 @@ describe('recordAnswer', () => {
 
     expect(progress.activity).toEqual({
       '2026-09-28': { answers: 2, correct: 1 },
-      '2026-09-29': { answers: 1, correct: 1 },
+      '2026-09-29': { answers: 1, correct: 1, recall: { asked: 1, right: 1, expected: expect.closeTo(0.95, 1) } },
     })
   })
 
@@ -138,12 +139,13 @@ describe('getItemStatus', () => {
 })
 
 describe('isDue', () => {
-  it('an item answered correctly today is due tomorrow; a missed one, today', () => {
+  it('an item first answered correctly today is due in two days; a missed one, today', () => {
     let progress = recordAnswer(createEmptyProgress(), 'char:你', true, monday)
     progress = recordAnswer(progress, 'char:好', false, monday)
 
     expect(isDue(progress.items['char:你'], monday)).toBe(false)
-    expect(isDue(progress.items['char:你'], tuesday)).toBe(true)
+    expect(isDue(progress.items['char:你'], tuesday)).toBe(false)
+    expect(isDue(progress.items['char:你'], new Date(2026, 8, 30))).toBe(true)
     expect(isDue(progress.items['char:好'], monday)).toBe(true)
     expect(isDue(undefined, monday)).toBe(false)
   })
